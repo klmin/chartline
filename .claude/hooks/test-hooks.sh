@@ -62,6 +62,16 @@ for c in "sed -i s/a/b/ backend/uv.lock" "echo x > frontend/pnpm-lock.yaml" "cd 
   expect 2 guard-bash.sh "$(bash_cmd "$c")"
 done
 
+# ── guard-bash: '>& 파일' 쓰기, 작은따옴표 안의 치환(Codex 리뷰 사례) ──
+for c in "echo x >& backend/uv.lock" "echo x 1>& frontend/src/lib/api/generated/schema.d.ts" \
+         "echo \"\$(cat .env)\"" "printf '%s' \"\$(cat .env)\""; do
+  expect 2 guard-bash.sh "$(bash_cmd "$c")"
+done
+for c in "printf '%s\\n' '\$(cat .env)'" "git commit -m 'docs: \$(cat .env) 예시는 막힌다'" "echo x >&2" "echo x 2>&1" \
+         "echo '\`cat .env\`'"; do
+  expect 0 guard-bash.sh "$(bash_cmd "$c")"
+done
+
 # ── guard-bash: 분해 우회(리뷰 사례) — 줄바꿈·따옴표 안 명령 치환·앞의 rm -rf·cd 뒤 상대 경로 ──
 nl=$'\n'
 for c in "cd backend${nl}cat .env" "git status${nl}git push -f origin main" "ls${nl}sed -i s/a/b/ frontend/src/lib/api/generated/X.ts" \
@@ -152,6 +162,11 @@ expect 0 guard-files.sh "$(file backend/pyproject.toml)"
 expect 2 guard-secrets.sh "$(file .env)"
 expect 2 guard-secrets.sh "$(file backend/.env.prod)"
 expect 2 guard-secrets.sh '{"pattern":"KEY","glob":"**/.env*"}'
+expect 2 guard-secrets.sh '{"pattern":"KEY","glob":"**/.env{,.example}"}'
+expect 2 guard-secrets.sh '{"pattern":"KEY","glob":"**/.en?"}'
+expect 2 guard-secrets.sh '{"pattern":"KEY","glob":".e*"}'
+expect 0 guard-secrets.sh '{"pattern":"KEY","glob":"*.py"}'
+expect 0 guard-secrets.sh '{"pattern":"KEY","glob":"**/*.{ts,tsx}"}'
 expect 0 guard-secrets.sh "$(file .env.example)"
 expect 0 guard-secrets.sh '{"pattern":"KEY","glob":"**/.env.example"}'
 

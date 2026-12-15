@@ -13,6 +13,26 @@ is_secret_env() {
   esac
   return 1
 }
+# glob 이 .env 류 파일 이름과 맞을 수 있는지: 0 이면 맞음. python3 가 없으면 판단할 수 없어 막는다
+glob_hits_secret() {
+  command -v python3 >/dev/null 2>&1 || return 0
+  python3 - "$1" <<'PY'
+import fnmatch, re, sys
+
+def braces(word):
+    m = re.search(r"\{([^{}]*,[^{}]*)\}", word)
+    if not m:
+        return [word]
+    return [w for part in m.group(1).split(",") for w in braces(word[:m.start()] + part + word[m.end():])][:64]
+
+SECRETS = (".env", ".env.local", ".env.development", ".env.production", ".env.prod", ".env.test")
+for pattern in braces(sys.argv[1]):
+    name = pattern.rstrip("/").rsplit("/", 1)[-1].replace("[^", "[!")
+    if name.startswith(".") and any(fnmatch.fnmatchcase(secret, name) for secret in SECRETS):
+        sys.exit(0)
+sys.exit(1)
+PY
+}
 block() { echo "$1 은 비밀값이 있을 수 있어 읽지 않습니다. 필요한 키는 .env.example 로 확인하고, 로컬 값만 채우세요. 비밀값은 사람에게 요청하세요." >&2; exit 2; }
 
 # Read: file_path / Grep: path(검색 대상 파일·폴더), glob(파일 패턴)
@@ -20,12 +40,10 @@ for field in file_path path glob; do
   value=$(tool_input "$field") || fail_closed
   [ -n "$value" ] || continue
   is_secret_env "$value" && block "${value##*/}"
-  # Grep glob 은 패턴이라 .env 가 들어가면 막는다(예시 파일만 고르는 패턴은 허용)
+  # Grep glob 은 패턴이라 실제로 .env 류와 맞을 수 있는지 본다(중괄호 확장 후 마지막 조각을 fnmatch).
+  # '.' 으로 시작하는 조각만 본다 — '*' 같은 넓은 패턴은 숨김 파일(.env)을 고르지 않는다
   if [ "$field" = glob ]; then
-    case "$value" in
-      *example*|*sample*|*template*) ;;
-      *.env*) block "$value" ;;
-    esac
+    glob_hits_secret "$value" && block "$value"
   fi
 done
 exit 0

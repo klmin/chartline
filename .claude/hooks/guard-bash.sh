@@ -107,21 +107,34 @@ def strip_heredocs(text):
 
 
 def substitutions(text):
-    """$(...)·`...`·<(...) 의 안쪽 명령을 따옴표와 상관없이 꺼낸다(괄호 짝 맞춤). 바깥은 자리표시로 바꾼다"""
-    inner, outer, i = [], [], 0
+    """$(...)·`...`·<(...) 의 안쪽 명령을 꺼낸다(괄호 짝 맞춤). 바깥은 자리표시로 바꾼다.
+    작은따옴표 안과 백슬래시로 이스케이프한 것은 셸이 실행하지 않으므로 꺼내지 않는다(큰따옴표 안은 실행된다)"""
+    inner, outer, i, single, double = [], [], 0, False, False
     while i < len(text):
-        if text.startswith("$(", i) or text.startswith("<(", i) or text.startswith(">(", i):
+        c = text[i]
+        if single:
+            single = c != "'"
+            outer.append(c); i += 1
+        elif c == "\\" and i + 1 < len(text):
+            outer.append(text[i:i + 2]); i += 2
+        elif c == "'" and not double:
+            single = True
+            outer.append(c); i += 1
+        elif c == '"':
+            double = not double
+            outer.append(c); i += 1
+        elif text.startswith("$(", i) or (not double and (text.startswith("<(", i) or text.startswith(">(", i))):
             depth, j = 1, i + 2
             while j < len(text) and depth:
                 depth += {"(": 1, ")": -1}.get(text[j], 0)
                 j += 1
             inner.append(text[i + 2:j - 1]); outer.append(" __SUBST__ "); i = j
-        elif text[i] == "`":
+        elif c == "`":
             j = text.find("`", i + 1)
             j = len(text) if j < 0 else j
             inner.append(text[i + 1:j]); outer.append(" __SUBST__ "); i = j + 1
         else:
-            outer.append(text[i]); i += 1
+            outer.append(c); i += 1
     return inner, "".join(outer)
 
 
@@ -342,8 +355,8 @@ for index, (sep, seg, group) in enumerate(segments):
             target = seg[i + 1].translate(UNLITERAL) if i + 1 < len(seg) else ""
             if t in READ_REDIRECTS:
                 reads.append(target)
-            if t in WRITE_REDIRECTS:
-                writes.append(target)
+            if t in WRITE_REDIRECTS or (t == ">&" and not re.fullmatch(r"\d+-?|-", target)):
+                writes.append(target)  # '>& 파일' 은 파일에 쓴다('>&2' 같은 fd 복제는 아니다)
             i += 2
             continue
         if t == "<<":  # heredoc 구분자(본문은 이미 뺐다)
