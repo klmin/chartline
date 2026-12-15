@@ -5,9 +5,11 @@ from fastapi import APIRouter, HTTPException, Path, Query, Request
 
 from app.market.http import ProviderError
 from app.market.port import CandlesNotFoundError
-from app.market.schemas import Chart, Symbol
+from app.market.schemas import Symbol
 from app.market.search import SymbolSearch
 from app.services.chart import ChartService
+from app.services.indicator_params import InvalidIndicatorParam, parse_indicators
+from app.services.schemas import Chart
 
 router = APIRouter(prefix="/api", tags=["market"])
 
@@ -53,7 +55,28 @@ async def get_chart(
         date | None, Query(alias="from", description="시작일(포함). 기본: 끝 1년 전")
     ] = None,
     end: Annotated[date | None, Query(alias="to", description="끝일(포함). 기본: 오늘")] = None,
+    ma: Annotated[
+        str | None, Query(max_length=40, description="이동평균 기간들(5,20,60,120)")
+    ] = None,
+    ema: Annotated[
+        str | None, Query(max_length=40, description="지수이동평균 기간들(12,26)")
+    ] = None,
+    bb: Annotated[
+        str | None, Query(max_length=20, description="볼린저밴드 기간,배수(20,2)")
+    ] = None,
+    rsi: Annotated[int | None, Query(description="RSI 기간(14)")] = None,
+    macd: Annotated[
+        str | None, Query(max_length=20, description="MACD 빠른,느린,시그널(12,26,9)")
+    ] = None,
+    volume_ma: Annotated[int | None, Query(description="거래량 이동평균 기간(20)")] = None,
 ) -> Chart:
+    """일봉(수정주가)과 요청한 지표. 지표 배열은 candles 와 같은 길이·인덱스이고 앞부분(워밍업 전)은 null"""
+    try:
+        indicators = parse_indicators(
+            ma=ma, ema=ema, bb=bb, rsi=rsi, macd=macd, volume_ma=volume_ma
+        )
+    except InvalidIndicatorParam as error:
+        raise HTTPException(422, str(error)) from None
     end = end or date.today()
     start = start or end - timedelta(days=DEFAULT_SPAN_DAYS)
     if start > end:
@@ -61,7 +84,7 @@ async def get_chart(
     if (end - start).days > MAX_SPAN_DAYS:
         raise HTTPException(422, "기간은 10년까지다")
     try:
-        return await chart_service(request).daily(code.upper(), start, end)
+        return await chart_service(request).daily(code.upper(), start, end, indicators)
     except CandlesNotFoundError:
         raise HTTPException(404, "종목을 찾지 못했다") from None
     except ProviderError:
