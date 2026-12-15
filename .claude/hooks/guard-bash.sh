@@ -13,6 +13,8 @@
 #   rm 에 r·f 옵션이 함께 있음                     → 사용자에게 확인(ask)
 # 한계: 변수·스크립트·별칭으로 감싼 명령, bash -c 문자열, 목록에 없는 프로그램(python 등)으로 읽고 쓰는 것,
 #       주석 안의 따옴표로 줄이 묶이는 경우까지는 못 잡는다.
+#       반대로 작은따옴표 안의 $(...)·`...`(실행되지 않는 문자열)도 치환으로 보고 막는다 — 따옴표 추적은 $'...'·heredoc·주석과
+#       얽혀 우회가 생기기 쉬워서, 오탐(과하게 막음)을 택했다. 막히면 문자열을 파일로 쓰거나 표현을 바꾼다.
 #       최종 방어는 CI(uv sync --locked·pnpm install --frozen-lockfile·API 타입 drift 검사)와 브랜치 보호다.
 # 판정 규칙은 test-hooks.sh 가 검사한다 — 규칙을 바꾸면 그 사례도 같이 고친다.
 set -u
@@ -107,34 +109,21 @@ def strip_heredocs(text):
 
 
 def substitutions(text):
-    """$(...)·`...`·<(...) 의 안쪽 명령을 꺼낸다(괄호 짝 맞춤). 바깥은 자리표시로 바꾼다.
-    작은따옴표 안과 백슬래시로 이스케이프한 것은 셸이 실행하지 않으므로 꺼내지 않는다(큰따옴표 안은 실행된다)"""
-    inner, outer, i, single, double = [], [], 0, False, False
+    """$(...)·`...`·<(...) 의 안쪽 명령을 따옴표와 상관없이 꺼낸다(괄호 짝 맞춤). 바깥은 자리표시로 바꾼다"""
+    inner, outer, i = [], [], 0
     while i < len(text):
-        c = text[i]
-        if single:
-            single = c != "'"
-            outer.append(c); i += 1
-        elif c == "\\" and i + 1 < len(text):
-            outer.append(text[i:i + 2]); i += 2
-        elif c == "'" and not double:
-            single = True
-            outer.append(c); i += 1
-        elif c == '"':
-            double = not double
-            outer.append(c); i += 1
-        elif text.startswith("$(", i) or (not double and (text.startswith("<(", i) or text.startswith(">(", i))):
+        if text.startswith("$(", i) or text.startswith("<(", i) or text.startswith(">(", i):
             depth, j = 1, i + 2
             while j < len(text) and depth:
                 depth += {"(": 1, ")": -1}.get(text[j], 0)
                 j += 1
             inner.append(text[i + 2:j - 1]); outer.append(" __SUBST__ "); i = j
-        elif c == "`":
+        elif text[i] == "`":
             j = text.find("`", i + 1)
             j = len(text) if j < 0 else j
             inner.append(text[i + 1:j]); outer.append(" __SUBST__ "); i = j + 1
         else:
-            outer.append(c); i += 1
+            outer.append(text[i]); i += 1
     return inner, "".join(outer)
 
 

@@ -19,16 +19,22 @@ glob_hits_secret() {
   python3 - "$1" <<'PY'
 import fnmatch, re, sys
 
+LIMIT = 64
 def braces(word):
     m = re.search(r"\{([^{}]*,[^{}]*)\}", word)
     if not m:
         return [word]
-    return [w for part in m.group(1).split(",") for w in braces(word[:m.start()] + part + word[m.end():])][:64]
+    return [w for part in m.group(1).split(",") for w in braces(word[:m.start()] + part + word[m.end():])]
 
-SECRETS = (".env", ".env.local", ".env.development", ".env.production", ".env.prod", ".env.test")
-for pattern in braces(sys.argv[1]):
+# 대표 이름. rg 의 -g 는 숨김·.gitignore 무시보다 우선하고 '*' 는 맨 앞의 점도 맞추므로, 점으로 시작하지 않는 패턴('*', '*.env')도 본다
+SECRETS = (".env", ".env.local", ".env.dev", ".env.development", ".env.prod", ".env.production", ".env.staging", ".env.test",
+           ".env.development.local", ".env.production.local")
+patterns = braces(sys.argv[1])
+if len(patterns) > LIMIT:
+    sys.exit(0)  # 다 볼 수 없으면 막는다
+for pattern in patterns:
     name = pattern.rstrip("/").rsplit("/", 1)[-1].replace("[^", "[!")
-    if name.startswith(".") and any(fnmatch.fnmatchcase(secret, name) for secret in SECRETS):
+    if any(fnmatch.fnmatchcase(secret, name) for secret in SECRETS):
         sys.exit(0)
 sys.exit(1)
 PY
@@ -41,7 +47,7 @@ for field in file_path path glob; do
   [ -n "$value" ] || continue
   is_secret_env "$value" && block "${value##*/}"
   # Grep glob 은 패턴이라 실제로 .env 류와 맞을 수 있는지 본다(중괄호 확장 후 마지막 조각을 fnmatch).
-  # '.' 으로 시작하는 조각만 본다 — '*' 같은 넓은 패턴은 숨김 파일(.env)을 고르지 않는다
+  # '*' 처럼 넓은 패턴도 .env 를 고르므로 막는다(rg 의 glob 은 숨김·.gitignore 무시보다 우선한다)
   if [ "$field" = glob ]; then
     glob_hits_secret "$value" && block "$value"
   fi

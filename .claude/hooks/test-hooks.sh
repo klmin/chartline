@@ -62,13 +62,17 @@ for c in "sed -i s/a/b/ backend/uv.lock" "echo x > frontend/pnpm-lock.yaml" "cd 
   expect 2 guard-bash.sh "$(bash_cmd "$c")"
 done
 
-# ── guard-bash: '>& 파일' 쓰기, 작은따옴표 안의 치환(Codex 리뷰 사례) ──
+nl=$'\n'
+# ── guard-bash: '>& 파일' 쓰기, 따옴표·heredoc·주석이 섞인 치환(Codex·reviewer 사례) ──
 for c in "echo x >& backend/uv.lock" "echo x 1>& frontend/src/lib/api/generated/schema.d.ts" \
          "echo \"\$(cat .env)\"" "printf '%s' \"\$(cat .env)\""; do
   expect 2 guard-bash.sh "$(bash_cmd "$c")"
 done
-for c in "printf '%s\\n' '\$(cat .env)'" "git commit -m 'docs: \$(cat .env) 예시는 막힌다'" "echo x >&2" "echo x 2>&1" \
-         "echo '\`cat .env\`'"; do
+for c in "echo \$'\\'' \$(cat .env)" "cat <<EOF${nl}it's \$(cat .env)${nl}EOF" "# it's${nl}echo \$(cat .env)" \
+         "printf '%s\\n' '\$(cat .env)'"; do
+  expect 2 guard-bash.sh "$(bash_cmd "$c")"   # 마지막은 오탐이지만 일부러 막는다(guard-bash.sh 머리 "한계")
+done
+for c in "echo x >&2" "echo x 2>&1" "echo x >&-"; do
   expect 0 guard-bash.sh "$(bash_cmd "$c")"
 done
 
@@ -165,6 +169,12 @@ expect 2 guard-secrets.sh '{"pattern":"KEY","glob":"**/.env*"}'
 expect 2 guard-secrets.sh '{"pattern":"KEY","glob":"**/.env{,.example}"}'
 expect 2 guard-secrets.sh '{"pattern":"KEY","glob":"**/.en?"}'
 expect 2 guard-secrets.sh '{"pattern":"KEY","glob":".e*"}'
+for g in "*.env" "**/*.env" "*env" "*" "src/**" "*.{env,py}" ".e*.staging" "{x1,x2,x3,x4,x5,x6,x7,x8,x9,x10,x11,x12,x13,x14,x15,x16,x17,x18,x19,x20,x21,x22,x23,x24,x25,x26,x27,x28,x29,x30,x31,x32,x33,x34,x35,x36,x37,x38,x39,x40,x41,x42,x43,x44,x45,x46,x47,x48,x49,x50,x51,x52,x53,x54,x55,x56,x57,x58,x59,x60,x61,x62,x63,x64,.env}"; do
+  expect 2 guard-secrets.sh "$(jq -nc --arg g "$g" '{pattern: "KEY", glob: $g}')"
+done
+for g in "*.md" "**/*.example" "**/*.{ts,tsx}"; do
+  expect 0 guard-secrets.sh "$(jq -nc --arg g "$g" '{pattern: "KEY", glob: $g}')"
+done
 expect 0 guard-secrets.sh '{"pattern":"KEY","glob":"*.py"}'
 expect 0 guard-secrets.sh '{"pattern":"KEY","glob":"**/*.{ts,tsx}"}'
 expect 0 guard-secrets.sh "$(file .env.example)"
