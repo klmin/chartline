@@ -200,6 +200,23 @@ for c in "timeout 5 cat .env.example" "nice -n 5 uv run pytest" "timeout 600 uv 
   expect 0 guard-bash.sh "$(bash_cmd "$c")"
 done
 
+# ── guard-bash: adf95dc 회귀 리뷰 사례(괄호 밖 -o, -exec 인자 안의 ','·'+', 산술 '<<', git config 옵션 값, grep --binary) ──
+for c in 'find backend \( -name "*.pyc" \) -o -delete' 'find . \( -name "*.pyc" \) -o -exec rm {} +' 'find . \( -name "*.py" \) -o -exec cat {} +' \
+         'find backend -name "*.pyc" -o \( -name "*.tmp" \) -o -delete' 'find backend -type d -exec rm , -rf {} +' \
+         'find backend -type d -exec rm -f + -r {} +' 'find backend -type d -exec rm -d , -r {} +' \
+         "echo \$((1<<2))${nl}cat .env" "echo \$((1 << 2))${nl}cat .env" "(( a <<= 1 ))${nl}cat .env" \
+         'git config -f .git/config remote.origin.mirror true' 'git config --file .git/config remote.origin.mirror true' \
+         'git config --type bool remote.origin.mirror true' 'X=true git --config-env remote.origin.mirror=X push origin' \
+         'git config set remote.origin.mirror true' 'grep --binary -r KEY .' 'find . -type d -exec grep -r KEY {} +' \
+         'find . -type d -exec sh -c "cat \$1/.env" _ {} \;'; do
+  expect 2 guard-bash.sh "$(bash_cmd "$c")"
+done
+for c in 'find . -type f -exec chmod 644 {} +' 'find . -type d -exec chmod 755 {} +' 'find . -type f -mtime -1 -exec ls -l {} +' \
+         'find . -maxdepth 1 -type d -exec du -sh {} \;' 'find backend -type f -exec touch {} +' 'find src -type f -exec sha256sum {} +' \
+         'find backend \( -name "*.pyc" -o -name "*.pyo" \) -delete' "cat <<'EOF'${nl}x${nl}EOF" 'git config user.name x' 'grep --binary-files=text -n KEY a.txt'; do
+  expect 0 guard-bash.sh "$(bash_cmd "$c")"
+done
+
 # ── guard-bash: rm -rf 는 확인 ──
 for c in "rm -rf build" "rm -fr build" "rm -r -f build" "rm --recursive --force build" \
          "cd frontend/.next && rm -rf *" "cd /tmp/x && rm -rf ./*" "echo \$(cd frontend/.next && rm -rf *)"; do

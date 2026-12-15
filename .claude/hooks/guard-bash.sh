@@ -105,9 +105,10 @@ def matches_secret(pattern, icase=False):
     return any(fnmatch.fnmatchcase(n, last) for n in SECRET_SAMPLES)
 
 
-def scan(args, short_takes, long_takes):
+def scan(args, short_takes, long_takes, long_flags=()):
     """getopt 처럼 인자를 훑는다 → ([(옵션, 값)], 피연산자). 묶인 짧은 옵션('-id recurse')과 '=' 없는 긴 옵션의 값(다음 인자),
-    '--' 뒤 피연산자를 구분한다. 긴 옵션은 long_takes 의 줄임(4글자 이상)도 값을 받는 것으로 본다"""
+    '--' 뒤 피연산자를 구분한다. 긴 옵션은 long_takes 의 줄임(4글자 이상)도 값을 받는 것으로 본다.
+    다만 값을 받지 않는 옵션 이름(long_flags)과 정확히 같으면 그것이 먼저다(getopt_long 은 정확히 같은 이름을 고른다)"""
     opts, operands, i = [], [], 0
     while i < len(args):
         a = args[i]; i += 1
@@ -115,7 +116,7 @@ def scan(args, short_takes, long_takes):
             operands += args[i:]; break
         if a.startswith("--"):
             key, eq, value = a.partition("=")
-            if not eq and long_opt(key, *long_takes) and i < len(args):
+            if not eq and key not in long_flags and long_opt(key, *long_takes) and i < len(args):
                 value = args[i]; i += 1
             opts.append((key, value if (eq or value) else None))
         elif a.startswith("-") and a != "-":
@@ -133,6 +134,8 @@ def scan(args, short_takes, long_takes):
 
 FIND_ACTIONS = ("-delete", "-exec", "-execdir", "-ok", "-okdir")
 REMOVERS = ("rm", "shred", "unlink", "rmdir")
+# 파일 내용을 출력하지 않는 메타데이터 명령(find -exec 에서 허용). 해시는 내용이 아니라 요약값만 낸다
+NON_READERS = ("chmod", "chown", "chgrp", "touch", "ls", "du", "stat", "file", "wc", "sha256sum", "sha1sum", "md5sum")
 
 
 def find_parse(args):
@@ -153,20 +156,34 @@ def find_parse(args):
                 j += 2
             else:
                 ok = False; break
-        if not ok or any(a in ("(", ")") for a in expr[k:]):
+        depth, top_or = 0, False  # 괄호 밖 -o·',' 를 지우면 조건 없는 가지가 앞 조건을 물려받는다 → 넓게 본다
+        for a in cond:
+            depth += {"(": 1, ")": -1}.get(a, 0)
+            top_or |= depth == 0 and a in ("-o", "-or", ",")
+        if not ok or top_or or any(a in ("(", ")") for a in expr[k:]):
             wide = True
         expr = [a for a in cond if a not in ("(", ")", "-o", "-or", "-a", "-and")] + expr[k:]
+    # -exec 명령은 끝(';' 또는 '{}' 바로 뒤 '+')까지 한 덩어리다 — 그 안의 ','·'-o'·'+' 로 가지를 자르지 않는다
+    tokens, j = [], 0
+    while j < len(expr):
+        if expr[j] in FIND_ACTIONS[1:]:
+            end = next((m for m in range(j + 1, len(expr)) if expr[m] in (";", "\\;") or expr[m] == "+" and expr[m - 1] == "{}"), len(expr))
+            tokens.append(tuple(expr[j:end + 1])); j = end + 1
+        else:
+            tokens.append(expr[j]); j += 1
     branches, cur = [], []
-    for a in expr + ["-o"]:
-        if a in ("-o", "-or", ","):
+    for a in tokens + ["-o"]:
+        if isinstance(a, tuple):
+            cur.append(a[0]); cur.append(a)
+        elif a in ("-o", "-or", ","):
             if any(t in FIND_ACTIONS for t in cur):
                 k = next(k for k, t in enumerate(cur) if t in FIND_ACTIONS)
                 cond, action = cur[:k], cur[k:]
                 names = [(b, a == "-iname") for a, b in zip(cond, cond[1:]) if a in ("-name", "-iname")]
                 command = []
                 if action[0] != "-delete":
-                    end = next((j for j, t in enumerate(action) if t in (";", "\\;", "+")), len(action))
-                    command = unwrap(action[1:end])[0]
+                    chunk = action[1]
+                    command = unwrap(list(chunk[1:-1] if chunk[-1] in (";", "\\;", "+") else chunk[1:]))[0]
                 branches.append({"names": names, "empty": "-empty" in cond,
                                  "dirs": any(a == "-type" and b == "d" for a, b in zip(cond, cond[1:])),
                                  "action": action[0], "command": command})
@@ -206,6 +223,12 @@ def quoted_at(line, index):
     return quote is not None
 
 
+def in_arith(line, index):
+    """line[index] 가 닫히지 않은 '((' 안(산술식)인지"""
+    before = line[:index]
+    return before.count("((") > before.count("))")
+
+
 def strip_heredocs(text):
     """heredoc 본문은 명령이 아니라 데이터다 — 본문 단어(.env 언급 등)로 오탐하지 않게 뺀다.
     다만 구분자를 따옴표로 감싸지 않은 heredoc 은 셸이 본문의 명령 치환을 실행하므로 그 본문은 따로 돌려준다"""
@@ -222,7 +245,8 @@ def strip_heredocs(text):
         # 구분자는 셸 단어 전체다('END-TEXT', E"OF", \EOF). 따옴표·역슬래시가 섞이면 본문을 치환하지 않는다
         pending = [(re.sub(r"['\"\\]", "", m.group(1)), bool(re.search(r"['\"\\]", m.group(1))))
                    for m in re.finditer(r"(?<!<)<<(?!<)-?[ \t]*((?:[^\s;&|<>()'\"\\]|\\.|'[^']*'|\"[^\"]*\")+)", line)
-                   if not quoted_at(line, m.start())]  # 따옴표 안의 '<<EOF' 는 heredoc 이 아니다
+                   if not quoted_at(line, m.start()) and not in_arith(line, m.start())
+                   and not re.fullmatch(r"\d+|=.*", m.group(1))]  # 따옴표 안·산술식($((1<<2))·((a<<=1)))의 '<<' 는 heredoc 이 아니다
     return "\n".join(out), "\n".join(expanded)
 
 
@@ -556,9 +580,23 @@ for index, (sep, seg, group) in enumerate(segments):
                     [b.partition("=") if a == "-c" else a.split("=", 1)[1].partition("=") if a.startswith("--config-env=") else ("", "", "")]]
         settings += [(w.split("=", 1)[1], next((x.split("=", 1)[1] for x in words if x.startswith(f"GIT_CONFIG_VALUE_{w[15:].split('=')[0]}=")), "+"))
                      for w in words if re.match(r"GIT_CONFIG_KEY_\d+=", w)]
+        settings += [(k, v) for a, b in zip(args, args[1:] + [""]) if a == "--config-env" for k, _, v in [b.partition("=")]]
         if "config" in args:
-            cfg = [a for a in args[args.index("config") + 1:] if not a.startswith("-")]
+            # 값을 받는 옵션(-f .git/config·--type bool)과 하위 명령(set·add)을 건너뛰고 키·값을 고른다
+            rest, cfg = args[args.index("config") + 1:], []
+            takes = ("-f", "--file", "--blob", "--type", "--default", "--comment", "--value", "--file", "-t")
+            j = 0
+            while j < len(rest):
+                a = rest[j]; j += 1
+                if a in takes or a.startswith("--") and "=" not in a and long_opt(a, *takes[1:]):
+                    j += 1
+                elif not a.startswith("-") and not (not cfg and a in ("set", "add", "unset", "get", "replace-all")):
+                    cfg.append(a)
             settings += [(cfg[0], cfg[1] if len(cfg) > 1 else "")] if cfg else []
+        # 키 자리를 잘못 읽어도 놓치지 않게: 설정을 만지는 명령이면 인자 어디든 remote.x.mirror 가 있으면 막는다
+        if ("config" in args or "-c" in args or any(a.startswith("--config-env") for a in args)) and any(
+                re.match(r"(?i)^remote\.[^=]*\.mirror(=|$)", x) for a in args for x in [a, a.split("=", 1)[-1]]):
+            block = "force-push"; break
         if any(re.match(r"(?i)^remote\..*\.mirror$", k) or re.match(r"(?i)^remote\..*\.push$", k) and (v.startswith("+") or any(a.startswith("--config-env=") for a in args))
                for k, v in settings) or "remote" in args and any(long_opt(a, "--mirror") for a in args):
             block = "force-push"; break
@@ -596,7 +634,7 @@ for index, (sep, seg, group) in enumerate(segments):
     if prog in ("grep", "egrep", "fgrep"):
         gopts, _ = scan(args, "ABCDdefm", ("--regexp", "--file", "--after-context", "--before-context", "--context", "--devices",
                                            "--directories", "--max-count", "--include", "--exclude", "--exclude-dir", "--exclude-from",
-                                           "--label", "--binary-files"))
+                                           "--label", "--binary-files"), long_flags=("--binary",))
         recursive_grep = any(k in ("-r", "-R") or long_opt(k, "--recursive", "--dereference-recursive", min_len=5)
                              or (k == "-d" or long_opt(k, "--directories", min_len=4)) and v and len(v) >= 3 and "recurse".startswith(v)
                              for k, v in gopts)
@@ -606,7 +644,7 @@ for index, (sep, seg, group) in enumerate(segments):
     # find -exec(rm 류 말고)는 고른 파일을 그대로 넘긴다(cat·cp·timeout cat …). 동작 앞의 -name 이 .env 류와 맞지 않을 때만 허용
     if prog == "find":
         _, fwide, fbranches = find_parse(args)
-        if any(b["action"] != "-delete" and (b["command"][:1] or [""])[0].rsplit("/", 1)[-1] not in REMOVERS
+        if any(b["action"] != "-delete" and (b["command"][:1] or [""])[0].rsplit("/", 1)[-1] not in REMOVERS + NON_READERS
                and (fwide or not names_miss(b["names"], SECRET_SAMPLES)) for b in fbranches):
             block = "secret-read"; break
     if prog in COPIERS and any(is_secret_env(a) for a in sources):
