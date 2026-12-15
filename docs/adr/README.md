@@ -1,0 +1,31 @@
+# ADR (Architecture Decision Records)
+
+되돌리기 비싼 결정과 그 이유를 남긴다. 규칙은 `AGENTS.md` 의 "ADR" 절.
+
+| 번호 | 제목 | 상태 |
+|---|---|---|
+| [0001](0001-stack-nextjs-fastapi-postgres.md) | 프론트 Next.js, 백엔드 FastAPI, DB PostgreSQL | 채택 |
+| [0002](0002-modular-monolith.md) | 서비스를 나누지 않고 FastAPI 하나에서 폴더 경계만 | 채택 |
+| [0003](0003-market-data-port.md) | 시세 제공처는 포트 뒤에, yfinance 로 시작 | 채택 |
+| [0004](0004-indicator-library.md) | 지표는 TA-Lib, 금액선 계산은 pandas·SciPy 로 직접 | 채택 |
+| [0005](0005-price-line-formula-contract.md) | 금액선 계산식은 같은 형태의 독립 함수, 확정된 봉만 사용 | 채택 |
+
+## 템플릿
+
+```markdown
+# ADR NNNN. 제목
+
+- 상태: 제안 | 채택 | 대체됨 → NNNN
+- 날짜: YYYY-MM-DD
+
+## 배경
+무엇을 정해야 했고, 어떤 제약이 있었는지.
+
+## 결정
+무엇을 하기로 했는지. 고려한 다른 안과 고르지 않은 이유.
+
+## 결과
+- 좋은 점:
+- 나쁜 점:
+- 다시 볼 조건: 이런 일이 생기면 이 결정을 다시 본다
+```
