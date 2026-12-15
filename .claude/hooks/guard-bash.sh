@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # PreToolUse(Bash): 위험한 명령을 막거나 확인을 받는다. settings.json 의 deny 는 앞부분 일치라
 # 'git push origin main --force', 'rm -fr x' 같은 변형을 못 잡아서 명령 전체를 검사한다.
-#   강제 push(--force, -f, +refspec)              → 막음. --force-with-lease 는 허용
+#   강제 push(--force, -f, --mirror, +refspec)    → 막음. --force-with-lease 는 허용
 #   .env 류를 읽는 명령(cat·grep·source·< 등)      → 막음. .env.example 등 예시 파일과 'cp .env.example .env' 는 허용
+#   .env 까지 훑는 재귀 검색(grep -r, rg --hidden·--no-ignore·-u) → 막음. grep -r 은 --include 로 .env 가 아닌 파일만 고르면 허용
 #   보호 파일에 쓰는 명령(sed -i·>·tee·cp·mv·rm)   → 막음. lock 파일(uv.lock·pnpm-lock.yaml)·생성 API 타입(guard-files.sh 와 같은 대상)
 # 줄바꿈·서브셸·명령 치환($(...), `...`, 따옴표 안 포함)도 각각 한 명령으로 보고, heredoc 본문은 데이터라 검사하지 않는다.
 # 래퍼(timeout 5·nice -n 5·env -u X·sudo -u u 등)는 옵션·인자까지 걷어 내고, glob(.env*)은 맞는 파일까지 보며,
@@ -72,7 +73,7 @@ WRAPPERS = {
 GENERATED_DIR = "frontend/src/lib/api/generated"
 LOCK_FILES = ("uv.lock", "pnpm-lock.yaml")
 # 디렉터리째 지우거나 옮기면 안의 보호 파일도 사라진다(저장소 기준 경로 → 종류)
-PROTECTED_TREES = {GENERATED_DIR: "generated"}
+PROTECTED_TREES = {GENERATED_DIR: "generated", "backend/uv.lock": "lock", "frontend/pnpm-lock.yaml": "lock"}  # lock 은 파일이지만 상위 폴더째 지우기·옮기기를 잡으려고 넣는다
 GLOB_CHARS = re.compile(r"[*?\[]")
 COPY_RECURSIVE = re.compile(r"^-[a-zA-Z]*[rRa]")
 PROTECTED_SAMPLES = ("schema.d.ts", "uv.lock", "pnpm-lock.yaml")  # find -name 패턴이 보호 파일에 닿는지 볼 대표 이름
@@ -388,7 +389,7 @@ for index, (sep, seg, group) in enumerate(segments):
 
     if prog == "git" and "push" in seg:
         pargs = seg[seg.index("push") + 1:]
-        if any(a == "--force" or a == "-f" or (re.match(r"^-[a-zA-Z]*f[a-zA-Z]*$", a) and not a.startswith("--"))
+        if any(a == "--force" or a == "-f" or a == "--mirror" or (re.match(r"^-[a-zA-Z]*f[a-zA-Z]*$", a) and not a.startswith("--"))
                or (a.startswith("+") and len(a) > 1) for a in pargs):
             block = "force-push"; break
 
@@ -396,6 +397,17 @@ for index, (sep, seg, group) in enumerate(segments):
         block = "secret-read"; break
     if prog in READERS and any(is_secret_env(a) for a in operands):
         block = "secret-read"; break
+    # 재귀 검색: rg·ag 는 숨김·.gitignore 파일(.env)을 기본으로 건너뛰지만, 그 옵션을 끄면 .env 를 읽는다.
+    # grep -r 은 기본으로 .env 까지 읽으므로 --include 로 .env 가 아닌 파일만 고를 때만 허용한다
+    if prog in ("rg", "ag") and any(a in ("--hidden", "--no-ignore", "--no-ignore-vcs", "--no-ignore-dot", "--unrestricted",
+                                          "--skip-vcs-ignores", "--all-types", "--search-zip")
+                                    or re.match(r"^-[a-zA-Z]*[uU.]", a) and not a.startswith("--") for a in args):
+        block = "secret-read"; break
+    if prog in ("grep", "egrep", "fgrep") and any(a in ("--recursive", "--dereference-recursive") or
+                                                  (not a.startswith("--") and re.match(r"^-[a-zA-Z]*[rR]", a)) for a in args):
+        includes = [a.split("=", 1)[1] for a in args if a.startswith("--include=")]
+        if not includes or any(is_secret_env(i) or fnmatch.fnmatchcase(".env", i) or fnmatch.fnmatchcase(".env.local", i) for i in includes):
+            block = "secret-read"; break
     if prog in COPIERS and any(is_secret_env(a) for a in sources):
         block = "secret-read"; break  # .env 를 다른 곳으로 옮겨 읽는 우회. .env 로 복사(cp .env.example .env)는 허용
 
