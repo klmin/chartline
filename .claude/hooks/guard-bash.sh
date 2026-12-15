@@ -719,7 +719,7 @@ for index, (sep, seg, group) in enumerate(segments):
     # 디렉터리째 복사(cp -r·rsync)해 보호 디렉터리를 덮어쓰거나 그 안에 쓰는 것도 막는다
     if prog == "rsync" or (prog in COPIERS and any(COPY_RECURSIVE.match(a) or a in ("--recursive", "--archive") for a in args)):
         hit = hit or next((k for c in copied for p in expand(c) for k in [overlaps_protected(p, inside=True, lock_parents=False)] if k), None)
-        deletes = prog == "rsync" and any(a.startswith("--del") for a in args)  # --delete·--delete-after·--del 등
+        deletes = prog == "rsync" and any(a == "--del" or a.startswith("--delete") for a in args)  # --delay-updates 는 아니다
         hit = hit or ("lock" if any(copy_overwrites_lock(src, c, deletes) for src, c in zip(sources, copied)) else None)
     if hit:
         block = "protected:" + hit; break

@@ -228,7 +228,7 @@ for c in "echo ok # <<EOF${nl}git push -f origin main" "rsync -a --delete $empty
          'find . -name x -exec cp .env /tmp/y \;' 'find . -name x -exec tee frontend/src/lib/api/generated/schema.d.ts \;'; do
   expect 2 guard-bash.sh "$(bash_cmd "$c")"
 done
-for c in "cat <<'EOF' # note${nl}x${nl}EOF" "echo a#<<EOF${nl}x${nl}EOF" "rsync -a $empty/ backend/" 'diff --color=auto a b' \
+for c in "cat <<'EOF' # note${nl}x${nl}EOF" "echo a#<<EOF${nl}x${nl}EOF" "rsync -a $empty/ backend/" "rsync -a --delay-updates $empty/ backend/" 'diff --color=auto a b' \
          "find backend -name '*.pyc' -exec rm -f {} +" 'find . -name x -exec chmod 600 .env \;'; do
   expect 0 guard-bash.sh "$(bash_cmd "$c")"
 done
