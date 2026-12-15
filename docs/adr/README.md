@@ -9,6 +9,7 @@
 | [0003](0003-market-data-port.md) | 시세 제공처는 포트 뒤에, yfinance 로 시작 | 채택 |
 | [0004](0004-indicator-library.md) | 지표는 TA-Lib, 금액선 계산은 pandas·SciPy 로 직접 | 채택 |
 | [0005](0005-price-line-formula-contract.md) | 금액선 계산식은 같은 형태의 독립 함수, 확정된 봉만 사용 | 채택 |
+| [0006](0006-nextjs-app-router-static-export.md) | Next.js 는 App Router + 정적 내보내기 | 채택 |
 
 ## 템플릿
 

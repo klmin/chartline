@@ -1,0 +1,20 @@
+# 로컬 개발용. 값은 .env.example 의 DATABASE_URL 과 맞춘다(로컬 전용 계정, 운영에 쓰지 않는다).
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: chartline
+      POSTGRES_PASSWORD: chartline
+      POSTGRES_DB: chartline
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U chartline -d chartline"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  postgres-data:
