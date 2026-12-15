@@ -1,0 +1,69 @@
+"""차트 조회: 종목 정보 + 일봉(캐시). 3단계에서 워밍업 구간을 더 받아 지표를 계산한 뒤 자른다."""
+
+from collections.abc import Callable
+from datetime import date
+
+from app.core.cache import TtlCache
+from app.market.port import CandleSource
+from app.market.schemas import Candle, Chart, Symbol, SymbolKind
+from app.market.search import SymbolSearch
+
+PAST_TTL_SECONDS = 24 * 3600  # 지난 날짜만 든 구간은 바뀌지 않는다
+LIVE_TTL_SECONDS = 60  # 오늘 봉은 장중에 바뀐다
+
+
+def guess_kind(code: str) -> SymbolKind:
+    """검색 소스가 모르는 코드의 종류를 코드 모양으로 짐작한다(yfinance 표기: CL=F 선물, ^GSPC 지수)"""
+    if code.endswith("=F"):
+        return "future"
+    if code.startswith("^"):
+        return "index"
+    return "stock"
+
+
+class ChartService:
+    def __init__(
+        self,
+        candles: CandleSource,
+        search: SymbolSearch,
+        cache: TtlCache[str, list[Candle]],
+        *,
+        today: Callable[[], date] = date.today,
+    ) -> None:
+        self._candles = candles
+        self._search = search
+        self._cache = cache
+        self._today = today
+
+    async def daily(self, code: str, start: date, end: date) -> Chart:
+        candles = await self._daily_candles(code, start, end)
+        return Chart(
+            symbol=await self.symbol(code),
+            interval="1d",
+            adjusted=True,
+            source=self._candles.name,
+            candles=candles,
+        )
+
+    async def symbol(self, code: str) -> Symbol:
+        """검색 소스에서 같은 코드를 찾고, 없으면(검색 실패 포함) 코드만으로 채운다 — 시세가 있으면 차트는 보여 준다"""
+        found = next(
+            (
+                s
+                for s in await self._search.search(code, 10)
+                if s.code.casefold() == code.casefold()
+            ),
+            None,
+        )
+        return found or Symbol(code=code, name=code, market="", kind=guess_kind(code))
+
+    async def _daily_candles(self, code: str, start: date, end: date) -> list[Candle]:
+        # 캐시 키에 제공처·봉 종류·수정주가 여부를 넣는다(AGENTS.md 체크리스트)
+        key = f"candles:{self._candles.name}:{code}:1d:adjusted:{start}:{end}"
+        cached = self._cache.get(key)
+        if cached is not None:
+            return cached
+        candles = await self._candles.daily(code, start, end)
+        ttl = LIVE_TTL_SECONDS if end >= self._today() else PAST_TTL_SECONDS
+        self._cache.set(key, candles, ttl_seconds=ttl)
+        return candles

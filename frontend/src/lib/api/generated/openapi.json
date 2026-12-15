@@ -1,6 +1,89 @@
 {
   "components": {
     "schemas": {
+      "Candle": {
+        "description": "일봉 하나. t 는 거래소 현지 날짜, 가격은 수정주가(분할·배당 반영). 거래량이 없으면 null",
+        "properties": {
+          "c": {
+            "title": "C",
+            "type": "number"
+          },
+          "h": {
+            "title": "H",
+            "type": "number"
+          },
+          "l": {
+            "title": "L",
+            "type": "number"
+          },
+          "o": {
+            "title": "O",
+            "type": "number"
+          },
+          "t": {
+            "format": "date",
+            "title": "T",
+            "type": "string"
+          },
+          "v": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "V"
+          }
+        },
+        "required": [
+          "t",
+          "o",
+          "h",
+          "l",
+          "c",
+          "v"
+        ],
+        "title": "Candle",
+        "type": "object"
+      },
+      "Chart": {
+        "properties": {
+          "adjusted": {
+            "title": "Adjusted",
+            "type": "boolean"
+          },
+          "candles": {
+            "items": {
+              "$ref": "#/components/schemas/Candle"
+            },
+            "title": "Candles",
+            "type": "array"
+          },
+          "interval": {
+            "const": "1d",
+            "title": "Interval",
+            "type": "string"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "symbol": {
+            "$ref": "#/components/schemas/Symbol"
+          }
+        },
+        "required": [
+          "symbol",
+          "interval",
+          "adjusted",
+          "source",
+          "candles"
+        ],
+        "title": "Chart",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -167,6 +250,95 @@
           }
         },
         "summary": "Search Symbols",
+        "tags": [
+          "market"
+        ]
+      }
+    },
+    "/api/symbols/{code}/chart": {
+      "get": {
+        "operationId": "get_chart_api_symbols__code__chart_get",
+        "parameters": [
+          {
+            "description": "시세 코드(005930.KS, AAPL, CL=F)",
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "description": "시세 코드(005930.KS, AAPL, CL=F)",
+              "pattern": "^[A-Za-z0-9.\\-=^]{1,20}$",
+              "title": "Code",
+              "type": "string"
+            }
+          },
+          {
+            "description": "시작일(포함). 기본: 끝 1년 전",
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "시작일(포함). 기본: 끝 1년 전",
+              "title": "From"
+            }
+          },
+          {
+            "description": "끝일(포함). 기본: 오늘",
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "끝일(포함). 기본: 오늘",
+              "title": "To"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Chart"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "종목이 없다"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "502": {
+            "description": "시세 제공처 장애"
+          }
+        },
+        "summary": "Get Chart",
         "tags": [
           "market"
         ]

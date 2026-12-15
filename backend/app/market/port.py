@@ -1,9 +1,24 @@
+from datetime import date
 from typing import Protocol
 
-from app.market.schemas import Symbol
+from app.market.schemas import Candle, Symbol
 
 
 class SymbolSource(Protocol):
     """종목 검색 소스 하나(국내 종목 마스터, 해외 검색, 고정 목록). 실패하면 예외 대신 빈 목록을 돌려준다(ADR 0007)."""
 
     async def search(self, query: str, limit: int) -> list[Symbol]: ...
+
+
+class CandlesNotFoundError(Exception):
+    """종목이 없거나 그 기간에 시세가 없다(API 404)."""
+
+
+class CandleSource(Protocol):
+    """일봉 시세 제공처(ADR 0003). start·end 는 거래소 현지 날짜, 둘 다 포함. 수정주가로, 날짜 오름차순으로 돌려준다.
+
+    종목이 없으면 CandlesNotFoundError, 그 기간에 봉이 없으면 빈 목록, 제공처 장애면 ProviderError."""
+
+    name: str
+
+    async def daily(self, code: str, start: date, end: date) -> list[Candle]: ...

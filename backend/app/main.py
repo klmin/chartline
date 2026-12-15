@@ -15,6 +15,8 @@ from app.market.krx_listing import KrxListingSource
 from app.market.router import router as market_router
 from app.market.search import SymbolSearch
 from app.market.yahoo_search import YahooSearchSource
+from app.market.yfinance_candles import YFinanceCandles
+from app.services.chart import ChartService
 
 # HTTP 클라이언트의 요청 로그(INFO)에는 쿼리 문자열의 인증키가 그대로 남는다
 logging.getLogger("httpx2").setLevel(logging.WARNING)
@@ -52,8 +54,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         async with httpx2.AsyncClient(
             timeout=settings.http_timeout_seconds, headers={"User-Agent": USER_AGENT}
         ) as client:
-            if not hasattr(app.state, "symbol_search"):  # 테스트는 미리 넣어 둔다
+            # 테스트는 미리 넣어 둔다
+            if not hasattr(app.state, "symbol_search"):
                 app.state.symbol_search = build_symbol_search(client, settings)
+            if not hasattr(app.state, "chart_service"):
+                app.state.chart_service = ChartService(
+                    YFinanceCandles(timeout_seconds=settings.http_timeout_seconds),
+                    app.state.symbol_search,
+                    TtlCache(ttl_seconds=3600, max_entries=256),
+                )
             yield
 
     app = FastAPI(title="chartline", version="0.1.0", lifespan=lifespan)

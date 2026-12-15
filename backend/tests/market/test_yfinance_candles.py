@@ -1,0 +1,118 @@
+import math
+from datetime import date
+from typing import Any
+
+import pandas as pd
+import pytest
+import yfinance.exceptions as yfe
+
+from app.market.http import ProviderError
+from app.market.port import CandlesNotFoundError
+from app.market.yfinance_candles import YFinanceCandles, classify, to_candles
+
+from .fakes import NO_WAIT
+
+
+def frame(tz: str = "Asia/Seoul") -> pd.DataFrame:
+    index = pd.DatetimeIndex(["2026-12-11", "2026-12-12", "2026-12-14"]).tz_localize(tz)
+    return pd.DataFrame(
+        {
+            "Open": [100.0, math.nan, 102.0],
+            "High": [110.0, 1.0, 112.0],
+            "Low": [90.0, 1.0, 92.0],
+            "Close": [105.0, 1.0, 107.0],
+            "Volume": [1000, 0, math.nan],
+        },
+        index=index,
+    )
+
+
+def test_to_candles_uses_exchange_local_date_and_drops_nan() -> None:
+    candles = to_candles(frame("America/New_York"))
+
+    assert [(c.t, c.o, c.c, c.v) for c in candles] == [
+        (date(2026, 12, 11), 100.0, 105.0, 1000.0),
+        (date(2026, 12, 14), 102.0, 107.0, None),  # 거래량 NaN 은 null
+    ]
+
+
+def test_to_candles_empty() -> None:
+    assert to_candles(pd.DataFrame()) == []
+
+
+class HttpError(Exception):
+    def __init__(self, status: int) -> None:
+        self.response = type("R", (), {"status_code": status})()
+
+
+@pytest.mark.parametrize(
+    ("error", "verdict"),
+    [
+        (yfe.YFTzMissingError("X"), "not-found"),
+        (yfe.YFPricesMissingError("X", ""), "empty"),
+        (HttpError(401), "not-found"),
+        (HttpError(404), "not-found"),
+        (HttpError(429), "retry"),
+        (HttpError(503), "retry"),
+        (ConnectionError(), "retry"),
+    ],
+)
+def test_classify(error: Exception, verdict: str) -> None:
+    assert classify(error) == verdict
+
+
+def source(*results: Any) -> tuple[YFinanceCandles, list[tuple[str, date, date]]]:
+    calls: list[tuple[str, date, date]] = []
+    queue = list(results)
+
+    def fetch(code: str, start: date, end: date, timeout: float) -> pd.DataFrame:
+        calls.append((code, start, end))
+        result = queue.pop(0)
+        if isinstance(result, Exception):
+            raise result
+        assert isinstance(result, pd.DataFrame)
+        return result
+
+    return YFinanceCandles(timeout_seconds=1, retry=NO_WAIT, fetch=fetch), calls
+
+
+async def test_retries_then_succeeds() -> None:
+    yf, calls = source(HttpError(503), ConnectionError(), frame())
+
+    candles = await yf.daily("005930.KS", date(2026, 12, 1), date(2026, 12, 14))
+
+    assert len(candles) == 2
+    assert len(calls) == 3
+
+
+async def test_gives_up_with_provider_error() -> None:
+    yf, calls = source(HttpError(503), HttpError(503), HttpError(503))
+
+    with pytest.raises(ProviderError, match="yfinance: HttpError"):
+        await yf.daily("AAPL", date(2026, 12, 1), date(2026, 12, 14))
+    assert len(calls) == 3
+
+
+async def test_not_found_is_not_retried() -> None:
+    yf, calls = source(yfe.YFTzMissingError("999999.KS"))
+
+    with pytest.raises(CandlesNotFoundError):
+        await yf.daily("999999.KS", date(2026, 12, 1), date(2026, 12, 14))
+    assert len(calls) == 1
+
+
+async def test_range_without_bars_is_empty() -> None:
+    yf, _ = source(yfe.YFPricesMissingError("AAPL", ""))
+
+    assert await yf.daily("AAPL", date(2026, 12, 12), date(2026, 12, 13)) == []
+
+
+@pytest.mark.live
+async def test_live_yfinance_daily() -> None:
+    """실제 Yahoo 호출: uv run pytest -m live"""
+    candles = await YFinanceCandles(timeout_seconds=10).daily(
+        "AAPL", date(2026, 11, 2), date(2026, 11, 30)
+    )
+
+    assert 15 <= len(candles) <= 21
+    assert all(c.l <= min(c.o, c.c) <= max(c.o, c.c) <= c.h for c in candles)
