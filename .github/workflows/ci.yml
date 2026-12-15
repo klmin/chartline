@@ -1,0 +1,154 @@
+# PR·main 검증 CI
+#
+# 경로와 상관없이 항상 실행하고, 바뀐 쪽 job 만 돈다(안 바뀐 쪽은 skip).
+# draft PR 에서는 돌지 않는다(Actions 사용 시간 절약). ready 로 바꿀 때와 main 에 머지(push)될 때 돈다.
+#   draft 동안 ci-passed 는 skipped 로 남는데, draft 는 어차피 머지할 수 없다.
+#   backend  : backend 변경 시 uv sync --locked → ruff check → ruff format --check → mypy → pytest
+#   frontend : frontend 변경 시 pnpm install --frozen-lockfile → lint → typecheck → test → prettier --check → 정적 빌드
+#   hooks    : .claude/hooks 변경 시 훅 판정 테스트(test-hooks.sh) — 보안 훅이 조용히 통과시키지 않는지
+#   ci-passed: 위 job 중 실패·취소가 없으면 성공 — main 브랜치 보호의 필수 체크는 이 job 하나다.
+# job 이름(ci-passed)을 바꾸면 브랜치 보호의 필수 체크 이름도 같이 바꿔야 한다. 안 바꾸면 모든 PR 머지가 막힌다.
+# API 타입 drift(백엔드 openapi.json → 프론트 생성 타입 비교)는 H7 에서 frontend job 에 추가한다.
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# PR 은 새 push 가 오면 이전 실행을 취소한다. main push 는 취소하지 않는다 — changes 가 직전 커밋과만 비교하므로,
+# 취소하면 앞 머지의 변경(예: backend)이 다음 머지(문서만)의 실행에서 skip 되어 main 에서 한 번도 검사되지 않는다
+concurrency:
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  changes:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      backend: ${{ steps.filter.outputs.backend }}
+      frontend: ${{ steps.filter.outputs.frontend }}
+      hooks: ${{ steps.filter.outputs.hooks }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      # 비교 기준: PR 이면 대상 브랜치 커밋, main push 면 직전 커밋. 기준을 못 찾으면(첫 push 등) 전부 돌린다.
+      - id: filter
+        env:
+          BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [ -z "$BASE" ] || ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            { echo "backend=true"; echo "frontend=true"; echo "hooks=true"; } >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          CHANGED=$(git -c core.quotePath=false diff --name-only --no-renames "$BASE" "$GITHUB_SHA")   # 한글 경로도 따옴표 없이, 옮긴 파일의 원본 경로도
+          echo "$CHANGED"
+          flag() { if echo "$CHANGED" | grep -qE "$2"; then echo "$1=true"; else echo "$1=false"; fi >> "$GITHUB_OUTPUT"; }
+          flag backend  '^(backend/|\.github/workflows/ci\.yml$)'
+          flag frontend '^(frontend/|\.github/workflows/ci\.yml$)'
+          flag hooks    '^(\.claude/hooks/|\.claude/settings\.json$|\.github/workflows/ci\.yml$)'
+
+  backend:
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v7
+
+      # Python 버전은 backend/.python-version 을 따른다. uv.lock 과 pyproject 가 어긋나면 --locked 가 실패한다
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+
+      - run: uv sync --locked
+      - name: Lint
+        run: uv run --locked ruff check .
+      - name: Format check
+        run: uv run --locked ruff format --check .
+      - name: Type check
+        run: uv run --locked mypy
+      - name: Test
+        run: uv run --locked pytest -q
+
+  frontend:
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+
+      # pnpm 버전은 package.json 의 packageManager 를 따른다
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: frontend/package.json
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+
+      - run: pnpm install --frozen-lockfile
+      - name: Lint
+        run: pnpm lint
+      - name: Type check
+        run: pnpm typecheck
+      - name: Test
+        run: pnpm test
+      - name: Format check
+        run: pnpm format:check
+      # 정적 내보내기(ADR 0006): 서버 기능을 쓰면 여기서 실패한다
+      - name: Build
+        run: pnpm build
+
+  hooks:
+    needs: changes
+    if: needs.changes.outputs.hooks == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      # format-changed 사례가 backend/.venv 의 ruff 를 쓴다
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+      - run: uv sync --locked
+        working-directory: backend
+
+      - name: Hook tests
+        run: bash .claude/hooks/test-hooks.sh
+
+  ci-passed:
+    needs: [changes, backend, frontend, hooks]
+    if: always() && (github.event_name != 'pull_request' || !github.event.pull_request.draft)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check results
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "job results: $RESULTS"
+          case " $RESULTS " in
+            *" failure "*|*" cancelled "*) exit 1 ;;
+          esac
