@@ -9,20 +9,28 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "api:openapi": "cd ../backend && uv run --locked python -m app.openapi_export ../frontend/src/lib/api/generated/openapi.json",
+    "api:types": "openapi-typescript src/lib/api/generated/openapi.json -o src/lib/api/generated/schema.d.ts",
+    "api:generate": "pnpm api:openapi && pnpm api:types"
   },
   "dependencies": {
+    "@tanstack/react-query": "^5.108.7",
     "next": "16.5.1",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
   "devDependencies": {
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/react": "^16.3.3",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^10",
     "eslint-config-next": "16.5.1",
     "eslint-config-prettier": "^10.2.0",
+    "jsdom": "^31.3.0",
+    "openapi-typescript": "7.13.0",
     "prettier": "^3.10.3",
     "typescript": "^5",
     "vitest": "^5.1.2"

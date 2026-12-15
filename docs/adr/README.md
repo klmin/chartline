@@ -10,6 +10,7 @@
 | [0004](0004-indicator-library.md) | 지표는 TA-Lib, 금액선 계산은 pandas·SciPy 로 직접 | 채택 |
 | [0005](0005-price-line-formula-contract.md) | 금액선 계산식은 같은 형태의 독립 함수, 확정된 봉만 사용 | 채택 |
 | [0006](0006-nextjs-app-router-static-export.md) | Next.js 는 App Router + 정적 내보내기 | 채택 |
+| [0007](0007-symbol-search-source.md) | 종목 검색: 국내는 금융위 KRX상장종목정보, 해외는 Yahoo 검색, 선물은 고정 목록 | 채택 |
 
 ## 템플릿
 
