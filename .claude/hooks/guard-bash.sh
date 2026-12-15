@@ -132,6 +132,13 @@ def scan(args, short_takes, long_takes, long_flags=()):
     return opts, operands
 
 
+# 값으로 받은 파일을 읽는 긴 옵션
+FILE_OPTIONS = ("--file", "--from-file", "--to-file", "--files-from", "--files0-from", "--exclude-from", "--ignore-file")
+NAME_OPTIONS = ("--exclude", "--include", "--ignore")  # 그 자체로 온전한 옵션(패턴)이라 --exclude-from 의 줄임이 아니다
+
+
+def file_option(key):
+    return key not in NAME_OPTIONS and long_opt(key, *FILE_OPTIONS)
 FIND_ACTIONS = ("-delete", "-exec", "-execdir", "-ok", "-okdir")
 REMOVERS = ("rm", "shred", "unlink", "rmdir")
 # 파일 내용을 출력하지 않는 메타데이터 명령(find -exec 에서 허용). 해시는 내용이 아니라 요약값만 낸다
@@ -246,9 +253,9 @@ def in_comment(line, index):
 
 
 def in_arith(line, index):
-    """line[index] 가 닫히지 않은 '((' 안(산술식)인지"""
+    """line[index] 가 닫히지 않은 '((' 안(산술식)이나 '${' 안(매개변수 확장: ${a#<<EOF})인지"""
     before = line[:index]
-    return before.count("((") > before.count("))")
+    return before.count("((") > before.count("))") or before.count("${") > before.count("}")
 
 
 def strip_heredocs(text):
@@ -624,8 +631,9 @@ for index, (sep, seg, group) in enumerate(segments):
         block = "secret-read"; break
     if prog in READERS and any(is_secret_env(a) for a in operands):
         block = "secret-read"; break
-    # 파일을 받는 옵션 값('diff --from-file=.env', 'grep --file=.env')도 읽는다
-    if prog in READERS and any(is_secret_env(a.split("=", 1)[1]) for a in args if a.startswith("--") and "=" in a):
+    # 파일을 받는 옵션 값('diff --from-file=.env', 'grep --file=.env')도 읽는다. --exclude=.env 같은 패턴·이름 옵션은 아니다
+    if prog in READERS and any(is_secret_env(a.split("=", 1)[1]) for a in args
+                               if a.startswith("--") and "=" in a and file_option(a.split("=", 1)[0])):
         block = "secret-read"; break
     # 재귀 검색: rg·ag 는 숨김·.gitignore 파일(.env)을 기본으로 건너뛰지만, 그 옵션을 끄면 .env 를 읽는다.
     # grep -r 은 기본으로 .env 까지 읽으므로 --include 로 .env 가 아닌 파일만 고를 때만 허용한다
@@ -695,11 +703,15 @@ for index, (sep, seg, group) in enumerate(segments):
         # -exec 명령에 직접 쓴 경로('-exec rm backend/uv.lock \\;')는 -name 과 상관없이 그대로 쓰인다. 고른 파일({})만 -name 으로 좁혀진다
         for b in fbranches:
             fixed = [a for a in b["command"][1:] if "{}" not in a and not a.startswith("-")]
+            fixed += [a.split("=", 1)[1] for a in b["command"][1:] if a.startswith("--") and "=" in a and file_option(a.split("=", 1)[0])]
             cmd = (b["command"][:1] or [""])[0].rsplit("/", 1)[-1]
             if any(is_secret_env(a) for a in fixed) and not non_reader(b["command"]):
                 block = "secret-read"; break
-            if cmd in REMOVERS + ("tee", "truncate", "touch", "cp", "mv", "install", "ln", "rsync", "sed", "perl"):
+            # 지우기는 디렉터리째일 수 있어 상위도 본다. 쓰기(cp·mv 목적지 등)는 단독 명령처럼 그 경로만 본다
+            if cmd in REMOVERS:
                 hit = hit or next((k for a in fixed for x in expand(a) for k in [protected(x) or overlaps_protected(x)] if k), None)
+            elif cmd in ("tee", "truncate", "touch", "cp", "mv", "install", "ln", "rsync", "sed", "perl"):
+                hit = hit or next((k for a in fixed for x in expand(a) for k in [protected(x)] if k), None)
         if block:
             break
     if prog == "find" and deleting:
