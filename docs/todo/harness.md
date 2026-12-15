@@ -13,15 +13,16 @@ klmin/drive(`.claude/hooks`, `.githooks`, `ci.yml`)와 klmin/commerce-saga(`code
 | 권한 | `.claude/settings.json` `permissions.deny` | `.env`·키 파일 Read, force push **부분 차단**(앞부분 일치라 `cat .env`, `git push origin main --force` 는 못 막는다 → H2 훅이 메운다) |
 | Codex | `.github/workflows/codex-review-on-push.yml` | push 마다 `@codex review`. **사람이 할 일:** ① 이 저장소용 `CODEX_TRIGGER_PAT` 발급·등록(다른 저장소 토큰은 그 저장소에만 권한이 있다. 없으면 non-draft PR push 마다 잡 실패) ② Codex 설정에서 이 저장소 Code review 켜기 |
 | PR 템플릿 | `.github/PULL_REQUEST_TEMPLATE.md` | Summary / Notes |
+| 뼈대 | `backend/`, `frontend/`, `compose.yml` | uv + FastAPI, Next.js 16 정적 내보내기(ADR 0006), 로컬 postgres. 명령은 `AGENTS.md` "명령어" (#2) |
 | 비밀값 | `.gitignore`, `.env.example` | `.env*` 커밋 방지 |
 
-아직 없는 것: 코드가 없어 CI·pre-push·포맷 훅을 걸 대상이 없다. 0단계 뼈대와 함께 만든다(H1~H4).
+아직 없는 것: CI·pre-push·포맷 훅(H2~H4).
 
 ## 할 일
 
 순서: H1 → H2 → H3 → H4 는 0단계에 함께(한 PR 또는 연속 PR). 나머지는 필요할 때.
 
-- [ ] **H1. 0단계 뼈대 + 명령어 확정**
+- [x] **H1. 0단계 뼈대 + 명령어 확정** (#2)
   - 끝: `backend/`(uv, FastAPI, 헬스체크, pytest 1개), `frontend/`(Next.js + TS strict, 빈 페이지), `compose.yml`(postgres), `AGENTS.md` "명령어" 절을 실제 명령으로. TA-Lib 설치 확인 결과를 PR 에 적는다(안 되면 ADR 0004 대체 ADR)
   - 명령:
     ```

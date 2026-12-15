@@ -6,7 +6,7 @@ AI 코딩 도구(Claude Code, Codex 등)가 이 저장소에서 작업·리뷰�
 - chartline: 차트를 기반으로 종목별 **금액선**(지지선, 저항선, 분할매수 가격 등)을 계산해 보여 주는 증권 분석 웹앱. 유명한 계산식과 사용자가 직접 만든 계산식을 함께 쓴다
 - 1차 용도는 본인이 보는 개인용, 이후 공개 가능성 있음(공개 전 확인 사항은 `docs/plan/roadmap.md`)
 - 대상: 개별 종목 검색·차트, WTI·금·은, 글로벌 시황
-- 상태: 코드 없음. 진행 순서는 `docs/plan/roadmap.md`, 1~3단계(검색·일봉 차트·기본 지표) 상세는 `docs/plan/phase1-chart.md`
+- 상태: 0단계 뼈대(backend·frontend·compose). 진행 순서는 `docs/plan/roadmap.md`, 1~3단계(검색·일봉 차트·기본 지표) 상세는 `docs/plan/phase1-chart.md`
 - 결정과 그 이유는 `docs/adr/`(ADR). 결정을 바꾸거나 새로 정하면 ADR 을 추가한다(아래 "ADR")
 
 ## 기술 스택과 구조
@@ -33,10 +33,17 @@ chartline/
 - 계산식은 하나씩 독립된 함수로, 같은 형태(OHLCV → 금액선)로 맞춘다(ADR 0005)
 
 ## 명령어
-뼈대(0단계)를 만들면서 이 절을 실제 명령으로 채운다. 예정:
-- 백엔드: `cd backend && uv sync`, `uv run pytest`, `uv run ruff check --fix && uv run ruff format`, `uv run mypy app`
-- 프론트: `cd frontend && pnpm install`, `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`
-- 로컬 DB: `docker compose up -d postgres`
+- 백엔드(`backend/`, Python 3.13 + uv)
+  - 설치: `cd backend && uv sync`
+  - 실행: `uv run uvicorn app.main:app --reload` (http://localhost:8000/health, `/docs`)
+  - 검사: `uv run ruff check --fix && uv run ruff format`, `uv run mypy`, `uv run pytest`
+- 프론트(`frontend/`, Node 22 + pnpm, Next.js App Router + 정적 내보내기, ADR 0006)
+  - 설치: `cd frontend && pnpm install`
+  - 실행: `pnpm dev` (http://localhost:3000)
+  - 검사: `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm format:check`(고치기는 `pnpm format`), `pnpm build`(결과는 `out/`)
+  - Next.js 16 은 학습 데이터와 API 가 다를 수 있다. 코드를 쓰기 전에 `frontend/node_modules/next/dist/docs/` 의 해당 문서를 먼저 읽는다(`frontend/AGENTS.md`)
+- 로컬 DB: `docker compose up -d postgres` (계정·DB 는 `compose.yml`, 접속 문자열은 `.env.example`)
+- 환경변수: 백엔드는 루트 `.env`(셸 환경변수 우선), 프론트는 `frontend/.env.local`. 항목은 `.env.example`
 
 ## 규칙
 - `.env`(와 `.env.local` 등 변형)는 읽지 않는다. 셸(`cat` 등)로도 열지 않는다. 필요한 키는 `.env.example` 로 확인한다. API 키는 환경변수로만 쓰고 커밋하지 않는다
