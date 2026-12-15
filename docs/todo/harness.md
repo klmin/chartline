@@ -10,13 +10,14 @@ klmin/drive(`.claude/hooks`, `.githooks`, `ci.yml`)와 klmin/commerce-saga(`code
 | 지침 | `AGENTS.md`(`CLAUDE.md` 는 `@AGENTS.md`) | 맥락, 규칙, Review guidelines(분석 정확성 체크리스트, P0~P2) |
 | ADR | `docs/adr/` | 결정 기록 0001~0005, 템플릿 |
 | 리뷰어 | `.claude/agents/reviewer.md` | 커밋 전 리뷰 서브에이전트 |
-| 권한 | `.claude/settings.json` `permissions.deny` | `.env`·키 파일 Read, force push **부분 차단**(앞부분 일치라 `cat .env`, `git push origin main --force` 는 못 막는다 → H2 훅이 메운다) |
+| 권한 | `.claude/settings.json` `permissions.deny` | `.env`·키 파일 Read, force push 앞부분 일치 차단(변형은 아래 훅이 잡는다) |
+| 훅 | `.claude/hooks/` | `.env` 읽기·force push·lock 파일·생성 API 타입 수정 차단, 편집 파일 포맷, 판정 테스트 `test-hooks.sh` (#3) |
 | Codex | `.github/workflows/codex-review-on-push.yml` | push 마다 `@codex review`. **사람이 할 일:** ① 이 저장소용 `CODEX_TRIGGER_PAT` 발급·등록(다른 저장소 토큰은 그 저장소에만 권한이 있다. 없으면 non-draft PR push 마다 잡 실패) ② Codex 설정에서 이 저장소 Code review 켜기 |
 | PR 템플릿 | `.github/PULL_REQUEST_TEMPLATE.md` | Summary / Notes |
 | 뼈대 | `backend/`, `frontend/`, `compose.yml` | uv + FastAPI, Next.js 16 정적 내보내기(ADR 0006), 로컬 postgres. 명령은 `AGENTS.md` "명령어" (#2) |
 | 비밀값 | `.gitignore`, `.env.example` | `.env*` 커밋 방지 |
 
-아직 없는 것: CI·pre-push·포맷 훅(H2~H4).
+아직 없는 것: pre-push·CI(H3·H4).
 
 ## 할 일
 
@@ -32,7 +33,7 @@ klmin/drive(`.claude/hooks`, `.githooks`, `ci.yml`)와 klmin/commerce-saga(`code
     AGENTS.md 명령어 절을 실제 명령으로 고치고, reviewer 리뷰 후 드래프트 PR.
     ```
 
-- [ ] **H2. Claude Code 훅**
+- [x] **H2. Claude Code 훅** (#3)
   - 왜: 실수로 `.env` 를 읽거나, 생성 파일을 손으로 고치거나, force push 하는 것을 도구 호출 단계에서 막는다. 포맷은 편집 직후 자동으로
   - 어디: `.claude/hooks/` + `.claude/settings.json`
     - PreToolUse `Read|Grep`: `guard-secrets.sh`(`.env*` 차단, `.env.example` 허용)

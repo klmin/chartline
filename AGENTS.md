@@ -50,6 +50,8 @@ chartline/
 - 외부 시세 호출은 `backend/app/market/` 어댑터에서만 한다. 타임아웃·재시도·동시 호출 제한을 둔다
 - 계산식(`analysis/`)은 프레임워크·DB·네트워크를 모르는 순수 함수로 만들고, 골든 테스트(손으로 계산 가능한 작은 시계열 + 기준 도구 값)를 같이 넣는다
 - API 응답에 NaN·Infinity 를 넣지 않는다(값이 없으면 `null`)
+- Claude Code 훅(`.claude/hooks/`): `.env` 읽기·force push·lock 파일과 생성 API 타입 직접 수정을 막고, 편집한 파일을 포맷한다(ruff·prettier). 훅을 바꾸면 `bash .claude/hooks/test-hooks.sh` 로 판정 사례를 확인하고, 규칙을 바꿨으면 사례도 고친다(CI 가 돌린다)
+- lock 파일(`backend/uv.lock`, `frontend/pnpm-lock.yaml`)은 손으로 고치지 않는다. `uv add/remove`, `pnpm add/remove` 로 바꾼다
 - 커밋·push 전 리뷰: Claude Code 는 `reviewer` 서브에이전트(`.claude/agents/reviewer.md`)로 변경분을 리뷰받는다
 - PR 은 draft 로 올린다. 머지는 사람이 확인한 뒤에 한다. `main` 에 직접 push 하지 않고, force push·`--no-verify` 로 검사를 우회하지 않는다
 
