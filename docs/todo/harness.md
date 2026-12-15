@@ -55,7 +55,7 @@ klmin/drive(`.claude/hooks`, `.githooks`, `ci.yml`)와 klmin/commerce-saga(`code
   - 끝: 백엔드만 바꾼 push 는 프론트 검사를 건너뛴다. AGENTS.md 에 "`--no-verify` 로 우회 금지"(이미 있음)와 켜는 법
   - 명령: `docs/todo/harness.md 의 H3 을 진행해줘. klmin/drive 의 .githooks/pre-push 를 참고해 바뀐 쪽만 검사하게.`
 
-- [ ] **H4. CI**
+- [x] **H4. CI** (#6)
   - 어디: `.github/workflows/ci.yml` — changes 필터 → backend / frontend / hooks 잡 → `ci-passed` 집계(브랜치 보호 필수 체크는 이것 하나). Dependabot(pip·npm·actions), CodeQL(python, javascript-typescript)
     - backend: `astral-sh/setup-uv` → `uv sync --locked` → ruff → mypy → pytest
     - API 타입 drift: 백엔드 `openapi.json` 내보내기 → 프론트 생성 타입 재생성 → `git diff --exit-code`(H7 과 함께)
