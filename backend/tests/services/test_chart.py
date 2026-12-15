@@ -199,3 +199,18 @@ async def test_warmup_covers_holidays() -> None:
     _, fetched_from, _ = candles.calls[0]
     before = [b for b in candles.bars if fetched_from <= b.t < start]
     assert len(before) >= LONG.warmup_bars == 1400
+
+
+async def test_empty_result_is_not_cached() -> None:
+    """yfinance 는 빈 기간과 제공처 오류 응답을 같은 예외로 준다 — 빈 결과를 하루 동안 고정하지 않는다"""
+
+    class Empty(FakeCandles):
+        async def daily(self, code: str, start: date, end: date) -> list[Candle]:
+            self.calls.append((code, start, end))
+            return []
+
+    candles = Empty()
+    chart = service(candles)
+    for _ in range(2):
+        assert (await chart.daily("A", date(2026, 1, 1), date(2026, 1, 2))).candles == []
+    assert len(candles.calls) == 2

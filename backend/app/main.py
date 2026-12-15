@@ -55,13 +55,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         async with httpx2.AsyncClient(
             timeout=settings.http_timeout_seconds, headers={"User-Agent": USER_AGENT}
         ) as client:
-            krx = None
+            krx, candles = None, None
             if not hasattr(app.state, "symbol_search"):  # 테스트는 미리 넣어 둔다
                 app.state.symbol_search, krx = build_symbol_search(client, settings)
                 krx.refresh_in_background()  # 첫 목록을 미리 받는다(검색은 기다리지 않는다)
             if not hasattr(app.state, "chart_service"):
+                candles = YFinanceCandles(timeout_seconds=settings.http_timeout_seconds)
                 app.state.chart_service = ChartService(
-                    YFinanceCandles(timeout_seconds=settings.http_timeout_seconds),
+                    candles,
                     app.state.symbol_search,
                     TtlCache(ttl_seconds=3600, max_entries=256),
                 )
@@ -70,6 +71,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             finally:
                 if krx is not None:
                     await krx.aclose()
+                if candles is not None:
+                    candles.close()
 
     app = FastAPI(title="chartline", version="0.1.0", lifespan=lifespan)
     app.add_middleware(

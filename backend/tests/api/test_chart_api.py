@@ -63,12 +63,13 @@ def test_default_range_is_one_year_to_today(client: TestClient, candles: FakeCan
         ("/api/symbols/AAPL/chart", {"from": "2026-12-15", "to": "2026-12-01"}),  # 거꾸로
         ("/api/symbols/AAPL/chart", {"from": "2010-01-01", "to": "2026-12-01"}),  # 10년 넘음
         ("/api/symbols/AAPL/chart", {"from": "not-a-date"}),
-        ("/api/symbols/AA%2FPL/chart", {}),  # 코드에 허용하지 않는 문자
+        ("/api/symbols/AA!PL/chart", {}),  # 코드에 허용하지 않는 문자
         ("/api/symbols/" + "A" * 21 + "/chart", {}),
     ],
 )
 def test_rejects_invalid_params(client: TestClient, path: str, params: dict[str, str]) -> None:
-    assert client.get(path, params=params).status_code in (404, 422)
+    """형식이 틀린 입력은 422. 404 는 형식은 맞는데 제공처에 없는 코드다"""
+    assert client.get(path, params=params).status_code == 422
 
 
 def test_disallowed_code_is_422(client: TestClient) -> None:

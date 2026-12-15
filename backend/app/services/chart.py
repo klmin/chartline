@@ -3,6 +3,7 @@
 지표는 요청 기간 앞의 봉을 더 받아(워밍업) 계산한 뒤 요청 기간으로 자른다. 안 하면 앞부분이 비거나,
 EMA·Wilder 평활처럼 시작점 영향이 남는 지표가 기준 도구와 어긋난다(phase1-chart.md "지표")."""
 
+import asyncio
 from collections.abc import Callable
 from datetime import date, timedelta
 
@@ -106,10 +107,13 @@ class ChartService:
     async def daily(
         self, code: str, start: date, end: date, request: IndicatorRequest = NO_INDICATORS
     ) -> Chart:
-        all_candles = await self._daily_candles(code, warmup_start(start, request), end)
+        # 종목 정보(검색 소스)와 시세를 함께 받는다 — 검색이 느려도 시세 대기와 겹친다
+        all_candles, symbol = await asyncio.gather(
+            self._daily_candles(code, warmup_start(start, request), end), self.symbol(code)
+        )
         keep_from = next((i for i, c in enumerate(all_candles) if c.t >= start), len(all_candles))
         return Chart(
-            symbol=await self.symbol(code),
+            symbol=symbol,
             interval="1d",
             adjusted=True,
             source=self._candles.name,
@@ -138,6 +142,8 @@ class ChartService:
         if cached is not None:
             return cached
         candles = await self._candles.daily(code, start, end)
+        if not candles:
+            return candles  # 빈 결과는 제공처 장애일 수도 있다(yfinance 가 둘을 같은 예외로 준다) → 캐시하지 않는다
         ttl = LIVE_TTL_SECONDS if end >= self._today() else PAST_TTL_SECONDS
         self._cache.set(key, candles, ttl_seconds=ttl)
         return candles
