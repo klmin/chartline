@@ -3,6 +3,8 @@
 # 보안 장치라 파싱이 깨지거나 훅 입력 형식이 바뀌면 조용히 통과시킬 수 있어서 둔다. CI 가 .claude/hooks 변경 시 돌린다.
 #   bash .claude/hooks/test-hooks.sh
 set -u
+# git 훅(pre-push)에서 돌면 GIT_DIR 등이 설정돼 있다. 워크트리에서는 그 탓에 저장소 루트를 잘못 읽으므로 지운다
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX
 dir=$(cd "$(dirname "$0")" && pwd)
 root=$(git -C "$dir" rev-parse --show-toplevel)
 fail=0; count=0
