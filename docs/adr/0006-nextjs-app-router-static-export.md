@@ -30,4 +30,5 @@ ADR 0001 은 Next.js 를 화면 전용으로 두고, Electron 으로 감쌀 때 
 
 - 좋은 점: `pnpm build` 결과(`out/`)를 정적 호스팅·Electron 에 그대로 넣을 수 있다. 서버 기능을 실수로 쓰면 빌드가 막는다
 - 나쁜 점: SSR·SEO(종목 페이지별 메타태그)를 쓰지 못한다. URL 이 `/chart?code=…` 형태다
+- Electron 전제: `out/` 은 루트 기준 절대 경로(`/_next/static/…`)로 자산을 부르고 `/chart` 는 `chart.html` 로 매핑돼야 한다. `file://` 로 `index.html` 을 바로 열면 깨지므로, Electron 단계에서 커스텀 프로토콜(`protocol.handle`, 예: `app://`)이나 내장 정적 서버로 `out/` 을 제공한다. 필요하면 `trailingSlash` 를 켠다(그 단계의 ADR 에서 정한다)
 - 다시 볼 조건: 공개 서비스로 SEO 가 필요해지면, 웹 배포만 서버 모드로 빌드하는 이중 빌드를 새 ADR 로 검토한다
