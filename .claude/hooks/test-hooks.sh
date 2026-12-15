@@ -56,6 +56,17 @@ for c in "cat backend/uv.lock" "cd backend && uv add httpx" "cd frontend && pnpm
   expect 0 guard-bash.sh "$(bash_cmd "$c")"
 done
 
+# ── guard-bash: 재귀 검색·상위 폴더 삭제·mirror push(Codex 2라운드 사례) ──
+for c in "rg --hidden --no-ignore KEY ." "rg -uu KEY" "rg -u KEY ." "rg -. KEY" "ag --hidden KEY" "ag -U KEY" \
+         "grep -r KEY ." "grep -rn KEY backend" "grep -R KEY" "grep --recursive KEY ." "grep -rn KEY --include=*.env* ." \
+         "rm -r backend" "rm -rf frontend" "mv backend /tmp/b" "git push --mirror origin" "git push origin --mirror"; do
+  expect 2 guard-bash.sh "$(bash_cmd "$c")"
+done
+for c in "rg KEY ." "rg -n KEY backend" "grep -rn KEY --include=*.py backend" "grep -n KEY README.md" \
+         "rm -r backend/.venv" "rm -r frontend/node_modules" "git push origin main"; do
+  expect 0 guard-bash.sh "$(bash_cmd "$c")"
+done
+
 # ── guard-bash: lock 파일 쓰기 ──
 for c in "sed -i s/a/b/ backend/uv.lock" "echo x > frontend/pnpm-lock.yaml" "cd backend && echo x >> uv.lock" \
          "rm frontend/pnpm-lock.yaml" "cp /tmp/uv.lock backend/" "mv /tmp/x backend/uv.lock" "cat a | tee backend/uv.lock"; do
