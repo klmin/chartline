@@ -86,6 +86,29 @@ for c in "find backend -type d -name __pycache__ -exec rm -rf {} +" "find backen
 done
 rm -rf "$cpsrc"
 
+# ── guard-bash: Codex 3라운드·리뷰 사례(rg glob, find 식 순서·괄호, heredoc 구분자, env -C, grep 옵션 값, git 설정) ──
+nl=$'\n'
+esrc=$(mktemp -d); mkdir -p "$esrc/backend"; touch "$esrc/backend/uv.lock"
+for c in 'rg -g "*" KEY .' 'rg --glob "*.env" KEY .' 'rg --iglob ".ENV" KEY' 'rg -g* KEY' \
+         'find -type f -delete' 'env -C frontend/src/lib/api/generated tee README.md' 'env --chdir=backend rm uv.lock' \
+         "cat <<END-TEXT${nl}hello${nl}END-TEXT${nl}git push -f origin main" "cat <<E\"OF\"${nl}x${nl}EOF${nl}cat .env" \
+         "cp -r $esrc/b* ." "rsync -a $esrc/b* ." "cp -r --no-t $esrc/backend backend" \
+         "find backend -exec rm -rf {} + -name '*.pyc'" "find backend -delete -name '*.pyc'" "find . -exec cat {} \; -name '*.py'" \
+         "find . -name '*.py' , -exec cat {} \;" "find . -iname .ENV -exec cat {} \;" "find . -name .env -exec timeout 5 cat {} \;" \
+         "find . -name .env -exec cp {} /tmp/x \;" "find . -name '[^a]env' -exec cat {} +" "grep -r --include='[^a]env' KEY ." \
+         'grep -id recurse KEY .' 'grep -d rec KEY .' 'grep --di=recurse KEY .' 'grep -r -e --include=*.py -e KEY .' 'grep -r -e KEY -- --include=*.py .' \
+         'git --config-env=remote.origin.mirror=M push origin' 'GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=remote.origin.mirror GIT_CONFIG_VALUE_0=true git push origin' \
+         "git config remote.origin.push '+refs/heads/*:refs/heads/*'" 'git -c remote.origin.push=+refs/heads/main:refs/heads/main push origin' \
+         'git diff --no-index /dev/null .env' 'ag --hi KEY'; do
+  expect 2 guard-bash.sh "$(bash_cmd "$c")"
+done
+for c in 'rg -g "*.py" KEY .' "rg -g '!.env*' KEY" 'find -name "*.pyc" -delete' "find . \\( -name '*.class' -o -name '*.tmp' \\) -delete" \
+         'env -C backend uv run pytest' "cat <<END-TEXT${nl}cat .env${nl}END-TEXT${nl}echo ok" "cp -r --no-t $esrc/backend backend/sub" \
+         'git grep -n remote.origin.mirror' 'git config user.name x' 'git -c core.quotePath=false diff --name-only'; do
+  expect 0 guard-bash.sh "$(bash_cmd "$c")"
+done
+rm -rf "$esrc"
+
 # ── guard-bash: lock 파일 쓰기 ──
 for c in "sed -i s/a/b/ backend/uv.lock" "echo x > frontend/pnpm-lock.yaml" "cd backend && echo x >> uv.lock" \
          "rm frontend/pnpm-lock.yaml" "cp /tmp/uv.lock backend/" "mv /tmp/x backend/uv.lock" "cat a | tee backend/uv.lock"; do
