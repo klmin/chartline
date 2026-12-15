@@ -13,8 +13,8 @@ case "$file" in
   */backend/*.py)
     backend=${file%/backend/*}/backend
     [ -x "$backend/.venv/bin/ruff" ] || exit 0
-    { "$backend/.venv/bin/ruff" check --fix --select I --quiet --config "$backend/pyproject.toml" "$file" \
-        && "$backend/.venv/bin/ruff" format --quiet --config "$backend/pyproject.toml" "$file"; } >&2 \
+    # backend 에서 돌린다 — 다른 곳에서 --config 로 돌리면 src 기준이 바뀌어 app 을 서드파티로 보고 import 순서를 뒤집는다
+    (cd "$backend" && .venv/bin/ruff check --fix --select I --quiet "$file" && .venv/bin/ruff format --quiet "$file") >&2 \
       || echo "[format] ruff 실패: ${file##*/} (작업은 계속한다)" >&2 ;;
   */frontend/*.ts|*/frontend/*.tsx|*/frontend/*.js|*/frontend/*.mjs|*/frontend/*.cjs|*/frontend/*.css|*/frontend/*.json|*/frontend/*.md)
     front=${file%/frontend/*}/frontend

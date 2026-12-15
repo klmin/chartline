@@ -155,5 +155,18 @@ expect 2 guard-secrets.sh '{"pattern":"KEY","glob":"**/.env*"}'
 expect 0 guard-secrets.sh "$(file .env.example)"
 expect 0 guard-secrets.sh '{"pattern":"KEY","glob":"**/.env.example"}'
 
+# ── format-changed: backend import 순서를 ruff 설정(backend 기준)대로 둔다 ──
+if [ -x "$root/backend/.venv/bin/ruff" ]; then
+  count=$((count + 1))
+  sample="$root/backend/tests/_format_hook_sample.py"
+  expected=$'from fastapi import FastAPI\n\nfrom app.main import app\n\n_ = (FastAPI, app)'
+  printf '%s\n' "$expected" > "$sample"
+  (cd /tmp && jq -nc --arg f "$sample" '{tool_input: {file_path: $f}}' | "$dir/format-changed.sh" 2>/dev/null)
+  [ "$(cat "$sample")" = "$expected" ] || { echo "FAIL [format-changed.sh] backend import 순서가 바뀜"; fail=$((fail + 1)); }
+  rm -f "$sample"
+else
+  echo "경고: backend/.venv 가 없어 format-changed 사례를 건너뜀('cd backend && uv sync')"
+fi
+
 echo "훅 테스트: $((count - fail))/$count 통과"
 [ $fail -eq 0 ]
