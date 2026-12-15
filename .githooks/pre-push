@@ -1,0 +1,89 @@
+#!/usr/bin/env bash
+# git pre-push: push 직전에 바뀐 쪽만 검사한다. 실패하면 push 가 취소된다.
+#   backend/ 변경         → ruff check + ruff format --check + mypy + pytest (uv run --locked: .venv 가 없으면 lock 대로 설치)
+#   frontend/ 변경        → lint + typecheck + test + prettier --check (node_modules 가 없으면 실패 — pnpm install 후 다시)
+#   .claude/hooks/ 변경   → test-hooks.sh
+#   그 밖(docs 등)만 바뀌면 아무것도 안 한다
+# 검사는 작업 트리에서 돌므로 push 하는 커밋이 HEAD 여야 하고, 검사 대상 폴더에 커밋하지 않은 변경(추적 안 하는 새 파일 포함)이 없어야 한다.
+# HEAD 가 아닌 커밋을 가리키는 ref 는 검사할 수 없어 막는다(그 브랜치를 체크아웃하고 push). 같은 커밋의 태그는 함께 push 해도 된다
+# 켜기(clone 마다 한 번): git config core.hooksPath .githooks — Claude Code 는 세션 시작 훅이 켠다
+# CI 가 최종 관문이고, 이 훅은 CI 전에 빨리 잡는 용도다. --no-verify 로 우회하지 않는다(AGENTS.md).
+set -euo pipefail
+
+root=$(git rev-parse --show-toplevel)
+zero=0000000000000000000000000000000000000000
+changed=""
+
+head=$(git rev-parse HEAD)
+not_head=""
+
+# stdin: <local ref> <local sha> <remote ref> <remote sha>
+while read -r local_ref local_sha _ remote_sha; do
+  [ "$local_sha" = "$zero" ] && continue   # 브랜치·태그 삭제
+  commit=$(git rev-parse --verify -q "$local_sha^{commit}" || echo "$local_sha")   # annotated 태그는 가리키는 커밋으로
+  if [ "$commit" != "$head" ]; then
+    not_head+="  $local_ref"$'\n'
+    continue
+  fi
+  if [ "$remote_sha" != "$zero" ] && git cat-file -e "$remote_sha^{commit}" 2>/dev/null; then
+    base=$remote_sha
+  else
+    base=$(git merge-base "$commit" origin/main 2>/dev/null || true)
+  fi
+  if [ -n "$base" ]; then
+    changed+=$(git diff --name-only "$base" "$commit")$'\n'
+  else
+    changed+=$'backend/\nfrontend/\n.claude/hooks/\n'   # 기준을 못 찾으면 전부 검사
+  fi
+done
+
+if [ -n "$not_head" ]; then
+  printf '[pre-push] 체크아웃한 커밋(HEAD)이 아닌 커밋을 push 해서 검사할 수 없다. 그 브랜치를 체크아웃하고 따로 push 하세요:\n%s' "$not_head" >&2
+  exit 1
+fi
+
+has() { grep -q "^$1" <<< "$changed"; }
+backend=false; frontend=false; hooks=false
+has backend/ && backend=true
+has frontend/ && frontend=true
+has .claude/hooks/ && hooks=true
+if ! $backend && ! $frontend && ! $hooks; then
+  echo "[pre-push] backend·frontend·훅 변경 없음 — 검사 생략"
+  exit 0
+fi
+
+# 검사는 작업 트리에서 돈다. 검사 대상 폴더에 커밋하지 않은 변경·새 파일이 있으면 결과가 push 내용과 다를 수 있다
+dirty=$(git -C "$root" status --porcelain --untracked-files=all -- backend frontend .claude/hooks)
+if [ -n "$dirty" ]; then
+  printf '[pre-push] 커밋하지 않은 변경이 있어 검사 결과가 push 내용과 다를 수 있다. 커밋하거나 '"'"'git stash -u'"'"' 후 다시 push 하세요:\n%s\n' "$dirty" >&2
+  exit 1
+fi
+
+if $backend; then
+  echo "[pre-push] backend: ruff + mypy + pytest"
+  cd "$root/backend"
+  uv run --locked ruff check .
+  uv run --locked ruff format --check .
+  uv run --locked mypy
+  uv run --locked pytest -q
+fi
+
+if $frontend; then
+  echo "[pre-push] frontend: lint + typecheck + test + format"
+  cd "$root/frontend"
+  if [ ! -d node_modules ]; then
+    echo "[pre-push] frontend/node_modules 가 없다. 'cd frontend && pnpm install' 후 다시 push 하세요" >&2
+    exit 1
+  fi
+  pnpm -s lint
+  pnpm -s typecheck
+  pnpm -s test
+  pnpm -s format:check
+fi
+
+if $hooks; then
+  echo "[pre-push] .claude/hooks: test-hooks.sh"
+  bash "$root/.claude/hooks/test-hooks.sh"
+fi
+
+echo "[pre-push] 통과"

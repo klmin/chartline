@@ -43,6 +43,7 @@ chartline/
   - 검사: `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm format:check`(고치기는 `pnpm format`), `pnpm build`(결과는 `out/`)
   - Next.js 16 은 학습 데이터와 API 가 다를 수 있다. 코드를 쓰기 전에 `frontend/node_modules/next/dist/docs/` 의 해당 문서를 먼저 읽는다(`frontend/AGENTS.md`)
 - 로컬 DB: `docker compose up -d postgres` (계정·DB 는 `compose.yml`, 접속 문자열은 `.env.example`)
+- push 전 검사: `git config core.hooksPath .githooks` 로 켜는 `.githooks/pre-push` 가 바뀐 쪽(backend·frontend·`.claude/hooks`)만 검사한다. Claude Code 는 세션 시작 훅이 자동으로 켠다. 실패하면 원인을 고친다(`--no-verify` 금지)
 - 환경변수: 백엔드는 루트 `.env`(셸 환경변수 우선), 프론트는 `frontend/.env.local`. 항목은 `.env.example`
 
 ## 규칙
