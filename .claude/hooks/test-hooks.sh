@@ -67,6 +67,25 @@ for c in "rg KEY ." "rg -n KEY backend" "grep -rn KEY --include=*.py backend" "g
   expect 0 guard-bash.sh "$(bash_cmd "$c")"
 done
 
+# ── guard-bash: 줄임 옵션·다른 재귀 지정·설정 우회(리뷰 사례) ──
+cpsrc=$(mktemp -d); mkdir -p "$cpsrc/clean/app" "$cpsrc/withlock"; touch "$cpsrc/clean/app/x.py" "$cpsrc/withlock/uv.lock"
+for c in "grep -r --include=*.prod KEY ." "grep -r --include=*.{py,prod} KEY ." "grep -d recurse KEY ." "grep --directories=recurse KEY ." \
+         "grep --directories recurse KEY ." "grep --recur KEY ." "git push --mir origin" "git push --prune origin x" \
+         "git -c remote.origin.mirror=true push origin" "git remote add --mirror=push m url" "git config remote.origin.mirror true" \
+         "git grep --no-index KEY" "git grep --untracked --no-exclude-standard KEY" "find . -exec cat {} +" \
+         "find . -type f -exec grep KEY {} +" "find . -name '*.env*' -exec cat {} +" "RIPGREP_CONFIG_PATH=/tmp/rc rg KEY" "ag --hid KEY" \
+         "find . -type f -delete" "find backend -exec rm -r {} +" "rsync -a host:/x/ backend/" \
+         "rsync -a $cpsrc/withlock/ backend/" "cp -r $cpsrc/withlock/. backend/" "cp -rT $cpsrc/withlock backend"; do
+  expect 2 guard-bash.sh "$(bash_cmd "$c")"
+done
+for c in "find backend -type d -name __pycache__ -exec rm -rf {} +" "find backend -name '*.pyc' -exec rm -r {} +" \
+         "rsync -a $cpsrc/clean/ backend/" "cp -r $cpsrc/clean/. backend/" "cp -rT $cpsrc/clean backend" \
+         "grep -r --include *.py KEY ." "grep -rn foo src --include *.ts" "rg -U foo" "rg -nU 'a\nb' src" "rg -tlua foo" "rg -eUser foo" \
+         "rg -t py foo" "find . -name '*.py' -exec grep -n KEY {} +" "git grep KEY" "git remote -v"; do
+  expect 0 guard-bash.sh "$(bash_cmd "$c")"
+done
+rm -rf "$cpsrc"
+
 # ── guard-bash: lock 파일 쓰기 ──
 for c in "sed -i s/a/b/ backend/uv.lock" "echo x > frontend/pnpm-lock.yaml" "cd backend && echo x >> uv.lock" \
          "rm frontend/pnpm-lock.yaml" "cp /tmp/uv.lock backend/" "mv /tmp/x backend/uv.lock" "cat a | tee backend/uv.lock"; do
