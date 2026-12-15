@@ -3,6 +3,8 @@
 # 보안 장치라 파싱이 깨지거나 훅 입력 형식이 바뀌면 조용히 통과시킬 수 있어서 둔다. CI 가 .claude/hooks 변경 시 돌린다.
 #   bash .claude/hooks/test-hooks.sh
 set -u
+# git 훅(pre-push)에서 돌면 GIT_DIR 등이 설정돼 있다. 워크트리에서는 그 탓에 저장소 루트를 잘못 읽으므로 지운다
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX
 dir=$(cd "$(dirname "$0")" && pwd)
 root=$(git -C "$dir" rev-parse --show-toplevel)
 fail=0; count=0
@@ -85,6 +87,29 @@ for c in "find backend -type d -name __pycache__ -exec rm -rf {} +" "find backen
   expect 0 guard-bash.sh "$(bash_cmd "$c")"
 done
 rm -rf "$cpsrc"
+
+# ── guard-bash: Codex 3라운드·리뷰 사례(rg glob, find 식 순서·괄호, heredoc 구분자, env -C, grep 옵션 값, git 설정) ──
+nl=$'\n'
+esrc=$(mktemp -d); mkdir -p "$esrc/backend"; touch "$esrc/backend/uv.lock"
+for c in 'rg -g "*" KEY .' 'rg --glob "*.env" KEY .' 'rg --iglob ".ENV" KEY' 'rg -g* KEY' \
+         'find -type f -delete' 'env -C frontend/src/lib/api/generated tee README.md' 'env --chdir=backend rm uv.lock' \
+         "cat <<END-TEXT${nl}hello${nl}END-TEXT${nl}git push -f origin main" "cat <<E\"OF\"${nl}x${nl}EOF${nl}cat .env" \
+         "cp -r $esrc/b* ." "rsync -a $esrc/b* ." "cp -r --no-t $esrc/backend backend" \
+         "find backend -exec rm -rf {} + -name '*.pyc'" "find backend -delete -name '*.pyc'" "find . -exec cat {} \; -name '*.py'" \
+         "find . -name '*.py' , -exec cat {} \;" "find . -iname .ENV -exec cat {} \;" "find . -name .env -exec timeout 5 cat {} \;" \
+         "find . -name .env -exec cp {} /tmp/x \;" "find . -name '[^a]env' -exec cat {} +" "grep -r --include='[^a]env' KEY ." \
+         'grep -id recurse KEY .' 'grep -d rec KEY .' 'grep --di=recurse KEY .' 'grep -r -e --include=*.py -e KEY .' 'grep -r -e KEY -- --include=*.py .' \
+         'git --config-env=remote.origin.mirror=M push origin' 'GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=remote.origin.mirror GIT_CONFIG_VALUE_0=true git push origin' \
+         "git config remote.origin.push '+refs/heads/*:refs/heads/*'" 'git -c remote.origin.push=+refs/heads/main:refs/heads/main push origin' \
+         'git diff --no-index /dev/null .env' 'ag --hi KEY'; do
+  expect 2 guard-bash.sh "$(bash_cmd "$c")"
+done
+for c in 'rg -g "*.py" KEY .' "rg -g '!.env*' KEY" 'find -name "*.pyc" -delete' "find . \\( -name '*.class' -o -name '*.tmp' \\) -delete" \
+         'env -C backend uv run pytest' "cat <<END-TEXT${nl}cat .env${nl}END-TEXT${nl}echo ok" "cp -r --no-t $esrc/backend backend/sub" \
+         'git grep -n remote.origin.mirror' 'git config user.name x' 'git -c core.quotePath=false diff --name-only'; do
+  expect 0 guard-bash.sh "$(bash_cmd "$c")"
+done
+rm -rf "$esrc"
 
 # ── guard-bash: lock 파일 쓰기 ──
 for c in "sed -i s/a/b/ backend/uv.lock" "echo x > frontend/pnpm-lock.yaml" "cd backend && echo x >> uv.lock" \
@@ -174,6 +199,25 @@ for c in "timeout 5 cat .env.example" "nice -n 5 uv run pytest" "timeout 600 uv 
          "if true; then find . -name '*.tmp' -delete; fi; ls" \
          "echo 'cd /tmp' && cat README.md" "cp -r src/a dist/" "rsync -a dist/ /tmp/out/" \
          "find . -name '*.class' -delete" "mv -t /tmp a.txt"; do
+  expect 0 guard-bash.sh "$(bash_cmd "$c")"
+done
+
+# ── guard-bash: adf95dc 회귀 리뷰 사례(괄호 밖 -o, -exec 인자 안의 ','·'+', 산술 '<<', git config 옵션 값, grep --binary) ──
+for c in 'find backend \( -name "*.pyc" \) -o -delete' 'find . \( -name "*.pyc" \) -o -exec rm {} +' 'find . \( -name "*.py" \) -o -exec cat {} +' \
+         'find backend -name "*.pyc" -o \( -name "*.tmp" \) -o -delete' 'find backend -type d -exec rm , -rf {} +' \
+         'find backend -type d -exec rm -f + -r {} +' 'find backend -type d -exec rm -d , -r {} +' \
+         "echo \$((1<<2))${nl}cat .env" "echo \$((1 << 2))${nl}cat .env" "(( a <<= 1 ))${nl}cat .env" \
+         'git config -f .git/config remote.origin.mirror true' 'git config --file .git/config remote.origin.mirror true' \
+         'git config --type bool remote.origin.mirror true' 'X=true git --config-env remote.origin.mirror=X push origin' \
+         'git config set remote.origin.mirror true' 'grep --binary -r KEY .' 'find . -type d -exec grep -r KEY {} +' \
+         'find . -type d -exec sh -c "cat \$1/.env" _ {} \;' \
+         'find . -name .env -exec file -f {} \;' 'find . -name .env -exec du --files0-from={} \;' 'find . -name .env -exec wc --files0-from={} \;' \
+         "X='+refs/heads/*:refs/heads/*' git --config-env remote.origin.push=X push"; do
+  expect 2 guard-bash.sh "$(bash_cmd "$c")"
+done
+for c in 'find . -type f -exec chmod 644 {} +' 'find . -type d -exec chmod 755 {} +' 'find . -type f -mtime -1 -exec ls -l {} +' \
+         'find . -maxdepth 1 -type d -exec du -sh {} \;' 'find backend -type f -exec touch {} +' 'find src -type f -exec sha256sum {} +' \
+         'find backend \( -name "*.pyc" -o -name "*.pyo" \) -delete' "cat <<'EOF'${nl}x${nl}EOF" 'git config user.name x' 'grep --binary-files=text -n KEY a.txt'; do
   expect 0 guard-bash.sh "$(bash_cmd "$c")"
 done
 
