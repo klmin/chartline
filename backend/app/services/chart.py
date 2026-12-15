@@ -25,15 +25,16 @@ from app.services.schemas import (
 PAST_TTL_SECONDS = 24 * 3600  # 지난 날짜만 든 구간은 바뀌지 않는다
 LIVE_TTL_SECONDS = 60  # 오늘 봉은 장중에 바뀐다
 NO_INDICATORS = IndicatorRequest()
-MIN_WARMUP_BARS = 250  # EMA26 은 (25/27)^n, RSI14 는 (13/14)^n 로만 시작점 영향이 준다
+MIN_WARMUP_BARS = 250  # 기본 지표(EMA26·RSI14·MACD 12·26·9)에 넉넉한 하한
+CALENDAR_DAYS_PER_BAR = 1.6  # 주 5일 + 휴장(KRX 는 한 해 약 245거래일 → 1.49)에 여유를 둔다
 
 
 def warmup_start(start: date, request: IndicatorRequest) -> date:
-    """요청 시작일 앞으로 max(가장 긴 창, 250) 거래일을 더 받는 날짜. 거래일은 주 5일·휴장을 감안해 달력일 1.5배 + 10일"""
+    """요청 시작일 앞으로 max(지표별 워밍업 봉, 250) 거래일을 더 받는 날짜(달력일로 넉넉히 환산)"""
     if request.empty:
         return start
-    bars = max(request.lookback, MIN_WARMUP_BARS)
-    return start - timedelta(days=int(bars * 1.5) + 10)
+    bars = max(request.warmup_bars, MIN_WARMUP_BARS)
+    return start - timedelta(days=int(bars * CALENDAR_DAYS_PER_BAR) + 10)
 
 
 def compute_indicators(

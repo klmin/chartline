@@ -1,6 +1,7 @@
 """차트 API 응답 DTO. 지표 배열은 candles 와 같은 길이·같은 인덱스이고, 값이 없으면 null(NaN 을 넣지 않는다)."""
 
 from dataclasses import dataclass
+from math import ceil
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -8,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.market.schemas import Candle, Symbol
 
 Values = list[float | None]
+SEED_DECAY = 14  # ln(1e6) ≈ 13.8
 
 
 @dataclass(frozen=True)
@@ -30,6 +32,18 @@ class IndicatorRequest:
         if self.macd:
             periods.append(self.macd[1] + self.macd[2])
         return max(periods, default=0)
+
+    @property
+    def warmup_bars(self) -> int:
+        """기준 도구(전체 이력)와 값이 같아지려면 앞에 더 받아야 하는 봉 수.
+        SMA·BB·거래량 MA 는 창만 채우면 정확하다. 지수 평활은 시작점 영향이 (1-a)^k 로만 줄어,
+        영향이 e^-SEED_DECAY(≈1e-6) 아래가 되는 k = SEED_DECAY/a 를 받는다. EMA 는 a=2/(n+1), Wilder RSI 는 a=1/n"""
+        windows = [*self.ma, self.volume_ma or 0, self.bb[0] if self.bb else 0]
+        emas = [*self.ema, *(self.macd[1:] if self.macd else ())]
+        decays = [ceil(SEED_DECAY * (n + 1) / 2) for n in emas]
+        if self.rsi:
+            decays.append(SEED_DECAY * self.rsi)
+        return max([*windows, *decays], default=0)
 
     @property
     def empty(self) -> bool:
