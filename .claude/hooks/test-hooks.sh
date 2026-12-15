@@ -221,6 +221,19 @@ for c in 'find . -type f -exec chmod 644 {} +' 'find . -type d -exec chmod 755 {
   expect 0 guard-bash.sh "$(bash_cmd "$c")"
 done
 
+# ── guard-bash: Codex 4라운드(#3) 후속 — 주석 안 heredoc 표기, rsync --delete, 읽기 옵션 값, find -exec 고정 경로 ──
+empty=$(mktemp -d)
+for c in "echo ok # <<EOF${nl}git push -f origin main" "rsync -a --delete $empty/ backend/" "rsync -a --delete-after $empty/ backend/" \
+         'diff --from-file=.env .env.example' 'diff --to-file=.env a' 'find backend -name pyproject.toml -exec rm backend/uv.lock \;' \
+         'find . -name x -exec cp .env /tmp/y \;' 'find . -name x -exec tee frontend/src/lib/api/generated/schema.d.ts \;'; do
+  expect 2 guard-bash.sh "$(bash_cmd "$c")"
+done
+for c in "cat <<'EOF' # note${nl}x${nl}EOF" "echo a#<<EOF${nl}x${nl}EOF" "rsync -a $empty/ backend/" 'diff --color=auto a b' \
+         "find backend -name '*.pyc' -exec rm -f {} +" 'find . -name x -exec chmod 600 .env \;'; do
+  expect 0 guard-bash.sh "$(bash_cmd "$c")"
+done
+rm -rf "$empty"
+
 # ── guard-bash: rm -rf 는 확인 ──
 for c in "rm -rf build" "rm -fr build" "rm -r -f build" "rm --recursive --force build" \
          "cd frontend/.next && rm -rf *" "cd /tmp/x && rm -rf ./*" "echo \$(cd frontend/.next && rm -rf *)"; do
