@@ -10,7 +10,7 @@ from pydantic import BaseModel
 from app.core.cache import TtlCache
 from app.core.config import Settings, get_settings
 from app.market.fixed import FixedSymbolSource
-from app.market.http import ResilientHttp
+from app.market.http import ResilientHttp, RetryPolicy
 from app.market.krx_listing import KrxListingSource
 from app.market.router import router as market_router
 from app.market.search import SymbolSearch
@@ -27,21 +27,22 @@ class Health(BaseModel):
     status: str
 
 
-def build_symbol_search(client: httpx2.AsyncClient, settings: Settings) -> SymbolSearch:
+def build_symbol_search(
+    client: httpx2.AsyncClient, settings: Settings
+) -> tuple[SymbolSearch, KrxListingSource]:
     key = settings.data_go_kr_service_key
-    return SymbolSearch(
-        [
-            FixedSymbolSource(),
-            KrxListingSource(
-                ResilientHttp(client, name="data.go.kr", max_concurrency=2),
-                key.get_secret_value() if key else None,
-            ),
-            YahooSearchSource(
-                ResilientHttp(client, name="yahoo-search", max_concurrency=4),
-                TtlCache(ttl_seconds=600, max_entries=512),
-            ),
-        ]
+    krx = KrxListingSource(
+        ResilientHttp(client, name="data.go.kr", max_concurrency=2),
+        key.get_secret_value() if key else None,
     )
+    yahoo = YahooSearchSource(
+        # 사용자 요청 안에서 도는 호출이라 재시도를 줄인다(검색 소스 시한 안에 끝나게)
+        ResilientHttp(
+            client, name="yahoo-search", max_concurrency=4, retry=RetryPolicy(attempts=2)
+        ),
+        TtlCache(ttl_seconds=600, max_entries=512),
+    )
+    return SymbolSearch([FixedSymbolSource(), krx, yahoo]), krx
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -52,9 +53,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         async with httpx2.AsyncClient(
             timeout=settings.http_timeout_seconds, headers={"User-Agent": USER_AGENT}
         ) as client:
-            if not hasattr(app.state, "symbol_search"):  # 테스트는 미리 넣어 둔다
-                app.state.symbol_search = build_symbol_search(client, settings)
-            yield
+            if hasattr(app.state, "symbol_search"):  # 테스트는 미리 넣어 둔다
+                yield
+                return
+            app.state.symbol_search, krx = build_symbol_search(client, settings)
+            krx.refresh_in_background()  # 첫 목록을 미리 받는다(검색은 기다리지 않는다)
+            try:
+                yield
+            finally:
+                await krx.aclose()
 
     app = FastAPI(title="chartline", version="0.1.0", lifespan=lifespan)
     app.add_middleware(

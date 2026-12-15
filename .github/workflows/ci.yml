@@ -112,7 +112,12 @@ jobs:
       - name: API types drift
         run: |
           pnpm api:types
-          git diff --exit-code -- src/lib/api/generated || { echo "::error::생성 API 타입이 openapi.json 과 다릅니다. frontend 에서 'pnpm api:generate' 를 돌려 커밋하세요"; exit 1; }
+          # 새로 생긴(추적 안 된) 파일도 잡도록 diff 대신 status 로 본다
+          if [ -n "$(git status --porcelain -- src/lib/api/generated)" ]; then
+            git status --short -- src/lib/api/generated
+            echo "::error::생성 API 타입이 openapi.json 과 다릅니다. frontend 에서 'pnpm api:generate' 를 돌려 커밋하세요"
+            exit 1
+          fi
       - name: Lint
         run: pnpm lint
       - name: Type check

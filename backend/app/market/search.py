@@ -9,13 +9,23 @@ from app.market.schemas import Symbol
 log = logging.getLogger(__name__)
 
 
+SOURCE_TIMEOUT_SECONDS = 3.0  # 자동완성이라 늦은 소스는 기다리지 않고 빼고 답한다
+
+
 class SymbolSearch:
-    def __init__(self, sources: list[SymbolSource]) -> None:
+    def __init__(
+        self, sources: list[SymbolSource], *, source_timeout_seconds: float = SOURCE_TIMEOUT_SECONDS
+    ) -> None:
         self._sources = sources
+        self._timeout = source_timeout_seconds
 
     async def search(self, query: str, limit: int) -> list[Symbol]:
         results = await asyncio.gather(
-            *(source.search(query, limit) for source in self._sources), return_exceptions=True
+            *(
+                asyncio.wait_for(source.search(query, limit), self._timeout)
+                for source in self._sources
+            ),
+            return_exceptions=True,
         )
         merged: dict[str, Symbol] = {}
         for source, result in zip(self._sources, results, strict=True):

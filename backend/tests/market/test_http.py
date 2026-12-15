@@ -63,3 +63,15 @@ async def test_non_json_response_is_provider_error() -> None:
 
     with pytest.raises(ProviderError, match="JSON"):
         await http_with(handler).get_json("https://p.example/x")
+
+
+async def test_decoding_error_is_provider_error() -> None:
+    calls = []
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        calls.append(request)
+        return httpx2.Response(200, headers={"Content-Encoding": "gzip"}, content=b"not gzip")
+
+    with pytest.raises(ProviderError, match="DecodingError"):
+        await http_with(handler).get_json("https://p.example/x")
+    assert len(calls) == 1
