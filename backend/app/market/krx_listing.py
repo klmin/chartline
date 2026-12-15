@@ -1,10 +1,12 @@
 """국내 종목 마스터: 금융위원회 KRX상장종목정보(공공데이터포털) API(ADR 0007).
 
-하루 한 번 최근 영업일의 KOSPI·KOSDAQ 전체 목록을 받아 메모리에 두고, 한글 이름·코드로 찾는다.
-인증키가 없거나 받기에 실패하면 빈 결과를 돌려주고(앱은 계속 뜬다), 실패 후에는 잠시 다시 시도하지 않는다.
+하루 두 번 최근 영업일의 KOSPI·KOSDAQ 전체 목록을 받아 메모리에 두고, 한글 이름·코드로 찾는다.
+갱신은 백그라운드에서 돈다: 검색은 갱신을 기다리지 않고 지금 있는 목록으로 바로 답한다(첫 목록이 오기 전에는 빈 결과).
+인증키가 없거나 받기에 실패하면 예전 목록을 그대로 쓰고(앱은 계속 뜬다), 실패 후에는 잠시 다시 시도하지 않는다.
 """
 
 import asyncio
+import contextlib
 import logging
 import time
 from collections.abc import Callable, Iterable, Mapping
@@ -23,8 +25,8 @@ SUFFIX = {
     "KOSDAQ": ".KQ",
 }  # yfinance 코드 접미사. KONEX 는 yfinance 가 다루지 않아 뺀다
 PAGE_SIZE = 5000
-MAX_PAGES = 20
-LOOKBACK_DAYS = 10  # 연휴가 길어도 최근 영업일이 들어오도록
+MAX_PAGES = 5  # 하루치는 KOSPI·KOSDAQ·KONEX 합쳐 3천 건 남짓
+LOOKBACK_DAYS = 10  # 연휴가 길어도 최근 영업일을 찾도록
 
 
 def parse_items(payload: Any) -> tuple[int, list[Mapping[str, Any]]]:
@@ -79,38 +81,65 @@ class KrxListingSource:
         self._today = today
         self._symbols: list[Symbol] = []
         self._next_refresh = 0.0
-        self._lock = asyncio.Lock()
+        self._task: asyncio.Task[None] | None = None
         if not service_key:
             log.warning("DATA_GO_KR_SERVICE_KEY 가 없어 국내 종목 검색을 끈다(ADR 0007)")
 
     async def search(self, query: str, limit: int) -> list[Symbol]:
         if not self._key:
             return []
-        await self._ensure_fresh()
+        self.refresh_in_background()
         q = normalize(query)
         ranked = [(s, sym) for sym in self._symbols if (s := score(q, sym.code, (sym.name,))) > 0]
         ranked.sort(key=lambda item: (-item[0], len(item[1].name), item[1].code))
         return [sym for _, sym in ranked[:limit]]
 
-    async def _ensure_fresh(self) -> None:
-        if self._clock() < self._next_refresh:
+    def refresh_in_background(self) -> None:
+        """목록이 낡았고 갱신 중이 아니면 갱신을 띄운다. 앱 시작 때도 불러 첫 목록을 미리 받는다"""
+        if not self._key or self._clock() < self._next_refresh:
             return
-        async with self._lock:
-            if self._clock() < self._next_refresh:
-                return
-            try:
-                self._symbols = await self._fetch()
-                self._next_refresh = self._clock() + self._ttl
-                log.info("국내 종목 마스터 %d건 갱신", len(self._symbols))
-            except (ProviderError, ValueError) as error:
-                # 예전 목록은 그대로 쓰고, 잠시 뒤 다시 시도한다(검색마다 제공처를 두드리지 않게)
-                self._next_refresh = self._clock() + self._backoff
-                log.warning("국내 종목 마스터 갱신 실패: %s", error)
+        if self._task is None or self._task.done():
+            self._task = asyncio.create_task(self._refresh(), name="krx-listing-refresh")
+
+    async def wait_idle(self) -> None:
+        """진행 중인 갱신이 끝날 때까지 기다린다(테스트용)"""
+        if self._task is not None:
+            await asyncio.shield(self._task)
+
+    async def aclose(self) -> None:
+        if self._task is not None and not self._task.done():
+            self._task.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await self._task
+
+    async def _refresh(self) -> None:
+        try:
+            self._symbols = await self._fetch()
+            self._next_refresh = self._clock() + self._ttl
+            log.info("국내 종목 마스터 %d건 갱신", len(self._symbols))
+        except Exception as error:  # 어떤 실패든 예전 목록을 쓰고 잠시 뒤 다시 시도한다(검색마다 제공처를 두드리지 않게)
+            self._next_refresh = self._clock() + self._backoff
+            log.warning(
+                "국내 종목 마스터 갱신 실패: %s",
+                error if isinstance(error, (ProviderError, ValueError)) else type(error).__name__,
+            )
 
     async def _fetch(self) -> list[Symbol]:
+        """오늘부터 하루씩 거슬러 기준일(basDt)에 자료가 있는 첫 날 하나만 받는다"""
+        for back in range(LOOKBACK_DAYS + 1):
+            day = (self._today() - timedelta(days=back)).strftime("%Y%m%d")
+            items = await self._fetch_day(day)
+            if items:
+                symbols = to_symbols(items)
+                if not symbols:
+                    raise ValueError("KRX 응답에 KOSPI·KOSDAQ 종목이 없다")
+                return symbols
+        raise ValueError(f"최근 {LOOKBACK_DAYS}일 KRX 상장종목 자료가 없다")
+
+    async def _fetch_day(self, day: str) -> list[Mapping[str, Any]]:
         assert self._key
-        begin = (self._today() - timedelta(days=LOOKBACK_DAYS)).strftime("%Y%m%d")
         items: list[Mapping[str, Any]] = []
+        total = 0
         for page in range(1, MAX_PAGES + 1):
             payload = await self._http.get_json(
                 URL,
@@ -119,14 +148,13 @@ class KrxListingSource:
                     "resultType": "json",
                     "numOfRows": PAGE_SIZE,
                     "pageNo": page,
-                    "beginBasDt": begin,
+                    "basDt": day,
                 },
             )
             total, page_items = parse_items(payload)
             items.extend(page_items)
             if not page_items or len(items) >= total:
                 break
-        symbols = to_symbols(items)
-        if not symbols:
-            raise ValueError("KRX 응답에 종목이 없다")
-        return symbols
+        if len(items) < total:  # 일부만 받은 목록으로 12시간을 버티지 않는다
+            raise ValueError(f"KRX 목록을 다 받지 못했다({len(items)}/{total})")
+        return items

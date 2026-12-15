@@ -62,6 +62,10 @@ class ResilientHttp:
                 raise ProviderError(f"{self._name}: HTTP {error.response.status_code}") from None
             except ValueError:
                 raise ProviderError(f"{self._name}: JSON 이 아닌 응답") from None
+            except (
+                httpx2.HTTPError
+            ) as error:  # 압축 깨짐(DecodingError)·리다이렉트 초과 등: 다시 해도 같다
+                raise ProviderError(f"{self._name}: {type(error).__name__}") from None
             if attempt + 1 < self._retry.attempts:
                 await asyncio.sleep(self._retry.delay(attempt))
         log.warning("%s 호출 실패(%s, %d회 시도)", self._name, last, self._retry.attempts)

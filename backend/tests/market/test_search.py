@@ -1,3 +1,6 @@
+import asyncio
+
+from app.market.schemas import Symbol
 from app.market.search import SymbolSearch
 
 from .fakes import FakeSource, stock
@@ -29,3 +32,16 @@ async def test_applies_limit_after_merge() -> None:
     b = FakeSource([stock("B1", "가3")])
 
     assert len(await SymbolSearch([a, b]).search("가", 2)) == 2
+
+
+class SlowSource(FakeSource):
+    async def search(self, query: str, limit: int) -> list[Symbol]:
+        await asyncio.sleep(10)
+        return []
+
+
+async def test_slow_source_is_dropped_after_timeout() -> None:
+    fast = FakeSource([stock("CL=F", "WTI 원유")])
+    search = SymbolSearch([SlowSource([]), fast], source_timeout_seconds=0.05)
+
+    assert [s.code for s in await asyncio.wait_for(search.search("WTI", 10), 1)] == ["CL=F"]
