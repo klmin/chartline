@@ -13,6 +13,8 @@
 #   rm 에 r·f 옵션이 함께 있음                     → 사용자에게 확인(ask)
 # 한계: 변수·스크립트·별칭으로 감싼 명령, bash -c 문자열, 목록에 없는 프로그램(python 등)으로 읽고 쓰는 것,
 #       주석 안의 따옴표로 줄이 묶이는 경우까지는 못 잡는다.
+#       반대로 작은따옴표 안의 $(...)·`...`(실행되지 않는 문자열)도 치환으로 보고 막는다 — 따옴표 추적은 $'...'·heredoc·주석과
+#       얽혀 우회가 생기기 쉬워서, 오탐(과하게 막음)을 택했다. 막히면 문자열을 파일로 쓰거나 표현을 바꾼다.
 #       최종 방어는 CI(uv sync --locked·pnpm install --frozen-lockfile·API 타입 drift 검사)와 브랜치 보호다.
 # 판정 규칙은 test-hooks.sh 가 검사한다 — 규칙을 바꾸면 그 사례도 같이 고친다.
 set -u
@@ -342,8 +344,8 @@ for index, (sep, seg, group) in enumerate(segments):
             target = seg[i + 1].translate(UNLITERAL) if i + 1 < len(seg) else ""
             if t in READ_REDIRECTS:
                 reads.append(target)
-            if t in WRITE_REDIRECTS:
-                writes.append(target)
+            if t in WRITE_REDIRECTS or (t == ">&" and not re.fullmatch(r"\d+-?|-", target)):
+                writes.append(target)  # '>& 파일' 은 파일에 쓴다('>&2' 같은 fd 복제는 아니다)
             i += 2
             continue
         if t == "<<":  # heredoc 구분자(본문은 이미 뺐다)
