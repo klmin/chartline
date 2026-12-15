@@ -271,9 +271,30 @@ def in_comment(line, index):
 
 
 def in_arith(line, index):
-    """line[index] 가 닫히지 않은 '((' 안(산술식)이나 '${' 안(매개변수 확장: ${a#<<EOF})인지"""
-    before = line[:index]
-    return before.count("((") > before.count("))") or before.count("${") > before.count("}")
+    """line[index] 가 닫히지 않은 '((' 안(산술식)이나 '${' 안(매개변수 확장: ${a#<<EOF})인지.
+    작은따옴표 안('${')·역슬래시로 이스케이프한 글자는 확장이 아니라 세지 않는다"""
+    arith = param = 0
+    quote, i = None, 0
+    while i < index:
+        c = line[i]
+        if quote == "'":
+            quote = None if c == "'" else quote
+        elif c == "\\":
+            i += 1
+        elif c == "'" and quote is None:
+            quote = "'"
+        elif c == '"':
+            quote = None if quote == '"' else '"'
+        elif line.startswith("((", i):
+            arith += 1; i += 1
+        elif line.startswith("))", i) and arith:
+            arith -= 1; i += 1
+        elif line.startswith("${", i):
+            param += 1; i += 1
+        elif c == "}" and param:
+            param -= 1
+        i += 1
+    return arith > 0 or param > 0
 
 
 def strip_heredocs(text):
@@ -726,11 +747,23 @@ for index, (sep, seg, group) in enumerate(segments):
             read = read + file_option_values(b["command"][1:])
             if any(is_secret_env(a) for a in read) and not non_reader(b["command"]):
                 block = "secret-read"; break
-            # 지우기는 디렉터리째일 수 있어 상위도 본다. 쓰기(cp·mv 목적지 등)는 단독 명령처럼 그 경로만 본다
+            # 지우기는 디렉터리째일 수 있어 상위도 본다. 쓰기는 단독 명령처럼 실제로 쓰는 경로만 본다:
+            # 복사는 목적지(-t 값 또는 마지막 인자, mv 는 원본도), sed·perl 은 -i 일 때 입력 파일, tee·truncate·touch 는 전부
+            exec_args = b["command"][1:]
+            target = next((exec_args[k + 1] for k, x in enumerate(exec_args[:-1]) if x == "-t"), None)
             if cmd in REMOVERS:
-                hit = hit or next((k for a in fixed for x in expand(a) for k in [protected(x) or overlaps_protected(x)] if k), None)
-            elif cmd in ("tee", "truncate", "touch", "cp", "mv", "install", "ln", "rsync", "sed", "perl"):
-                hit = hit or next((k for a in fixed for x in expand(a) for k in [protected(x)] if k), None)
+                written, removed_too = fixed, True
+            elif cmd in COPIERS:
+                written = ([target] if target else fixed[-1:]) + (fixed[:-1] if cmd == "mv" and not target else fixed if cmd == "mv" else [])
+                removed_too = False
+            elif cmd in ("sed", "perl"):
+                written = fixed if any(x.startswith("--in-place") or re.match(r"^-[a-zA-Z]*i", x) for x in exec_args) else []
+                removed_too = False
+            elif cmd in ("tee", "truncate", "touch"):
+                written, removed_too = fixed, False
+            else:
+                written, removed_too = [], False
+            hit = hit or next((k for a in written for x in expand(a) for k in [protected(x) or (removed_too and overlaps_protected(x))] if k), None)
         if block:
             break
     if prog == "find" and deleting:

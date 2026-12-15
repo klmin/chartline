@@ -226,14 +226,17 @@ empty=$(mktemp -d)
 for c in "echo ok # <<EOF${nl}git push -f origin main" "rsync -a --delete $empty/ backend/" "rsync -a --delete-after $empty/ backend/" \
          'diff --from-file=.env .env.example' 'diff --to-file=.env a' 'find backend -name pyproject.toml -exec rm backend/uv.lock \;' \
          'find . -name x -exec cp .env /tmp/y \;' 'find . -name x -exec tee frontend/src/lib/api/generated/schema.d.ts \;' \
-         'find . -name x -exec diff --from-file=.env {} \;' "x=\${a#<<EOF}${nl}cat .env"; do
+         'find . -name x -exec diff --from-file=.env {} \;' "x=\${a#<<EOF}${nl}cat .env" \
+         "printf '%s\\n' '\${'; cat <<'EOF'${nl}<<'IGNORE'${nl}EOF${nl}git push -f origin main" \
+         'find backend -name x -exec cp /tmp/a backend/uv.lock \;' 'find backend -name x -exec sed -i s/a/b/ backend/uv.lock \;' 'find . -name x -exec mv backend/uv.lock /tmp \;'; do
   expect 2 guard-bash.sh "$(bash_cmd "$c")"
 done
 for c in "cat <<'EOF' # note${nl}x${nl}EOF" "echo a#<<EOF${nl}x${nl}EOF" "rsync -a $empty/ backend/" "rsync -a --delay-updates $empty/ backend/" 'diff --color=auto a b' \
          "find backend -name '*.pyc' -exec rm -f {} +" 'find . -name x -exec chmod 600 .env \;' \
          'find . -name x -exec mv {} backend/ \;' "find src -name '*.ts' -exec cp {} frontend/src/ \;" 'find . -name x -exec cp {} . \;' \
          'grep -rn --exclude=.env --include=*.py foo backend' 'diff --exclude=.env -r a b' \
-         "rg -F -- '--file=.env' .claude/hooks" "grep -e '--file=.env' README.md" 'find . -name .env.example -exec cp {} .env \;'; do
+         "rg -F -- '--file=.env' .claude/hooks" "grep -e '--file=.env' README.md" 'find . -name .env.example -exec cp {} .env \;' \
+         'find backend -name pyproject.toml -exec cp backend/uv.lock /tmp/lock-backup \;' 'find backend -name pyproject.toml -exec sed -n 1p backend/uv.lock \;'; do
   expect 0 guard-bash.sh "$(bash_cmd "$c")"
 done
 rm -rf "$empty"
