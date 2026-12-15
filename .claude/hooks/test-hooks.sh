@@ -210,7 +210,9 @@ for c in 'find backend \( -name "*.pyc" \) -o -delete' 'find . \( -name "*.pyc" 
          'git config -f .git/config remote.origin.mirror true' 'git config --file .git/config remote.origin.mirror true' \
          'git config --type bool remote.origin.mirror true' 'X=true git --config-env remote.origin.mirror=X push origin' \
          'git config set remote.origin.mirror true' 'grep --binary -r KEY .' 'find . -type d -exec grep -r KEY {} +' \
-         'find . -type d -exec sh -c "cat \$1/.env" _ {} \;'; do
+         'find . -type d -exec sh -c "cat \$1/.env" _ {} \;' \
+         'find . -name .env -exec file -f {} \;' 'find . -name .env -exec du --files0-from={} \;' 'find . -name .env -exec wc --files0-from={} \;' \
+         "X='+refs/heads/*:refs/heads/*' git --config-env remote.origin.push=X push"; do
   expect 2 guard-bash.sh "$(bash_cmd "$c")"
 done
 for c in 'find . -type f -exec chmod 644 {} +' 'find . -type d -exec chmod 755 {} +' 'find . -type f -mtime -1 -exec ls -l {} +' \

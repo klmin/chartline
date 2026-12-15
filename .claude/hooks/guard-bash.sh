@@ -135,7 +135,8 @@ def scan(args, short_takes, long_takes, long_flags=()):
 FIND_ACTIONS = ("-delete", "-exec", "-execdir", "-ok", "-okdir")
 REMOVERS = ("rm", "shred", "unlink", "rmdir")
 # 파일 내용을 출력하지 않는 메타데이터 명령(find -exec 에서 허용). 해시는 내용이 아니라 요약값만 낸다
-NON_READERS = ("chmod", "chown", "chgrp", "touch", "ls", "du", "stat", "file", "wc", "sha256sum", "sha1sum", "md5sum")
+# file(-f·-m)·du·wc(--files0-from)는 읽은 줄을 오류 메시지로 내므로 넣지 않는다
+NON_READERS = ("chmod", "chown", "chgrp", "touch", "ls", "stat", "sha256sum", "sha1sum", "md5sum")
 
 
 def find_parse(args):
@@ -597,7 +598,7 @@ for index, (sep, seg, group) in enumerate(segments):
         if ("config" in args or "-c" in args or any(a.startswith("--config-env") for a in args)) and any(
                 re.match(r"(?i)^remote\.[^=]*\.mirror(=|$)", x) for a in args for x in [a, a.split("=", 1)[-1]]):
             block = "force-push"; break
-        if any(re.match(r"(?i)^remote\..*\.mirror$", k) or re.match(r"(?i)^remote\..*\.push$", k) and (v.startswith("+") or any(a.startswith("--config-env=") for a in args))
+        if any(re.match(r"(?i)^remote\..*\.mirror$", k) or re.match(r"(?i)^remote\..*\.push$", k) and (v.startswith("+") or any(a == "--config-env" or a.startswith("--config-env=") for a in args))
                for k, v in settings) or "remote" in args and any(long_opt(a, "--mirror") for a in args):
             block = "force-push"; break
     # git grep 은 기본으로 추적 파일만 보지만 --no-index·--no-exclude-standard 면 .gitignore 된 .env 도 읽는다.
