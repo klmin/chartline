@@ -2,6 +2,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
+from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # 저장소 루트의 .env(로컬 개발용, 커밋하지 않는다). 셸 환경변수가 파일보다 우선한다.
@@ -15,6 +16,9 @@ class Settings(BaseSettings):
 
     market_data_provider: Literal["yfinance", "kis"] = "yfinance"
     cors_allow_origins: list[str] = ["http://localhost:3000"]
+    # 공공데이터포털 인증키(국내 종목 마스터, ADR 0007). 없으면 국내 검색을 끈다. 로그·응답에 넣지 않는다
+    data_go_kr_service_key: SecretStr | None = None
+    http_timeout_seconds: float = 10.0
 
 
 @lru_cache

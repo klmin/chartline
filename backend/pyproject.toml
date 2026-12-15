@@ -5,6 +5,7 @@ description = "chartline backend: 시세 수집, 지표·금액선 계산, API"
 requires-python = ">=3.13"
 dependencies = [
     "fastapi>=0.168.1",
+    "httpx2>=2.18.1",
     "numpy>=2.5.5",
     "pydantic-settings>=2.16.4",
     "ta-lib>=0.8.4",
@@ -13,9 +14,9 @@ dependencies = [
 
 [dependency-groups]
 dev = [
-    "httpx2>=2.18.1",
     "mypy>=2.4.1",
     "pytest>=9.2.0",
+    "pytest-asyncio>=1.5.0",
     "ruff>=0.17.7",
 ]
 
@@ -25,6 +26,7 @@ target-version = "py313"
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF", "ASYNC", "PT", "N"]
+ignore = ["E501"]  # 줄 길이는 ruff format 이 맞춘다(한글 주석·문자열은 넘을 수 있다)
 
 [tool.mypy]
 python_version = "3.13"
@@ -38,4 +40,7 @@ ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "-ra --strict-markers"
+addopts = "-ra --strict-markers -m \"not live\""
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+markers = ["live: 실제 외부 제공처를 부르는 테스트(기본 실행에서 제외, `pytest -m live`)"]

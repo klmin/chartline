@@ -1,0 +1,20 @@
+{
+  "response": {
+    "header": {"resultCode": "00", "resultMsg": "NORMAL SERVICE."},
+    "body": {
+      "numOfRows": 5000,
+      "pageNo": 1,
+      "totalCount": 6,
+      "items": {
+        "item": [
+          {"basDt": "20261211", "srtnCd": "A005930", "isinCd": "KR7005930003", "mrktCtg": "KOSPI", "itmsNm": "삼성전자", "crno": "", "corpNm": "삼성전자(주)"},
+          {"basDt": "20261211", "srtnCd": "A005935", "isinCd": "KR7005931001", "mrktCtg": "KOSPI", "itmsNm": "삼성전자우", "crno": "", "corpNm": "삼성전자(주)"},
+          {"basDt": "20261211", "srtnCd": "A247540", "isinCd": "KR7247540008", "mrktCtg": "KOSDAQ", "itmsNm": "에코프로비엠", "crno": "", "corpNm": "(주)에코프로비엠"},
+          {"basDt": "20261211", "srtnCd": "A278990", "isinCd": "KR7278990001", "mrktCtg": "KONEX", "itmsNm": "코넥스종목", "crno": "", "corpNm": ""},
+          {"basDt": "20261210", "srtnCd": "A005930", "isinCd": "KR7005930003", "mrktCtg": "KOSPI", "itmsNm": "삼성전자", "crno": "", "corpNm": "삼성전자(주)"},
+          {"basDt": "20261210", "srtnCd": "A999990", "isinCd": "KR7999990000", "mrktCtg": "KOSPI", "itmsNm": "상장폐지종목", "crno": "", "corpNm": ""}
+        ]
+      }
+    }
+  }
+}
