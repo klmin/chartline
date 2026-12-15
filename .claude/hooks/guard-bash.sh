@@ -139,6 +139,24 @@ NAME_OPTIONS = ("--exclude", "--include", "--ignore")  # 그 자체로 온전한
 
 def file_option(key):
     return key not in NAME_OPTIONS and long_opt(key, *FILE_OPTIONS)
+
+
+PATTERN_TAKERS = ("-e", "--regexp", "-g", "--glob", "--iglob", "-r", "--replace")  # 다음 인자가 검색 패턴·치환 문자열이다
+
+
+def file_option_values(args):
+    """'--file=값' 꼴의 파일 읽기 옵션 값. '--' 뒤와 패턴 옵션의 값('grep -e --file=.env')은 옵션이 아니다"""
+    values, skip = [], False
+    for a in args:
+        if skip:
+            skip = False
+        elif a == "--":
+            break
+        elif a in PATTERN_TAKERS:
+            skip = True
+        elif a.startswith("--") and "=" in a and file_option(a.split("=", 1)[0]):
+            values.append(a.split("=", 1)[1])
+    return values
 FIND_ACTIONS = ("-delete", "-exec", "-execdir", "-ok", "-okdir")
 REMOVERS = ("rm", "shred", "unlink", "rmdir")
 # 파일 내용을 출력하지 않는 메타데이터 명령(find -exec 에서 허용). 해시는 내용이 아니라 요약값만 낸다
@@ -632,8 +650,7 @@ for index, (sep, seg, group) in enumerate(segments):
     if prog in READERS and any(is_secret_env(a) for a in operands):
         block = "secret-read"; break
     # 파일을 받는 옵션 값('diff --from-file=.env', 'grep --file=.env')도 읽는다. --exclude=.env 같은 패턴·이름 옵션은 아니다
-    if prog in READERS and any(is_secret_env(a.split("=", 1)[1]) for a in args
-                               if a.startswith("--") and "=" in a and file_option(a.split("=", 1)[0])):
+    if prog in READERS and any(is_secret_env(v) for v in file_option_values(args)):
         block = "secret-read"; break
     # 재귀 검색: rg·ag 는 숨김·.gitignore 파일(.env)을 기본으로 건너뛰지만, 그 옵션을 끄면 .env 를 읽는다.
     # grep -r 은 기본으로 .env 까지 읽으므로 --include 로 .env 가 아닌 파일만 고를 때만 허용한다
@@ -703,9 +720,11 @@ for index, (sep, seg, group) in enumerate(segments):
         # -exec 명령에 직접 쓴 경로('-exec rm backend/uv.lock \\;')는 -name 과 상관없이 그대로 쓰인다. 고른 파일({})만 -name 으로 좁혀진다
         for b in fbranches:
             fixed = [a for a in b["command"][1:] if "{}" not in a and not a.startswith("-")]
-            fixed += [a.split("=", 1)[1] for a in b["command"][1:] if a.startswith("--") and "=" in a and file_option(a.split("=", 1)[0])]
             cmd = (b["command"][:1] or [""])[0].rsplit("/", 1)[-1]
-            if any(is_secret_env(a) for a in fixed) and not non_reader(b["command"]):
+            # 복사는 원본만 읽는다(-exec cp {} .env 는 .env 에 쓰기만). 목적지는 아래 쓰기 검사가 본다
+            read = fixed[:-1] if cmd in COPIERS and not any(x == "-t" or x.startswith("--target") for x in b["command"]) else fixed
+            read = read + file_option_values(b["command"][1:])
+            if any(is_secret_env(a) for a in read) and not non_reader(b["command"]):
                 block = "secret-read"; break
             # 지우기는 디렉터리째일 수 있어 상위도 본다. 쓰기(cp·mv 목적지 등)는 단독 명령처럼 그 경로만 본다
             if cmd in REMOVERS:

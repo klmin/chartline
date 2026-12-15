@@ -232,7 +232,8 @@ done
 for c in "cat <<'EOF' # note${nl}x${nl}EOF" "echo a#<<EOF${nl}x${nl}EOF" "rsync -a $empty/ backend/" "rsync -a --delay-updates $empty/ backend/" 'diff --color=auto a b' \
          "find backend -name '*.pyc' -exec rm -f {} +" 'find . -name x -exec chmod 600 .env \;' \
          'find . -name x -exec mv {} backend/ \;' "find src -name '*.ts' -exec cp {} frontend/src/ \;" 'find . -name x -exec cp {} . \;' \
-         'grep -rn --exclude=.env --include=*.py foo backend' 'diff --exclude=.env -r a b'; do
+         'grep -rn --exclude=.env --include=*.py foo backend' 'diff --exclude=.env -r a b' \
+         "rg -F -- '--file=.env' .claude/hooks" "grep -e '--file=.env' README.md" 'find . -name .env.example -exec cp {} .env \;'; do
   expect 0 guard-bash.sh "$(bash_cmd "$c")"
 done
 rm -rf "$empty"
