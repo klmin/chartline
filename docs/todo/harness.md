@@ -50,7 +50,7 @@ klmin/drive(`.claude/hooks`, `.githooks`, `ci.yml`)와 klmin/commerce-saga(`code
     guard-bash 머리 주석의 "한계" 절은 유지. settings.json 등록, test-hooks.sh 사례, AGENTS.md 규칙 추가. reviewer 리뷰 후 드래프트 PR.
     ```
 
-- [ ] **H3. git pre-push 훅**
+- [x] **H3. git pre-push 훅** (#4)
   - 어디: `.githooks/pre-push` — 바뀐 쪽만 검사. 백엔드 `ruff check`·`ruff format --check`·`mypy`·`pytest`, 프론트 `lint`·`typecheck`·`test`
   - 끝: 백엔드만 바꾼 push 는 프론트 검사를 건너뛴다. AGENTS.md 에 "`--no-verify` 로 우회 금지"(이미 있음)와 켜는 법
   - 명령: `docs/todo/harness.md 의 H3 을 진행해줘. klmin/drive 의 .githooks/pre-push 를 참고해 바뀐 쪽만 검사하게.`
