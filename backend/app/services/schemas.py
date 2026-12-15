@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.market.schemas import Candle, Symbol
 
@@ -59,7 +59,10 @@ class MacdLines(BaseModel):
 
 
 class Indicators(BaseModel):
-    """키는 기간(문자열): ma["20"] 은 20일 이동평균"""
+    """키는 기간(문자열): ma["20"] 은 20일 이동평균. 끈 지표는 빈 객체·null"""
+
+    # 응답 스키마에서 기본값 있는 필드도 늘 오는 값(required)으로 적는다 — 프론트 생성 타입이 optional 이 되지 않게
+    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
 
     ma: dict[str, Values] = Field(default_factory=dict)
     ema: dict[str, Values] = Field(default_factory=dict)
@@ -70,6 +73,8 @@ class Indicators(BaseModel):
 
 
 class Chart(BaseModel):
+    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
+
     symbol: Symbol
     interval: Literal["1d"]
     adjusted: bool

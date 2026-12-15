@@ -102,7 +102,7 @@ export interface components {
             adjusted: boolean;
             /** Candles */
             candles: components["schemas"]["Candle"][];
-            indicators?: components["schemas"]["Indicators"];
+            indicators: components["schemas"]["Indicators"];
             /**
              * Interval
              * @constant
@@ -124,22 +124,22 @@ export interface components {
         };
         /**
          * Indicators
-         * @description 키는 기간(문자열): ma["20"] 은 20일 이동평균
+         * @description 키는 기간(문자열): ma["20"] 은 20일 이동평균. 끈 지표는 빈 객체·null
          */
         Indicators: {
-            bb?: components["schemas"]["BollingerBands"] | null;
+            bb: components["schemas"]["BollingerBands"] | null;
             /** Ema */
-            ema?: {
+            ema: {
                 [key: string]: (number | null)[];
             };
             /** Ma */
-            ma?: {
+            ma: {
                 [key: string]: (number | null)[];
             };
-            macd?: components["schemas"]["MacdLines"] | null;
-            rsi?: components["schemas"]["Rsi"] | null;
+            macd: components["schemas"]["MacdLines"] | null;
+            rsi: components["schemas"]["Rsi"] | null;
             /** Volume Ma */
-            volume_ma?: {
+            volume_ma: {
                 [key: string]: (number | null)[];
             };
         };

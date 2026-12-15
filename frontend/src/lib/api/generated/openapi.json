@@ -145,7 +145,8 @@
           "interval",
           "adjusted",
           "source",
-          "candles"
+          "candles",
+          "indicators"
         ],
         "title": "Chart",
         "type": "object"
@@ -177,7 +178,7 @@
         "type": "object"
       },
       "Indicators": {
-        "description": "키는 기간(문자열): ma[\"20\"] 은 20일 이동평균",
+        "description": "키는 기간(문자열): ma[\"20\"] 은 20일 이동평균. 끈 지표는 빈 객체·null",
         "properties": {
           "bb": {
             "anyOf": [
@@ -261,6 +262,14 @@
             "type": "object"
           }
         },
+        "required": [
+          "ma",
+          "ema",
+          "bb",
+          "volume_ma",
+          "rsi",
+          "macd"
+        ],
         "title": "Indicators",
         "type": "object"
       },

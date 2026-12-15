@@ -1,0 +1,54 @@
+import type { LineData, WhitespaceData } from "lightweight-charts";
+
+import type { Candle, Chart } from "@/lib/api/chart";
+
+export type IndicatorKey = "ma" | "ema" | "bb" | "volume_ma" | "rsi" | "macd";
+export type Toggles = Record<IndicatorKey, boolean>;
+
+/** 기본 파라미터(phase1-chart.md). 화면에 계산 근거로 함께 보여 준다 */
+export const INDICATORS: readonly {
+  key: IndicatorKey;
+  label: string;
+  param: string;
+  basis: string;
+}[] = [
+  { key: "ma", label: "이동평균", param: "5,20,60,120", basis: "SMA 5·20·60·120" },
+  { key: "ema", label: "지수이평", param: "12,26", basis: "EMA 12·26(첫 값은 SMA 시드)" },
+  { key: "bb", label: "볼린저밴드", param: "20,2", basis: "BB 20, ±2σ(모표준편차)" },
+  { key: "volume_ma", label: "거래량 이평", param: "20", basis: "거래량 SMA 20" },
+  { key: "rsi", label: "RSI", param: "14", basis: "RSI 14(Wilder)" },
+  { key: "macd", label: "MACD", param: "12,26,9", basis: "MACD 12·26·9" },
+];
+
+export const DEFAULT_TOGGLES: Toggles = {
+  ma: true,
+  ema: false,
+  bb: false,
+  volume_ma: false,
+  rsi: true,
+  macd: true,
+};
+
+/** 켠 지표만 쿼리로. 키 순서를 고정해 같은 조합이면 같은 캐시 키가 되게 한다 */
+export function indicatorQuery(toggles: Toggles): Record<string, string> {
+  return Object.fromEntries(INDICATORS.filter((i) => toggles[i.key]).map((i) => [i.key, i.param]));
+}
+
+export function basisText(toggles: Toggles): string {
+  return INDICATORS.filter((i) => toggles[i.key])
+    .map((i) => i.basis)
+    .join(" · ");
+}
+
+/** 지표 값을 캔들 날짜에 맞춘다. null(워밍업 전·정의 없음)은 빈 자리로 둬 선이 끊기게 한다 */
+export function toLineData(
+  candles: readonly Candle[],
+  values: readonly (number | null)[],
+): (LineData | WhitespaceData)[] {
+  return candles.map((c, i) => {
+    const value = values[i];
+    return value == null ? { time: c.t } : { time: c.t, value };
+  });
+}
+
+export type Indicators = Chart["indicators"];

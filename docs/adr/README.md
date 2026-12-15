@@ -11,6 +11,7 @@
 | [0005](0005-price-line-formula-contract.md) | 금액선 계산식은 같은 형태의 독립 함수, 확정된 봉만 사용 | 채택 |
 | [0006](0006-nextjs-app-router-static-export.md) | Next.js 는 App Router + 정적 내보내기 | 채택 |
 | [0007](0007-symbol-search-source.md) | 종목 검색: 국내는 금융위 KRX상장종목정보, 해외는 Yahoo 검색, 선물은 고정 목록 | 채택 |
+| [0008](0008-indicator-golden-baseline.md) | 지표 골든 테스트 기준: 손계산 + 독립 구현 교차(기준 도구 CSV 는 나중에) | 채택 |
 
 ## 템플릿
 
