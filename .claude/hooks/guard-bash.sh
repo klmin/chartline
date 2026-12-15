@@ -135,8 +135,15 @@ def scan(args, short_takes, long_takes, long_flags=()):
 FIND_ACTIONS = ("-delete", "-exec", "-execdir", "-ok", "-okdir")
 REMOVERS = ("rm", "shred", "unlink", "rmdir")
 # 파일 내용을 출력하지 않는 메타데이터 명령(find -exec 에서 허용). 해시는 내용이 아니라 요약값만 낸다
-# file(-f·-m)·du·wc(--files0-from)는 읽은 줄을 오류 메시지로 내므로 넣지 않는다
-NON_READERS = ("chmod", "chown", "chgrp", "touch", "ls", "stat", "sha256sum", "sha1sum", "md5sum")
+# du·wc 는 --files0-from 으로 파일 목록을 읽어 그 줄을 오류 메시지로 낸다 → 그 옵션이 있으면 허용하지 않는다.
+# file 은 -f·-m 이 같은 문제를 일으키고 값 붙여 쓰기가 많아 넣지 않는다
+NON_READERS = ("chmod", "chown", "chgrp", "touch", "ls", "stat", "sha256sum", "sha1sum", "md5sum", "du", "wc")
+
+
+def non_reader(command):
+    """find -exec 명령이 파일 내용을 내지 않는 메타데이터 명령인지"""
+    prog = (command[:1] or [""])[0].rsplit("/", 1)[-1]
+    return prog in NON_READERS and not any(long_opt(a.split("=", 1)[0], "--files0-from", "--files-from", min_len=7) for a in command[1:])
 
 
 def find_parse(args):
@@ -645,7 +652,7 @@ for index, (sep, seg, group) in enumerate(segments):
     # find -exec(rm 류 말고)는 고른 파일을 그대로 넘긴다(cat·cp·timeout cat …). 동작 앞의 -name 이 .env 류와 맞지 않을 때만 허용
     if prog == "find":
         _, fwide, fbranches = find_parse(args)
-        if any(b["action"] != "-delete" and (b["command"][:1] or [""])[0].rsplit("/", 1)[-1] not in REMOVERS + NON_READERS
+        if any(b["action"] != "-delete" and (b["command"][:1] or [""])[0].rsplit("/", 1)[-1] not in REMOVERS and not non_reader(b["command"])
                and (fwide or not names_miss(b["names"], SECRET_SAMPLES)) for b in fbranches):
             block = "secret-read"; break
     if prog in COPIERS and any(is_secret_env(a) for a in sources):
