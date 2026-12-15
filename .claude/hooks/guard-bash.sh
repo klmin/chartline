@@ -3,7 +3,10 @@
 # 'git push origin main --force', 'rm -fr x' 같은 변형을 못 잡아서 명령 전체를 검사한다.
 #   강제 push(--force, -f, --mirror, +refspec)    → 막음. --force-with-lease 는 허용
 #   .env 류를 읽는 명령(cat·grep·source·< 등)      → 막음. .env.example 등 예시 파일과 'cp .env.example .env' 는 허용
-#   .env 까지 훑는 재귀 검색(grep -r, rg --hidden·--no-ignore·-u) → 막음. grep -r 은 --include 로 .env 가 아닌 파일만 고르면 허용
+#   .env 까지 훑는 재귀 검색(grep -r·-d recurse, rg --hidden·--no-ignore·-u, git grep --no-index, find -exec cat) → 막음.
+#     grep -r·find -exec·rg -g 는 --include·-name·glob 이 .env 류(SECRET_SAMPLES)와 맞지 않을 때만 허용. 긴 옵션 줄임(--recur·--mir)도 같은 옵션으로 본다
+#     find 식은 가지(-o·',')마다 첫 동작(-delete·-exec) 앞 조건만 치고, 괄호는 -name 만 묶은 꼴만 푼다(그 밖은 넓게 본다)
+#   git 설정으로 켜는 강제 push(-c·--config-env·GIT_CONFIG_KEY_n·git config 의 remote.x.mirror, '+' 로 시작하는 remote.x.push) → 막음
 #   보호 파일에 쓰는 명령(sed -i·>·tee·cp·mv·rm)   → 막음. lock 파일(uv.lock·pnpm-lock.yaml)·생성 API 타입(guard-files.sh 와 같은 대상)
 # 줄바꿈·서브셸·명령 치환($(...), `...`, 따옴표 안 포함)도 각각 한 명령으로 보고, heredoc 본문은 데이터라 검사하지 않는다.
 # 래퍼(timeout 5·nice -n 5·env -u X·sudo -u u 등)는 옵션·인자까지 걷어 내고, glob(.env*)은 맞는 파일까지 보며,
@@ -13,7 +16,8 @@
 # 한 명령 줄에 차단과 rm -rf 확인이 같이 있으면 차단이 우선한다.
 #   rm 에 r·f 옵션이 함께 있음                     → 사용자에게 확인(ask)
 # 한계: 변수·스크립트·별칭으로 감싼 명령, bash -c 문자열, 목록에 없는 프로그램(python 등)으로 읽고 쓰는 것,
-#       주석 안의 따옴표로 줄이 묶이는 경우까지는 못 잡는다.
+#       주석 안의 따옴표로 줄이 묶이는 경우까지는 못 잡는다. 파이프로 넘긴 파일 목록(find | xargs grep), export 한 RIPGREP_CONFIG_PATH,
+#       SECRET_SAMPLES 에 없는 이름(.env.foo)과만 맞는 --include 패턴도 못 잡는다.
 #       반대로 작은따옴표 안의 $(...)·`...`(실행되지 않는 문자열)도 치환으로 보고 막는다 — 따옴표 추적은 $'...'·heredoc·주석과
 #       얽혀 우회가 생기기 쉬워서, 오탐(과하게 막음)을 택했다. 막히면 문자열을 파일로 쓰거나 표현을 바꾼다.
 #       최종 방어는 CI(uv sync --locked·pnpm install --frozen-lockfile·API 타입 drift 검사)와 브랜치 보호다.
@@ -77,6 +81,142 @@ PROTECTED_TREES = {GENERATED_DIR: "generated", "backend/uv.lock": "lock", "front
 GLOB_CHARS = re.compile(r"[*?\[]")
 COPY_RECURSIVE = re.compile(r"^-[a-zA-Z]*[rRa]")
 PROTECTED_SAMPLES = ("schema.d.ts", "uv.lock", "pnpm-lock.yaml")  # find -name 패턴이 보호 파일에 닿는지 볼 대표 이름
+# grep --include 패턴이 .env 류와 맞는지 볼 대표 이름(guard-secrets.sh 의 SECRETS 와 같게 + 흔한 백업 이름)
+SECRET_SAMPLES = (".env", ".env.local", ".env.dev", ".env.development", ".env.prod", ".env.production", ".env.staging",
+                  ".env.test", ".env.development.local", ".env.production.local", ".env.bak", ".env.backup", ".env.old")
+
+
+def long_opt(arg, *names, min_len=4):
+    """getopt_long 처럼 긴 옵션 줄임('--recur', '--mir')도 같은 옵션으로 본다. '=값' 은 떼고 비교"""
+    key = arg.split("=", 1)[0]
+    return key.startswith("--") and len(key) >= min_len and any(n.startswith(key) for n in names)
+
+
+def glob_norm(pattern):
+    """glibc glob 의 '[^a]'(부정)를 파이썬 fnmatch 의 '[!a]' 로"""
+    return pattern.replace("[^", "[!")
+
+
+def matches_secret(pattern, icase=False):
+    """glob 패턴(경로면 마지막 조각)이 .env 류 이름과 맞을 수 있는지"""
+    last = glob_norm(pattern).rstrip("/").rsplit("/", 1)[-1]
+    if icase:
+        return any(fnmatch.fnmatchcase(n.lower(), last.lower()) for n in SECRET_SAMPLES)
+    return any(fnmatch.fnmatchcase(n, last) for n in SECRET_SAMPLES)
+
+
+def scan(args, short_takes, long_takes, long_flags=()):
+    """getopt 처럼 인자를 훑는다 → ([(옵션, 값)], 피연산자). 묶인 짧은 옵션('-id recurse')과 '=' 없는 긴 옵션의 값(다음 인자),
+    '--' 뒤 피연산자를 구분한다. 긴 옵션은 long_takes 의 줄임(4글자 이상)도 값을 받는 것으로 본다.
+    다만 값을 받지 않는 옵션 이름(long_flags)과 정확히 같으면 그것이 먼저다(getopt_long 은 정확히 같은 이름을 고른다)"""
+    opts, operands, i = [], [], 0
+    while i < len(args):
+        a = args[i]; i += 1
+        if a == "--":
+            operands += args[i:]; break
+        if a.startswith("--"):
+            key, eq, value = a.partition("=")
+            if not eq and key not in long_flags and long_opt(key, *long_takes) and i < len(args):
+                value = args[i]; i += 1
+            opts.append((key, value if (eq or value) else None))
+        elif a.startswith("-") and a != "-":
+            for k, c in enumerate(a[1:]):
+                if c in short_takes:
+                    value = a[k + 2:]
+                    if not value and i < len(args):
+                        value = args[i]; i += 1
+                    opts.append(("-" + c, value)); break
+                opts.append(("-" + c, None))
+        else:
+            operands.append(a)
+    return opts, operands
+
+
+FIND_ACTIONS = ("-delete", "-exec", "-execdir", "-ok", "-okdir")
+REMOVERS = ("rm", "shred", "unlink", "rmdir")
+# 파일 내용을 출력하지 않는 메타데이터 명령(find -exec 에서 허용). 해시는 내용이 아니라 요약값만 낸다
+# du·wc 는 --files0-from 으로 파일 목록을 읽어 그 줄을 오류 메시지로 낸다 → 그 옵션이 있으면 허용하지 않는다.
+# file 은 -f·-m 이 같은 문제를 일으키고 값 붙여 쓰기가 많아 넣지 않는다
+NON_READERS = ("chmod", "chown", "chgrp", "touch", "ls", "stat", "sha256sum", "sha1sum", "md5sum", "du", "wc")
+
+
+def non_reader(command):
+    """find -exec 명령이 파일 내용을 내지 않는 메타데이터 명령인지"""
+    prog = (command[:1] or [""])[0].rsplit("/", 1)[-1]
+    return prog in NON_READERS and not any(long_opt(a.split("=", 1)[0], "--files0-from", "--files-from", min_len=7) for a in command[1:])
+
+
+def find_parse(args):
+    """find 식을 가지(-o·',')로 나눠 동작(-delete·-exec)이 있는 가지만 돌려준다 → (경로, 넓음, 가지 목록).
+    가지마다 첫 동작 앞의 조건만 친다(find 는 왼쪽부터 평가해 동작 뒤 조건은 거르지 못한다). 괄호·부정이 있으면 넓게 본다"""
+    fargs = args[next((k for k, a in enumerate(args) if a not in ("-L", "-H", "-P")), len(args)):]  # 앞 옵션은 경로가 아니다
+    split = next((k for k, a in enumerate(fargs) if a[:1] in "-(!,"), len(fargs))
+    paths, expr = fargs[:split] or ["."], fargs[split:]  # 경로를 빼면 현재 디렉터리
+    wide = any(a in ("!", "-not", "-regex", "-iregex", "-path", "-ipath", "-wholename", "-iwholename") for a in expr)
+    if any(a in ("(", ")") for a in expr):
+        # 괄호는 '( -name a -o -name b ) -delete' 꼴만 푼다: 첫 동작 앞이 -name·-iname 과 -o·-a 뿐이면 한 가지로 본다
+        k = next((k for k, a in enumerate(expr) if a in FIND_ACTIONS), len(expr))
+        cond, j, ok = expr[:k], 0, True
+        while j < len(cond):
+            if cond[j] in ("(", ")", "-o", "-or", "-a", "-and"):
+                j += 1
+            elif cond[j] in ("-name", "-iname") and j + 1 < len(cond):
+                j += 2
+            else:
+                ok = False; break
+        depth, top_or = 0, False  # 괄호 밖 -o·',' 를 지우면 조건 없는 가지가 앞 조건을 물려받는다 → 넓게 본다
+        for a in cond:
+            depth += {"(": 1, ")": -1}.get(a, 0)
+            top_or |= depth == 0 and a in ("-o", "-or", ",")
+        if not ok or top_or or any(a in ("(", ")") for a in expr[k:]):
+            wide = True
+        expr = [a for a in cond if a not in ("(", ")", "-o", "-or", "-a", "-and")] + expr[k:]
+    # -exec 명령은 끝(';' 또는 '{}' 바로 뒤 '+')까지 한 덩어리다 — 그 안의 ','·'-o'·'+' 로 가지를 자르지 않는다
+    tokens, j = [], 0
+    while j < len(expr):
+        if expr[j] in FIND_ACTIONS[1:]:
+            end = next((m for m in range(j + 1, len(expr)) if expr[m] in (";", "\\;") or expr[m] == "+" and expr[m - 1] == "{}"), len(expr))
+            tokens.append(tuple(expr[j:end + 1])); j = end + 1
+        else:
+            tokens.append(expr[j]); j += 1
+    branches, cur = [], []
+    for a in tokens + ["-o"]:
+        if isinstance(a, tuple):
+            cur.append(a[0]); cur.append(a)
+        elif a in ("-o", "-or", ","):
+            if any(t in FIND_ACTIONS for t in cur):
+                k = next(k for k, t in enumerate(cur) if t in FIND_ACTIONS)
+                cond, action = cur[:k], cur[k:]
+                names = [(b, a == "-iname") for a, b in zip(cond, cond[1:]) if a in ("-name", "-iname")]
+                command = []
+                if action[0] != "-delete":
+                    chunk = action[1]
+                    command = unwrap(list(chunk[1:-1] if chunk[-1] in (";", "\\;", "+") else chunk[1:]))[0]
+                branches.append({"names": names, "empty": "-empty" in cond,
+                                 "dirs": any(a == "-type" and b == "d" for a, b in zip(cond, cond[1:])),
+                                 "action": action[0], "command": command})
+            cur = []
+        else:
+            cur.append(a)
+    return paths, wide, branches
+
+
+def names_miss(names, samples):
+    """-name 조건이 있고 그 무엇도 samples 와 맞지 않는다"""
+    return bool(names) and not any(fnmatch.fnmatchcase(n.lower() if icase else n, glob_norm(p).lower() if icase else glob_norm(p))
+                                   for p, icase in names for n in samples)
+
+
+def short_flags(arg, flags, takes_value=""):
+    """묶인 짧은 옵션('-nU', '-tpy')에서 flags 중 하나가 있는지. 값을 받는 옵션 뒤의 글자는 값이라 보지 않는다"""
+    if not arg.startswith("-") or arg.startswith("--"):
+        return False
+    for c in arg[1:]:
+        if c in flags:
+            return True
+        if c in takes_value:
+            return False
+    return False
 
 
 def quoted_at(line, index):
@@ -89,6 +229,12 @@ def quoted_at(line, index):
         elif c in "'\"":
             quote = c
     return quote is not None
+
+
+def in_arith(line, index):
+    """line[index] 가 닫히지 않은 '((' 안(산술식)인지"""
+    before = line[:index]
+    return before.count("((") > before.count("))")
 
 
 def strip_heredocs(text):
@@ -104,8 +250,11 @@ def strip_heredocs(text):
                 expanded.append(line)
             continue
         out.append(line)
-        pending = [(m.group(2), bool(m.group(1))) for m in re.finditer(r"(?<!<)<<(?!<)-?\s*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\1", line)
-                   if not quoted_at(line, m.start())]  # 따옴표 안의 '<<EOF' 는 heredoc 이 아니다
+        # 구분자는 셸 단어 전체다('END-TEXT', E"OF", \EOF). 따옴표·역슬래시가 섞이면 본문을 치환하지 않는다
+        pending = [(re.sub(r"['\"\\]", "", m.group(1)), bool(re.search(r"['\"\\]", m.group(1))))
+                   for m in re.finditer(r"(?<!<)<<(?!<)-?[ \t]*((?:[^\s;&|<>()'\"\\]|\\.|'[^']*'|\"[^\"]*\")+)", line)
+                   if not quoted_at(line, m.start()) and not in_arith(line, m.start())
+                   and not re.fullmatch(r"\d+|=.*", m.group(1))]  # 따옴표 안·산술식($((1<<2))·((a<<=1)))의 '<<' 는 heredoc 이 아니다
     return "\n".join(out), "\n".join(expanded)
 
 
@@ -259,7 +408,8 @@ def resolve(path):
 
 
 def unwrap(seg):
-    """앞의 VAR=val·셸 키워드·래퍼(옵션·옵션 값·필수 인자 포함)를 걷어 내고 실제 명령을 돌려준다"""
+    """앞의 VAR=val·셸 키워드·래퍼(옵션·옵션 값·필수 인자 포함)를 걷어 내고 (실제 명령, 래퍼가 바꾼 작업 디렉터리 목록)을 돌려준다"""
+    chdirs = []
     while seg:
         while seg and re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", seg[0]):
             seg = seg[1:]
@@ -268,7 +418,7 @@ def unwrap(seg):
             continue
         name = seg[0].rsplit("/", 1)[-1] if seg else ""
         if name not in WRAPPERS:
-            return seg
+            return seg, chdirs
         shorts, longs, positional = WRAPPERS[name]
         i, split = 1, None
         while i < len(seg) and seg[i].startswith("-") and seg[i] != "-":
@@ -286,22 +436,58 @@ def unwrap(seg):
                 value = seg[i]; i += 1
             if name == "env" and key in ("-S", "--split-string"):
                 split = value  # env -S 'cat .env' — 문자열이 곧 명령이다
+            if (name, key) in (("env", "-C"), ("env", "--chdir"), ("sudo", "-D"), ("sudo", "--chdir")) and value:
+                chdirs.append(value)  # env -C DIR rm x — 안쪽 명령의 상대 경로는 DIR 기준이다
         seg = seg[i + positional:]
         if split is not None:
             seg = [t.translate(UNLITERAL) for t in tokenize(split)] + seg
-    return seg
+    return seg, chdirs
 
 
-def overlaps_protected(path, inside=False, parents=True):
-    """path 가 보호 디렉터리 자체이거나 그 상위(저장소 바깥 상위 포함)면 종류를 돌려준다. inside 면 그 안쪽 경로도, parents=False 면 상위는 빼고"""
+def overlaps_protected(path, inside=False, parents=True, lock_parents=None):
+    """path 가 보호 디렉터리 자체이거나 그 상위(저장소 바깥 상위 포함)면 종류를 돌려준다. inside 면 그 안쪽 경로도, parents=False 면 상위는 빼고.
+    lock 은 파일이라 상위를 따로 정한다(lock_parents, 기본은 parents) — 'find backend -name *.pyc -exec rm -r' 는 uv.lock 에 닿지 않는다"""
     if not TOP:
         return None
     for full in absolutes(path):
         for tree, kind in PROTECTED_TREES.items():
+            up = parents if kind != "lock" or lock_parents is None else lock_parents
             tree = os.path.join(TOP, tree)
-            if full == tree or (parents and tree.startswith(full.rstrip("/") + "/")) or (inside and full.startswith(tree + "/")):
+            if full == tree or (up and tree.startswith(full.rstrip("/") + "/")) or (inside and full.startswith(tree + "/")):
                 return kind
     return None
+
+
+def copy_overwrites_lock(src, copied):
+    """디렉터리째 복사(cp -r·rsync)한 목적지가 lock 파일의 상위면, 원본에 같은 상대 경로의 파일이 있을 때(원본을 모르면 늘) 덮어쓴다.
+    glob 이 남은 원본('/tmp/e/b*')은 모르는 원본으로, glob 이 든 목적지는 glob 앞 디렉터리로 본다"""
+    if not TOP:
+        return False
+    srcs = [x for x in expand(src)]
+    known = not any(GLOB_CHARS.search(x) for x in srcs)
+    sources = [a for x in srcs for a in absolutes(x) if os.path.lexists(a)] if known else []
+    targets = []
+    for c in expand(copied):
+        m = GLOB_CHARS.search(c)
+        targets += absolutes(c[:m.start()].rsplit("/", 1)[0] or "." if m else c)
+        known = known and not m
+    for target in targets:
+        for tree, kind in PROTECTED_TREES.items():
+            lock = os.path.join(TOP, tree)
+            if kind == "lock" and (lock == target or lock.startswith(target.rstrip("/") + "/")):
+                rel = os.path.relpath(lock, target)
+                if not known or not sources or any(os.path.lexists(os.path.join(s, rel)) for s in sources):
+                    return True
+    return False
+    sources = [s for s in absolutes(src) if os.path.exists(s)]
+    for target in absolutes(copied):
+        for tree, kind in PROTECTED_TREES.items():
+            lock = os.path.join(TOP, tree)
+            if kind == "lock" and lock.startswith(target.rstrip("/") + "/"):
+                rel = os.path.relpath(lock, target)
+                if not sources or any(os.path.exists(os.path.join(s, rel)) for s in sources):
+                    return True
+    return False
 
 
 def protected(path):
@@ -353,7 +539,9 @@ for index, (sep, seg, group) in enumerate(segments):
             i += 2
             continue
         words.append(t.translate(UNLITERAL)); i += 1
-    seg = unwrap(words)
+    seg, chdirs = unwrap(words)
+    for d in chdirs:  # 리다이렉트는 바깥 셸 기준이라 원래 기준도 남긴다(넓게 본다)
+        bases = bases | {os.path.normpath(os.path.join(b, os.path.expanduser(d))) for b in current}
     if not seg and not reads and not writes:
         continue
     prog = seg[0].rsplit("/", 1)[-1] if seg else ""
@@ -377,8 +565,8 @@ for index, (sep, seg, group) in enumerate(segments):
             current = set(list(current)[:64])
         seen |= current
     # cp·mv·ln·install 의 목적지·원본: -t DIR / --target-directory=DIR 이면 operands 가 전부 원본(rsync·scp 의 -t 는 다른 뜻)
-    target_dir = next((args[k + 1] for k, a in enumerate(args[:-1]) if a in ("-t", "--target-directory")), None) \
-        or next((a.split("=", 1)[1] for a in args if a.startswith("--target-directory=")), None) \
+    target_dir = next((args[k + 1] for k, a in enumerate(args[:-1]) if a == "-t" or a.startswith("--") and "=" not in a and long_opt(a, "--target-directory", min_len=5)), None) \
+        or next((a.split("=", 1)[1] for a in args if "=" in a and long_opt(a, "--target-directory", min_len=5)), None) \
         or next((a[2:] for a in args if a.startswith("-t") and len(a) > 2), None) if prog in ("cp", "mv", "ln", "install") else None
     if target_dir is not None:
         sources, dest = [o for o in operands if o != target_dir], target_dir
@@ -389,9 +577,42 @@ for index, (sep, seg, group) in enumerate(segments):
 
     if prog == "git" and "push" in seg:
         pargs = seg[seg.index("push") + 1:]
-        if any(a == "--force" or a == "-f" or a == "--mirror" or (re.match(r"^-[a-zA-Z]*f[a-zA-Z]*$", a) and not a.startswith("--"))
+        # --mirror·--prune 은 원격에서 로컬에 없는 브랜치를 지운다. git 은 긴 옵션 줄임(--mir)을 받는다
+        if any(a == "--force" or a == "-f" or long_opt(a, "--mirror", "--prune") or (re.match(r"^-[a-zA-Z]*f[a-zA-Z]*$", a) and not a.startswith("--"))
                or (a.startswith("+") and len(a) > 1) for a in pargs):
             block = "force-push"; break
+    # 설정으로 강제·mirror push 를 켜는 우회: git -c·--config-env·GIT_CONFIG_KEY_n·git config 로 remote.x.mirror,
+    # '+' 로 시작하는 remote.x.push. git remote add --mirror
+    if prog == "git":
+        settings = [(k, v) for a, b in zip(args, args[1:] + [""]) for k, _, v in
+                    [b.partition("=") if a == "-c" else a.split("=", 1)[1].partition("=") if a.startswith("--config-env=") else ("", "", "")]]
+        settings += [(w.split("=", 1)[1], next((x.split("=", 1)[1] for x in words if x.startswith(f"GIT_CONFIG_VALUE_{w[15:].split('=')[0]}=")), "+"))
+                     for w in words if re.match(r"GIT_CONFIG_KEY_\d+=", w)]
+        settings += [(k, v) for a, b in zip(args, args[1:] + [""]) if a == "--config-env" for k, _, v in [b.partition("=")]]
+        if "config" in args:
+            # 값을 받는 옵션(-f .git/config·--type bool)과 하위 명령(set·add)을 건너뛰고 키·값을 고른다
+            rest, cfg = args[args.index("config") + 1:], []
+            takes = ("-f", "--file", "--blob", "--type", "--default", "--comment", "--value", "--file", "-t")
+            j = 0
+            while j < len(rest):
+                a = rest[j]; j += 1
+                if a in takes or a.startswith("--") and "=" not in a and long_opt(a, *takes[1:]):
+                    j += 1
+                elif not a.startswith("-") and not (not cfg and a in ("set", "add", "unset", "get", "replace-all")):
+                    cfg.append(a)
+            settings += [(cfg[0], cfg[1] if len(cfg) > 1 else "")] if cfg else []
+        # 키 자리를 잘못 읽어도 놓치지 않게: 설정을 만지는 명령이면 인자 어디든 remote.x.mirror 가 있으면 막는다
+        if ("config" in args or "-c" in args or any(a.startswith("--config-env") for a in args)) and any(
+                re.match(r"(?i)^remote\.[^=]*\.mirror(=|$)", x) for a in args for x in [a, a.split("=", 1)[-1]]):
+            block = "force-push"; break
+        if any(re.match(r"(?i)^remote\..*\.mirror$", k) or re.match(r"(?i)^remote\..*\.push$", k) and (v.startswith("+") or any(a == "--config-env" or a.startswith("--config-env=") for a in args))
+               for k, v in settings) or "remote" in args and any(long_opt(a, "--mirror") for a in args):
+            block = "force-push"; break
+    # git grep 은 기본으로 추적 파일만 보지만 --no-index·--no-exclude-standard 면 .gitignore 된 .env 도 읽는다.
+    # git diff --no-index 처럼 git 이 .env 경로를 직접 받으면 읽는다
+    if prog == "git" and ("grep" in args and any(long_opt(a, "--no-index", "--no-exclude-standard", min_len=6) for a in args)
+                          or any(is_secret_env(a) for a in operands)):
+        block = "secret-read"; break
 
     if any(is_secret_env(r) for r in reads):
         block = "secret-read"; break
@@ -399,14 +620,40 @@ for index, (sep, seg, group) in enumerate(segments):
         block = "secret-read"; break
     # 재귀 검색: rg·ag 는 숨김·.gitignore 파일(.env)을 기본으로 건너뛰지만, 그 옵션을 끄면 .env 를 읽는다.
     # grep -r 은 기본으로 .env 까지 읽으므로 --include 로 .env 가 아닌 파일만 고를 때만 허용한다
-    if prog in ("rg", "ag") and any(a in ("--hidden", "--no-ignore", "--no-ignore-vcs", "--no-ignore-dot", "--unrestricted",
-                                          "--skip-vcs-ignores", "--all-types", "--search-zip")
-                                    or re.match(r"^-[a-zA-Z]*[uU.]", a) and not a.startswith("--") for a in args):
+    # rg 는 설정 파일(RIPGREP_CONFIG_PATH)로도 옵션을 받는다 — unwrap 이 VAR= 를 떼기 전의 words 로 본다
+    if prog == "rg" and any(w.startswith("RIPGREP_CONFIG_PATH=") for w in words):
         block = "secret-read"; break
-    if prog in ("grep", "egrep", "fgrep") and any(a in ("--recursive", "--dereference-recursive") or
-                                                  (not a.startswith("--") and re.match(r"^-[a-zA-Z]*[rR]", a)) for a in args):
-        includes = [a.split("=", 1)[1] for a in args if a.startswith("--include=")]
-        if not includes or any(is_secret_env(i) or fnmatch.fnmatchcase(".env", i) or fnmatch.fnmatchcase(".env.local", i) for i in includes):
+    unhide = ("--hidden", "--no-ignore", "--no-ignore-vcs", "--no-ignore-dot", "--unrestricted", "--skip-vcs-ignores",
+              "--all-types", "--search-zip")
+    # rg: -u(unrestricted)·-.(hidden). -g·--glob·--iglob 는 ignore 규칙보다 앞서서('rg -g "*" KEY' 는 .env 도 읽는다)
+    # 제외('!...')가 아니면서 .env 류와 맞을 수 있는 glob 은 막는다. rg 는 긴 옵션 줄임을 받지 않는다
+    if prog == "rg":
+        ropts, _ = scan(args, "ABCdeEfgjmMrtT", ("--glob", "--iglob", "--regexp", "--file", "--type", "--type-not", "--max-count",
+                                                 "--context", "--after-context", "--before-context", "--max-depth", "--threads", "--replace"))
+        if any(k in unhide or k in ("-u", "-.") for k, _ in ropts) or any(
+                k in ("-g", "--glob", "--iglob") and v and not v.startswith("!") and any(matches_secret(p, icase=k == "--iglob") for p in braces(v))
+                for k, v in ropts):
+            block = "secret-read"; break
+    # ag 는 getopt_long 이라 줄임(--hi)도 받는다
+    if prog == "ag" and any(long_opt(a, *unhide, min_len=4) or short_flags(a, "uU", "ABCGgmp") for a in args):
+        block = "secret-read"; break
+    # grep: -r·-R·--recursive·-d recurse·--directories=recurse(줄임 포함)는 .env 까지 읽는다.
+    # --include 로 .env 가 아닌 파일만 고를 때만 허용한다. 옵션 값(-e --include=..)·'--' 뒤 인자는 include 가 아니다
+    if prog in ("grep", "egrep", "fgrep"):
+        gopts, _ = scan(args, "ABCDdefm", ("--regexp", "--file", "--after-context", "--before-context", "--context", "--devices",
+                                           "--directories", "--max-count", "--include", "--exclude", "--exclude-dir", "--exclude-from",
+                                           "--label", "--binary-files"), long_flags=("--binary",))
+        recursive_grep = any(k in ("-r", "-R") or long_opt(k, "--recursive", "--dereference-recursive", min_len=5)
+                             or (k == "-d" or long_opt(k, "--directories", min_len=4)) and v and len(v) >= 3 and "recurse".startswith(v)
+                             for k, v in gopts)
+        includes = [v or "" for k, v in gopts if long_opt(k, "--include", min_len=5)]
+        if recursive_grep and (not includes or any(is_secret_env(p) or matches_secret(p) for i in includes for p in braces(i))):
+            block = "secret-read"; break
+    # find -exec(rm 류 말고)는 고른 파일을 그대로 넘긴다(cat·cp·timeout cat …). 동작 앞의 -name 이 .env 류와 맞지 않을 때만 허용
+    if prog == "find":
+        _, fwide, fbranches = find_parse(args)
+        if any(b["action"] != "-delete" and (b["command"][:1] or [""])[0].rsplit("/", 1)[-1] not in REMOVERS and not non_reader(b["command"])
+               and (fwide or not names_miss(b["names"], SECRET_SAMPLES)) for b in fbranches):
             block = "secret-read"; break
     if prog in COPIERS and any(is_secret_env(a) for a in sources):
         block = "secret-read"; break  # .env 를 다른 곳으로 옮겨 읽는 우회. .env 로 복사(cp .env.example .env)는 허용
@@ -422,7 +669,8 @@ for index, (sep, seg, group) in enumerate(segments):
     copied = []  # 실제로 쓰이는 경로
     if prog in COPIERS and dest is not None:
         # 목적지가 디렉터리면 '디렉터리/원본 이름'에 쓴다('cp x.ts frontend/src/lib/api/generated/'). rsync 는 원본 끝 '/' 면 내용을 목적지에 바로 쓴다
-        into_dir = target_dir is not None or dest.endswith("/") or any(os.path.isdir(a) for a in absolutes(dest))
+        no_target = any(long_opt(a, "--no-target-directory", min_len=6) or short_flags(a, "T", "St") for a in args) and prog in ("cp", "mv", "ln", "install")
+        into_dir = not no_target and (target_dir is not None or dest.endswith("/") or any(os.path.isdir(a) for a in absolutes(dest)))
         for src in sources:
             copied.append(dest if (prog == "rsync" and src.endswith("/")) or not into_dir
                           else dest.rstrip("/") + "/" + src.rstrip("/").rsplit("/", 1)[-1])
@@ -431,35 +679,27 @@ for index, (sep, seg, group) in enumerate(segments):
     # 디렉터리째 지우거나(rm -r·find -delete) 옮기면(mv 원본) 안의 보호 파일도 사라진다
     removed = operands if recursive else sources if prog == "mv" else []
     hit = hit or next((k for r in removed for p in expand(r) for k in [overlaps_protected(p)] if k), None)
-    deleting = "-delete" in args or any(a in ("-exec", "-execdir", "-ok", "-okdir") and b.rsplit("/", 1)[-1] in ("rm", "shred", "unlink")
-                                        for a, b in zip(args, args[1:]))
+    if prog == "find":
+        fpaths, fwide, fbranches = find_parse(args)
+        deleting = [b for b in fbranches if b["action"] == "-delete" or (b["command"][:1] or [""])[0].rsplit("/", 1)[-1] in REMOVERS]
     if prog == "find" and deleting:
-        # 상위 디렉터리를 지정해도 막는다. 단 -name 패턴이 보호 파일 이름과 하나도 맞지 않으면('*.class') 보호 디렉터리나 그 안을 지정할 때만
-        fargs = args[next((k for k, a in enumerate(args) if a not in ("-L", "-H", "-P")), len(args)):]  # 앞 옵션(-L 등)은 경로가 아니다
-        paths = fargs[:next((k for k, a in enumerate(fargs) if a[:1] in "-(!"), len(fargs))]
-        # 좁은 삭제: 빈 디렉터리 정리(-type d·-empty)나 보호 파일과 맞지 않는 -name. -o 면 모든 가지가 좁아야 하고,
-        # -not·! 가 있으면 논리를 따지지 않고 넓게 본다('-not -name *.class' 는 나머지를 지운다)
-        def narrow_branch(branch):
-            names = [b.lower() for a, b in zip(branch, branch[1:]) if a in ("-name", "-iname")]
-            return "-empty" in branch or any(a == "-type" and b == "d" for a, b in zip(branch, branch[1:])) \
-                or bool(names) and not any(fnmatch.fnmatch(sample.lower(), n) for n in names for sample in PROTECTED_SAMPLES)
-        fbranches, fbranch = [], []
-        for a in fargs[len(paths):]:
-            if a in ("-o", "-or"):
-                fbranches.append(fbranch); fbranch = []
-            else:
-                fbranch.append(a)
-        fbranches.append(fbranch)
-        # -exec rm -r 는 디렉터리를 내용째 지우므로 -type d·-name 조건이 있어도 좁지 않다
-        exec_recursive = any(a in ("-exec", "-execdir", "-ok", "-okdir") and b.rsplit("/", 1)[-1] == "rm"
-                             and any(re.match(r"^-[a-zA-Z]*[rR]", x) or x == "--recursive" for x in args[k + 2:])
-                             for k, (a, b) in enumerate(zip(args, args[1:])))
-        narrow = not exec_recursive and not any(a in ("-not", "!") for a in args) and all(narrow_branch(b) for b in fbranches)
-        hit = hit or next((k for r in paths for p in expand(r)
-                           for k in [overlaps_protected(p, inside=True, parents=not narrow)] if k), None)
+        # 상위 디렉터리를 지정해도 막는다. 단 지우는 가지가 모두 좁으면(보호 파일과 맞지 않는 -name, 빈 디렉터리) 보호 디렉터리나 그 안을 지정할 때만.
+        # -exec rm -r 는 디렉터리를 내용째 지우므로 -type d 만으로는 좁지 않다
+        def recursive_rm(b):
+            return any(re.match(r"^-[a-zA-Z]*[rR]", x) or x == "--recursive" for x in b["command"][1:])
+        # lock 은 파일이다: -name 이 lock 이름과 그 상위 폴더 이름 어느 것과도 맞지 않으면 lock 은 지워지지 않는다
+        lock_names = {part for tree, kind in PROTECTED_TREES.items() if kind == "lock"
+                      for part in os.path.join(TOP or "", tree).split("/") if part}
+        def narrow(b, samples):
+            return b["empty"] or (b["dirs"] and not recursive_rm(b)) or names_miss(b["names"], samples)
+        gen_narrow = not fwide and all(narrow(b, PROTECTED_SAMPLES) and not recursive_rm(b) or b["empty"] for b in deleting)
+        lock_narrow = not fwide and all(narrow(b, lock_names) for b in deleting)
+        hit = hit or next((k for r in fpaths for p in expand(r)
+                           for k in [overlaps_protected(p, inside=True, parents=not gen_narrow, lock_parents=not lock_narrow)] if k), None)
     # 디렉터리째 복사(cp -r·rsync)해 보호 디렉터리를 덮어쓰거나 그 안에 쓰는 것도 막는다
     if prog == "rsync" or (prog in COPIERS and any(COPY_RECURSIVE.match(a) or a in ("--recursive", "--archive") for a in args)):
-        hit = hit or next((k for c in copied for p in expand(c) for k in [overlaps_protected(p, inside=True)] if k), None)
+        hit = hit or next((k for c in copied for p in expand(c) for k in [overlaps_protected(p, inside=True, lock_parents=False)] if k), None)
+        hit = hit or ("lock" if any(copy_overwrites_lock(src, c) for src, c in zip(sources, copied)) else None)
     if hit:
         block = "protected:" + hit; break
 
