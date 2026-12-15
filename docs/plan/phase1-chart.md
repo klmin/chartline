@@ -1,0 +1,93 @@
+# 1~3단계 상세: 종목 검색, 일봉 차트, 기본 지표
+
+로드맵(`roadmap.md`) 1~3단계의 API·계산·테스트 설계. 결정의 이유는 `docs/adr/`.
+
+## 범위
+- 종목 검색(이름·코드 자동완성), WTI·금·은 고정 항목
+- 일봉 OHLCV(기간 지정, 수정주가)
+- 지표: 이동평균(SMA 5·20·60·120, EMA 선택), 거래량 + 거래량 이평, 볼린저밴드(20, 2), RSI(14), MACD(12, 26, 9)
+- 화면: 캔들 + MA·BB + 거래량 막대(메인 창), RSI 창, MACD 창(MACD·시그널·히스토그램). 지표 켜기·끄기, 기간 설정
+
+하지 않음: 매매 주문, 분봉·실시간(나중에).
+
+## 백엔드 구조
+```
+backend/
+  pyproject.toml, uv.lock
+  app/
+    main.py                 FastAPI 앱, 라우터 등록, lifespan(제공처 클라이언트·캐시)
+    core/config.py          pydantic-settings(환경변수만)
+    market/
+      port.py               Protocol: search_symbols, get_candles
+      yfinance_adapter.py   yfinance 어댑터(타임아웃·재시도·동시성 제한)
+      fake.py               테스트용 가짜 제공처
+      router.py             GET /api/symbols, GET /api/symbols/{code}/chart
+      schemas.py            응답 DTO(Pydantic)
+    analysis/
+      indicators.py         TA-Lib 래퍼: sma, ema, bbands, rsi, macd, volume_ma (Series → Series)
+    services/chart.py       캔들 조회 + 워밍업 + 지표 계산 + 기간 자르기
+  tests/
+    analysis/test_indicators.py   골든 테스트
+    api/test_chart.py             Fake 제공처로 API 테스트
+```
+
+## API
+```
+GET /api/symbols?q=삼성&limit=20
+→ [{ "code": "005930.KS", "name": "삼성전자", "market": "KOSPI", "kind": "stock" }]
+
+GET /api/symbols/005930.KS/chart?from=2025-01-01&to=2026-12-15&interval=1d
+    &ma=5,20,60,120&ema=12,26&bb=20,2&rsi=14&macd=12,26,9&volume_ma=20
+→ {
+    "symbol": { "code": "005930.KS", "name": "삼성전자", "market": "KOSPI", "kind": "stock" },
+    "interval": "1d",
+    "adjusted": true,
+    "source": "yfinance",
+    "candles": [{ "t": "2025-01-02", "o": 0, "h": 0, "l": 0, "c": 0, "v": 0 }],
+    "indicators": {
+      "ma":        { "5": [null, …], "20": […] },
+      "ema":       { "12": […], "26": […] },
+      "bb":        { "period": 20, "k": 2, "upper": […], "middle": […], "lower": […] },
+      "volume_ma": { "20": […] },
+      "rsi":       { "period": 14, "values": [null, …] },
+      "macd":      { "fast": 12, "slow": 26, "signal": 9, "macd": […], "signal_line": […], "histogram": […] }
+    }
+  }
+```
+
+- 지표 배열은 `candles` 와 **같은 길이·같은 인덱스**. 값이 없는 앞부분은 `null`(NaN 을 JSON 에 넣지 않는다)
+- 파라미터 상한: 기간 최대 10년, MA 개수 최대 6·기간 2~250, 잘못된 코드는 404
+- 일봉 날짜는 거래소 현지 날짜(`YYYY-MM-DD`)
+- WTI·금·은은 `kind: "future"`(`CL=F`, `GC=F`, `SI=F`)
+
+## 지표 — 틀리기 쉬운 곳
+| 항목 | 정의 | 함정 |
+|---|---|---|
+| SMA(n) | n 일 종가 평균 | 앞 n-1 개는 null |
+| EMA(n) | α = 2/(n+1) | TA-Lib 은 첫 n 개 SMA 로 시드한다. pandas `ewm` 과 앞부분 값이 다르다 — TA-Lib 으로 통일(ADR 0004) |
+| RSI(14) | Wilder 평활 | 단순평균 RSI 와 값이 다르다. 하락만 0 이면 100. 상승·하락이 모두 0(완전 횡보)이면 도구마다 다르다(TA-Lib 0, TradingView 100 — 설치한 TA-Lib 버전에서 확인) → 응답은 `null` 로 두고 골든 테스트에서 별도 사례로 고정 |
+| MACD | EMA12 − EMA26, 시그널 = MACD 의 EMA9 | 안정되려면 수십~백여 봉 필요 |
+| 볼린저밴드 | SMA ± k·표준편차 | 모표준편차(ddof=0)인지 표본(ddof=1)인지 — TA-Lib 은 모표준편차 |
+| 워밍업 | 요청 `from` 이전 봉을 더 가져와 계산 후 자른다 | EMA·Wilder 평활은 시작점 영향이 지수적으로만 줄어든다(EMA26 은 (25/27)^n, RSI14 는 (13/14)^n). 필요 봉 = max(MA·BB 최대 기간, **250**)을 하한으로 잡는다. 안 하면 앞부분 지표가 비거나 기준 도구와 어긋난다 |
+| 수정주가 | 분할·배당 반영 가격 | 원주가로 계산하면 분할일에 지표가 튄다. yfinance `auto_adjust` 설정을 명시 |
+| 휴장일 | 봉은 거래일만 | 달력일로 자르면 개수가 틀린다 |
+
+**골든 테스트**: 손으로 계산 가능한 작은 시계열(상승만, 하락만, 횡보)과, 기준 도구(TradingView 또는 증권사 HTS)에서 뽑은 실제 종목 구간 값을 소수점 2자리까지 비교한다. 기준 값은 `tests/fixtures/` 에 CSV 로 두고 출처·날짜를 적는다. 기준 도구는 상장 이후 전체 이력으로 계산하므로, 비교는 워밍업(250봉) 이후 구간만 한다.
+
+## 캐시
+- 키: `candles:{source}:{code}:{interval}:{adjusted}` + 날짜 구간. 지난 날짜 일봉은 길게(하루), 오늘 봉은 짧게(장중 1분)
+- 제공처 호출은 세마포어로 동시 수 제한, 429·5xx 는 지수 백오프, 타임아웃이면 캐시된 값이라도 돌려준다
+- 처음에는 메모리 TTL 캐시. 분석 결과 저장(ADR 0005)은 4단계부터 PostgreSQL
+
+## 프론트
+- Next.js(App Router 또는 Pages Router — 0단계에서 정하고 Electron·정적 내보내기 제약을 ADR 로), TypeScript strict
+- lightweight-charts: 메인 창(캔들, MA·BB 선, 거래량 히스토그램), RSI·MACD 는 별도 창(시간축 동기화)
+- API 타입: 백엔드 `/openapi.json` → `openapi-typescript` 로 생성, 생성 파일은 손으로 고치지 않는다. CI 에서 재생성 결과와 비교
+- 데이터 패칭: TanStack Query
+
+## 단계별 끝
+| 단계 | 끝 |
+|---|---|
+| 1 | `/api/symbols` + 검색 화면, Fake 제공처 API 테스트 |
+| 2 | `/api/symbols/{code}/chart` 캔들만 + 차트 화면, WTI·금·은 |
+| 3 | 지표 6종(SMA, EMA, BB, 거래량 이평, RSI, MACD) 골든 테스트 통과, 화면에서 켜고 끄기 |
