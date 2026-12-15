@@ -1,0 +1,480 @@
+#!/usr/bin/env bash
+# PreToolUse(Bash): 위험한 명령을 막거나 확인을 받는다. settings.json 의 deny 는 앞부분 일치라
+# 'git push origin main --force', 'rm -fr x' 같은 변형을 못 잡아서 명령 전체를 검사한다.
+#   강제 push(--force, -f, +refspec)              → 막음. --force-with-lease 는 허용
+#   .env 류를 읽는 명령(cat·grep·source·< 등)      → 막음. .env.example 등 예시 파일과 'cp .env.example .env' 는 허용
+#   보호 파일에 쓰는 명령(sed -i·>·tee·cp·mv·rm)   → 막음. lock 파일(uv.lock·pnpm-lock.yaml)·생성 API 타입(guard-files.sh 와 같은 대상)
+# 줄바꿈·서브셸·명령 치환($(...), `...`, 따옴표 안 포함)도 각각 한 명령으로 보고, heredoc 본문은 데이터라 검사하지 않는다.
+# 래퍼(timeout 5·nice -n 5·env -u X·sudo -u u 등)는 옵션·인자까지 걷어 내고, glob(.env*)은 맞는 파일까지 보며,
+# 상대 경로는 훅 입력의 cwd 에서 명령 중 cd 를 따라간 디렉터리 기준으로 본다. 서브셸이 끝나면 되돌리고 cd -·pushd·popd 도 따른다.
+# cd 의 성공이 불확실하면(|| 뒤, 파이프 안, 없는 디렉터리로 cd 한 뒤 ';') 이전·이후 디렉터리를 모두 기준으로 본다.
+# 보호 디렉터리(또는 그 상위)를 재귀 삭제·이동·find -delete 하거나 그 안으로 재귀 복사하면 막는다.
+# 한 명령 줄에 차단과 rm -rf 확인이 같이 있으면 차단이 우선한다.
+#   rm 에 r·f 옵션이 함께 있음                     → 사용자에게 확인(ask)
+# 한계: 변수·스크립트·별칭으로 감싼 명령, bash -c 문자열, 목록에 없는 프로그램(python 등)으로 읽고 쓰는 것,
+#       주석 안의 따옴표로 줄이 묶이는 경우까지는 못 잡는다.
+#       최종 방어는 CI(uv sync --locked·pnpm install --frozen-lockfile·API 타입 drift 검사)와 브랜치 보호다.
+# 판정 규칙은 test-hooks.sh 가 검사한다 — 규칙을 바꾸면 그 사례도 같이 고친다.
+set -u
+. "$(dirname "$0")/lib.sh"
+
+cmd=$(tool_input command) || fail_closed
+
+verdict=$(CMD="$cmd" HOOK_INPUT="$hook_input" HOOK_DIR="$(dirname "$0")" python3 - <<'PY' 2>/dev/null || echo "parse-error"
+import fnmatch, glob, itertools, json, os, re, shlex, subprocess
+
+try:
+    cwd = json.loads(os.environ.get("HOOK_INPUT") or "{}").get("cwd") or os.getcwd()
+except ValueError:
+    cwd = os.getcwd()
+cwd = os.path.realpath(cwd)
+bases = {cwd}  # 지금 명령의 상대 경로 기준 디렉터리(불확실하면 여럿)
+
+
+def git_top(path):
+    try:
+        return os.path.realpath(subprocess.run(["git", "-C", path, "rev-parse", "--show-toplevel"],
+                                               capture_output=True, text=True, check=True).stdout.strip())
+    except (subprocess.CalledProcessError, OSError):
+        return None
+
+
+# 훅 cwd 가 저장소 밖이어도 'cd 저장소 && ...' 를 볼 수 있게 훅 스크립트 위치로 대신 정한다
+TOP = git_top(cwd) or git_top(os.environ.get("HOOK_DIR") or ".")
+
+SEPARATORS = {"&&", "||", ";", "|", "&", "|&", ";;", "\n", "(", ")"}
+REDIRECTS = {"<", "<<<", ">", ">>", ">|", "&>", "&>>", "<>", ">&", "<&"}
+READ_REDIRECTS = {"<", "<<<", "<>"}
+WRITE_REDIRECTS = {">", ">>", ">|", "&>", "&>>", "<>"}
+READERS = {"cat", "tac", "less", "more", "head", "tail", "grep", "egrep", "fgrep", "rg", "ag", "awk", "gawk",
+           "sed", "cut", "sort", "uniq", "nl", "od", "xxd", "hexdump", "strings", "base64", "bat", "batcat",
+           "source", ".", "diff", "cmp", "comm", "paste", "jq", "yq", "vi", "vim", "nano", "view", "wc", "column"}
+COPIERS = {"cp", "mv", "scp", "rsync", "install", "ln"}
+# 셸 키워드 뒤가 실제 명령이다('then cat .env', 'do cat .env')
+KEYWORDS = {"if", "then", "else", "elif", "do", "while", "until", "!", "{", "}", "fi", "done", "esac"}
+# 래퍼: (값을 받는 짧은 옵션, 값을 받는 긴 옵션, 명령 앞 필수 인자 수) — 'timeout 5 cat .env' 의 5 를 명령으로 보지 않게
+WRAPPERS = {
+    "sudo": ("ughpCDrtUT", {"--user", "--group", "--host", "--prompt", "--close-from", "--chdir", "--role", "--type", "--other-user"}, 0),
+    "doas": ("uC", set(), 0),
+    "env": ("uCS", {"--unset", "--chdir", "--split-string"}, 0),
+    "nice": ("n", {"--adjustment"}, 0),
+    "timeout": ("sk", {"--signal", "--kill-after"}, 1),
+    "xargs": ("aEdILnPs", {"--arg-file", "--eof", "--delimiter", "--replace", "--max-lines", "--max-args", "--max-procs", "--max-chars"}, 0),
+    "stdbuf": ("ioe", {"--input", "--output", "--error"}, 0),
+    "ionice": ("cnp", {"--class", "--classdata", "--pid"}, 0),
+    "exec": ("a", set(), 0),
+    "time": ("fo", {"--format", "--output"}, 0),
+    "command": ("", set(), 0), "nohup": ("", set(), 0), "setsid": ("", set(), 0),
+}
+# 생성 API 타입 폴더(openapi-typescript 로만 만든다, H7). guard-files.sh 와 같은 경로
+GENERATED_DIR = "frontend/src/lib/api/generated"
+LOCK_FILES = ("uv.lock", "pnpm-lock.yaml")
+# 디렉터리째 지우거나 옮기면 안의 보호 파일도 사라진다(저장소 기준 경로 → 종류)
+PROTECTED_TREES = {GENERATED_DIR: "generated"}
+GLOB_CHARS = re.compile(r"[*?\[]")
+COPY_RECURSIVE = re.compile(r"^-[a-zA-Z]*[rRa]")
+PROTECTED_SAMPLES = ("schema.d.ts", "uv.lock", "pnpm-lock.yaml")  # find -name 패턴이 보호 파일에 닿는지 볼 대표 이름
+
+
+def quoted_at(line, index):
+    """line[index] 가 따옴표 문자열 안인지"""
+    quote = None
+    for i, c in enumerate(line[:index]):
+        if quote:
+            if c == quote and (quote == "'" or line[i - 1] != "\\"):
+                quote = None
+        elif c in "'\"":
+            quote = c
+    return quote is not None
+
+
+def strip_heredocs(text):
+    """heredoc 본문은 명령이 아니라 데이터다 — 본문 단어(.env 언급 등)로 오탐하지 않게 뺀다.
+    다만 구분자를 따옴표로 감싸지 않은 heredoc 은 셸이 본문의 명령 치환을 실행하므로 그 본문은 따로 돌려준다"""
+    out, expanded, pending = [], [], []
+    for line in text.split("\n"):
+        if pending:
+            delimiter, quoted = pending[0]
+            if line.strip() == delimiter:
+                pending.pop(0)
+            elif not quoted:
+                expanded.append(line)
+            continue
+        out.append(line)
+        pending = [(m.group(2), bool(m.group(1))) for m in re.finditer(r"(?<!<)<<(?!<)-?\s*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\1", line)
+                   if not quoted_at(line, m.start())]  # 따옴표 안의 '<<EOF' 는 heredoc 이 아니다
+    return "\n".join(out), "\n".join(expanded)
+
+
+def substitutions(text):
+    """$(...)·`...`·<(...) 의 안쪽 명령을 따옴표와 상관없이 꺼낸다(괄호 짝 맞춤). 바깥은 자리표시로 바꾼다"""
+    inner, outer, i = [], [], 0
+    while i < len(text):
+        if text.startswith("$(", i) or text.startswith("<(", i) or text.startswith(">(", i):
+            depth, j = 1, i + 2
+            while j < len(text) and depth:
+                depth += {"(": 1, ")": -1}.get(text[j], 0)
+                j += 1
+            inner.append(text[i + 2:j - 1]); outer.append(" __SUBST__ "); i = j
+        elif text[i] == "`":
+            j = text.find("`", i + 1)
+            j = len(text) if j < 0 else j
+            inner.append(text[i + 1:j]); outer.append(" __SUBST__ "); i = j + 1
+        else:
+            outer.append(text[i]); i += 1
+    return inner, "".join(outer)
+
+
+OPERATORS = sorted(["&&", "||", ";;", "|&", ">>", "&>>", "&>", ">|", "<<<", "<<", ">&", "<&", "<>",
+                    ";", "&", "|", "<", ">", "(", ")", "\n"], key=len, reverse=True)
+
+
+def split_operators(token):
+    """shlex 는 붙은 구두점(';(' 등)을 한 토큰으로 준다 — 셸 연산자 단위로 다시 나눈다"""
+    parts, i = [], 0
+    while i < len(token):
+        op = next(o for o in OPERATORS if token.startswith(o, i)) if any(token.startswith(o, i) for o in OPERATORS) else token[i]
+        parts.append(op); i += len(op)
+    return parts
+
+
+PUNCTUATION = ";&|<>()\n"
+LITERAL = {c: chr(0xE000 + ord(c)) for c in PUNCTUATION}  # 인용·이스케이프된 구두점 자리표시(사용자 영역 문자)
+UNLITERAL = str.maketrans({v: k for k, v in LITERAL.items()})
+
+
+def protect_literals(text):
+    """따옴표 안이나 백슬래시 뒤의 구두점은 연산자가 아니라 인자다(grep ';' .env, find -exec rm {} 백슬래시;).
+    shlex 는 따옴표를 벗긴 뒤 연산자와 구분하지 못하므로 토큰화 전에 자리표시로 바꿔 둔다"""
+    out, quote, i = [], None, 0
+    while i < len(text):
+        c = text[i]
+        if c == "\\" and quote != "'" and text.startswith("\n", i + 1):
+            i += 2  # 줄 잇기: bash 처럼 두 글자를 지운다
+            continue
+        if c == "\\" and quote != "'" and i + 1 < len(text) and text[i + 1] in LITERAL:
+            out.append(LITERAL[text[i + 1]]); i += 2
+            continue
+        if c == "\\" and quote != "'" and i + 1 < len(text):
+            out.append(text[i:i + 2]); i += 2
+            continue
+        if quote:
+            quote = None if c == quote else quote
+            out.append(LITERAL.get(c, c) if quote else c)
+        else:
+            quote = c if c in "'\"" else None
+            out.append(c)
+        i += 1
+    return "".join(out)
+
+
+def tokenize(text):
+    """셸 토큰. 인용된 구두점은 자리표시 그대로 둔다 — 구분자를 나눈 뒤 되돌린다"""
+    lexer = shlex.shlex(protect_literals(text), posix=True, punctuation_chars=PUNCTUATION)
+    lexer.whitespace = " \t\r"
+    lexer.whitespace_split = True
+    lexer.commenters = ""
+    try:
+        tokens = []
+        for t in lexer:
+            tokens.extend(split_operators(t) if t and all(c in PUNCTUATION for c in t) else [t])
+        return tokens
+    except ValueError:
+        return text.replace("\n", " ; ").split()
+
+
+GROUPS = itertools.count(1)
+
+
+def commands(text, depth=0):
+    """명령 하나하나를 (앞 구분자, 토큰 목록, 묶음 번호)로 나눈다 — 구분자·줄바꿈·서브셸·명령 치환 안쪽까지.
+    묶음 번호는 바깥 명령이 0, 명령 치환은 하나마다 새 번호다(그 안의 cd 를 따로 따라가려고)"""
+    group = next(GROUPS) if depth else 0
+    body, expanded = strip_heredocs(text)
+    inner, outer = substitutions(body)
+    inner += substitutions(expanded)[0]  # 따옴표 없는 heredoc 본문의 $(...)·`...` 는 실행된다
+    segs, sep, cur = [], "", []
+    for t in tokenize(outer):
+        if t in SEPARATORS:
+            segs.append((sep, cur, group)); sep, cur = t, []
+        else:
+            cur.append(t)  # 인용된 구두점은 아직 자리표시 — 리다이렉트 판정 뒤 되돌린다
+    segs.append((sep, cur, group))
+    if depth < 5:
+        for sub in inner:
+            segs.extend(commands(sub, depth + 1))
+    return segs
+
+
+def braces(word):
+    """중괄호 확장(.env{,.local} → .env, .env.local). 안쪽부터 펼친다"""
+    m = re.search(r"\{([^{}]*,[^{}]*)\}", word)
+    if not m:
+        return [word]
+    return [w for part in m.group(1).split(",") for w in braces(word[:m.start()] + part + word[m.end():])][:64]
+
+
+def expand(path):
+    """셸이 펼칠 중괄호·glob 이면 실제로 맞는 파일 이름까지(내용은 읽지 않는다). bash 의 [^..] 는 [!..] 와 같다"""
+    out = []
+    for word in braces(path):
+        word = word.replace("[^", "[!")
+        out.append(word)
+        if GLOB_CHARS.search(word):
+            out += [m for b in bases for m in glob.glob(os.path.join(b, os.path.expanduser(word)))]
+    return out
+
+
+def absolutes(path):
+    """기준 디렉터리 후보마다의 절대 경로"""
+    return {os.path.normpath(os.path.join(b, os.path.expanduser(path))) for b in bases}
+
+
+def secret_name(name):
+    if name in (".env.example", ".env.sample", ".env.template"):
+        return False
+    return name == ".env" or name.startswith(".env.")
+
+
+def is_secret_env(path):
+    for p in expand(path):
+        name = p.rstrip("/").rsplit("/", 1)[-1]
+        if secret_name(name):
+            return True
+        # 아직 없는 파일도 막는다: 점으로 시작하는 패턴(.env*, .en?, .en[v])이 .env 류와 맞으면
+        if GLOB_CHARS.search(name) and name.startswith(".") and any(fnmatch.fnmatchcase(n, name) for n in (".env", ".env.local")):
+            return True
+    return False
+
+
+def resolve(path):
+    """기준 디렉터리 후보마다의 저장소 상대 경로(저장소 밖은 뺀다)"""
+    if not TOP:
+        return []
+    rels = (os.path.relpath(a, TOP) for a in absolutes(path))
+    return [r for r in rels if r != ".." and not r.startswith("../")]
+
+
+def unwrap(seg):
+    """앞의 VAR=val·셸 키워드·래퍼(옵션·옵션 값·필수 인자 포함)를 걷어 내고 실제 명령을 돌려준다"""
+    while seg:
+        while seg and re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", seg[0]):
+            seg = seg[1:]
+        if seg and seg[0] in KEYWORDS:
+            seg = seg[1:]
+            continue
+        name = seg[0].rsplit("/", 1)[-1] if seg else ""
+        if name not in WRAPPERS:
+            return seg
+        shorts, longs, positional = WRAPPERS[name]
+        i, split = 1, None
+        while i < len(seg) and seg[i].startswith("-") and seg[i] != "-":
+            opt = seg[i]; i += 1
+            if opt == "--":
+                break
+            if opt.startswith("--"):
+                key, _, value = opt.partition("=")
+                takes = key in longs and not value
+            else:  # 묶인 짧은 옵션('-Eu root'): 값을 받는 옵션이 맨 끝일 때만 다음 토큰이 값
+                key = "-" + next((c for c in opt[1:] if c in shorts), "")
+                value = opt[opt.index(key[1]) + 1:] if key != "-" else ""
+                takes = key != "-" and not value
+            if takes and i < len(seg):
+                value = seg[i]; i += 1
+            if name == "env" and key in ("-S", "--split-string"):
+                split = value  # env -S 'cat .env' — 문자열이 곧 명령이다
+        seg = seg[i + positional:]
+        if split is not None:
+            seg = [t.translate(UNLITERAL) for t in tokenize(split)] + seg
+    return seg
+
+
+def overlaps_protected(path, inside=False, parents=True):
+    """path 가 보호 디렉터리 자체이거나 그 상위(저장소 바깥 상위 포함)면 종류를 돌려준다. inside 면 그 안쪽 경로도, parents=False 면 상위는 빼고"""
+    if not TOP:
+        return None
+    for full in absolutes(path):
+        for tree, kind in PROTECTED_TREES.items():
+            tree = os.path.join(TOP, tree)
+            if full == tree or (parents and tree.startswith(full.rstrip("/") + "/")) or (inside and full.startswith(tree + "/")):
+                return kind
+    return None
+
+
+def protected(path):
+    """원래 문자열과 저장소 기준 경로(cwd·cd 반영) 둘 다 본다 — 'cd backend && echo x > uv.lock'"""
+    return protected_kind(path) or next((k for r in resolve(path) for k in [protected_kind(r)] if k), None)
+
+
+def protected_kind(path):
+    p = path.replace("\\", "/")
+    if p.rstrip("/").rsplit("/", 1)[-1] in LOCK_FILES:
+        return "lock"  # 이름으로 본다 — cd 를 거친 상대 경로일 수 있다
+    # 경로 조각을 glob 으로 맞춰 본다 — 아직 없는 파일을 가리키는 패턴(gen*/schema.d.ts)도 잡는다
+    parts, tree = [x for x in p.split("/") if x not in ("", ".")], GENERATED_DIR.split("/")
+    for start in range(len(parts) - len(tree) + 1):
+        if all(fnmatch.fnmatchcase(t, w) for t, w in zip(tree, parts[start:])):
+            return "generated"
+    return None
+
+
+block, ask = None, False
+segments = commands(os.environ["CMD"])
+current, previous, saved, pushed, seen, conditional = {cwd}, {cwd}, [], [], {cwd}, 0
+for index, (sep, seg, group) in enumerate(segments):
+    if group and group != segments[index - 1][2]:
+        # 명령 치환은 바깥 명령이 다 나온 뒤에 이어진다. 어느 시점에 도는지 몰라 거쳐 간 디렉터리 전부에서 시작해 안의 cd 를 따라간다
+        current, previous, saved, pushed, conditional = set(seen), set(seen), [], [], 0
+    head = seg[0] if seg else ""
+    conditional += head in ("if", "case", "while", "until", "for", "select")  # 이 안의 cd 는 실행 여부가 불확실하다
+    conditional -= head in ("fi", "esac", "done") and conditional > 0
+    if sep == "(":
+        saved.append(current)
+    elif sep == ")" and saved and not conditional:  # case 패턴의 ')' 는 서브셸 끝이 아니다
+        current = saved.pop()  # 서브셸 안의 cd 는 밖에 남지 않는다
+    bases = current
+    # 리다이렉트는 명령 이름 앞에도 올 수 있다('< .env cat') — 먼저 떼어 내고 나머지에서 프로그램을 정한다
+    words, reads, writes = [], [], []
+    i = 0
+    while i < len(seg):
+        t = seg[i]
+        if t in REDIRECTS:
+            target = seg[i + 1].translate(UNLITERAL) if i + 1 < len(seg) else ""
+            if t in READ_REDIRECTS:
+                reads.append(target)
+            if t in WRITE_REDIRECTS:
+                writes.append(target)
+            i += 2
+            continue
+        if t == "<<":  # heredoc 구분자(본문은 이미 뺐다)
+            i += 2
+            continue
+        words.append(t.translate(UNLITERAL)); i += 1
+    seg = unwrap(words)
+    if not seg and not reads and not writes:
+        continue
+    prog = seg[0].rsplit("/", 1)[-1] if seg else ""
+    args = seg[1:]
+    operands = [a for a in args if not a.startswith("-")]
+    recursive = prog == "rm" and any(a in ("--recursive", "-r", "-R") or (not a.startswith("--") and re.match(r"^-[a-zA-Z]*[rR]", a)) for a in args)
+
+    if prog in ("cd", "pushd", "popd"):
+        target = next((a for a in args if a == "-" or not a.startswith("-")), "~")  # operands 는 '-' 를 뺀다
+        new = (pushed.pop() if pushed else current | seen) if prog == "popd" else previous if target == "-" else absolutes(target)
+        if "__SUBST__" in target:  # cd "$(git rev-parse --show-toplevel)" 처럼 치환이 든 대상은 알 수 없다
+            new = current | seen | ({TOP} if TOP else set())
+        if prog == "pushd":
+            pushed.append(current)
+        after = segments[index + 1][0] if index + 1 < len(segments) else ""
+        # 다음 명령이 cd 성공 뒤에만 돌거나(&&) 디렉터리가 있으면 확정. || 앞뒤·파이프·백그라운드면 불확실
+        certain = not conditional and sep not in ("||", "|", "|&", "&") and after not in ("||", "|", "|&", "&") \
+            and (after == "&&" or all(os.path.isdir(d) for d in new))
+        previous, current = current, (new if certain else current | new)
+        if len(current) > 64:
+            current = set(list(current)[:64])
+        seen |= current
+    # cp·mv·ln·install 의 목적지·원본: -t DIR / --target-directory=DIR 이면 operands 가 전부 원본(rsync·scp 의 -t 는 다른 뜻)
+    target_dir = next((args[k + 1] for k, a in enumerate(args[:-1]) if a in ("-t", "--target-directory")), None) \
+        or next((a.split("=", 1)[1] for a in args if a.startswith("--target-directory=")), None) \
+        or next((a[2:] for a in args if a.startswith("-t") and len(a) > 2), None) if prog in ("cp", "mv", "ln", "install") else None
+    if target_dir is not None:
+        sources, dest = [o for o in operands if o != target_dir], target_dir
+    elif len(operands) >= 2:
+        sources, dest = operands[:-1], operands[-1]
+    else:
+        sources, dest = [], None
+
+    if prog == "git" and "push" in seg:
+        pargs = seg[seg.index("push") + 1:]
+        if any(a == "--force" or a == "-f" or (re.match(r"^-[a-zA-Z]*f[a-zA-Z]*$", a) and not a.startswith("--"))
+               or (a.startswith("+") and len(a) > 1) for a in pargs):
+            block = "force-push"; break
+
+    if any(is_secret_env(r) for r in reads):
+        block = "secret-read"; break
+    if prog in READERS and any(is_secret_env(a) for a in operands):
+        block = "secret-read"; break
+    if prog in COPIERS and any(is_secret_env(a) for a in sources):
+        block = "secret-read"; break  # .env 를 다른 곳으로 옮겨 읽는 우회. .env 로 복사(cp .env.example .env)는 허용
+
+    if prog in ("sed", "perl") and any(a.startswith("--in-place") or re.match(r"^-[a-zA-Z]*i", a) for a in args):
+        writes += operands
+    elif prog in ("tee", "rm", "truncate", "shred", "touch"):
+        writes += operands
+    elif prog in COPIERS and dest is not None:
+        writes.append(dest)
+        if prog == "mv":
+            writes += sources  # 옮기면 원본도 사라진다
+    copied = []  # 실제로 쓰이는 경로
+    if prog in COPIERS and dest is not None:
+        # 목적지가 디렉터리면 '디렉터리/원본 이름'에 쓴다('cp x.ts frontend/src/lib/api/generated/'). rsync 는 원본 끝 '/' 면 내용을 목적지에 바로 쓴다
+        into_dir = target_dir is not None or dest.endswith("/") or any(os.path.isdir(a) for a in absolutes(dest))
+        for src in sources:
+            copied.append(dest if (prog == "rsync" and src.endswith("/")) or not into_dir
+                          else dest.rstrip("/") + "/" + src.rstrip("/").rsplit("/", 1)[-1])
+        writes += copied
+    hit = next((k for w in writes for p in expand(w) for k in [protected(p)] if k), None)
+    # 디렉터리째 지우거나(rm -r·find -delete) 옮기면(mv 원본) 안의 보호 파일도 사라진다
+    removed = operands if recursive else sources if prog == "mv" else []
+    hit = hit or next((k for r in removed for p in expand(r) for k in [overlaps_protected(p)] if k), None)
+    deleting = "-delete" in args or any(a in ("-exec", "-execdir", "-ok", "-okdir") and b.rsplit("/", 1)[-1] in ("rm", "shred", "unlink")
+                                        for a, b in zip(args, args[1:]))
+    if prog == "find" and deleting:
+        # 상위 디렉터리를 지정해도 막는다. 단 -name 패턴이 보호 파일 이름과 하나도 맞지 않으면('*.class') 보호 디렉터리나 그 안을 지정할 때만
+        fargs = args[next((k for k, a in enumerate(args) if a not in ("-L", "-H", "-P")), len(args)):]  # 앞 옵션(-L 등)은 경로가 아니다
+        paths = fargs[:next((k for k, a in enumerate(fargs) if a[:1] in "-(!"), len(fargs))]
+        # 좁은 삭제: 빈 디렉터리 정리(-type d·-empty)나 보호 파일과 맞지 않는 -name. -o 면 모든 가지가 좁아야 하고,
+        # -not·! 가 있으면 논리를 따지지 않고 넓게 본다('-not -name *.class' 는 나머지를 지운다)
+        def narrow_branch(branch):
+            names = [b.lower() for a, b in zip(branch, branch[1:]) if a in ("-name", "-iname")]
+            return "-empty" in branch or any(a == "-type" and b == "d" for a, b in zip(branch, branch[1:])) \
+                or bool(names) and not any(fnmatch.fnmatch(sample.lower(), n) for n in names for sample in PROTECTED_SAMPLES)
+        fbranches, fbranch = [], []
+        for a in fargs[len(paths):]:
+            if a in ("-o", "-or"):
+                fbranches.append(fbranch); fbranch = []
+            else:
+                fbranch.append(a)
+        fbranches.append(fbranch)
+        # -exec rm -r 는 디렉터리를 내용째 지우므로 -type d·-name 조건이 있어도 좁지 않다
+        exec_recursive = any(a in ("-exec", "-execdir", "-ok", "-okdir") and b.rsplit("/", 1)[-1] == "rm"
+                             and any(re.match(r"^-[a-zA-Z]*[rR]", x) or x == "--recursive" for x in args[k + 2:])
+                             for k, (a, b) in enumerate(zip(args, args[1:])))
+        narrow = not exec_recursive and not any(a in ("-not", "!") for a in args) and all(narrow_branch(b) for b in fbranches)
+        hit = hit or next((k for r in paths for p in expand(r)
+                           for k in [overlaps_protected(p, inside=True, parents=not narrow)] if k), None)
+    # 디렉터리째 복사(cp -r·rsync)해 보호 디렉터리를 덮어쓰거나 그 안에 쓰는 것도 막는다
+    if prog == "rsync" or (prog in COPIERS and any(COPY_RECURSIVE.match(a) or a in ("--recursive", "--archive") for a in args)):
+        hit = hit or next((k for c in copied for p in expand(c) for k in [overlaps_protected(p, inside=True)] if k), None)
+    if hit:
+        block = "protected:" + hit; break
+
+    if recursive:
+        flags = "".join(a.lstrip("-") for a in args if a.startswith("-") and not a.startswith("--"))
+        if "f" in flags or "--force" in args:
+            ask = True  # 확인만 받는다 — 뒤 명령의 차단 판정이 우선하도록 끝까지 본다
+print(block or ("rm-rf" if ask else "ok"))
+PY
+)
+
+case "$verdict" in
+  force-push)
+    echo "강제 push 는 막혀 있습니다. 이력을 덮어써야 하면 --force-with-lease 를 쓰고, main 에는 강제 push 하지 않습니다." >&2
+    exit 2 ;;
+  secret-read)
+    echo ".env 류는 비밀값이 있을 수 있어 읽지 않습니다. 필요한 키는 .env.example 로 확인하고, 비밀값은 사람에게 요청하세요." >&2
+    exit 2 ;;
+  protected:lock)
+    echo "lock 파일은 직접 고치지 않습니다. 의존성은 'cd backend && uv add/remove …', 'cd frontend && pnpm add/remove …' 로 바꾸면 lock 이 같이 갱신됩니다." >&2
+    exit 2 ;;
+  protected:generated)
+    echo "생성 API 타입(frontend/src/lib/api/generated)은 직접 고치지 않습니다. 백엔드 스키마를 고친 뒤 생성 스크립트로 다시 만드세요(AGENTS.md 명령어)." >&2
+    exit 2 ;;
+  rm-rf)
+    printf '%s\n' '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"ask","permissionDecisionReason":"rm -r -f 계열 명령입니다. 지울 대상이 맞는지 확인하세요."}}'
+    exit 0 ;;
+  parse-error)
+    echo "명령을 검사하지 못해 안전을 위해 막았습니다. python3 가 필요합니다(.claude/hooks/guard-bash.sh)." >&2
+    exit 2 ;;
+esac
+exit 0
