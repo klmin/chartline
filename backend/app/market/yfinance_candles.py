@@ -4,6 +4,7 @@ import asyncio
 import logging
 import math
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
 from typing import Any
 
@@ -71,7 +72,8 @@ class YFinanceCandles:
         fetch: Fetch = fetch_history,
     ) -> None:
         self._timeout = timeout_seconds
-        self._semaphore = asyncio.Semaphore(max_concurrency)
+        # 기다림을 끊어도 스레드는 끝까지 돈다. 전용 풀로 실제로 도는 호출 수를 묶는다(세마포어만으로는 타임아웃 뒤 스레드가 쌓인다)
+        self._pool = ThreadPoolExecutor(max_workers=max_concurrency, thread_name_prefix="yfinance")
         self._retry = retry
         self._fetch = fetch
 
@@ -79,12 +81,12 @@ class YFinanceCandles:
         last = "unknown"
         for attempt in range(self._retry.attempts):
             try:
-                async with self._semaphore:
-                    # 스레드는 취소되지 않으므로 기다림만 끊는다. yfinance 자체 timeout 이 실제 요청을 끝낸다
-                    frame = await asyncio.wait_for(
-                        asyncio.to_thread(self._fetch, code, start, end, self._timeout),
-                        self._timeout * 2,
-                    )
+                # 스레드는 취소되지 않으므로 기다림만 끊는다. 풀이 차 있으면 기다리는 시간도 시한에 든다
+                loop = asyncio.get_running_loop()
+                frame = await asyncio.wait_for(
+                    loop.run_in_executor(self._pool, self._fetch, code, start, end, self._timeout),
+                    self._timeout * 2,
+                )
             except TimeoutError:
                 last = "timeout"
             except Exception as error:  # yfinance 는 제공처 오류를 여러 예외 타입으로 던진다
@@ -101,12 +103,16 @@ class YFinanceCandles:
         log.warning("yfinance 일봉 실패(%s, %d회 시도)", last, self._retry.attempts)
         raise ProviderError(f"yfinance: {last}")
 
+    def close(self) -> None:
+        self._pool.shutdown(wait=False, cancel_futures=True)
+
 
 def classify(error: Exception) -> str:
     """yfinance 예외 → not-found(404) | empty(종목은 있고 그 기간에 봉이 없다) | retry
 
     - YFTzMissingError·YFTickerMissingError: 종목 자체가 없다
-    - YFPricesMissingError: 시간대(=종목)는 찾았는데 그 기간 봉이 없다(주말·휴장만 고른 기간)
+    - YFPricesMissingError: 시간대(=종목)는 찾았는데 그 기간 봉이 없다(주말·휴장만 고른 기간).
+      다만 yfinance 는 Yahoo 오류 응답(crumb 실패 등)에도 이 예외를 던져 장애와 구별되지 않는다 → 빈 결과는 캐시하지 않는다(ChartService)
     - HTTP 401·404: Yahoo 는 없는 티커에 401 을 주기도 한다(쿠키 없이 부를 때). 재시도해도 같아서 없음으로 본다
     """
     name = type(error).__name__

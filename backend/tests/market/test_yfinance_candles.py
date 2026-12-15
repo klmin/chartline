@@ -1,4 +1,7 @@
+import asyncio
 import math
+import threading
+import time
 from datetime import date
 from typing import Any
 
@@ -8,7 +11,7 @@ import yfinance.exceptions as yfe
 
 from app.market.http import ProviderError
 from app.market.port import CandlesNotFoundError
-from app.market.yfinance_candles import YFinanceCandles, classify, to_candles
+from app.market.yfinance_candles import YFinanceCandles, classify, fetch_history, to_candles
 
 from .fakes import NO_WAIT
 
@@ -116,3 +119,52 @@ async def test_live_yfinance_daily() -> None:
 
     assert 15 <= len(candles) <= 21
     assert all(c.l <= min(c.o, c.c) <= max(c.o, c.c) <= c.h for c in candles)
+
+
+def test_fetch_history_passes_adjusted_inclusive_range(monkeypatch: pytest.MonkeyPatch) -> None:
+    """수정주가·일봉, end 는 yfinance 에서 제외라 하루 더한다 — 이 단계 정확성의 핵심 인자"""
+    seen: dict[str, Any] = {}
+
+    class Ticker:
+        def __init__(self, code: str) -> None:
+            seen["code"] = code
+
+        def history(self, **kwargs: Any) -> pd.DataFrame:
+            seen.update(kwargs)
+            return frame()
+
+    monkeypatch.setattr("app.market.yfinance_candles.yf.Ticker", Ticker)
+    fetch_history("AAPL", date(2026, 12, 1), date(2026, 12, 14), 7.0)
+
+    assert seen == {
+        "code": "AAPL",
+        "start": "2026-12-01",
+        "end": "2026-12-15",
+        "interval": "1d",
+        "auto_adjust": True,
+        "actions": False,
+        "timeout": 7.0,
+    }
+
+
+async def test_pool_bounds_running_fetches() -> None:
+    """기다림이 끊겨도 스레드는 계속 돈다 — 동시에 도는 호출 수가 풀 크기를 넘지 않는다"""
+    running, peak, lock = 0, 0, threading.Lock()
+
+    def fetch(code: str, start: date, end: date, timeout: float) -> pd.DataFrame:
+        nonlocal running, peak
+        with lock:
+            running += 1
+            peak = max(peak, running)
+        time.sleep(0.05)
+        with lock:
+            running -= 1
+        return frame()
+
+    yf = YFinanceCandles(timeout_seconds=1, max_concurrency=2, retry=NO_WAIT, fetch=fetch)
+    await asyncio.gather(
+        *(yf.daily("AAPL", date(2026, 12, 1), date(2026, 12, 14)) for _ in range(6))
+    )
+    yf.close()
+
+    assert peak <= 2

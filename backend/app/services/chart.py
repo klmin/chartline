@@ -1,5 +1,6 @@
 """차트 조회: 종목 정보 + 일봉(캐시). 3단계에서 워밍업 구간을 더 받아 지표를 계산한 뒤 자른다."""
 
+import asyncio
 from collections.abc import Callable
 from datetime import date
 
@@ -36,9 +37,12 @@ class ChartService:
         self._today = today
 
     async def daily(self, code: str, start: date, end: date) -> Chart:
-        candles = await self._daily_candles(code, start, end)
+        # 종목 정보(검색 소스)와 시세를 함께 받는다 — 검색이 느려도 시세 대기와 겹친다
+        candles, symbol = await asyncio.gather(
+            self._daily_candles(code, start, end), self.symbol(code)
+        )
         return Chart(
-            symbol=await self.symbol(code),
+            symbol=symbol,
             interval="1d",
             adjusted=True,
             source=self._candles.name,
@@ -64,6 +68,8 @@ class ChartService:
         if cached is not None:
             return cached
         candles = await self._candles.daily(code, start, end)
+        if not candles:
+            return candles  # 빈 결과는 제공처 장애일 수도 있다(yfinance 가 둘을 같은 예외로 준다) → 캐시하지 않는다
         ttl = LIVE_TTL_SECONDS if end >= self._today() else PAST_TTL_SECONDS
         self._cache.set(key, candles, ttl_seconds=ttl)
         return candles
