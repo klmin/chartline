@@ -21,9 +21,11 @@ on:
 permissions:
   contents: read
 
+# PR 은 새 push 가 오면 이전 실행을 취소한다. main push 는 취소하지 않는다 — changes 가 직전 커밋과만 비교하므로,
+# 취소하면 앞 머지의 변경(예: backend)이 다음 머지(문서만)의 실행에서 skip 되어 main 에서 한 번도 검사되지 않는다
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   changes:
@@ -48,7 +50,7 @@ jobs:
             { echo "backend=true"; echo "frontend=true"; echo "hooks=true"; } >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          CHANGED=$(git diff --name-only "$BASE" "$GITHUB_SHA")
+          CHANGED=$(git -c core.quotePath=false diff --name-only "$BASE" "$GITHUB_SHA")   # 한글 경로도 따옴표 없이
           echo "$CHANGED"
           flag() { if echo "$CHANGED" | grep -qE "$2"; then echo "$1=true"; else echo "$1=false"; fi >> "$GITHUB_OUTPUT"; }
           flag backend  '^(backend/|\.github/workflows/ci\.yml$)'
