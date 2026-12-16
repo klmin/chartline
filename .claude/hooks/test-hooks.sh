@@ -228,7 +228,13 @@ for c in "echo ok # <<EOF${nl}git push -f origin main" "rsync -a --delete $empty
          'find . -name x -exec cp .env /tmp/y \;' 'find . -name x -exec tee frontend/src/lib/api/generated/schema.d.ts \;' \
          'find . -name x -exec diff --from-file=.env {} \;' "x=\${a#<<EOF}${nl}cat .env" \
          "printf '%s\\n' '\${'; cat <<'EOF'${nl}<<'IGNORE'${nl}EOF${nl}git push -f origin main" \
-         'find backend -name x -exec cp /tmp/a backend/uv.lock \;' 'find backend -name x -exec sed -i s/a/b/ backend/uv.lock \;' 'find . -name x -exec mv backend/uv.lock /tmp \;'; do
+         'find backend -name x -exec cp /tmp/a backend/uv.lock \;' 'find backend -name x -exec sed -i s/a/b/ backend/uv.lock \;' 'find . -name x -exec mv backend/uv.lock /tmp \;' \
+         "printf '%s\\n' \\ #; cat <<'EOF'${nl}<<'IGNORE'${nl}EOF${nl}git push -f origin main" 'find . -name x -exec cp .env {} \;' \
+         'find . -name x -exec mv backend/uv.lock {} \;' "rsync -e n --delete $empty/ backend/" \
+         "rsync -a --delete --exclude -n $empty/ backend/" "rsync -a -e -n --delete $empty/ backend/" "rsync -a --log-file -n --delete $empty/ backend/" "rsync -a --log-format -n --delete $empty/ backend/" "rsync -a --zl -n --delete $empty/ backend/" \
+         "rsync -a --time-limit -n --delete $empty/ backend/" 'cp -- -t backend/uv.lock' \
+         'find . -name x -exec cp --target-directory frontend/src/lib/api/generated {} \;' 'find . -name x -exec cp --target-dir=frontend/src/lib/api/generated {} \;' \
+         'find . -name x -exec cp -tfrontend/src/lib/api/generated {} \;' 'find . -name x -exec mv backend /tmp/b \;'; do
   expect 2 guard-bash.sh "$(bash_cmd "$c")"
 done
 for c in "cat <<'EOF' # note${nl}x${nl}EOF" "echo a#<<EOF${nl}x${nl}EOF" "rsync -a $empty/ backend/" "rsync -a --delay-updates $empty/ backend/" 'diff --color=auto a b' \
@@ -236,7 +242,9 @@ for c in "cat <<'EOF' # note${nl}x${nl}EOF" "echo a#<<EOF${nl}x${nl}EOF" "rsync 
          'find . -name x -exec mv {} backend/ \;' "find src -name '*.ts' -exec cp {} frontend/src/ \;" 'find . -name x -exec cp {} . \;' \
          'grep -rn --exclude=.env --include=*.py foo backend' 'diff --exclude=.env -r a b' \
          "rg -F -- '--file=.env' .claude/hooks" "grep -e '--file=.env' README.md" 'find . -name .env.example -exec cp {} .env \;' \
-         'find backend -name pyproject.toml -exec cp backend/uv.lock /tmp/lock-backup \;' 'find backend -name pyproject.toml -exec sed -n 1p backend/uv.lock \;'; do
+         'find backend -name pyproject.toml -exec cp backend/uv.lock /tmp/lock-backup \;' 'find backend -name pyproject.toml -exec sed -n 1p backend/uv.lock \;' \
+         "rsync -an --delete $empty/ backend/" "rsync --dry-run --delete $empty/ backend/" 'find . -name lock-backup -exec cp backend/uv.lock {} \;' \
+         "rsync -a --exclude=x -n --delete $empty/ backend/" "rsync -a --checksum -n --delete $empty/ backend/" "rsync -a --partial --backup --compress -n --delete $empty/ backend/" 'find . -name x -exec cp -t /tmp/out {} \;'; do
   expect 0 guard-bash.sh "$(bash_cmd "$c")"
 done
 rm -rf "$empty"

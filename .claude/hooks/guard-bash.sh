@@ -232,6 +232,33 @@ def names_miss(names, samples):
                                    for p, icase in names for n in samples)
 
 
+def copy_target(prog, args):
+    """cp·mv·ln·install 의 -t DIR·-tDIR·--target-directory[=]DIR 값(rsync·scp 의 -t 는 다른 뜻) → (값, 값이 따로 온 인자 위치 또는 None)"""
+    if prog not in ("cp", "mv", "ln", "install"):
+        return None, None
+    for k, a in enumerate(args):  # '--' 뒤도 본다(예전 판정과 같게, 막는 쪽으로)
+        if (a == "-t" or a.startswith("--") and "=" not in a and long_opt(a, "--target-directory", min_len=5)) and k + 1 < len(args):
+            return args[k + 1], k + 1
+        if "=" in a and long_opt(a, "--target-directory", min_len=5):
+            return a.split("=", 1)[1], None
+        if a.startswith("-t") and len(a) > 2:
+            return a[2:], None
+    return None, None
+
+
+# rsync 에서 값을 받는 옵션. 값은 '-' 로 시작해도 값이다('--exclude -n' 의 -n 은 dry-run 이 아니다)
+RSYNC_SHORT_TAKES = "eBTfM@"
+RSYNC_LONG_TAKES = ("--exclude", "--include", "--filter", "--rsh", "--rsync-path", "--log-file", "--log-file-format", "--temp-dir",
+                    "--compare-dest", "--link-dest", "--copy-dest", "--backup-dir", "--suffix", "--files-from", "--exclude-from",
+                    "--include-from", "--block-size", "--modify-window", "--info", "--debug", "--chmod", "--chown", "--usermap",
+                    "--groupmap", "--out-format", "--password-file", "--partial-dir", "--max-size", "--min-size", "--max-delete",
+                    "--max-alloc", "--timeout", "--contimeout", "--bwlimit", "--port", "--sockopts", "--outbuf", "--remote-option",
+                    "--checksum-choice", "--compress-choice", "--compress-level", "--skip-compress", "--iconv", "--write-batch",
+                    "--only-write-batch", "--read-batch", "--protocol", "--checksum-seed", "--address", "--stop-after", "--stop-at",
+                    "--early-input", "--copy-as", "--zc", "--cc", "--log-format", "--zl", "--time-limit")
+RSYNC_LONG_FLAGS = ("--checksum", "--partial", "--backup", "--compress")  # 값을 받는 옵션의 앞부분과 같지만 그 자체는 값이 없다
+
+
 def short_flags(arg, flags, takes_value=""):
     """묶인 짧은 옵션('-nU', '-tpy')에서 flags 중 하나가 있는지. 값을 받는 옵션 뒤의 글자는 값이라 보지 않는다"""
     if not arg.startswith("-") or arg.startswith("--"):
@@ -257,16 +284,27 @@ def quoted_at(line, index):
 
 
 def in_comment(line, index):
-    """line[index] 가 셸 주석 안인지('#' 는 단어 첫 글자일 때만 주석을 연다)"""
-    quote = None
-    for i, c in enumerate(line[:index]):
-        if quote:
-            if c == quote and (quote == "'" or line[i - 1] != "\\"):
+    """line[index] 가 셸 주석 안인지('#' 는 단어 첫 글자일 때만 주석을 연다).
+    역슬래시로 이스케이프한 공백('\\ #')은 단어를 끊지 않으므로 그 뒤 '#' 는 주석이 아니다"""
+    quote, i, boundary = None, 0, True
+    while i < index:
+        c = line[i]
+        if quote == "'":
+            quote = None if c == "'" else quote
+        elif quote == '"':
+            if c == "\\":
+                i += 1
+            elif c == '"':
                 quote = None
+        elif c == "\\":
+            i, boundary = i + 2, False
+            continue
         elif c in "'\"":
             quote = c
-        elif c == "#" and (i == 0 or line[i - 1] in " \t;&|()"):
+        elif c == "#" and boundary:
             return True
+        boundary = quote is None and c in " \t;&|()"
+        i += 1
     return False
 
 
@@ -617,9 +655,7 @@ for index, (sep, seg, group) in enumerate(segments):
             current = set(list(current)[:64])
         seen |= current
     # cp·mv·ln·install 의 목적지·원본: -t DIR / --target-directory=DIR 이면 operands 가 전부 원본(rsync·scp 의 -t 는 다른 뜻)
-    target_dir = next((args[k + 1] for k, a in enumerate(args[:-1]) if a == "-t" or a.startswith("--") and "=" not in a and long_opt(a, "--target-directory", min_len=5)), None) \
-        or next((a.split("=", 1)[1] for a in args if "=" in a and long_opt(a, "--target-directory", min_len=5)), None) \
-        or next((a[2:] for a in args if a.startswith("-t") and len(a) > 2), None) if prog in ("cp", "mv", "ln", "install") else None
+    target_dir, _ = copy_target(prog, args)
     if target_dir is not None:
         sources, dest = [o for o in operands if o != target_dir], target_dir
     elif len(operands) >= 2:
@@ -713,6 +749,9 @@ for index, (sep, seg, group) in enumerate(segments):
     if prog in COPIERS and any(is_secret_env(a) for a in sources):
         block = "secret-read"; break  # .env 를 다른 곳으로 옮겨 읽는 우회. .env 로 복사(cp .env.example .env)는 허용
 
+    # rsync -n·--dry-run 은 아무것도 바꾸지 않는다(삭제 예정 목록만 본다)
+    if prog == "rsync" and any(k == "-n" or long_opt(k, "--dry-run", min_len=4) for k, _ in scan(args, RSYNC_SHORT_TAKES, RSYNC_LONG_TAKES, RSYNC_LONG_FLAGS)[0]):
+        dest = None
     if prog in ("sed", "perl") and any(a.startswith("--in-place") or re.match(r"^-[a-zA-Z]*i", a) for a in args):
         writes += operands
     elif prog in ("tee", "rm", "truncate", "shred", "touch"):
@@ -740,22 +779,30 @@ for index, (sep, seg, group) in enumerate(segments):
     if prog == "find":
         # -exec 명령에 직접 쓴 경로('-exec rm backend/uv.lock \\;')는 -name 과 상관없이 그대로 쓰인다. 고른 파일({})만 -name 으로 좁혀진다
         for b in fbranches:
-            fixed = [a for a in b["command"][1:] if "{}" not in a and not a.startswith("-")]
+            exec_args = b["command"][1:]
+            fixed = [a for a in exec_args if "{}" not in a and not a.startswith("-")]
             cmd = (b["command"][:1] or [""])[0].rsplit("/", 1)[-1]
+            if cmd in COPIERS:
+                # 원본·목적지 역할은 {} 를 빼기 전 인자 순서로 정한다('-exec cp backend/uv.lock {}' 의 lock 은 원본)
+                target, tpos = copy_target(cmd, exec_args)
+                plain = [a for k, a in enumerate(exec_args) if not a.startswith("-") and k != tpos]
+                csrc, cdest = (plain, target) if target is not None else (plain[:-1], plain[-1] if plain else "")
+                csrc = [a for a in csrc if "{}" not in a and a]
+                cdest = [] if cdest is None or "{}" in cdest or not cdest else [cdest]
             # 복사는 원본만 읽는다(-exec cp {} .env 는 .env 에 쓰기만). 목적지는 아래 쓰기 검사가 본다
-            read = fixed[:-1] if cmd in COPIERS and not any(x == "-t" or x.startswith("--target") for x in b["command"]) else fixed
-            read = read + file_option_values(b["command"][1:])
+            read = csrc if cmd in COPIERS else fixed
+            read = read + file_option_values(exec_args)
             if any(is_secret_env(a) for a in read) and not non_reader(b["command"]):
                 block = "secret-read"; break
             # 지우기는 디렉터리째일 수 있어 상위도 본다. 쓰기는 단독 명령처럼 실제로 쓰는 경로만 본다:
             # 복사는 목적지(-t 값 또는 마지막 인자, mv 는 원본도), sed·perl 은 -i 일 때 입력 파일, tee·truncate·touch 는 전부
-            exec_args = b["command"][1:]
-            target = next((exec_args[k + 1] for k, x in enumerate(exec_args[:-1]) if x == "-t"), None)
             if cmd in REMOVERS:
                 written, removed_too = fixed, True
             elif cmd in COPIERS:
-                written = ([target] if target else fixed[-1:]) + (fixed[:-1] if cmd == "mv" and not target else fixed if cmd == "mv" else [])
+                written = cdest
                 removed_too = False
+                # mv 는 원본을 옮겨 없앤다. 디렉터리째 옮기면 안의 보호 파일도 사라진다
+                hit = hit or next((k for a in csrc for x in expand(a) for k in [protected(x) or overlaps_protected(x)] if k), None) if cmd == "mv" else hit
             elif cmd in ("sed", "perl"):
                 written = fixed if any(x.startswith("--in-place") or re.match(r"^-[a-zA-Z]*i", x) for x in exec_args) else []
                 removed_too = False
