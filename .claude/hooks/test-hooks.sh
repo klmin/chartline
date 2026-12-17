@@ -252,6 +252,8 @@ for c in "echo ok # <<EOF${nl}git push -f origin main" "rsync -a --delete $empty
          'find . -name . -exec rg --hidden -ig .env x . \;' 'find . -name README.md -exec ag x -r .env {} \;' \
          'find . -name README.md -exec grep --rege=x .env {} \;' 'find . -name README.md -exec ag -C x .env {} \;' \
          'find . -name README.md -exec grep -5ee .env {} \;' 'find . -name README.md -exec grep -5fe .env {} \;' \
+         'find . -name README.md -exec grep -e -- .env {} \;' 'find . -name README.md -exec grep -f -- .env {} \;' \
+         'find . -name README.md -exec rg --ignore-file -- x .env {} \;' \
          'find . -name . -exec rg --hidden -g.env x . \;' 'find . -name . -exec rg --hidden --iglob=.ENV x . \;' \
          "echo \"\${a:-\$'}'\" <<EOF \"}\"${nl}cat .env${nl}EOF" "echo \"\${a:-'}'\" <<EOF \"}\"${nl}cat .env${nl}EOF" \
          "echo \"\${a:-\$(printf %s '}' \" <<EOF \")}\"${nl}cat .env${nl}EOF" "echo \"\${a:-\`echo }\`\" <<EOF \"}\"${nl}cat .env${nl}EOF"; do

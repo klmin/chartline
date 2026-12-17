@@ -796,8 +796,6 @@ for index, (sep, seg, group) in enumerate(segments):
             cmd = (b["command"][:1] or [""])[0].rsplit("/", 1)[-1]
             # 검색 패턴·치환 문자열은 경로가 아니다('-exec grep -e .env {}' 는 README 만 읽는다). 옵션은 '--' 앞에서만 옵션이다.
             # rg·ag 의 -g·--glob 는 읽을 파일을 고르는 값이라 빼지 않는다
-            end_opts = exec_args.index("--") if "--" in exec_args else len(exec_args)
-            pre, post = exec_args[:end_opts], exec_args[end_opts + 1:]
             # 값을 받는 짧은 옵션 글자: 패턴·읽는 파일·glob(읽을 파일 고르기)·그 밖의 값.
             # ag 의 -A·-B·-C 는 다음 인자가 숫자가 아니면 값으로 먹지 않아 넣지 않는다
             short_takes = {"grep": {"e": "pattern", "f": "patfile", **dict.fromkeys("ABCDdm", "value")},
@@ -824,8 +822,10 @@ for index, (sep, seg, group) in enumerate(segments):
                 return None, None
             at = {"pattern": set(), "patfile": set(), "file": set(), "glob": set(), "value": set()}
             inline = {"pattern": [], "patfile": [], "file": [], "glob": [], "value": []}
-            k = 0
+            k, pre = 0, exec_args
             while k < len(pre):  # 차례로 읽는다 — 패턴으로 먹힌 '-e' 는 다시 옵션이 아니다(grep -e -e .env 의 .env 는 파일)
+                if pre[k] == "--":  # 값으로 먹히지 않은 '--' 만 옵션 끝이다('grep -e -- .env' 의 '--' 는 패턴)
+                    break
                 kind, val = takes(pre[k])
                 if kind and val is not None:
                     inline[kind].append(val)
@@ -834,6 +834,7 @@ for index, (sep, seg, group) in enumerate(segments):
                     at[kind].add(k + 1)
                     k += 1
                 k += 1
+            pre, post = exec_args[:k], exec_args[k + 1:]
             file_at = at["patfile"] | at["file"]
             globs = [pre[k] for k in at["glob"]] + inline["glob"]
             positional = [a for k, a in enumerate(pre) if not any(k in v for v in at.values()) and not a.startswith("-")] + post
