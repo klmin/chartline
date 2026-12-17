@@ -234,7 +234,15 @@ for c in "echo ok # <<EOF${nl}git push -f origin main" "rsync -a --delete $empty
          "rsync -a --delete --exclude -n $empty/ backend/" "rsync -a -e -n --delete $empty/ backend/" "rsync -a --log-file -n --delete $empty/ backend/" "rsync -a --log-format -n --delete $empty/ backend/" "rsync -a --zl -n --delete $empty/ backend/" \
          "rsync -a --time-limit -n --delete $empty/ backend/" 'cp -- -t backend/uv.lock' \
          'find . -name x -exec cp --target-directory frontend/src/lib/api/generated {} \;' 'find . -name x -exec cp --target-dir=frontend/src/lib/api/generated {} \;' \
-         'find . -name x -exec cp -tfrontend/src/lib/api/generated {} \;' 'find . -name x -exec mv backend /tmp/b \;'; do
+         'find . -name x -exec cp -tfrontend/src/lib/api/generated {} \;' 'find . -name x -exec mv backend /tmp/b \;' \
+         "x=\${a:- #}; cat <<'EOF'${nl}<<'IGNORE'${nl}EOF${nl}git push -f origin main" \
+         "echo \$'\\'' # ' <<'EOF'${nl}git push -f origin main${nl}EOF" "echo \$'\\'' # ' <<'EOF'${nl}cat .env${nl}EOF" \
+         'rsync -an --log-file=backend/uv.lock /tmp/a /tmp/b' 'rsync -an --log-file backend/uv.lock /tmp/a/ /tmp/b/' 'cp -- -x backend/uv.lock' \
+         'find . -name x -exec grep -r foo .env \;' 'find . -name x -exec grep foo .env \;' 'find . -name x -exec grep -e foo .env \;' \
+         "echo \$\${ # } <<EOF${nl}git push -f origin main" "echo \$\${ # } <<'EOF'${nl}cat .env" \
+         "echo \"\$(echo '\${')\" # } <<EOF${nl}git push -f origin main" "echo \${a:-\"}\" <<EOF}${nl}git push -f origin main" \
+         'find . -name x -exec grep -- -e .env \;' 'find . -name x -exec grep -- -x .env \;' 'find . -name x -exec grep -e foo -- -e .env \;' \
+         'find . -name x -exec rg -- -g .env \;' 'find . -name x -exec rg --hidden -g .env foo \;'; do
   expect 2 guard-bash.sh "$(bash_cmd "$c")"
 done
 for c in "cat <<'EOF' # note${nl}x${nl}EOF" "echo a#<<EOF${nl}x${nl}EOF" "rsync -a $empty/ backend/" "rsync -a --delay-updates $empty/ backend/" 'diff --color=auto a b' \
@@ -244,7 +252,9 @@ for c in "cat <<'EOF' # note${nl}x${nl}EOF" "echo a#<<EOF${nl}x${nl}EOF" "rsync 
          "rg -F -- '--file=.env' .claude/hooks" "grep -e '--file=.env' README.md" 'find . -name .env.example -exec cp {} .env \;' \
          'find backend -name pyproject.toml -exec cp backend/uv.lock /tmp/lock-backup \;' 'find backend -name pyproject.toml -exec sed -n 1p backend/uv.lock \;' \
          "rsync -an --delete $empty/ backend/" "rsync --dry-run --delete $empty/ backend/" 'find . -name lock-backup -exec cp backend/uv.lock {} \;' \
-         "rsync -a --exclude=x -n --delete $empty/ backend/" "rsync -a --checksum -n --delete $empty/ backend/" "rsync -a --partial --backup --compress -n --delete $empty/ backend/" 'find . -name x -exec cp -t /tmp/out {} \;'; do
+         "rsync -a --exclude=x -n --delete $empty/ backend/" "rsync -a --checksum -n --delete $empty/ backend/" "rsync -a --partial --backup --compress -n --delete $empty/ backend/" 'find . -name x -exec cp -t /tmp/out {} \;' \
+         "rsync -a --exclude --delete $empty/ backend/" 'find . -name README.md -exec grep -n -e .env {} \;' 'find . -name README.md -exec grep -n .env {} \;' \
+         "git commit -m \"\$(cat <<'EOF'${nl}fix: .env 읽기 차단${nl}EOF${nl})\""; do
   expect 0 guard-bash.sh "$(bash_cmd "$c")"
 done
 rm -rf "$empty"
