@@ -42,22 +42,23 @@ def _number(value: Any) -> float | None:
 
 
 def to_candles(frame: pd.DataFrame) -> list[Candle]:
-    """인덱스는 거래소 시간대의 자정이라 .date 가 곧 현지 거래일이다. OHLC 가 비거나 무한대인 행은 버린다(NaN 을 응답에 넣지 않는다)"""
+    """인덱스는 거래소 시간대의 자정이라 .date 가 곧 현지 거래일이다. OHLC 가 비거나 무한대인 행은 버린다(NaN 을 응답에 넣지 않는다).
+    날짜 오름차순으로 돌려주고, 같은 날짜가 겹치면(yfinance 가 장중 마지막 봉을 한 번 더 붙이는 경우) 마지막 행만 남긴다"""
     if frame.empty:
         return []
     days = pd.DatetimeIndex(frame.index).date
     volumes = frame["Volume"] if "Volume" in frame else pd.Series([None] * len(frame))
-    candles: list[Candle] = []
+    candles: dict[date, Candle] = {}
     for day, *ohlc, volume in zip(
         days, frame["Open"], frame["High"], frame["Low"], frame["Close"], volumes, strict=True
     ):
         o, h, l, c = (_number(x) for x in ohlc)  # noqa: E741
         if o is None or h is None or l is None or c is None:
             continue
-        candles.append(
-            Candle(t=day, o=o, h=h, l=l, c=c, v=None if volume is None else _number(volume))
+        candles[day] = Candle(
+            t=day, o=o, h=h, l=l, c=c, v=None if volume is None else _number(volume)
         )
-    return candles
+    return [candles[day] for day in sorted(candles)]
 
 
 class YFinanceCandles:
@@ -113,7 +114,8 @@ def classify(error: Exception) -> str:
     - YFTzMissingError·YFTickerMissingError: 종목 자체가 없다
     - YFPricesMissingError: 시간대(=종목)는 찾았는데 그 기간 봉이 없다(주말·휴장만 고른 기간).
       다만 yfinance 는 Yahoo 오류 응답(crumb 실패 등)에도 이 예외를 던져 장애와 구별되지 않는다 → 빈 결과는 캐시하지 않는다(ChartService)
-    - HTTP 401·404: Yahoo 는 없는 티커에 401 을 주기도 한다(쿠키 없이 부를 때). 재시도해도 같아서 없음으로 본다
+    - HTTP 404: 없음. 401 은 쿠키·crumb 인증 실패(일시 장애)에도 오므로 재시도하고, 끝내 실패하면 502 로 둔다
+      (없는 종목을 장애로 보이는 편이 장애를 "없는 종목"으로 보이는 것보다 낫다. 없는 티커는 보통 YFTzMissingError 로 온다)
     """
     name = type(error).__name__
     if name in ("YFTzMissingError", "YFTickerMissingError"):
@@ -121,6 +123,6 @@ def classify(error: Exception) -> str:
     if name == "YFPricesMissingError":
         return "empty"
     status = getattr(getattr(error, "response", None), "status_code", None)
-    if status in (401, 404):
+    if status == 404:
         return "not-found"
     return "retry"

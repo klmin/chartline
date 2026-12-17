@@ -50,15 +50,15 @@ klmin/drive(`.claude/hooks`, `.githooks`, `ci.yml`)와 klmin/commerce-saga(`code
     guard-bash 머리 주석의 "한계" 절은 유지. settings.json 등록, test-hooks.sh 사례, AGENTS.md 규칙 추가. reviewer 리뷰 후 드래프트 PR.
     ```
 
-- [ ] **H3. git pre-push 훅**
+- [x] **H3. git pre-push 훅** (#4)
   - 어디: `.githooks/pre-push` — 바뀐 쪽만 검사. 백엔드 `ruff check`·`ruff format --check`·`mypy`·`pytest`, 프론트 `lint`·`typecheck`·`test`
   - 끝: 백엔드만 바꾼 push 는 프론트 검사를 건너뛴다. AGENTS.md 에 "`--no-verify` 로 우회 금지"(이미 있음)와 켜는 법
   - 명령: `docs/todo/harness.md 의 H3 을 진행해줘. klmin/drive 의 .githooks/pre-push 를 참고해 바뀐 쪽만 검사하게.`
 
-- [ ] **H4. CI**
+- [x] **H4. CI** (#6)
   - 어디: `.github/workflows/ci.yml` — changes 필터 → backend / frontend / hooks 잡 → `ci-passed` 집계(브랜치 보호 필수 체크는 이것 하나). Dependabot(pip·npm·actions), CodeQL(python, javascript-typescript)
     - backend: `astral-sh/setup-uv` → `uv sync --locked` → ruff → mypy → pytest
-    - API 타입 drift: 백엔드 `openapi.json` 내보내기 → 프론트 생성 타입 재생성 → `git diff --exit-code`(H7 과 함께)
+    - API 타입 drift: 백엔드 `openapi.json` 내보내기 → 프론트 생성 타입 재생성 → `git status --porcelain` 으로 비교(새 파일도 잡는다, H7 과 함께)
   - 끝: 드래프트가 아닌 PR 에서 CI 초록, 문서만 바꾼 PR 은 잡이 skip 되고 `ci-passed` 는 성공. 브랜치 보호 설정은 사람이(로드맵 "저장소 운영")
   - 명령: `docs/todo/harness.md 의 H4 를 진행해줘. klmin/drive 와 klmin/commerce-saga 의 ci.yml 구조(changes → 잡 → ci-passed)를 참고해.`
 
@@ -74,7 +74,7 @@ klmin/drive(`.claude/hooks`, `.githooks`, `ci.yml`)와 klmin/commerce-saga(`code
   - 끝: 각 스킬을 실제 작업 하나에 써 보고 고친 뒤 커밋. 3단계(지표) 이후에
   - 명령: `docs/todo/harness.md 의 H6 add-indicator 를 만들어줘. 방금 추가한 지표 작업 절차를 그대로 정리해.`
 
-- [ ] **H7. API 타입 생성·drift 검사**
+- [x] **H7. API 타입 생성·drift 검사** (#7)
   - 어디: 백엔드 `openapi.json` 내보내기 스크립트 → 프론트 `openapi-typescript`(버전 고정) → 생성 파일 보호(H2)·CI 비교(H4)
   - 끝: 백엔드 스키마를 바꾸고 재생성하지 않으면 CI 실패. 1단계 API 를 만들 때
   - 명령: `docs/todo/harness.md 의 H7 을 진행해줘.`

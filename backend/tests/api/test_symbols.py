@@ -30,7 +30,7 @@ def test_search(client: TestClient) -> None:
 @pytest.mark.parametrize(
     "params", [{}, {"q": ""}, {"q": "x" * 51}, {"q": "a", "limit": 0}, {"q": "a", "limit": 51}]
 )
-def test_rejects_invalid_query(client: TestClient, params: dict[str, object]) -> None:
+def test_rejects_invalid_query(client: TestClient, params: dict[str, str | int]) -> None:
     assert client.get("/api/symbols", params=params).status_code == 422
 
 
