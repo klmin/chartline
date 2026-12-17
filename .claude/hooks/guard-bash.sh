@@ -280,7 +280,7 @@ def shell_state(line, index):
     - '#' 는 단어 첫 글자이고 '${…}' 밖일 때만 주석을 연다(${a:- #} 의 # 는 값이다)
     - 큰따옴표 안의 '((·${' 도 센다(확장으로 보는 쪽이 heredoc 을 덜 인정해 막는 쪽이다)"""
     quote, i, boundary = None, 0, True
-    arith = param = 0
+    arith, params = 0, []  # params: 각 '${' 를 연 따옴표 문맥 — 같은 문맥의 '}' 만 닫는다("${HOME}" 는 닫히고 ${a:-"}"} 의 안쪽 } 는 아니다)
     while i < index:
         c = line[i]
         if quote == "'":
@@ -303,19 +303,21 @@ def shell_state(line, index):
             quote = None if quote == '"' else '"' if quote is None else quote
         elif c == "'" and quote is None:
             quote = "'"
-        elif c == "#" and boundary and quote is None and not param:
-            return quote, True, arith, param
+        elif c == "#" and boundary and quote is None and not params:
+            return quote, True, arith, len(params)
         elif line.startswith("((", i):
             arith += 1; i += 1
         elif line.startswith("))", i) and arith:
             arith -= 1; i += 1
         elif line.startswith("${", i):
-            param += 1; i += 1
-        elif c == "}" and param and quote is None:
-            param -= 1
+            params.append((quote, i + 2)); i += 1
+        elif c == "}" and params and params[-1][0] == quote and (
+                quote is None or not re.search(r"['\"`]|\$\(", line[params[-1][1]:i])):
+            # 큰따옴표 안의 ${…} 는 안쪽에 따옴표·백틱·$( 가 없을 때만 닫는다 — 그 안의 '}' 는 bash 가 따로 묶어 확장을 닫지 않는다
+            params.pop()
         boundary = quote is None and c in " \t;&|()"
         i += 1
-    return quote, False, arith, param
+    return quote, False, arith, len(params)
 
 
 def quoted_at(line, index):
@@ -797,7 +799,12 @@ for index, (sep, seg, group) in enumerate(segments):
             takers = ("-e", "--regexp") if cmd in ("grep", "egrep", "fgrep") else ("-e", "--regexp", "-r", "--replace") if cmd in ("rg", "ag") else ()
             end_opts = exec_args.index("--") if "--" in exec_args else len(exec_args)
             pre, post = exec_args[:end_opts], exec_args[end_opts + 1:]
-            pattern_at = {k + 1 for k, x in enumerate(pre) if x in takers and k + 1 < len(pre)}
+            pattern_at, k = set(), 0
+            while k < len(pre):  # 차례로 읽는다 — 패턴으로 먹힌 '-e' 는 다시 옵션이 아니다(grep -e -e .env 의 .env 는 파일)
+                if pre[k] in takers and k + 1 < len(pre):
+                    pattern_at.add(k + 1)
+                    k += 1
+                k += 1
             glob_at = {k + 1 for k, x in enumerate(pre) if cmd in ("rg", "ag") and x in ("-g", "--glob", "--iglob", "-G") and k + 1 < len(pre)}
             positional = [a for k, a in enumerate(pre) if k not in pattern_at | glob_at and not a.startswith("-")] + post
             given = pattern_at or any(re.match(r"^-[a-zA-Z]*[ef]", x) or x.startswith(("--regexp", "--file")) for x in pre)

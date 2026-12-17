@@ -242,7 +242,10 @@ for c in "echo ok # <<EOF${nl}git push -f origin main" "rsync -a --delete $empty
          "echo \$\${ # } <<EOF${nl}git push -f origin main" "echo \$\${ # } <<'EOF'${nl}cat .env" \
          "echo \"\$(echo '\${')\" # } <<EOF${nl}git push -f origin main" "echo \${a:-\"}\" <<EOF}${nl}git push -f origin main" \
          'find . -name x -exec grep -- -e .env \;' 'find . -name x -exec grep -- -x .env \;' 'find . -name x -exec grep -e foo -- -e .env \;' \
-         'find . -name x -exec rg -- -g .env \;' 'find . -name x -exec rg --hidden -g .env foo \;'; do
+         'find . -name x -exec rg -- -g .env \;' 'find . -name x -exec rg --hidden -g .env foo \;' \
+         'find . -name README.md -exec grep -e -e .env {} \;' 'find . -name README.md -exec grep -e x -e -e .env {} \;' \
+         "echo \"\${a:-\$'}'\" <<EOF \"}\"${nl}cat .env${nl}EOF" "echo \"\${a:-'}'\" <<EOF \"}\"${nl}cat .env${nl}EOF" \
+         "echo \"\${a:-\$(printf %s '}' \" <<EOF \")}\"${nl}cat .env${nl}EOF" "echo \"\${a:-\`echo }\`\" <<EOF \"}\"${nl}cat .env${nl}EOF"; do
   expect 2 guard-bash.sh "$(bash_cmd "$c")"
 done
 for c in "cat <<'EOF' # note${nl}x${nl}EOF" "echo a#<<EOF${nl}x${nl}EOF" "rsync -a $empty/ backend/" "rsync -a --delay-updates $empty/ backend/" 'diff --color=auto a b' \
@@ -254,7 +257,8 @@ for c in "cat <<'EOF' # note${nl}x${nl}EOF" "echo a#<<EOF${nl}x${nl}EOF" "rsync 
          "rsync -an --delete $empty/ backend/" "rsync --dry-run --delete $empty/ backend/" 'find . -name lock-backup -exec cp backend/uv.lock {} \;' \
          "rsync -a --exclude=x -n --delete $empty/ backend/" "rsync -a --checksum -n --delete $empty/ backend/" "rsync -a --partial --backup --compress -n --delete $empty/ backend/" 'find . -name x -exec cp -t /tmp/out {} \;' \
          "rsync -a --exclude --delete $empty/ backend/" 'find . -name README.md -exec grep -n -e .env {} \;' 'find . -name README.md -exec grep -n .env {} \;' \
-         "git commit -m \"\$(cat <<'EOF'${nl}fix: .env 읽기 차단${nl}EOF${nl})\""; do
+         "git commit -m \"\$(cat <<'EOF'${nl}fix: .env 읽기 차단${nl}EOF${nl})\"" \
+         "echo \"\${HOME}\"; cat <<'EOF'${nl}cat .env${nl}EOF" "echo \"\${HOME:-x}\" \"\${a}\"; cat <<'EOF'${nl}cat .env${nl}EOF"; do
   expect 0 guard-bash.sh "$(bash_cmd "$c")"
 done
 rm -rf "$empty"
