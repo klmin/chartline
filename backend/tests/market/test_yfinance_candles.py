@@ -39,6 +39,19 @@ def test_to_candles_uses_exchange_local_date_and_drops_nan() -> None:
     ]
 
 
+def test_to_candles_sorts_and_keeps_last_of_duplicate_days() -> None:
+    index = pd.DatetimeIndex(["2026-12-14", "2026-12-11", "2026-12-14"]).tz_localize("Asia/Seoul")
+    data = {
+        "Open": [1.0, 2.0, 3.0],
+        "High": [1.0, 2.0, 3.0],
+        "Low": [1.0, 2.0, 3.0],
+        "Close": [1.0, 2.0, 3.0],
+    }
+    candles = to_candles(pd.DataFrame({**data, "Volume": [1, 2, 3]}, index=index))
+
+    assert [(c.t, c.c) for c in candles] == [(date(2026, 12, 11), 2.0), (date(2026, 12, 14), 3.0)]
+
+
 def test_to_candles_empty() -> None:
     assert to_candles(pd.DataFrame()) == []
 
@@ -53,7 +66,7 @@ class HttpError(Exception):
     [
         (yfe.YFTzMissingError("X"), "not-found"),
         (yfe.YFPricesMissingError("X", ""), "empty"),
-        (HttpError(401), "not-found"),
+        (HttpError(401), "retry"),  # crumb 인증 실패도 401 이다
         (HttpError(404), "not-found"),
         (HttpError(429), "retry"),
         (HttpError(503), "retry"),

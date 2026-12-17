@@ -2,7 +2,7 @@
 
 import asyncio
 from collections.abc import Callable
-from datetime import date
+from datetime import date, timedelta
 
 from app.core.cache import TtlCache
 from app.market.port import CandleSource
@@ -70,6 +70,7 @@ class ChartService:
         candles = await self._candles.daily(code, start, end)
         if not candles:
             return candles  # 빈 결과는 제공처 장애일 수도 있다(yfinance 가 둘을 같은 예외로 준다) → 캐시하지 않는다
-        ttl = LIVE_TTL_SECONDS if end >= self._today() else PAST_TTL_SECONDS
+        # 서버 날짜와 거래소 현지 날짜는 하루까지 어긋난다(서버 KST 자정 직후 미국 장은 아직 "어제"). 어제까지 든 구간도 미완성 봉일 수 있다
+        ttl = LIVE_TTL_SECONDS if end >= self._today() - timedelta(days=1) else PAST_TTL_SECONDS
         self._cache.set(key, candles, ttl_seconds=ttl)
         return candles

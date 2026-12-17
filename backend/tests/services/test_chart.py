@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, timedelta
 
 import pytest
 
@@ -71,6 +71,18 @@ async def test_live_range_is_cached_briefly_past_range_for_a_day() -> None:
     await chart.daily("A", date(2026, 1, 1), date(2026, 6, 30))  # 지난 구간은 캐시
 
     assert len(candles.calls) == 3
+
+
+async def test_yesterday_end_is_cached_briefly() -> None:
+    # 서버가 KST 자정을 넘겨도 미국 장은 아직 "어제"다 → 어제로 끝나는 구간도 미완성 봉일 수 있다
+    clock, candles = Clock(), FakeCandles()
+    chart = service(candles, clock)
+
+    await chart.daily("A", date(2026, 1, 1), TODAY - timedelta(days=1))
+    clock.now = 61
+    await chart.daily("A", date(2026, 1, 1), TODAY - timedelta(days=1))
+
+    assert len(candles.calls) == 2
 
 
 async def test_not_found_is_not_cached() -> None:
