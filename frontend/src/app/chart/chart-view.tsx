@@ -8,6 +8,13 @@ import { useState } from "react";
 import { ApiError } from "@/lib/api/client";
 import { chartQueries } from "@/lib/api/chart";
 import { RANGES, rangeFor, type RangeKey } from "@/lib/chart-data";
+import {
+  basisText,
+  DEFAULT_TOGGLES,
+  INDICATORS,
+  indicatorQuery,
+  type Toggles,
+} from "@/lib/indicators";
 
 import { PriceChart } from "./price-chart";
 
@@ -28,8 +35,9 @@ function SymbolChart({ code }: { code: string }) {
   const [rangeKey, setRangeKey] = useState<RangeKey>("1y");
   // 범위는 고른 순간의 날짜로 고정한다(렌더마다 오늘을 다시 계산하면 쿼리 키가 바뀐다)
   const [range, setRange] = useState(() => rangeFor("1y"));
+  const [toggles, setToggles] = useState<Toggles>(DEFAULT_TOGGLES);
   const { data, error, isPending, isFetching } = useQuery({
-    ...chartQueries.daily(code, range),
+    ...chartQueries.daily(code, range, indicatorQuery(toggles)),
     placeholderData: (previous) => previous, // 기간을 바꾸는 동안 이전 차트를 그대로 둔다
   });
 
@@ -68,6 +76,23 @@ function SymbolChart({ code }: { code: string }) {
         ))}
         {isFetching && <span aria-live="polite"> 불러오는 중…</span>}
       </div>
+      <fieldset>
+        <legend>지표</legend>
+        {INDICATORS.map((i) => (
+          <label key={i.key}>
+            <input
+              type="checkbox"
+              checked={toggles[i.key]}
+              onChange={(e) => setToggles((t) => ({ ...t, [i.key]: e.target.checked }))}
+            />
+            {i.label}
+          </label>
+        ))}
+      </fieldset>
+      {/* 금액선·지표는 참고값이다 — 계산 근거를 함께 보여 준다(AGENTS.md) */}
+      {basisText(toggles) && (
+        <p>계산: {basisText(toggles)}. 요청 기간 앞 250봉 이상을 더 받아 계산한 뒤 자른다.</p>
+      )}
       {error ? (
         <p role="alert">{errorMessage(error)}</p>
       ) : isPending ? (
@@ -75,7 +100,7 @@ function SymbolChart({ code }: { code: string }) {
       ) : data.candles.length === 0 ? (
         <p>이 기간에는 시세가 없습니다</p>
       ) : (
-        <PriceChart candles={data.candles} precision={pricePrecision(code)} />
+        <PriceChart chart={data} precision={pricePrecision(code)} />
       )}
     </section>
   );

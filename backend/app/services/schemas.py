@@ -1,0 +1,97 @@
+"""차트 API 응답 DTO. 지표 배열은 candles 와 같은 길이·같은 인덱스이고, 값이 없으면 null(NaN 을 넣지 않는다)."""
+
+from dataclasses import dataclass
+from math import ceil
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from app.market.schemas import Candle, Symbol
+
+Values = list[float | None]
+SEED_DECAY = 14  # ln(1e6) ≈ 13.8
+
+
+@dataclass(frozen=True)
+class IndicatorRequest:
+    """요청한 지표와 파라미터(비우면 계산하지 않는다). 범위 검사는 router 의 파서가 한다"""
+
+    ma: tuple[int, ...] = ()
+    ema: tuple[int, ...] = ()
+    bb: tuple[int, float] | None = None
+    rsi: int | None = None
+    macd: tuple[int, int, int] | None = None
+    volume_ma: int | None = None
+
+    @property
+    def lookback(self) -> int:
+        """값이 처음 나오는 데 필요한 봉 수(가장 긴 창)"""
+        periods = [*self.ma, *self.ema, self.rsi or 0, self.volume_ma or 0]
+        if self.bb:
+            periods.append(self.bb[0])
+        if self.macd:
+            periods.append(self.macd[1] + self.macd[2])
+        return max(periods, default=0)
+
+    @property
+    def warmup_bars(self) -> int:
+        """기준 도구(전체 이력)와 값이 같아지려면 앞에 더 받아야 하는 봉 수.
+        SMA·BB·거래량 MA 는 창만 채우면 정확하다. 지수 평활은 시작점 영향이 (1-a)^k 로만 줄어,
+        영향이 e^-SEED_DECAY(≈1e-6) 아래가 되는 k = SEED_DECAY/a 를 받는다. EMA 는 a=2/(n+1), Wilder RSI 는 a=1/n"""
+        windows = [*self.ma, self.volume_ma or 0, self.bb[0] if self.bb else 0]
+        emas = [*self.ema, *(self.macd[1:] if self.macd else ())]
+        decays = [ceil(SEED_DECAY * (n + 1) / 2) for n in emas]
+        if self.rsi:
+            decays.append(SEED_DECAY * self.rsi)
+        return max([*windows, *decays], default=0)
+
+    @property
+    def empty(self) -> bool:
+        return self.lookback == 0
+
+
+class BollingerBands(BaseModel):
+    period: int
+    k: float
+    upper: Values
+    middle: Values
+    lower: Values
+
+
+class Rsi(BaseModel):
+    period: int
+    values: Values
+
+
+class MacdLines(BaseModel):
+    fast: int
+    slow: int
+    signal: int
+    macd: Values
+    signal_line: Values
+    histogram: Values
+
+
+class Indicators(BaseModel):
+    """키는 기간(문자열): ma["20"] 은 20일 이동평균. 끈 지표는 빈 객체·null"""
+
+    # 응답 스키마에서 기본값 있는 필드도 늘 오는 값(required)으로 적는다 — 프론트 생성 타입이 optional 이 되지 않게
+    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
+
+    ma: dict[str, Values] = Field(default_factory=dict)
+    ema: dict[str, Values] = Field(default_factory=dict)
+    bb: BollingerBands | None = None
+    volume_ma: dict[str, Values] = Field(default_factory=dict)
+    rsi: Rsi | None = None
+    macd: MacdLines | None = None
+
+
+class Chart(BaseModel):
+    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
+
+    symbol: Symbol
+    interval: Literal["1d"]
+    adjusted: bool
+    source: str
+    candles: list[Candle]
+    indicators: Indicators = Field(default_factory=Indicators)

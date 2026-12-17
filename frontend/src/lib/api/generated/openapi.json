@@ -1,6 +1,69 @@
 {
   "components": {
     "schemas": {
+      "BollingerBands": {
+        "properties": {
+          "k": {
+            "title": "K",
+            "type": "number"
+          },
+          "lower": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Lower",
+            "type": "array"
+          },
+          "middle": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Middle",
+            "type": "array"
+          },
+          "period": {
+            "title": "Period",
+            "type": "integer"
+          },
+          "upper": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Upper",
+            "type": "array"
+          }
+        },
+        "required": [
+          "period",
+          "k",
+          "upper",
+          "middle",
+          "lower"
+        ],
+        "title": "BollingerBands",
+        "type": "object"
+      },
       "Candle": {
         "description": "일봉 하나. t 는 거래소 현지 날짜, 가격은 수정주가(분할·배당 반영). 거래량이 없으면 null",
         "properties": {
@@ -61,6 +124,9 @@
             "title": "Candles",
             "type": "array"
           },
+          "indicators": {
+            "$ref": "#/components/schemas/Indicators"
+          },
           "interval": {
             "const": "1d",
             "title": "Interval",
@@ -79,7 +145,8 @@
           "interval",
           "adjusted",
           "source",
-          "candles"
+          "candles",
+          "indicators"
         ],
         "title": "Chart",
         "type": "object"
@@ -108,6 +175,198 @@
           "status"
         ],
         "title": "Health",
+        "type": "object"
+      },
+      "Indicators": {
+        "description": "키는 기간(문자열): ma[\"20\"] 은 20일 이동평균. 끈 지표는 빈 객체·null",
+        "properties": {
+          "bb": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BollingerBands"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ema": {
+            "additionalProperties": {
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "type": "array"
+            },
+            "title": "Ema",
+            "type": "object"
+          },
+          "ma": {
+            "additionalProperties": {
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "type": "array"
+            },
+            "title": "Ma",
+            "type": "object"
+          },
+          "macd": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MacdLines"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rsi": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Rsi"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "volume_ma": {
+            "additionalProperties": {
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "type": "array"
+            },
+            "title": "Volume Ma",
+            "type": "object"
+          }
+        },
+        "required": [
+          "ma",
+          "ema",
+          "bb",
+          "volume_ma",
+          "rsi",
+          "macd"
+        ],
+        "title": "Indicators",
+        "type": "object"
+      },
+      "MacdLines": {
+        "properties": {
+          "fast": {
+            "title": "Fast",
+            "type": "integer"
+          },
+          "histogram": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Histogram",
+            "type": "array"
+          },
+          "macd": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Macd",
+            "type": "array"
+          },
+          "signal": {
+            "title": "Signal",
+            "type": "integer"
+          },
+          "signal_line": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Signal Line",
+            "type": "array"
+          },
+          "slow": {
+            "title": "Slow",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "fast",
+          "slow",
+          "signal",
+          "macd",
+          "signal_line",
+          "histogram"
+        ],
+        "title": "MacdLines",
+        "type": "object"
+      },
+      "Rsi": {
+        "properties": {
+          "period": {
+            "title": "Period",
+            "type": "integer"
+          },
+          "values": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Values",
+            "type": "array"
+          }
+        },
+        "required": [
+          "period",
+          "values"
+        ],
+        "title": "Rsi",
         "type": "object"
       },
       "Symbol": {
@@ -257,6 +516,7 @@
     },
     "/api/symbols/{code}/chart": {
       "get": {
+        "description": "일봉(수정주가)과 요청한 지표. 지표 배열은 candles 와 같은 길이·인덱스이고 앞부분(워밍업 전)은 null",
         "operationId": "get_chart_api_symbols__code__chart_get",
         "parameters": [
           {
@@ -307,6 +567,118 @@
               ],
               "description": "끝일(포함). 기본: 오늘",
               "title": "To"
+            }
+          },
+          {
+            "description": "이동평균 기간들(5,20,60,120)",
+            "in": "query",
+            "name": "ma",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 40,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "이동평균 기간들(5,20,60,120)",
+              "title": "Ma"
+            }
+          },
+          {
+            "description": "지수이동평균 기간들(12,26)",
+            "in": "query",
+            "name": "ema",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 40,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "지수이동평균 기간들(12,26)",
+              "title": "Ema"
+            }
+          },
+          {
+            "description": "볼린저밴드 기간,배수(20,2)",
+            "in": "query",
+            "name": "bb",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 20,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "볼린저밴드 기간,배수(20,2)",
+              "title": "Bb"
+            }
+          },
+          {
+            "description": "RSI 기간(14)",
+            "in": "query",
+            "name": "rsi",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "RSI 기간(14)",
+              "title": "Rsi"
+            }
+          },
+          {
+            "description": "MACD 빠른,느린,시그널(12,26,9)",
+            "in": "query",
+            "name": "macd",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 20,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "MACD 빠른,느린,시그널(12,26,9)",
+              "title": "Macd"
+            }
+          },
+          {
+            "description": "거래량 이동평균 기간(20)",
+            "in": "query",
+            "name": "volume_ma",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "거래량 이동평균 기간(20)",
+              "title": "Volume Ma"
             }
           }
         ],

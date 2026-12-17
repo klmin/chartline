@@ -4,71 +4,136 @@ import {
   CandlestickSeries,
   createChart,
   HistogramSeries,
+  LineSeries,
   type IChartApi,
   type ISeriesApi,
+  type SeriesType,
 } from "lightweight-charts";
 import { useEffect, useRef } from "react";
 
-import type { Candle } from "@/lib/api/chart";
+import type { Chart } from "@/lib/api/chart";
 import { DOWN_COLOR, toCandleData, toVolumeData, UP_COLOR } from "@/lib/chart-data";
+import { toLineData } from "@/lib/indicators";
 
-type Series = {
-  chart: IChartApi;
-  candles: ISeriesApi<"Candlestick">;
-  volume: ISeriesApi<"Histogram">;
-};
+const LINE_COLORS = ["#f08c00", "#2f9e44", "#7048e8", "#495057", "#e64980", "#1098ad"];
+const BAND_COLOR = "#868e96";
 
-/** 캔들 + 거래량(아래 20% 겹침). 차트는 한 번 만들고 데이터만 바꾼다 */
-export function PriceChart({
-  candles,
-  precision = 2,
-}: {
-  candles: readonly Candle[];
-  precision?: number;
-}) {
+/**
+ * 메인 창: 캔들 + 이동평균·볼린저밴드 + 거래량(아래 20% 겹침, 거래량 이평).
+ * RSI·MACD 는 아래 창(pane)으로 — 같은 차트라 시간축이 함께 움직인다.
+ * 데이터가 바뀌면 차트를 다시 만든다(지표 조합이 바뀌면 창 구성도 바뀐다).
+ */
+export function PriceChart({ chart, precision = 2 }: { chart: Chart; precision?: number }) {
   const container = useRef<HTMLDivElement>(null);
-  const series = useRef<Series | null>(null);
 
   useEffect(() => {
     if (!container.current) return;
-    const chart = createChart(container.current, {
+    const api = createChart(container.current, {
       autoSize: true,
       localization: { locale: "ko-KR" },
       timeScale: { borderVisible: false },
       rightPriceScale: { borderVisible: false },
     });
-    const candleSeries = chart.addSeries(CandlestickSeries, {
-      upColor: UP_COLOR,
-      downColor: DOWN_COLOR,
-      wickUpColor: UP_COLOR,
-      wickDownColor: DOWN_COLOR,
-      borderVisible: false,
-    });
-    candleSeries.priceScale().applyOptions({ scaleMargins: { top: 0.05, bottom: 0.25 } });
-    const volume = chart.addSeries(HistogramSeries, {
+    draw(api, chart, precision);
+    api.timeScale().fitContent();
+    return () => api.remove();
+  }, [chart, precision]);
+
+  return <div ref={container} className="price-chart" aria-label="가격 차트" role="img" />;
+}
+
+function draw(api: IChartApi, chart: Chart, precision: number) {
+  const { candles, indicators } = chart;
+  const line = (pane: number, values: readonly (number | null)[], color: string, title: string) => {
+    const s: ISeriesApi<SeriesType> = api.addSeries(
+      LineSeries,
+      { color, lineWidth: 1, title, priceLineVisible: false, lastValueVisible: false },
+      pane,
+    );
+    s.setData(toLineData(candles, values));
+    return s;
+  };
+
+  const price = api.addSeries(CandlestickSeries, {
+    upColor: UP_COLOR,
+    downColor: DOWN_COLOR,
+    wickUpColor: UP_COLOR,
+    wickDownColor: DOWN_COLOR,
+    borderVisible: false,
+    priceFormat: { type: "price", precision, minMove: 10 ** -precision },
+  });
+  price.priceScale().applyOptions({ scaleMargins: { top: 0.05, bottom: 0.25 } });
+  price.setData(toCandleData(candles));
+
+  Object.entries(indicators.ma).forEach(([n, v], i) => line(0, v, LINE_COLORS[i % 6]!, `MA${n}`));
+  Object.entries(indicators.ema).forEach(([n, v], i) =>
+    line(0, v, LINE_COLORS[(i + 3) % 6]!, `EMA${n}`),
+  );
+  if (indicators.bb) {
+    line(0, indicators.bb.upper, BAND_COLOR, "BB 상단");
+    line(0, indicators.bb.middle, BAND_COLOR, "BB 중심");
+    line(0, indicators.bb.lower, BAND_COLOR, "BB 하단");
+  }
+
+  const volume = api.addSeries(HistogramSeries, {
+    priceScaleId: "volume",
+    priceFormat: { type: "volume" },
+    lastValueVisible: false,
+    priceLineVisible: false,
+  });
+  volume.priceScale().applyOptions({ scaleMargins: { top: 0.8, bottom: 0 } });
+  volume.setData(toVolumeData(candles));
+  for (const [n, v] of Object.entries(indicators.volume_ma)) {
+    const s = api.addSeries(LineSeries, {
+      color: "#fab005",
+      lineWidth: 1,
       priceScaleId: "volume",
-      priceFormat: { type: "volume" },
+      title: `거래량 MA${n}`,
       lastValueVisible: false,
       priceLineVisible: false,
     });
-    volume.priceScale().applyOptions({ scaleMargins: { top: 0.8, bottom: 0 } });
-    series.current = { chart, candles: candleSeries, volume };
-    return () => {
-      series.current = null;
-      chart.remove();
-    };
-  }, []);
+    s.setData(toLineData(candles, v));
+  }
 
-  useEffect(() => {
-    const s = series.current;
-    if (!s) return;
-    s.candles.applyOptions({
-      priceFormat: { type: "price", precision, minMove: 10 ** -precision },
+  let pane = 1;
+  if (indicators.rsi) {
+    const rsi = line(pane, indicators.rsi.values, "#7048e8", `RSI${indicators.rsi.period}`);
+    rsi.createPriceLine({
+      price: 70,
+      color: "#fa5252",
+      lineWidth: 1,
+      lineStyle: 2,
+      axisLabelVisible: false,
+      title: "",
     });
-    s.candles.setData(toCandleData(candles));
-    s.volume.setData(toVolumeData(candles));
-    s.chart.timeScale().fitContent();
-  }, [candles, precision]);
-
-  return <div ref={container} className="price-chart" aria-label="가격 차트" role="img" />;
+    rsi.createPriceLine({
+      price: 30,
+      color: "#228be6",
+      lineWidth: 1,
+      lineStyle: 2,
+      axisLabelVisible: false,
+      title: "",
+    });
+    pane += 1;
+  }
+  if (indicators.macd) {
+    const m = indicators.macd;
+    const hist = api.addSeries(
+      HistogramSeries,
+      { priceLineVisible: false, lastValueVisible: false },
+      pane,
+    );
+    hist.setData(
+      candles.map((c, i) => {
+        const value = m.histogram[i];
+        return value == null
+          ? { time: c.t }
+          : { time: c.t, value, color: value >= 0 ? UP_COLOR : DOWN_COLOR };
+      }),
+    );
+    line(pane, m.macd, "#1c7ed6", `MACD ${m.fast},${m.slow}`);
+    line(pane, m.signal_line, "#f08c00", `시그널 ${m.signal}`);
+  }
+  const panes = api.panes();
+  panes.slice(1).forEach((p) => p.setStretchFactor(0.35));
 }

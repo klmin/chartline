@@ -1,0 +1,72 @@
+"""지표 쿼리 파라미터 파싱('ma=5,20,60', 'bb=20,2', 'macd=12,26,9'). 상한은 phase1-chart.md "API" — 계산이 폭주하지 않게 막는다."""
+
+from app.services.schemas import IndicatorRequest
+
+MAX_LINES = 6  # MA·EMA 각각 최대 개수
+PERIOD_MIN, PERIOD_MAX = 2, 250
+# EMA·RSI·MACD 는 기간의 7~14배를 워밍업으로 받는다(IndicatorRequest.warmup_bars) — 받는 봉이 폭주하지 않게 더 낮게 묶는다
+RECURSIVE_MAX = 100
+
+
+class InvalidIndicatorParam(ValueError):  # noqa: N818 — API 422 로 바뀌는 입력 오류
+    pass
+
+
+def _ints(name: str, text: str, count: int | None = None, upper: int = PERIOD_MAX) -> list[int]:
+    parts = [p.strip() for p in text.split(",")]
+    try:
+        values = [int(p) for p in parts]
+    except ValueError:
+        raise InvalidIndicatorParam(f"{name}: 정수를 쉼표로 이어 쓴다") from None
+    if count is not None and len(values) != count:
+        raise InvalidIndicatorParam(f"{name}: 값 {count}개가 필요하다")
+    if not all(PERIOD_MIN <= v <= upper for v in values):
+        raise InvalidIndicatorParam(f"{name}: 기간은 {PERIOD_MIN}~{upper}")
+    return values
+
+
+def _periods(name: str, text: str | None, upper: int = PERIOD_MAX) -> tuple[int, ...]:
+    if not text:
+        return ()
+    values = sorted(set(_ints(name, text, upper=upper)))
+    if len(values) > MAX_LINES:
+        raise InvalidIndicatorParam(f"{name}: 최대 {MAX_LINES}개")
+    return tuple(values)
+
+
+def parse_indicators(
+    *,
+    ma: str | None = None,
+    ema: str | None = None,
+    bb: str | None = None,
+    rsi: int | None = None,
+    macd: str | None = None,
+    volume_ma: int | None = None,
+) -> IndicatorRequest:
+    bands = None
+    if bb:
+        period, _, k = bb.partition(",")
+        try:
+            k_value = float(k)
+        except ValueError:
+            raise InvalidIndicatorParam("bb: '기간,배수' 꼴(20,2)") from None
+        if not 0.5 <= k_value <= 5:
+            raise InvalidIndicatorParam("bb: 배수는 0.5~5")
+        bands = (_ints("bb", period, 1)[0], k_value)
+    lines = None
+    if macd:
+        fast, slow, signal = _ints("macd", macd, 3, upper=RECURSIVE_MAX)
+        if fast >= slow:
+            raise InvalidIndicatorParam("macd: 빠른 기간 < 느린 기간")
+        lines = (fast, slow, signal)
+    for name, value, upper in (("rsi", rsi, RECURSIVE_MAX), ("volume_ma", volume_ma, PERIOD_MAX)):
+        if value is not None and not PERIOD_MIN <= value <= upper:
+            raise InvalidIndicatorParam(f"{name}: 기간은 {PERIOD_MIN}~{upper}")
+    return IndicatorRequest(
+        ma=_periods("ma", ma),
+        ema=_periods("ema", ema, upper=RECURSIVE_MAX),
+        bb=bands,
+        rsi=rsi,
+        macd=lines,
+        volume_ma=volume_ma,
+    )

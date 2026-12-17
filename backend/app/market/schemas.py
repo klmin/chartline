@@ -28,11 +28,3 @@ class Candle(BaseModel):
     l: float  # noqa: E741 — API 필드 이름(OHLCV 약자)
     c: float
     v: float | None
-
-
-class Chart(BaseModel):
-    symbol: Symbol
-    interval: Literal["1d"]
-    adjusted: bool
-    source: str
-    candles: list[Candle]

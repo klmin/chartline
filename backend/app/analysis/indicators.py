@@ -1,0 +1,88 @@
+"""표준 지표(ADR 0004: TA-Lib). 프레임워크·네트워크를 모르는 순수 함수다.
+
+입력은 봉 순서대로의 float 배열, 출력은 같은 길이 배열이고 값이 없는 앞부분(워밍업)은 NaN 이다.
+JSON 으로 내보낼 때 NaN 은 null 로 바꾼다(to_nullable). 정의와 함정은 docs/plan/phase1-chart.md "지표".
+"""
+
+from dataclasses import dataclass
+
+import numpy as np
+import numpy.typing as npt
+import talib
+from talib import MA_Type  # type: ignore[attr-defined]  # 0.8 타입 정보가 MA_Type 을 내보내지 않는다
+
+Series = npt.NDArray[np.float64]
+
+
+def _f64(values: npt.ArrayLike) -> Series:
+    return np.ascontiguousarray(values, dtype=np.float64)
+
+
+def sma(close: npt.ArrayLike, period: int) -> Series:
+    """n 일 단순 평균. 앞 n-1 개는 NaN"""
+    return _f64(talib.SMA(_f64(close), timeperiod=period))
+
+
+def ema(close: npt.ArrayLike, period: int) -> Series:
+    """alpha = 2/(n+1). 첫 값은 앞 n 개의 SMA 로 시드한다(TA-Lib). 앞 n-1 개는 NaN"""
+    return _f64(talib.EMA(_f64(close), timeperiod=period))
+
+
+@dataclass(frozen=True)
+class Bands:
+    upper: Series
+    middle: Series
+    lower: Series
+
+
+def bbands(close: npt.ArrayLike, period: int, k: float) -> Bands:
+    """SMA(n) ± k·모표준편차(ddof=0, TA-Lib)"""
+    upper, middle, lower = talib.BBANDS(
+        _f64(close), timeperiod=period, nbdevup=k, nbdevdn=k, matype=MA_Type.SMA
+    )
+    return Bands(_f64(upper), _f64(middle), _f64(lower))
+
+
+def rsi(close: npt.ArrayLike, period: int) -> Series:
+    """Wilder 평활 RSI. 하락이 한 번도 없으면 100, 상승이 없으면 0.
+
+    상승·하락이 모두 0(시작부터 완전 횡보)인 구간은 도구마다 값이 다르다(설치한 TA-Lib 0.8.4 는 50,
+    TradingView 는 100 이라는 보고가 있다). 정의되지 않는 값이라 NaN 으로 둔다. Wilder 평균은 한 번 0 이 아니게 되면
+    다시 정확히 0 이 되지 않으므로, '시작부터 그 봉까지 가격 변화가 없었다'와 같은 조건이다."""
+    values = _f64(close)
+    out = _f64(talib.RSI(values, timeperiod=period))
+    unchanged = np.cumsum(np.abs(np.diff(values, prepend=values[:1]))) == 0  # 빈 입력이면 빈 마스크
+    out[unchanged] = np.nan
+    return out
+
+
+@dataclass(frozen=True)
+class Macd:
+    macd: Series
+    signal: Series
+    histogram: Series
+
+
+def macd(close: npt.ArrayLike, fast: int, slow: int, signal: int) -> Macd:
+    """MACD = EMA(fast) - EMA(slow), 시그널 = MACD 의 EMA(signal), 히스토그램 = MACD - 시그널.
+
+    TA-Lib 은 MACD 선도 시그널이 나오는 봉(slow + signal - 2)부터 값을 준다 — 앞부분은 NaN"""
+    m, s, h = talib.MACD(_f64(close), fastperiod=fast, slowperiod=slow, signalperiod=signal)
+    return Macd(_f64(m), _f64(s), _f64(h))
+
+
+def volume_ma(volume: npt.ArrayLike, period: int) -> Series:
+    """거래량 n 일 단순 평균. 거래량이 없는 봉(NaN)이 든 창만 NaN 이다.
+
+    TA-Lib SMA 는 NaN 을 한 번 만나면 누적합이 깨져 그 뒤가 전부 NaN 이 된다(거래량은 빠진 봉이 있다).
+    그래서 창마다 평균을 따로 낸다 — 정의는 SMA 와 같다(test_indicators 가 TA-Lib SMA 와 같은지 본다)"""
+    values = _f64(volume)
+    out = np.full(len(values), np.nan)
+    if 0 < period <= len(values):
+        out[period - 1 :] = np.lib.stride_tricks.sliding_window_view(values, period).mean(axis=1)
+    return out
+
+
+def to_nullable(values: Series, digits: int = 6) -> list[float | None]:
+    """JSON 용: NaN·Infinity 는 None, 나머지는 반올림(부동소수 잡음 제거)"""
+    return [round(float(v), digits) if np.isfinite(v) else None for v in values]

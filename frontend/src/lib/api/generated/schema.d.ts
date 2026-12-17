@@ -28,7 +28,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get Chart */
+        /**
+         * Get Chart
+         * @description 일봉(수정주가)과 요청한 지표. 지표 배열은 candles 와 같은 길이·인덱스이고 앞부분(워밍업 전)은 null
+         */
         get: operations["get_chart_api_symbols__code__chart_get"];
         put?: never;
         post?: never;
@@ -59,6 +62,19 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** BollingerBands */
+        BollingerBands: {
+            /** K */
+            k: number;
+            /** Lower */
+            lower: (number | null)[];
+            /** Middle */
+            middle: (number | null)[];
+            /** Period */
+            period: number;
+            /** Upper */
+            upper: (number | null)[];
+        };
         /**
          * Candle
          * @description 일봉 하나. t 는 거래소 현지 날짜, 가격은 수정주가(분할·배당 반영). 거래량이 없으면 null
@@ -86,6 +102,7 @@ export interface components {
             adjusted: boolean;
             /** Candles */
             candles: components["schemas"]["Candle"][];
+            indicators: components["schemas"]["Indicators"];
             /**
              * Interval
              * @constant
@@ -104,6 +121,49 @@ export interface components {
         Health: {
             /** Status */
             status: string;
+        };
+        /**
+         * Indicators
+         * @description 키는 기간(문자열): ma["20"] 은 20일 이동평균. 끈 지표는 빈 객체·null
+         */
+        Indicators: {
+            bb: components["schemas"]["BollingerBands"] | null;
+            /** Ema */
+            ema: {
+                [key: string]: (number | null)[];
+            };
+            /** Ma */
+            ma: {
+                [key: string]: (number | null)[];
+            };
+            macd: components["schemas"]["MacdLines"] | null;
+            rsi: components["schemas"]["Rsi"] | null;
+            /** Volume Ma */
+            volume_ma: {
+                [key: string]: (number | null)[];
+            };
+        };
+        /** MacdLines */
+        MacdLines: {
+            /** Fast */
+            fast: number;
+            /** Histogram */
+            histogram: (number | null)[];
+            /** Macd */
+            macd: (number | null)[];
+            /** Signal */
+            signal: number;
+            /** Signal Line */
+            signal_line: (number | null)[];
+            /** Slow */
+            slow: number;
+        };
+        /** Rsi */
+        Rsi: {
+            /** Period */
+            period: number;
+            /** Values */
+            values: (number | null)[];
         };
         /**
          * Symbol
@@ -184,6 +244,18 @@ export interface operations {
                 from?: string | null;
                 /** @description 끝일(포함). 기본: 오늘 */
                 to?: string | null;
+                /** @description 이동평균 기간들(5,20,60,120) */
+                ma?: string | null;
+                /** @description 지수이동평균 기간들(12,26) */
+                ema?: string | null;
+                /** @description 볼린저밴드 기간,배수(20,2) */
+                bb?: string | null;
+                /** @description RSI 기간(14) */
+                rsi?: number | null;
+                /** @description MACD 빠른,느린,시그널(12,26,9) */
+                macd?: string | null;
+                /** @description 거래량 이동평균 기간(20) */
+                volume_ma?: number | null;
             };
             header?: never;
             path: {
