@@ -65,7 +65,8 @@ def macd(xs: list[float], fast: int, slow: int, signal: int) -> tuple[Values, Va
     line: Values = [None if a is None or b is None else a - b for a, b in zip(ef, es, strict=True)]
     start = slow - 1
     sig_tail = ema([v for v in line[start:] if v is not None], signal)
-    sig: Values = [None] * start + sig_tail
+    pad: Values = [None] * start
+    sig = pad + sig_tail
     hist: Values = [
         None if a is None or b is None else a - b for a, b in zip(line, sig, strict=True)
     ]

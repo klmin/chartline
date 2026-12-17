@@ -132,5 +132,5 @@ def test_chart_with_indicators(client: TestClient, candles: FakeCandles) -> None
         {"volume_ma": 999},
     ],
 )
-def test_rejects_invalid_indicator_params(client: TestClient, params: dict[str, object]) -> None:
+def test_rejects_invalid_indicator_params(client: TestClient, params: dict[str, str | int]) -> None:
     assert client.get("/api/symbols/AAPL/chart", params=params).status_code == 422
