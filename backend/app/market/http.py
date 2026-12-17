@@ -23,6 +23,9 @@ class RetryPolicy:
         return float(min(self.max_delay, self.base_delay * 2**attempt))
 
 
+DEFAULT_RETRY = RetryPolicy()
+
+
 class ProviderError(Exception):
     """제공처 호출이 재시도 후에도 실패했다. 메시지에 URL 쿼리(인증키 포함 가능)를 넣지 않는다."""
 
@@ -34,7 +37,7 @@ class ResilientHttp:
         *,
         name: str,
         max_concurrency: int = 4,
-        retry: RetryPolicy = RetryPolicy(),
+        retry: RetryPolicy = DEFAULT_RETRY,
     ) -> None:
         self._client = client
         self._name = name

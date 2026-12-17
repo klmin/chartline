@@ -1,3 +1,4 @@
+from datetime import date
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
@@ -14,3 +15,24 @@ class Symbol(BaseModel):
     name: str
     market: str
     kind: SymbolKind
+
+
+class Candle(BaseModel):
+    """일봉 하나. t 는 거래소 현지 날짜, 가격은 수정주가(분할·배당 반영). 거래량이 없으면 null"""
+
+    model_config = ConfigDict(frozen=True)
+
+    t: date
+    o: float
+    h: float
+    l: float  # noqa: E741 — API 필드 이름(OHLCV 약자)
+    c: float
+    v: float | None
+
+
+class Chart(BaseModel):
+    symbol: Symbol
+    interval: Literal["1d"]
+    adjusted: bool
+    source: str
+    candles: list[Candle]

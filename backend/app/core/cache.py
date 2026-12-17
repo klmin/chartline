@@ -28,8 +28,12 @@ class TtlCache[K, V]:
         self._data.move_to_end(key)
         return value
 
-    def set(self, key: K, value: V) -> None:
-        self._data[key] = (self._clock() + self._ttl, value)
+    def set(self, key: K, value: V, ttl_seconds: float | None = None) -> None:
+        """ttl_seconds 를 주면 이 항목만 그 시간 동안 둔다"""
+        self._data[key] = (
+            self._clock() + (self._ttl if ttl_seconds is None else ttl_seconds),
+            value,
+        )
         self._data.move_to_end(key)
         while len(self._data) > self._max:
             self._data.popitem(last=False)

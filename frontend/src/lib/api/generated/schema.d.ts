@@ -21,6 +21,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/symbols/{code}/chart": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Chart */
+        get: operations["get_chart_api_symbols__code__chart_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -42,6 +59,42 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * Candle
+         * @description 일봉 하나. t 는 거래소 현지 날짜, 가격은 수정주가(분할·배당 반영). 거래량이 없으면 null
+         */
+        Candle: {
+            /** C */
+            c: number;
+            /** H */
+            h: number;
+            /** L */
+            l: number;
+            /** O */
+            o: number;
+            /**
+             * T
+             * Format: date
+             */
+            t: string;
+            /** V */
+            v: number | null;
+        };
+        /** Chart */
+        Chart: {
+            /** Adjusted */
+            adjusted: boolean;
+            /** Candles */
+            candles: components["schemas"]["Candle"][];
+            /**
+             * Interval
+             * @constant
+             */
+            interval: "1d";
+            /** Source */
+            source: string;
+            symbol: components["schemas"]["Symbol"];
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -121,6 +174,57 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+        };
+    };
+    get_chart_api_symbols__code__chart_get: {
+        parameters: {
+            query?: {
+                /** @description 시작일(포함). 기본: 끝 1년 전 */
+                from?: string | null;
+                /** @description 끝일(포함). 기본: 오늘 */
+                to?: string | null;
+            };
+            header?: never;
+            path: {
+                /** @description 시세 코드(005930.KS, AAPL, CL=F) */
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Chart"];
+                };
+            };
+            /** @description 종목이 없다 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description 시세 제공처 장애 */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

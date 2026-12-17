@@ -1,18 +1,94 @@
 "use client";
 
+import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
+import { useState } from "react";
 
-/** 정적 내보내기라 종목은 경로가 아니라 쿼리(?code=)로 받는다(ADR 0006). 차트는 2단계에서 그린다. */
+import { ApiError } from "@/lib/api/client";
+import { chartQueries } from "@/lib/api/chart";
+import { RANGES, rangeFor, type RangeKey } from "@/lib/chart-data";
+
+import { PriceChart } from "./price-chart";
+
+/** 정적 내보내기라 종목은 경로가 아니라 쿼리(?code=)로 받는다(ADR 0006) */
 export function ChartView() {
-  const code = useSearchParams().get("code");
+  const code = useSearchParams().get("code")?.trim();
   return (
     <>
       <p>
         <Link href="/">← 검색</Link>
       </p>
-      <h1>{code ?? "종목을 고르세요"}</h1>
-      {code && <p>차트는 준비 중입니다.</p>}
+      {code ? <SymbolChart code={code} /> : <h1>종목을 고르세요</h1>}
     </>
   );
+}
+
+function SymbolChart({ code }: { code: string }) {
+  const [rangeKey, setRangeKey] = useState<RangeKey>("1y");
+  // 범위는 고른 순간의 날짜로 고정한다(렌더마다 오늘을 다시 계산하면 쿼리 키가 바뀐다)
+  const [range, setRange] = useState(() => rangeFor("1y"));
+  const { data, error, isPending, isFetching } = useQuery({
+    ...chartQueries.daily(code, range),
+    placeholderData: (previous) => previous, // 기간을 바꾸는 동안 이전 차트를 그대로 둔다
+  });
+
+  const select = (key: RangeKey) => {
+    setRangeKey(key);
+    setRange(rangeFor(key));
+  };
+
+  return (
+    <section>
+      <h1>
+        {data?.symbol.name ?? code} {data && data.symbol.name !== code && <small>{code}</small>}
+      </h1>
+      {data && (
+        <p>
+          {[
+            data.symbol.market,
+            "일봉",
+            data.adjusted ? "수정주가" : "원주가",
+            `출처 ${data.source}`,
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+        </p>
+      )}
+      <div role="group" aria-label="기간">
+        {RANGES.map((r) => (
+          <button
+            key={r.key}
+            type="button"
+            aria-pressed={r.key === rangeKey}
+            onClick={() => select(r.key)}
+          >
+            {r.label}
+          </button>
+        ))}
+        {isFetching && <span aria-live="polite"> 불러오는 중…</span>}
+      </div>
+      {error ? (
+        <p role="alert">{errorMessage(error)}</p>
+      ) : isPending ? (
+        <p>불러오는 중…</p>
+      ) : data.candles.length === 0 ? (
+        <p>이 기간에는 시세가 없습니다</p>
+      ) : (
+        <PriceChart candles={data.candles} precision={pricePrecision(code)} />
+      )}
+    </section>
+  );
+}
+
+function errorMessage(error: Error): string {
+  if (error instanceof ApiError && error.status === 404) return "종목을 찾지 못했습니다";
+  if (error instanceof ApiError && error.status === 502)
+    return "시세를 받지 못했습니다. 잠시 뒤 다시 시도하세요";
+  return error instanceof ApiError ? error.message : "차트를 불러오지 못했습니다";
+}
+
+/** 국내 주식(원)은 소수점이 없다 */
+function pricePrecision(code: string): number {
+  return /\.(KS|KQ)$/i.test(code) ? 0 : 2;
 }

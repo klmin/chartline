@@ -11,3 +11,12 @@ body {
   margin: 0;
   padding: 24px;
 }
+
+.price-chart {
+  width: 100%;
+  height: 480px;
+}
+
+button[aria-pressed="true"] {
+  font-weight: bold;
+}
