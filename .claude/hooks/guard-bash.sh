@@ -19,7 +19,7 @@
 #       주석 안의 따옴표로 줄이 묶이는 경우까지는 못 잡는다. 파이프로 넘긴 파일 목록(find | xargs grep), export 한 RIPGREP_CONFIG_PATH,
 #       SECRET_SAMPLES 에 없는 이름(.env.foo)과만 맞는 --include 패턴도 못 잡는다.
 #       "$(…)" 안에서 다시 열리는 따옴표·주석 문맥은 추적하지 않는다(echo "$(echo "'")" '<<EOF' 뒤 줄을 heredoc 본문으로 볼 수 있다).
-#       find -exec 안의 rg·grep 은 맨 앞 명령만큼 자세히 보지 않는다(--glob=값·-g값·--iglob 대소문자, --hidden·-r 재귀).
+#       find -exec 안의 rg·grep 은 맨 앞 명령만큼 자세히 보지 않는다(--hidden·-r 재귀로 디렉터리째 읽기).
 #       반대로 작은따옴표 안의 $(...)·`...`(실행되지 않는 문자열)도 치환으로 보고 막는다 — 따옴표 추적은 $'...'·heredoc·주석과
 #       얽혀 우회가 생기기 쉬워서, 오탐(과하게 막음)을 택했다. 막히면 문자열을 파일로 쓰거나 표현을 바꾼다.
 #       최종 방어는 CI(uv sync --locked·pnpm install --frozen-lockfile·API 타입 drift 검사)와 브랜치 보호다.
@@ -796,22 +796,53 @@ for index, (sep, seg, group) in enumerate(segments):
             cmd = (b["command"][:1] or [""])[0].rsplit("/", 1)[-1]
             # 검색 패턴·치환 문자열은 경로가 아니다('-exec grep -e .env {}' 는 README 만 읽는다). 옵션은 '--' 앞에서만 옵션이다.
             # rg·ag 의 -g·--glob 는 읽을 파일을 고르는 값이라 빼지 않는다
-            takers = ("-e", "--regexp") if cmd in ("grep", "egrep", "fgrep") else ("-e", "--regexp", "-r", "--replace") if cmd in ("rg", "ag") else ()
             end_opts = exec_args.index("--") if "--" in exec_args else len(exec_args)
             pre, post = exec_args[:end_opts], exec_args[end_opts + 1:]
-            pattern_at, k = set(), 0
+            # 값을 받는 짧은 옵션 글자: 패턴·읽는 파일·glob(읽을 파일 고르기)·그 밖의 값.
+            # ag 의 -A·-B·-C 는 다음 인자가 숫자가 아니면 값으로 먹지 않아 넣지 않는다
+            short_takes = {"grep": {"e": "pattern", "f": "patfile", **dict.fromkeys("ABCDdm", "value")},
+                           "rg": {"e": "pattern", "r": "pattern", "f": "patfile", "g": "glob", **dict.fromkeys("ABCEMTjmt", "value")},
+                           "ag": {"p": "file", "g": "glob", "G": "glob", "m": "value"}}.get(
+                               "grep" if cmd in ("egrep", "fgrep") else cmd, {})
+            def takes(x):
+                """값을 받는 옵션이면 (종류, 붙은 값 또는 None). patfile 은 패턴을 읽는 파일(-f), 아니면 (None, None). 붙은 값이 없으면 다음 인자가 값이다.
+                짧은 옵션 묶음은 getopt 처럼 왼쪽부터 읽는다: 값을 받는 첫 글자 뒤의 나머지가 값이다('-fe' 는 -f e, '-g.env' 는 -g .env)"""
+                if not short_takes or x == "--" or not x.startswith("-"):
+                    return None, None
+                if x.startswith("--"):
+                    key, eq, val = x.partition("=")
+                    kind = ("pattern" if long_opt(key, "--regexp") or cmd == "rg" and long_opt(key, "--replace")
+                            else "glob" if cmd in ("rg", "ag") and key in ("--glob", "--iglob")
+                            else "patfile" if cmd != "ag" and long_opt(key, "--file")
+                            else "file" if file_option(key) or cmd == "ag" and long_opt(key, "--path-to-ignore") else None)
+                    return (kind, val if eq else None) if kind else (None, None)
+                for j, c in enumerate(x[1:], 1):
+                    if c in short_takes:
+                        return short_takes[c], x[j + 1:] or None
+                    if not c.isalnum():  # 숫자는 grep 의 -NUM(문맥 줄 수)이라 건너뛰고 계속 읽는다('-5ee' 는 -5 -e e)
+                        break
+                return None, None
+            at = {"pattern": set(), "patfile": set(), "file": set(), "glob": set(), "value": set()}
+            inline = {"pattern": [], "patfile": [], "file": [], "glob": [], "value": []}
+            k = 0
             while k < len(pre):  # 차례로 읽는다 — 패턴으로 먹힌 '-e' 는 다시 옵션이 아니다(grep -e -e .env 의 .env 는 파일)
-                if pre[k] in takers and k + 1 < len(pre):
-                    pattern_at.add(k + 1)
+                kind, val = takes(pre[k])
+                if kind and val is not None:
+                    inline[kind].append(val)
+                elif kind and k + 1 < len(pre):
+                    # 파일을 읽는 옵션의 따로 쓴 값('-f -e', '--exclude-from .env', '--ignore-file .env')은 패턴이 아니라 읽는 파일이다
+                    at[kind].add(k + 1)
                     k += 1
                 k += 1
-            glob_at = {k + 1 for k, x in enumerate(pre) if cmd in ("rg", "ag") and x in ("-g", "--glob", "--iglob", "-G") and k + 1 < len(pre)}
-            positional = [a for k, a in enumerate(pre) if k not in pattern_at | glob_at and not a.startswith("-")] + post
-            given = pattern_at or any(re.match(r"^-[a-zA-Z]*[ef]", x) or x.startswith(("--regexp", "--file")) for x in pre)
-            if takers and not given and positional and "{}" not in positional[0]:
+            file_at = at["patfile"] | at["file"]
+            globs = [pre[k] for k in at["glob"]] + inline["glob"]
+            positional = [a for k, a in enumerate(pre) if not any(k in v for v in at.values()) and not a.startswith("-")] + post
+            # -e·-f(붙인 값·'=' 포함)로 패턴을 줬으면 첫 인자도 파일이다. --exclude-from 같은 파일 옵션은 패턴이 아니다
+            given = at["pattern"] or at["patfile"] or inline["pattern"] or inline["patfile"]
+            if short_takes and not given and positional and "{}" not in positional[0]:
                 positional = positional[1:]  # -e·-f 가 없으면 첫 인자가 패턴
-            fixed = [a for a in positional if "{}" not in a]
-            if any(is_secret_env(pre[k]) or matches_secret(pre[k]) for k in glob_at):
+            fixed = [a for a in positional if "{}" not in a] + [pre[k] for k in sorted(file_at)] + inline["patfile"] + inline["file"]
+            if any(is_secret_env(g) or matches_secret(g, icase=True) for g in globs):
                 fixed.append(".env")  # .env 류를 고르는 glob 은 그 파일을 읽는다
             if cmd in COPIERS:
                 # 원본·목적지 역할은 {} 를 빼기 전 인자 순서로 정한다('-exec cp backend/uv.lock {}' 의 lock 은 원본)

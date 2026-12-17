@@ -244,6 +244,15 @@ for c in "echo ok # <<EOF${nl}git push -f origin main" "rsync -a --delete $empty
          'find . -name x -exec grep -- -e .env \;' 'find . -name x -exec grep -- -x .env \;' 'find . -name x -exec grep -e foo -- -e .env \;' \
          'find . -name x -exec rg -- -g .env \;' 'find . -name x -exec rg --hidden -g .env foo \;' \
          'find . -name README.md -exec grep -e -e .env {} \;' 'find . -name README.md -exec grep -e x -e -e .env {} \;' \
+         'find . -name README.md -exec grep --exclude-from .env x {} \;' 'find . -name README.md -exec rg --ignore-file .env x {} \;' \
+         'find . -name README.md -exec grep --exclude-fr .env x {} \;' 'find . -name README.md -exec grep -v -nf -e .env {} \;' \
+         'find . -name README.md -exec grep -v -ie -e .env {} \;' 'find . -name README.md -exec grep -v --rege -e .env {} \;' \
+         'find . -name README.md -exec ag -p .env x {} \;' 'find . -name README.md -exec grep -nf ok.txt .env {} \;' \
+         'find . -name README.md -exec grep -nfe .env {} \;' 'find . -name README.md -exec rg -fr .env {} \;' \
+         'find . -name . -exec rg --hidden -ig .env x . \;' 'find . -name README.md -exec ag x -r .env {} \;' \
+         'find . -name README.md -exec grep --rege=x .env {} \;' 'find . -name README.md -exec ag -C x .env {} \;' \
+         'find . -name README.md -exec grep -5ee .env {} \;' 'find . -name README.md -exec grep -5fe .env {} \;' \
+         'find . -name . -exec rg --hidden -g.env x . \;' 'find . -name . -exec rg --hidden --iglob=.ENV x . \;' \
          "echo \"\${a:-\$'}'\" <<EOF \"}\"${nl}cat .env${nl}EOF" "echo \"\${a:-'}'\" <<EOF \"}\"${nl}cat .env${nl}EOF" \
          "echo \"\${a:-\$(printf %s '}' \" <<EOF \")}\"${nl}cat .env${nl}EOF" "echo \"\${a:-\`echo }\`\" <<EOF \"}\"${nl}cat .env${nl}EOF"; do
   expect 2 guard-bash.sh "$(bash_cmd "$c")"
@@ -256,7 +265,10 @@ for c in "cat <<'EOF' # note${nl}x${nl}EOF" "echo a#<<EOF${nl}x${nl}EOF" "rsync 
          'find backend -name pyproject.toml -exec cp backend/uv.lock /tmp/lock-backup \;' 'find backend -name pyproject.toml -exec sed -n 1p backend/uv.lock \;' \
          "rsync -an --delete $empty/ backend/" "rsync --dry-run --delete $empty/ backend/" 'find . -name lock-backup -exec cp backend/uv.lock {} \;' \
          "rsync -a --exclude=x -n --delete $empty/ backend/" "rsync -a --checksum -n --delete $empty/ backend/" "rsync -a --partial --backup --compress -n --delete $empty/ backend/" 'find . -name x -exec cp -t /tmp/out {} \;' \
-         "rsync -a --exclude --delete $empty/ backend/" 'find . -name README.md -exec grep -n -e .env {} \;' 'find . -name README.md -exec grep -n .env {} \;' \
+         "rsync -a --exclude --delete $empty/ backend/" 'find . -name README.md -exec grep -n -e .env {} \;' 'find . -name README.md -exec grep -n .env {} \;' 'find . -name README.md -exec grep --exclude-from ok.txt x {} \;' 'find . -name README.md -exec grep --exclude .env x {} \;' \
+         'find . -name README.md -exec grep -ie .env {} \;' 'find . -name README.md -exec grep -v --regex .env {} \;' \
+         'find . -name README.md -exec grep -m 1 .env {} \;' 'find . -name README.md -exec grep -ef x {} \;' \
+         'find . -name README.md -exec grep --exclude-from ok.txt .env {} \;' 'find . -name README.md -exec grep -e.env {} \;' 'find . -name README.md -exec grep -5e .env {} \;' \
          "git commit -m \"\$(cat <<'EOF'${nl}fix: .env 읽기 차단${nl}EOF${nl})\"" \
          "echo \"\${HOME}\"; cat <<'EOF'${nl}cat .env${nl}EOF" "echo \"\${HOME:-x}\" \"\${a}\"; cat <<'EOF'${nl}cat .env${nl}EOF"; do
   expect 0 guard-bash.sh "$(bash_cmd "$c")"
