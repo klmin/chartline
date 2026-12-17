@@ -132,6 +132,31 @@ def scan(args, short_takes, long_takes, long_flags=()):
     return opts, operands
 
 
+# 값으로 받은 파일을 읽는 긴 옵션
+FILE_OPTIONS = ("--file", "--from-file", "--to-file", "--files-from", "--files0-from", "--exclude-from", "--ignore-file")
+NAME_OPTIONS = ("--exclude", "--include", "--ignore")  # 그 자체로 온전한 옵션(패턴)이라 --exclude-from 의 줄임이 아니다
+
+
+def file_option(key):
+    return key not in NAME_OPTIONS and long_opt(key, *FILE_OPTIONS)
+
+
+PATTERN_TAKERS = ("-e", "--regexp", "-g", "--glob", "--iglob", "-r", "--replace")  # 다음 인자가 검색 패턴·치환 문자열이다
+
+
+def file_option_values(args):
+    """'--file=값' 꼴의 파일 읽기 옵션 값. '--' 뒤와 패턴 옵션의 값('grep -e --file=.env')은 옵션이 아니다"""
+    values, skip = [], False
+    for a in args:
+        if skip:
+            skip = False
+        elif a == "--":
+            break
+        elif a in PATTERN_TAKERS:
+            skip = True
+        elif a.startswith("--") and "=" in a and file_option(a.split("=", 1)[0]):
+            values.append(a.split("=", 1)[1])
+    return values
 FIND_ACTIONS = ("-delete", "-exec", "-execdir", "-ok", "-okdir")
 REMOVERS = ("rm", "shred", "unlink", "rmdir")
 # 파일 내용을 출력하지 않는 메타데이터 명령(find -exec 에서 허용). 해시는 내용이 아니라 요약값만 낸다
@@ -207,6 +232,33 @@ def names_miss(names, samples):
                                    for p, icase in names for n in samples)
 
 
+def copy_target(prog, args):
+    """cp·mv·ln·install 의 -t DIR·-tDIR·--target-directory[=]DIR 값(rsync·scp 의 -t 는 다른 뜻) → (값, 값이 따로 온 인자 위치 또는 None)"""
+    if prog not in ("cp", "mv", "ln", "install"):
+        return None, None
+    for k, a in enumerate(args):  # '--' 뒤도 본다(예전 판정과 같게, 막는 쪽으로)
+        if (a == "-t" or a.startswith("--") and "=" not in a and long_opt(a, "--target-directory", min_len=5)) and k + 1 < len(args):
+            return args[k + 1], k + 1
+        if "=" in a and long_opt(a, "--target-directory", min_len=5):
+            return a.split("=", 1)[1], None
+        if a.startswith("-t") and len(a) > 2:
+            return a[2:], None
+    return None, None
+
+
+# rsync 에서 값을 받는 옵션. 값은 '-' 로 시작해도 값이다('--exclude -n' 의 -n 은 dry-run 이 아니다)
+RSYNC_SHORT_TAKES = "eBTfM@"
+RSYNC_LONG_TAKES = ("--exclude", "--include", "--filter", "--rsh", "--rsync-path", "--log-file", "--log-file-format", "--temp-dir",
+                    "--compare-dest", "--link-dest", "--copy-dest", "--backup-dir", "--suffix", "--files-from", "--exclude-from",
+                    "--include-from", "--block-size", "--modify-window", "--info", "--debug", "--chmod", "--chown", "--usermap",
+                    "--groupmap", "--out-format", "--password-file", "--partial-dir", "--max-size", "--min-size", "--max-delete",
+                    "--max-alloc", "--timeout", "--contimeout", "--bwlimit", "--port", "--sockopts", "--outbuf", "--remote-option",
+                    "--checksum-choice", "--compress-choice", "--compress-level", "--skip-compress", "--iconv", "--write-batch",
+                    "--only-write-batch", "--read-batch", "--protocol", "--checksum-seed", "--address", "--stop-after", "--stop-at",
+                    "--early-input", "--copy-as", "--zc", "--cc", "--log-format", "--zl", "--time-limit")
+RSYNC_LONG_FLAGS = ("--checksum", "--partial", "--backup", "--compress")  # 값을 받는 옵션의 앞부분과 같지만 그 자체는 값이 없다
+
+
 def short_flags(arg, flags, takes_value=""):
     """묶인 짧은 옵션('-nU', '-tpy')에서 flags 중 하나가 있는지. 값을 받는 옵션 뒤의 글자는 값이라 보지 않는다"""
     if not arg.startswith("-") or arg.startswith("--"):
@@ -231,10 +283,56 @@ def quoted_at(line, index):
     return quote is not None
 
 
+def in_comment(line, index):
+    """line[index] 가 셸 주석 안인지('#' 는 단어 첫 글자일 때만 주석을 연다).
+    역슬래시로 이스케이프한 공백('\\ #')은 단어를 끊지 않으므로 그 뒤 '#' 는 주석이 아니다"""
+    quote, i, boundary = None, 0, True
+    while i < index:
+        c = line[i]
+        if quote == "'":
+            quote = None if c == "'" else quote
+        elif quote == '"':
+            if c == "\\":
+                i += 1
+            elif c == '"':
+                quote = None
+        elif c == "\\":
+            i, boundary = i + 2, False
+            continue
+        elif c in "'\"":
+            quote = c
+        elif c == "#" and boundary:
+            return True
+        boundary = quote is None and c in " \t;&|()"
+        i += 1
+    return False
+
+
 def in_arith(line, index):
-    """line[index] 가 닫히지 않은 '((' 안(산술식)인지"""
-    before = line[:index]
-    return before.count("((") > before.count("))")
+    """line[index] 가 닫히지 않은 '((' 안(산술식)이나 '${' 안(매개변수 확장: ${a#<<EOF})인지.
+    작은따옴표 안('${')·역슬래시로 이스케이프한 글자는 확장이 아니라 세지 않는다"""
+    arith = param = 0
+    quote, i = None, 0
+    while i < index:
+        c = line[i]
+        if quote == "'":
+            quote = None if c == "'" else quote
+        elif c == "\\":
+            i += 1
+        elif c == "'" and quote is None:
+            quote = "'"
+        elif c == '"':
+            quote = None if quote == '"' else '"'
+        elif line.startswith("((", i):
+            arith += 1; i += 1
+        elif line.startswith("))", i) and arith:
+            arith -= 1; i += 1
+        elif line.startswith("${", i):
+            param += 1; i += 1
+        elif c == "}" and param:
+            param -= 1
+        i += 1
+    return arith > 0 or param > 0
 
 
 def strip_heredocs(text):
@@ -253,7 +351,7 @@ def strip_heredocs(text):
         # 구분자는 셸 단어 전체다('END-TEXT', E"OF", \EOF). 따옴표·역슬래시가 섞이면 본문을 치환하지 않는다
         pending = [(re.sub(r"['\"\\]", "", m.group(1)), bool(re.search(r"['\"\\]", m.group(1))))
                    for m in re.finditer(r"(?<!<)<<(?!<)-?[ \t]*((?:[^\s;&|<>()'\"\\]|\\.|'[^']*'|\"[^\"]*\")+)", line)
-                   if not quoted_at(line, m.start()) and not in_arith(line, m.start())
+                   if not quoted_at(line, m.start()) and not in_arith(line, m.start()) and not in_comment(line, m.start())
                    and not re.fullmatch(r"\d+|=.*", m.group(1))]  # 따옴표 안·산술식($((1<<2))·((a<<=1)))의 '<<' 는 heredoc 이 아니다
     return "\n".join(out), "\n".join(expanded)
 
@@ -458,9 +556,10 @@ def overlaps_protected(path, inside=False, parents=True, lock_parents=None):
     return None
 
 
-def copy_overwrites_lock(src, copied):
+def copy_overwrites_lock(src, copied, deletes=False):
     """디렉터리째 복사(cp -r·rsync)한 목적지가 lock 파일의 상위면, 원본에 같은 상대 경로의 파일이 있을 때(원본을 모르면 늘) 덮어쓴다.
-    glob 이 남은 원본('/tmp/e/b*')은 모르는 원본으로, glob 이 든 목적지는 glob 앞 디렉터리로 본다"""
+    glob 이 남은 원본('/tmp/e/b*')은 모르는 원본으로, glob 이 든 목적지는 glob 앞 디렉터리로 본다.
+    deletes(rsync --delete 류)면 원본에 없는 목적지 파일을 지우므로 원본과 상관없이 lock 의 상위면 막는다"""
     if not TOP:
         return False
     srcs = [x for x in expand(src)]
@@ -476,16 +575,7 @@ def copy_overwrites_lock(src, copied):
             lock = os.path.join(TOP, tree)
             if kind == "lock" and (lock == target or lock.startswith(target.rstrip("/") + "/")):
                 rel = os.path.relpath(lock, target)
-                if not known or not sources or any(os.path.lexists(os.path.join(s, rel)) for s in sources):
-                    return True
-    return False
-    sources = [s for s in absolutes(src) if os.path.exists(s)]
-    for target in absolutes(copied):
-        for tree, kind in PROTECTED_TREES.items():
-            lock = os.path.join(TOP, tree)
-            if kind == "lock" and lock.startswith(target.rstrip("/") + "/"):
-                rel = os.path.relpath(lock, target)
-                if not sources or any(os.path.exists(os.path.join(s, rel)) for s in sources):
+                if deletes or not known or not sources or any(os.path.lexists(os.path.join(s, rel)) for s in sources):
                     return True
     return False
 
@@ -565,9 +655,7 @@ for index, (sep, seg, group) in enumerate(segments):
             current = set(list(current)[:64])
         seen |= current
     # cp·mv·ln·install 의 목적지·원본: -t DIR / --target-directory=DIR 이면 operands 가 전부 원본(rsync·scp 의 -t 는 다른 뜻)
-    target_dir = next((args[k + 1] for k, a in enumerate(args[:-1]) if a == "-t" or a.startswith("--") and "=" not in a and long_opt(a, "--target-directory", min_len=5)), None) \
-        or next((a.split("=", 1)[1] for a in args if "=" in a and long_opt(a, "--target-directory", min_len=5)), None) \
-        or next((a[2:] for a in args if a.startswith("-t") and len(a) > 2), None) if prog in ("cp", "mv", "ln", "install") else None
+    target_dir, _ = copy_target(prog, args)
     if target_dir is not None:
         sources, dest = [o for o in operands if o != target_dir], target_dir
     elif len(operands) >= 2:
@@ -618,6 +706,9 @@ for index, (sep, seg, group) in enumerate(segments):
         block = "secret-read"; break
     if prog in READERS and any(is_secret_env(a) for a in operands):
         block = "secret-read"; break
+    # 파일을 받는 옵션 값('diff --from-file=.env', 'grep --file=.env')도 읽는다. --exclude=.env 같은 패턴·이름 옵션은 아니다
+    if prog in READERS and any(is_secret_env(v) for v in file_option_values(args)):
+        block = "secret-read"; break
     # 재귀 검색: rg·ag 는 숨김·.gitignore 파일(.env)을 기본으로 건너뛰지만, 그 옵션을 끄면 .env 를 읽는다.
     # grep -r 은 기본으로 .env 까지 읽으므로 --include 로 .env 가 아닌 파일만 고를 때만 허용한다
     # rg 는 설정 파일(RIPGREP_CONFIG_PATH)로도 옵션을 받는다 — unwrap 이 VAR= 를 떼기 전의 words 로 본다
@@ -658,6 +749,9 @@ for index, (sep, seg, group) in enumerate(segments):
     if prog in COPIERS and any(is_secret_env(a) for a in sources):
         block = "secret-read"; break  # .env 를 다른 곳으로 옮겨 읽는 우회. .env 로 복사(cp .env.example .env)는 허용
 
+    # rsync -n·--dry-run 은 아무것도 바꾸지 않는다(삭제 예정 목록만 본다)
+    if prog == "rsync" and any(k == "-n" or long_opt(k, "--dry-run", min_len=4) for k, _ in scan(args, RSYNC_SHORT_TAKES, RSYNC_LONG_TAKES, RSYNC_LONG_FLAGS)[0]):
+        dest = None
     if prog in ("sed", "perl") and any(a.startswith("--in-place") or re.match(r"^-[a-zA-Z]*i", a) for a in args):
         writes += operands
     elif prog in ("tee", "rm", "truncate", "shred", "touch"):
@@ -682,6 +776,43 @@ for index, (sep, seg, group) in enumerate(segments):
     if prog == "find":
         fpaths, fwide, fbranches = find_parse(args)
         deleting = [b for b in fbranches if b["action"] == "-delete" or (b["command"][:1] or [""])[0].rsplit("/", 1)[-1] in REMOVERS]
+    if prog == "find":
+        # -exec 명령에 직접 쓴 경로('-exec rm backend/uv.lock \\;')는 -name 과 상관없이 그대로 쓰인다. 고른 파일({})만 -name 으로 좁혀진다
+        for b in fbranches:
+            exec_args = b["command"][1:]
+            fixed = [a for a in exec_args if "{}" not in a and not a.startswith("-")]
+            cmd = (b["command"][:1] or [""])[0].rsplit("/", 1)[-1]
+            if cmd in COPIERS:
+                # 원본·목적지 역할은 {} 를 빼기 전 인자 순서로 정한다('-exec cp backend/uv.lock {}' 의 lock 은 원본)
+                target, tpos = copy_target(cmd, exec_args)
+                plain = [a for k, a in enumerate(exec_args) if not a.startswith("-") and k != tpos]
+                csrc, cdest = (plain, target) if target is not None else (plain[:-1], plain[-1] if plain else "")
+                csrc = [a for a in csrc if "{}" not in a and a]
+                cdest = [] if cdest is None or "{}" in cdest or not cdest else [cdest]
+            # 복사는 원본만 읽는다(-exec cp {} .env 는 .env 에 쓰기만). 목적지는 아래 쓰기 검사가 본다
+            read = csrc if cmd in COPIERS else fixed
+            read = read + file_option_values(exec_args)
+            if any(is_secret_env(a) for a in read) and not non_reader(b["command"]):
+                block = "secret-read"; break
+            # 지우기는 디렉터리째일 수 있어 상위도 본다. 쓰기는 단독 명령처럼 실제로 쓰는 경로만 본다:
+            # 복사는 목적지(-t 값 또는 마지막 인자, mv 는 원본도), sed·perl 은 -i 일 때 입력 파일, tee·truncate·touch 는 전부
+            if cmd in REMOVERS:
+                written, removed_too = fixed, True
+            elif cmd in COPIERS:
+                written = cdest
+                removed_too = False
+                # mv 는 원본을 옮겨 없앤다. 디렉터리째 옮기면 안의 보호 파일도 사라진다
+                hit = hit or next((k for a in csrc for x in expand(a) for k in [protected(x) or overlaps_protected(x)] if k), None) if cmd == "mv" else hit
+            elif cmd in ("sed", "perl"):
+                written = fixed if any(x.startswith("--in-place") or re.match(r"^-[a-zA-Z]*i", x) for x in exec_args) else []
+                removed_too = False
+            elif cmd in ("tee", "truncate", "touch"):
+                written, removed_too = fixed, False
+            else:
+                written, removed_too = [], False
+            hit = hit or next((k for a in written for x in expand(a) for k in [protected(x) or (removed_too and overlaps_protected(x))] if k), None)
+        if block:
+            break
     if prog == "find" and deleting:
         # 상위 디렉터리를 지정해도 막는다. 단 지우는 가지가 모두 좁으면(보호 파일과 맞지 않는 -name, 빈 디렉터리) 보호 디렉터리나 그 안을 지정할 때만.
         # -exec rm -r 는 디렉터리를 내용째 지우므로 -type d 만으로는 좁지 않다
@@ -699,7 +830,8 @@ for index, (sep, seg, group) in enumerate(segments):
     # 디렉터리째 복사(cp -r·rsync)해 보호 디렉터리를 덮어쓰거나 그 안에 쓰는 것도 막는다
     if prog == "rsync" or (prog in COPIERS and any(COPY_RECURSIVE.match(a) or a in ("--recursive", "--archive") for a in args)):
         hit = hit or next((k for c in copied for p in expand(c) for k in [overlaps_protected(p, inside=True, lock_parents=False)] if k), None)
-        hit = hit or ("lock" if any(copy_overwrites_lock(src, c) for src, c in zip(sources, copied)) else None)
+        deletes = prog == "rsync" and any(a == "--del" or a.startswith("--delete") for a in args)  # --delay-updates 는 아니다
+        hit = hit or ("lock" if any(copy_overwrites_lock(src, c, deletes) for src, c in zip(sources, copied)) else None)
     if hit:
         block = "protected:" + hit; break
 
