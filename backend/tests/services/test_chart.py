@@ -226,3 +226,17 @@ async def test_empty_result_is_not_cached() -> None:
     for _ in range(2):
         assert (await chart.daily("A", date(2026, 1, 1), date(2026, 1, 2))).candles == []
     assert len(candles.calls) == 2
+
+
+async def test_empty_candles_with_all_indicators() -> None:
+    """상장 전 기간처럼 워밍업까지 봉이 없어도 500 이 아니라 빈 차트다"""
+
+    class Empty(FakeCandles):
+        async def daily(self, code: str, start: date, end: date) -> list[Candle]:
+            return []
+
+    request = IndicatorRequest(
+        ma=(5,), ema=(20,), bb=(20, 2.0), rsi=14, macd=(12, 26, 9), volume_ma=20
+    )
+    chart = await service(Empty()).daily("A", date(2026, 1, 1), date(2026, 1, 2), request)
+    assert chart.candles == []

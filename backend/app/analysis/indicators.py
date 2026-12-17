@@ -51,7 +51,7 @@ def rsi(close: npt.ArrayLike, period: int) -> Series:
     다시 정확히 0 이 되지 않으므로, '시작부터 그 봉까지 가격 변화가 없었다'와 같은 조건이다."""
     values = _f64(close)
     out = _f64(talib.RSI(values, timeperiod=period))
-    unchanged = np.concatenate(([True], np.cumsum(np.abs(np.diff(values))) == 0))
+    unchanged = np.cumsum(np.abs(np.diff(values, prepend=values[:1]))) == 0  # 빈 입력이면 빈 마스크
     out[unchanged] = np.nan
     return out
 

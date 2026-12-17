@@ -141,3 +141,10 @@ def test_macd_matches_reference_after_warmup(walk: list[float]) -> None:
     approx_series(m.macd[warm:], line[warm:], 1e-8)
     approx_series(m.signal[warm:], sig[warm:], 1e-8)
     approx_series(m.histogram[warm:], hist[warm:], 1e-8)
+
+
+def test_empty_input_gives_empty_series() -> None:
+    empty = np.array([], dtype=float)
+    assert len(ind.rsi(empty, 14)) == 0
+    assert len(ind.sma(empty, 5)) == len(ind.ema(empty, 5)) == len(ind.volume_ma(empty, 5)) == 0
+    assert len(ind.macd(empty, 12, 26, 9).macd) == len(ind.bbands(empty, 20, 2.0).upper) == 0
