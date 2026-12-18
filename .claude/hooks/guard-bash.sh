@@ -248,6 +248,22 @@ def copy_target(prog, args):
     return None, None
 
 
+def value_option(prog, arg):
+    """복사 명령에서 arg 가 다음 인자를 값으로 받는 옵션인지('-S'·'-fS'·'--suffix'·'--suf'). '=값'·붙인 값이면 아니다"""
+    short, longs = {"cp": ("St", ("--suffix", "--target-directory", "--sparse", "--no-preserve")),
+                    "mv": ("St", ("--suffix", "--target-directory")), "ln": ("St", ("--suffix", "--target-directory")),
+                    "install": ("Stgmo", ("--suffix", "--target-directory", "--group", "--mode", "--owner", "--strip-program")),
+                    "scp": ("cFiJloPS", ()), "rsync": (RSYNC_SHORT_TAKES, RSYNC_LONG_TAKES)}.get(prog, ("", ()))
+    if arg.startswith("--"):
+        # 값 옵션 이름의 앞부분과 똑같은 플래그(install --strip, rsync --group 등)는 getopt_long 이 플래그로 고른다
+        flags = RSYNC_LONG_FLAGS if prog == "rsync" else ("--strip",) if prog == "install" else ()
+        return "=" not in arg and arg not in flags and long_opt(arg, *longs)
+    if not re.fullmatch(r"-[a-zA-Z0-9@]+", arg):
+        return False
+    first = next((k for k, c in enumerate(arg[1:], 1) if c in short), None)
+    return first == len(arg) - 1
+
+
 # rsync 에서 값을 받는 옵션. 값은 '-' 로 시작해도 값이다('--exclude -n' 의 -n 은 dry-run 이 아니다)
 RSYNC_SHORT_TAKES = "eBTfM@"
 RSYNC_LONG_TAKES = ("--exclude", "--include", "--filter", "--rsh", "--rsync-path", "--log-file", "--log-file-format", "--temp-dir",
@@ -258,7 +274,7 @@ RSYNC_LONG_TAKES = ("--exclude", "--include", "--filter", "--rsh", "--rsync-path
                     "--checksum-choice", "--compress-choice", "--compress-level", "--skip-compress", "--iconv", "--write-batch",
                     "--only-write-batch", "--read-batch", "--protocol", "--checksum-seed", "--address", "--stop-after", "--stop-at",
                     "--early-input", "--copy-as", "--zc", "--cc", "--log-format", "--zl", "--time-limit")
-RSYNC_LONG_FLAGS = ("--checksum", "--partial", "--backup", "--compress")  # 값을 받는 옵션의 앞부분과 같지만 그 자체는 값이 없다
+RSYNC_LONG_FLAGS = ("--checksum", "--partial", "--backup", "--compress", "--group")  # 값을 받는 옵션의 앞부분과 같지만 그 자체는 값이 없다
 
 
 def short_flags(arg, flags, takes_value=""):
@@ -646,7 +662,9 @@ for index, (sep, seg, group) in enumerate(segments):
     prog = seg[0].rsplit("/", 1)[-1] if seg else ""
     args = seg[1:]
     end_opts = args.index("--") if "--" in args else len(args)
-    operands = [a for a in args[:end_opts] if not a.startswith("-")] + args[end_opts + 1:]  # '--' 뒤는 '-x' 도 피연산자
+    if 0 < end_opts < len(args) and value_option(prog, args[end_opts - 1]):
+        end_opts = len(args)  # 값을 받는 옵션 바로 뒤의 '--' 는 그 값이다('cp --suffix -- a lock -v') → 옵션 끝이 아니다
+    operands = [a for a in args[:end_opts] if not a.startswith("-") and a != "--"] + args[end_opts + 1:]  # '--' 뒤는 '-x' 도 피연산자
     recursive = prog == "rm" and any(a in ("--recursive", "-r", "-R") or (not a.startswith("--") and re.match(r"^-[a-zA-Z]*[rR]", a)) for a in args)
 
     if prog in ("cd", "pushd", "popd"):
@@ -799,13 +817,13 @@ for index, (sep, seg, group) in enumerate(segments):
             # 값을 받는 짧은 옵션 글자: 패턴·읽는 파일·glob(읽을 파일 고르기)·그 밖의 값.
             # ag 의 -A·-B·-C 는 다음 인자가 숫자가 아니면 값으로 먹지 않아 넣지 않는다
             short_takes = {"grep": {"e": "pattern", "f": "patfile", **dict.fromkeys("ABCDdm", "value")},
-                           "rg": {"e": "pattern", "r": "pattern", "f": "patfile", "g": "glob", **dict.fromkeys("ABCEMTjmt", "value")},
+                           "rg": {"e": "pattern", "r": "pattern", "f": "patfile", "g": "glob", **dict.fromkeys("ABCEGMTjmt", "value")},
                            "ag": {"p": "file", "g": "glob", "G": "glob", "m": "value"}}.get(
                                "grep" if cmd in ("egrep", "fgrep") else cmd, {})
             # 값을 다음 인자로 받는 그 밖의 긴 옵션('--label -m x .env' 의 -m 은 라벨 값). grep·ag 는 줄임도 받고 rg 는 받지 않는다
             long_values = {"grep": ("--after-context", "--before-context", "--context", "--binary-files", "--devices", "--directories",
                                     "--exclude", "--exclude-dir", "--include", "--group-separator", "--label", "--max-count"),
-                           "rg": ("--after-context", "--before-context", "--context", "--color", "--colors", "--context-separator",
+                           "rg": ("--after-context", "--before-context", "--context", "--color", "--colors", "--context-separator", "--glob-not",
                                   "--dfa-size-limit", "--encoding", "--engine", "--field-context-separator", "--field-match-separator",
                                   "--generate", "--hostname-bin", "--hyperlink-format", "--max-columns", "--max-count", "--max-depth",
                                   "--max-filesize", "--path-separator", "--pre", "--pre-glob", "--regex-size-limit", "--sort", "--sortr",

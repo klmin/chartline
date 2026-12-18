@@ -232,7 +232,8 @@ for c in "echo ok # <<EOF${nl}git push -f origin main" "rsync -a --delete $empty
          "printf '%s\\n' \\ #; cat <<'EOF'${nl}<<'IGNORE'${nl}EOF${nl}git push -f origin main" 'find . -name x -exec cp .env {} \;' \
          'find . -name x -exec mv backend/uv.lock {} \;' "rsync -e n --delete $empty/ backend/" \
          "rsync -a --delete --exclude -n $empty/ backend/" "rsync -a -e -n --delete $empty/ backend/" "rsync -a --log-file -n --delete $empty/ backend/" "rsync -a --log-format -n --delete $empty/ backend/" "rsync -a --zl -n --delete $empty/ backend/" \
-         "rsync -a --time-limit -n --delete $empty/ backend/" 'cp -- -t backend/uv.lock' \
+         "rsync -a --time-limit -n --delete $empty/ backend/" 'cp -- -t backend/uv.lock' 'cp --suffix -- /tmp/a backend/uv.lock -v' 'cp -S -- /tmp/a backend/uv.lock -v' "rsync -a --group --delete $empty/ backend/" \
+         'cp -f -- -x backend/uv.lock' 'rm -f -- -/../backend/uv.lock' 'cp -v -- /tmp/a -/../backend/uv.lock' 'cat -v -- -/../.env' 'cp -fS -- /tmp/a backend/uv.lock -v' 'install --strip -- -x backend/uv.lock' \
          'find . -name x -exec cp --target-directory frontend/src/lib/api/generated {} \;' 'find . -name x -exec cp --target-dir=frontend/src/lib/api/generated {} \;' \
          'find . -name x -exec cp -tfrontend/src/lib/api/generated {} \;' 'find . -name x -exec mv backend /tmp/b \;' \
          "x=\${a:- #}; cat <<'EOF'${nl}<<'IGNORE'${nl}EOF${nl}git push -f origin main" \
@@ -257,6 +258,7 @@ for c in "echo ok # <<EOF${nl}git push -f origin main" "rsync -a --delete $empty
          'find . -name README.md -exec grep --label -m x .env {} \;' 'find . -name README.md -exec grep --exclude -m x .env {} \;' \
          'find . -name README.md -exec grep --group-separator -m x .env {} \;' 'find . -name README.md -exec rg --type -m x .env {} \;' \
          'find . -name README.md -exec grep --binary x .env {} \;' \
+         'find . -name README.md -exec rg -G -g x .env {} \;' 'find . -name README.md -exec rg --glob-not -g x .env {} \;' \
          'find . -name . -exec rg --hidden -g.env x . \;' 'find . -name . -exec rg --hidden --iglob=.ENV x . \;' \
          "echo \"\${a:-\$'}'\" <<EOF \"}\"${nl}cat .env${nl}EOF" "echo \"\${a:-'}'\" <<EOF \"}\"${nl}cat .env${nl}EOF" \
          "echo \"\${a:-\$(printf %s '}' \" <<EOF \")}\"${nl}cat .env${nl}EOF" "echo \"\${a:-\`echo }\`\" <<EOF \"}\"${nl}cat .env${nl}EOF"; do
