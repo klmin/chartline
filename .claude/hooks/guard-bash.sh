@@ -854,31 +854,40 @@ for index, (sep, seg, group) in enumerate(segments):
                     if not c.isalnum():  # 숫자는 grep 의 -NUM(문맥 줄 수)이라 건너뛰고 계속 읽는다('-5ee' 는 -5 -e e)
                         break
                 return None, None
-            at = {"pattern": set(), "patfile": set(), "file": set(), "glob": set(), "value": set()}
-            inline = {"pattern": [], "patfile": [], "file": [], "glob": [], "value": []}
-            k, pre = 0, exec_args
-            while k < len(pre):  # 차례로 읽는다 — 패턴으로 먹힌 '-e' 는 다시 옵션이 아니다(grep -e -e .env 의 .env 는 파일)
-                if pre[k] == "--":  # 값으로 먹히지 않은 '--' 만 옵션 끝이다('grep -e -- .env' 의 '--' 는 패턴)
-                    break
-                kind, val = takes(pre[k])
-                if kind and val is not None:
-                    inline[kind].append(val)
-                elif kind and k + 1 < len(pre):
-                    # 파일을 읽는 옵션의 따로 쓴 값('-f -e', '--exclude-from .env', '--ignore-file .env')은 패턴이 아니라 읽는 파일이다
-                    at[kind].add(k + 1)
+            def exec_reads(posix):
+                """-exec 검색 명령이 읽는 고정 경로. posix 면 첫 피연산자 뒤에서 옵션 읽기를 멈춘다(POSIXLY_CORRECT)"""
+                at = {"pattern": set(), "patfile": set(), "file": set(), "glob": set(), "value": set()}
+                inline = {"pattern": [], "patfile": [], "file": [], "glob": [], "value": []}
+                k, pre, seen_operand, skip = 0, exec_args, False, 1
+                while k < len(pre):  # 차례로 읽는다 — 패턴으로 먹힌 '-e' 는 다시 옵션이 아니다(grep -e -e .env 의 .env 는 파일)
+                    if pre[k] == "--":  # 값으로 먹히지 않은 '--' 만 옵션 끝이다('grep -e -- .env' 의 '--' 는 패턴)
+                        break
+                    if posix and seen_operand and pre[k].startswith("-"):
+                        skip = 0  # POSIX: 첫 피연산자 뒤는 '-e' 도 파일 이름이다('grep x -e .env' 는 .env 를 읽는다)
+                        break
+                    seen_operand = seen_operand or not pre[k].startswith("-")
+                    kind, val = takes(pre[k])
+                    if kind and val is not None:
+                        inline[kind].append(val)
+                    elif kind and k + 1 < len(pre):
+                        # 파일을 읽는 옵션의 따로 쓴 값('-f -e', '--exclude-from .env', '--ignore-file .env')은 패턴이 아니라 읽는 파일이다
+                        at[kind].add(k + 1)
+                        k += 1
                     k += 1
-                k += 1
-            pre, post = exec_args[:k], exec_args[k + 1:]
-            file_at = at["patfile"] | at["file"]
-            globs = [pre[k] for k in at["glob"]] + inline["glob"]
-            positional = [a for k, a in enumerate(pre) if not any(k in v for v in at.values()) and not a.startswith("-")] + post
-            # -e·-f(붙인 값·'=' 포함)로 패턴을 줬으면 첫 인자도 파일이다. --exclude-from 같은 파일 옵션은 패턴이 아니다
-            given = at["pattern"] or at["patfile"] or inline["pattern"] or inline["patfile"]
-            if short_takes and not given and positional and "{}" not in positional[0]:
-                positional = positional[1:]  # -e·-f 가 없으면 첫 인자가 패턴
-            fixed = [a for a in positional if "{}" not in a] + [pre[k] for k in sorted(file_at)] + inline["patfile"] + inline["file"]
-            if any(is_secret_env(g) or matches_secret(g, icase=True) for g in globs):
-                fixed.append(".env")  # .env 류를 고르는 glob 은 그 파일을 읽는다
+                pre, post = exec_args[:k], exec_args[k + skip:]
+                file_at = at["patfile"] | at["file"]
+                globs = [pre[k] for k in at["glob"]] + inline["glob"]
+                positional = [a for k, a in enumerate(pre) if not any(k in v for v in at.values()) and not a.startswith("-")] + post
+                # -e·-f(붙인 값·'=' 포함)로 패턴을 줬으면 첫 인자도 파일이다. --exclude-from 같은 파일 옵션은 패턴이 아니다
+                given = at["pattern"] or at["patfile"] or inline["pattern"] or inline["patfile"]
+                if short_takes and not given and positional and "{}" not in positional[0]:
+                    positional = positional[1:]  # -e·-f 가 없으면 첫 인자가 패턴
+                reads = [a for a in positional if "{}" not in a] + [pre[k] for k in sorted(file_at)] + inline["patfile"] + inline["file"]
+                if any(is_secret_env(g) or matches_secret(g, icase=True) for g in globs):
+                    reads.append(".env")  # .env 류를 고르는 glob 은 그 파일을 읽는다
+                return reads
+            # 실행 환경의 POSIXLY_CORRECT 는 명령만 보고 알 수 없다(export POSIX""LY_CORRECT) → GNU 순서 바꾸기와 POSIX 둘 다 본다
+            fixed = exec_reads(False) + (exec_reads(True) if short_takes else [])
             if cmd in COPIERS:
                 # 원본·목적지 역할은 {} 를 빼기 전 인자 순서로 정한다('-exec cp backend/uv.lock {}' 의 lock 은 원본)
                 target, tpos = copy_target(cmd, exec_args)

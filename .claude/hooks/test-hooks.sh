@@ -259,6 +259,7 @@ for c in "echo ok # <<EOF${nl}git push -f origin main" "rsync -a --delete $empty
          'find . -name README.md -exec grep --group-separator -m x .env {} \;' 'find . -name README.md -exec rg --type -m x .env {} \;' \
          'find . -name README.md -exec grep --binary x .env {} \;' \
          'find . -name README.md -exec rg -G -g x .env {} \;' 'find . -name README.md -exec rg --glob-not -g x .env {} \;' \
+         'POSIXLY_CORRECT=1 find . -name README.md -exec grep x -e .env {} \;' 'export POSIX""LY_CORRECT=1; find . -name README.md -exec grep x -e .env {} \;' \
          'find . -name . -exec rg --hidden -g.env x . \;' 'find . -name . -exec rg --hidden --iglob=.ENV x . \;' \
          "echo \"\${a:-\$'}'\" <<EOF \"}\"${nl}cat .env${nl}EOF" "echo \"\${a:-'}'\" <<EOF \"}\"${nl}cat .env${nl}EOF" \
          "echo \"\${a:-\$(printf %s '}' \" <<EOF \")}\"${nl}cat .env${nl}EOF" "echo \"\${a:-\`echo }\`\" <<EOF \"}\"${nl}cat .env${nl}EOF"; do
