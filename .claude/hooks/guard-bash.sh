@@ -846,7 +846,10 @@ for index, (sep, seg, group) in enumerate(segments):
                             else "glob" if cmd in ("rg", "ag") and key in ("--glob", "--iglob")
                             else "patfile" if cmd != "ag" and long_opt(key, "--file")
                             else "file" if file_option(key) or cmd == "ag" and long_opt(key, "--path-to-ignore")
+                                or cmd == "rg" and key in ("--in", "--in0")
                             else "value" if long_value(key) else None)
+                    if kind is None and not eq:
+                        return "maybe", None  # 모르는 긴 옵션은 다음 인자를 값(읽는 파일일 수도)으로 받을 수 있다
                     return (kind, val if eq else None) if kind else (None, None)
                 for j, c in enumerate(x[1:], 1):
                     if c in short_takes:
@@ -854,11 +857,12 @@ for index, (sep, seg, group) in enumerate(segments):
                     if not c.isalnum():  # 숫자는 grep 의 -NUM(문맥 줄 수)이라 건너뛰고 계속 읽는다('-5ee' 는 -5 -e e)
                         break
                 return None, None
-            def exec_reads(posix):
-                """-exec 검색 명령이 읽는 고정 경로. posix 면 첫 피연산자 뒤에서 옵션 읽기를 멈춘다(POSIXLY_CORRECT)"""
+            def exec_reads(posix, eat_maybe):
+                """-exec 검색 명령이 읽는 고정 경로. posix 면 첫 피연산자 뒤에서 옵션 읽기를 멈춘다(POSIXLY_CORRECT).
+                eat_maybe 면 모르는 긴 옵션이 다음 인자를 값(읽는 파일)으로 먹는다고 본다"""
                 at = {"pattern": set(), "patfile": set(), "file": set(), "glob": set(), "value": set()}
                 inline = {"pattern": [], "patfile": [], "file": [], "glob": [], "value": []}
-                k, pre, seen_operand, skip = 0, exec_args, False, 1
+                k, pre, seen_operand, skip, maybe = 0, exec_args, False, 1, []
                 while k < len(pre):  # 차례로 읽는다 — 패턴으로 먹힌 '-e' 는 다시 옵션이 아니다(grep -e -e .env 의 .env 는 파일)
                     if pre[k] == "--":  # 값으로 먹히지 않은 '--' 만 옵션 끝이다('grep -e -- .env' 의 '--' 는 패턴)
                         break
@@ -869,6 +873,12 @@ for index, (sep, seg, group) in enumerate(segments):
                     kind, val = takes(pre[k])
                     if kind and val is not None:
                         inline[kind].append(val)
+                    elif kind == "maybe" and eat_maybe and k + 1 < len(pre):
+                        at["file"].add(k + 1)
+                        k += 1
+                    elif kind == "maybe":
+                        if k + 1 < len(pre):
+                            maybe.append(pre[k + 1])  # 값으로 먹혀도, 피연산자여도 읽는 쪽으로 본다(위치는 그대로 피연산자)
                     elif kind and k + 1 < len(pre):
                         # 파일을 읽는 옵션의 따로 쓴 값('-f -e', '--exclude-from .env', '--ignore-file .env')은 패턴이 아니라 읽는 파일이다
                         at[kind].add(k + 1)
@@ -882,12 +892,13 @@ for index, (sep, seg, group) in enumerate(segments):
                 given = at["pattern"] or at["patfile"] or inline["pattern"] or inline["patfile"]
                 if short_takes and not given and positional and "{}" not in positional[0]:
                     positional = positional[1:]  # -e·-f 가 없으면 첫 인자가 패턴
-                reads = [a for a in positional if "{}" not in a] + [pre[k] for k in sorted(file_at)] + inline["patfile"] + inline["file"]
+                reads = ([a for a in positional if "{}" not in a] + [pre[k] for k in sorted(file_at)] + inline["patfile"] + inline["file"]
+                         + [a for a in maybe if "{}" not in a])
                 if any(is_secret_env(g) or matches_secret(g, icase=True) for g in globs):
                     reads.append(".env")  # .env 류를 고르는 glob 은 그 파일을 읽는다
                 return reads
             # 실행 환경의 POSIXLY_CORRECT 는 명령만 보고 알 수 없다(export POSIX""LY_CORRECT) → GNU 순서 바꾸기와 POSIX 둘 다 본다
-            fixed = exec_reads(False) + (exec_reads(True) if short_takes else [])
+            fixed = [r for posix in (False, True) for eat in (False, True) if short_takes or not (posix or eat) for r in exec_reads(posix, eat)]
             if cmd in COPIERS:
                 # 원본·목적지 역할은 {} 를 빼기 전 인자 순서로 정한다('-exec cp backend/uv.lock {}' 의 lock 은 원본)
                 target, tpos = copy_target(cmd, exec_args)
