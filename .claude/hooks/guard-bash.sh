@@ -802,6 +802,21 @@ for index, (sep, seg, group) in enumerate(segments):
                            "rg": {"e": "pattern", "r": "pattern", "f": "patfile", "g": "glob", **dict.fromkeys("ABCEMTjmt", "value")},
                            "ag": {"p": "file", "g": "glob", "G": "glob", "m": "value"}}.get(
                                "grep" if cmd in ("egrep", "fgrep") else cmd, {})
+            # 값을 다음 인자로 받는 그 밖의 긴 옵션('--label -m x .env' 의 -m 은 라벨 값). grep·ag 는 줄임도 받고 rg 는 받지 않는다
+            long_values = {"grep": ("--after-context", "--before-context", "--context", "--binary-files", "--devices", "--directories",
+                                    "--exclude", "--exclude-dir", "--include", "--group-separator", "--label", "--max-count"),
+                           "rg": ("--after-context", "--before-context", "--context", "--color", "--colors", "--context-separator",
+                                  "--dfa-size-limit", "--encoding", "--engine", "--field-context-separator", "--field-match-separator",
+                                  "--generate", "--hostname-bin", "--hyperlink-format", "--max-columns", "--max-count", "--max-depth",
+                                  "--max-filesize", "--path-separator", "--pre", "--pre-glob", "--regex-size-limit", "--sort", "--sortr",
+                                  "--threads", "--type", "--type-add", "--type-clear", "--type-not"),
+                           "ag": ("--ignore", "--ignore-dir", "--depth", "--pager", "--workers", "--max-count")}.get(
+                               "grep" if cmd in ("egrep", "fgrep") else cmd, ())
+            def long_value(key):
+                # getopt_long 은 이름이 똑같은 옵션을 먼저 고른다: grep 의 '--binary'(-U)는 '--binary-files' 의 줄임이 아닌 플래그
+                if cmd == "rg" or key in ("--binary",):
+                    return key in long_values
+                return key in long_values or key not in NAME_OPTIONS and long_opt(key, *long_values)
             def takes(x):
                 """값을 받는 옵션이면 (종류, 붙은 값 또는 None). patfile 은 패턴을 읽는 파일(-f), 아니면 (None, None). 붙은 값이 없으면 다음 인자가 값이다.
                 짧은 옵션 묶음은 getopt 처럼 왼쪽부터 읽는다: 값을 받는 첫 글자 뒤의 나머지가 값이다('-fe' 는 -f e, '-g.env' 는 -g .env)"""
@@ -812,7 +827,8 @@ for index, (sep, seg, group) in enumerate(segments):
                     kind = ("pattern" if long_opt(key, "--regexp") or cmd == "rg" and long_opt(key, "--replace")
                             else "glob" if cmd in ("rg", "ag") and key in ("--glob", "--iglob")
                             else "patfile" if cmd != "ag" and long_opt(key, "--file")
-                            else "file" if file_option(key) or cmd == "ag" and long_opt(key, "--path-to-ignore") else None)
+                            else "file" if file_option(key) or cmd == "ag" and long_opt(key, "--path-to-ignore")
+                            else "value" if long_value(key) else None)
                     return (kind, val if eq else None) if kind else (None, None)
                 for j, c in enumerate(x[1:], 1):
                     if c in short_takes:
