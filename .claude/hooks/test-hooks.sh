@@ -232,9 +232,40 @@ for c in "echo ok # <<EOF${nl}git push -f origin main" "rsync -a --delete $empty
          "printf '%s\\n' \\ #; cat <<'EOF'${nl}<<'IGNORE'${nl}EOF${nl}git push -f origin main" 'find . -name x -exec cp .env {} \;' \
          'find . -name x -exec mv backend/uv.lock {} \;' "rsync -e n --delete $empty/ backend/" \
          "rsync -a --delete --exclude -n $empty/ backend/" "rsync -a -e -n --delete $empty/ backend/" "rsync -a --log-file -n --delete $empty/ backend/" "rsync -a --log-format -n --delete $empty/ backend/" "rsync -a --zl -n --delete $empty/ backend/" \
-         "rsync -a --time-limit -n --delete $empty/ backend/" 'cp -- -t backend/uv.lock' \
+         "rsync -a --time-limit -n --delete $empty/ backend/" 'cp -- -t backend/uv.lock' 'cp --suffix -- /tmp/a backend/uv.lock -v' 'cp -S -- /tmp/a backend/uv.lock -v' "rsync -a --group --delete $empty/ backend/" \
+         'cp -f -- -x backend/uv.lock' 'rm -f -- -/../backend/uv.lock' 'cp -v -- /tmp/a -/../backend/uv.lock' 'cat -v -- -/../.env' 'cp -fS -- /tmp/a backend/uv.lock -v' 'install --strip -- -x backend/uv.lock' \
          'find . -name x -exec cp --target-directory frontend/src/lib/api/generated {} \;' 'find . -name x -exec cp --target-dir=frontend/src/lib/api/generated {} \;' \
-         'find . -name x -exec cp -tfrontend/src/lib/api/generated {} \;' 'find . -name x -exec mv backend /tmp/b \;'; do
+         'find . -name x -exec cp -tfrontend/src/lib/api/generated {} \;' 'find . -name x -exec mv backend /tmp/b \;' \
+         "x=\${a:- #}; cat <<'EOF'${nl}<<'IGNORE'${nl}EOF${nl}git push -f origin main" \
+         "echo \$'\\'' # ' <<'EOF'${nl}git push -f origin main${nl}EOF" "echo \$'\\'' # ' <<'EOF'${nl}cat .env${nl}EOF" \
+         'rsync -an --log-file=backend/uv.lock /tmp/a /tmp/b' 'rsync -an --log-file backend/uv.lock /tmp/a/ /tmp/b/' 'cp -- -x backend/uv.lock' \
+         'find . -name x -exec grep -r foo .env \;' 'find . -name x -exec grep foo .env \;' 'find . -name x -exec grep -e foo .env \;' \
+         "echo \$\${ # } <<EOF${nl}git push -f origin main" "echo \$\${ # } <<'EOF'${nl}cat .env" \
+         "echo \"\$(echo '\${')\" # } <<EOF${nl}git push -f origin main" "echo \${a:-\"}\" <<EOF}${nl}git push -f origin main" \
+         'find . -name x -exec grep -- -e .env \;' 'find . -name x -exec grep -- -x .env \;' 'find . -name x -exec grep -e foo -- -e .env \;' \
+         'find . -name x -exec rg -- -g .env \;' 'find . -name x -exec rg --hidden -g .env foo \;' \
+         'find . -name README.md -exec grep -e -e .env {} \;' 'find . -name README.md -exec grep -e x -e -e .env {} \;' \
+         'find . -name README.md -exec grep --exclude-from .env x {} \;' 'find . -name README.md -exec rg --ignore-file .env x {} \;' \
+         'find . -name README.md -exec grep --exclude-fr .env x {} \;' 'find . -name README.md -exec grep -v -nf -e .env {} \;' \
+         'find . -name README.md -exec grep -v -ie -e .env {} \;' 'find . -name README.md -exec grep -v --rege -e .env {} \;' \
+         'find . -name README.md -exec ag -p .env x {} \;' 'find . -name README.md -exec grep -nf ok.txt .env {} \;' \
+         'find . -name README.md -exec grep -nfe .env {} \;' 'find . -name README.md -exec rg -fr .env {} \;' \
+         'find . -name . -exec rg --hidden -ig .env x . \;' 'find . -name README.md -exec ag x -r .env {} \;' \
+         'find . -name README.md -exec grep --rege=x .env {} \;' 'find . -name README.md -exec ag -C x .env {} \;' \
+         'find . -name README.md -exec grep -5ee .env {} \;' 'find . -name README.md -exec grep -5fe .env {} \;' \
+         'find . -name README.md -exec grep -e -- .env {} \;' 'find . -name README.md -exec grep -f -- .env {} \;' \
+         'find . -name README.md -exec rg --ignore-file -- x .env {} \;' \
+         'find . -name README.md -exec grep --label -m x .env {} \;' 'find . -name README.md -exec grep --exclude -m x .env {} \;' \
+         'find . -name README.md -exec grep --group-separator -m x .env {} \;' 'find . -name README.md -exec rg --type -m x .env {} \;' \
+         'find . -name README.md -exec grep --binary x .env {} \;' \
+         'find . -name README.md -exec rg -G -g x .env {} \;' 'find . -name README.md -exec rg --glob-not -g x .env {} \;' \
+         'POSIXLY_CORRECT=1 find . -name README.md -exec grep x -e .env {} \;' 'export POSIX""LY_CORRECT=1; find . -name README.md -exec grep x -e .env {} \;' \
+         'find . -name README.md -exec rg --in .env x {} \;' 'find . -name README.md -exec rg --in0 .env x {} \;' \
+         'find . -name README.md -exec rg --in=.env x {} \;' 'find . -name README.md -exec grep --unknown-opt .env x {} \;' \
+         'find . -name README.md -exec rg --newopt -e .env -e x {} \;' 'find . -name README.md -exec grep --newopt -e .env -e x {} \;' \
+         'find . -name . -exec rg --hidden -g.env x . \;' 'find . -name . -exec rg --hidden --iglob=.ENV x . \;' \
+         "echo \"\${a:-\$'}'\" <<EOF \"}\"${nl}cat .env${nl}EOF" "echo \"\${a:-'}'\" <<EOF \"}\"${nl}cat .env${nl}EOF" \
+         "echo \"\${a:-\$(printf %s '}' \" <<EOF \")}\"${nl}cat .env${nl}EOF" "echo \"\${a:-\`echo }\`\" <<EOF \"}\"${nl}cat .env${nl}EOF"; do
   expect 2 guard-bash.sh "$(bash_cmd "$c")"
 done
 for c in "cat <<'EOF' # note${nl}x${nl}EOF" "echo a#<<EOF${nl}x${nl}EOF" "rsync -a $empty/ backend/" "rsync -a --delay-updates $empty/ backend/" 'diff --color=auto a b' \
@@ -244,7 +275,14 @@ for c in "cat <<'EOF' # note${nl}x${nl}EOF" "echo a#<<EOF${nl}x${nl}EOF" "rsync 
          "rg -F -- '--file=.env' .claude/hooks" "grep -e '--file=.env' README.md" 'find . -name .env.example -exec cp {} .env \;' \
          'find backend -name pyproject.toml -exec cp backend/uv.lock /tmp/lock-backup \;' 'find backend -name pyproject.toml -exec sed -n 1p backend/uv.lock \;' \
          "rsync -an --delete $empty/ backend/" "rsync --dry-run --delete $empty/ backend/" 'find . -name lock-backup -exec cp backend/uv.lock {} \;' \
-         "rsync -a --exclude=x -n --delete $empty/ backend/" "rsync -a --checksum -n --delete $empty/ backend/" "rsync -a --partial --backup --compress -n --delete $empty/ backend/" 'find . -name x -exec cp -t /tmp/out {} \;'; do
+         "rsync -a --exclude=x -n --delete $empty/ backend/" "rsync -a --checksum -n --delete $empty/ backend/" "rsync -a --partial --backup --compress -n --delete $empty/ backend/" 'find . -name x -exec cp -t /tmp/out {} \;' \
+         "rsync -a --exclude --delete $empty/ backend/" 'find . -name README.md -exec grep -n -e .env {} \;' 'find . -name README.md -exec grep -n .env {} \;' 'find . -name README.md -exec grep --exclude-from ok.txt x {} \;' 'find . -name README.md -exec grep --exclude .env x {} \;' \
+         'find . -name README.md -exec grep -ie .env {} \;' 'find . -name README.md -exec grep -v --regex .env {} \;' \
+         'find . -name README.md -exec grep -m 1 .env {} \;' 'find . -name README.md -exec grep -ef x {} \;' \
+         'find . -name README.md -exec grep --exclude-from ok.txt .env {} \;' 'find . -name README.md -exec grep -e.env {} \;' 'find . -name README.md -exec grep -5e .env {} \;' \
+         'find . -name README.md -exec grep --label L .env {} \;' 'find . -name README.md -exec rg -t md .env {} \;' \
+         "git commit -m \"\$(cat <<'EOF'${nl}fix: .env 읽기 차단${nl}EOF${nl})\"" \
+         "echo \"\${HOME}\"; cat <<'EOF'${nl}cat .env${nl}EOF" "echo \"\${HOME:-x}\" \"\${a}\"; cat <<'EOF'${nl}cat .env${nl}EOF"; do
   expect 0 guard-bash.sh "$(bash_cmd "$c")"
 done
 rm -rf "$empty"

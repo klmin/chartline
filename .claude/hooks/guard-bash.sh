@@ -18,6 +18,8 @@
 # 한계: 변수·스크립트·별칭으로 감싼 명령, bash -c 문자열, 목록에 없는 프로그램(python 등)으로 읽고 쓰는 것,
 #       주석 안의 따옴표로 줄이 묶이는 경우까지는 못 잡는다. 파이프로 넘긴 파일 목록(find | xargs grep), export 한 RIPGREP_CONFIG_PATH,
 #       SECRET_SAMPLES 에 없는 이름(.env.foo)과만 맞는 --include 패턴도 못 잡는다.
+#       "$(…)" 안에서 다시 열리는 따옴표·주석 문맥은 추적하지 않는다(echo "$(echo "'")" '<<EOF' 뒤 줄을 heredoc 본문으로 볼 수 있다).
+#       find -exec 안의 rg·grep 은 맨 앞 명령만큼 자세히 보지 않는다(--hidden·-r 재귀로 디렉터리째 읽기).
 #       반대로 작은따옴표 안의 $(...)·`...`(실행되지 않는 문자열)도 치환으로 보고 막는다 — 따옴표 추적은 $'...'·heredoc·주석과
 #       얽혀 우회가 생기기 쉬워서, 오탐(과하게 막음)을 택했다. 막히면 문자열을 파일로 쓰거나 표현을 바꾼다.
 #       최종 방어는 CI(uv sync --locked·pnpm install --frozen-lockfile·API 타입 drift 검사)와 브랜치 보호다.
@@ -246,6 +248,22 @@ def copy_target(prog, args):
     return None, None
 
 
+def value_option(prog, arg):
+    """복사 명령에서 arg 가 다음 인자를 값으로 받는 옵션인지('-S'·'-fS'·'--suffix'·'--suf'). '=값'·붙인 값이면 아니다"""
+    short, longs = {"cp": ("St", ("--suffix", "--target-directory", "--sparse", "--no-preserve")),
+                    "mv": ("St", ("--suffix", "--target-directory")), "ln": ("St", ("--suffix", "--target-directory")),
+                    "install": ("Stgmo", ("--suffix", "--target-directory", "--group", "--mode", "--owner", "--strip-program")),
+                    "scp": ("cFiJloPS", ()), "rsync": (RSYNC_SHORT_TAKES, RSYNC_LONG_TAKES)}.get(prog, ("", ()))
+    if arg.startswith("--"):
+        # 값 옵션 이름의 앞부분과 똑같은 플래그(install --strip, rsync --group 등)는 getopt_long 이 플래그로 고른다
+        flags = RSYNC_LONG_FLAGS if prog == "rsync" else ("--strip",) if prog == "install" else ()
+        return "=" not in arg and arg not in flags and long_opt(arg, *longs)
+    if not re.fullmatch(r"-[a-zA-Z0-9@]+", arg):
+        return False
+    first = next((k for k, c in enumerate(arg[1:], 1) if c in short), None)
+    return first == len(arg) - 1
+
+
 # rsync 에서 값을 받는 옵션. 값은 '-' 로 시작해도 값이다('--exclude -n' 의 -n 은 dry-run 이 아니다)
 RSYNC_SHORT_TAKES = "eBTfM@"
 RSYNC_LONG_TAKES = ("--exclude", "--include", "--filter", "--rsh", "--rsync-path", "--log-file", "--log-file-format", "--temp-dir",
@@ -256,7 +274,7 @@ RSYNC_LONG_TAKES = ("--exclude", "--include", "--filter", "--rsh", "--rsync-path
                     "--checksum-choice", "--compress-choice", "--compress-level", "--skip-compress", "--iconv", "--write-batch",
                     "--only-write-batch", "--read-batch", "--protocol", "--checksum-seed", "--address", "--stop-after", "--stop-at",
                     "--early-input", "--copy-as", "--zc", "--cc", "--log-format", "--zl", "--time-limit")
-RSYNC_LONG_FLAGS = ("--checksum", "--partial", "--backup", "--compress")  # 값을 받는 옵션의 앞부분과 같지만 그 자체는 값이 없다
+RSYNC_LONG_FLAGS = ("--checksum", "--partial", "--backup", "--compress", "--group")  # 값을 받는 옵션의 앞부분과 같지만 그 자체는 값이 없다
 
 
 def short_flags(arg, flags, takes_value=""):
@@ -271,67 +289,66 @@ def short_flags(arg, flags, takes_value=""):
     return False
 
 
-def quoted_at(line, index):
-    """line[index] 가 따옴표 문자열 안인지"""
-    quote = None
-    for i, c in enumerate(line[:index]):
-        if quote:
-            if c == quote and (quote == "'" or line[i - 1] != "\\"):
-                quote = None
-        elif c in "'\"":
-            quote = c
-    return quote is not None
-
-
-def in_comment(line, index):
-    """line[index] 가 셸 주석 안인지('#' 는 단어 첫 글자일 때만 주석을 연다).
-    역슬래시로 이스케이프한 공백('\\ #')은 단어를 끊지 않으므로 그 뒤 '#' 는 주석이 아니다"""
+def shell_state(line, index):
+    """line[:index] 를 셸처럼 훑어 index 에서의 상태 → (따옴표, 주석 안인지, '((' 깊이, '${' 깊이).
+    - 작은따옴표 안은 아무것도 세지 않는다. $'…'(ANSI-C)은 역슬래시 이스케이프를 따른다($'\\'' 는 닫힌 문자열 하나)
+    - 역슬래시로 이스케이프한 글자(공백 포함)는 단어를 끊지 않는다
+    - '#' 는 단어 첫 글자이고 '${…}' 밖일 때만 주석을 연다(${a:- #} 의 # 는 값이다)
+    - 큰따옴표 안의 '((·${' 도 센다(확장으로 보는 쪽이 heredoc 을 덜 인정해 막는 쪽이다)"""
     quote, i, boundary = None, 0, True
+    arith, params = 0, []  # params: 각 '${' 를 연 따옴표 문맥 — 같은 문맥의 '}' 만 닫는다("${HOME}" 는 닫히고 ${a:-"}"} 의 안쪽 } 는 아니다)
     while i < index:
         c = line[i]
         if quote == "'":
             quote = None if c == "'" else quote
-        elif quote == '"':
+        elif quote == "$'":
             if c == "\\":
                 i += 1
-            elif c == '"':
+            elif c == "'":
                 quote = None
         elif c == "\\":
             i, boundary = i + 2, False
             continue
-        elif c in "'\"":
-            quote = c
-        elif c == "#" and boundary:
-            return True
-        boundary = quote is None and c in " \t;&|()"
-        i += 1
-    return False
-
-
-def in_arith(line, index):
-    """line[index] 가 닫히지 않은 '((' 안(산술식)이나 '${' 안(매개변수 확장: ${a#<<EOF})인지.
-    작은따옴표 안('${')·역슬래시로 이스케이프한 글자는 확장이 아니라 세지 않는다"""
-    arith = param = 0
-    quote, i = None, 0
-    while i < index:
-        c = line[i]
-        if quote == "'":
-            quote = None if c == "'" else quote
-        elif c == "\\":
-            i += 1
+        elif line.startswith("$$", i):
+            i += 2  # $$(PID) 뒤의 '{' 는 확장이 아니다($${)
+            continue
+        elif quote is None and line.startswith("$'", i):
+            quote, i, boundary = "$'", i + 2, False
+            continue
+        elif c == '"':
+            quote = None if quote == '"' else '"' if quote is None else quote
         elif c == "'" and quote is None:
             quote = "'"
-        elif c == '"':
-            quote = None if quote == '"' else '"'
+        elif c == "#" and boundary and quote is None and not params:
+            return quote, True, arith, len(params)
         elif line.startswith("((", i):
             arith += 1; i += 1
         elif line.startswith("))", i) and arith:
             arith -= 1; i += 1
         elif line.startswith("${", i):
-            param += 1; i += 1
-        elif c == "}" and param:
-            param -= 1
+            params.append((quote, i + 2)); i += 1
+        elif c == "}" and params and params[-1][0] == quote and (
+                quote is None or not re.search(r"['\"`]|\$\(", line[params[-1][1]:i])):
+            # 큰따옴표 안의 ${…} 는 안쪽에 따옴표·백틱·$( 가 없을 때만 닫는다 — 그 안의 '}' 는 bash 가 따로 묶어 확장을 닫지 않는다
+            params.pop()
+        boundary = quote is None and c in " \t;&|()"
         i += 1
+    return quote, False, arith, len(params)
+
+
+def quoted_at(line, index):
+    """line[index] 가 따옴표 문자열 안인지"""
+    return shell_state(line, index)[0] is not None
+
+
+def in_comment(line, index):
+    """line[index] 가 셸 주석 안인지"""
+    return shell_state(line, index)[1]
+
+
+def in_arith(line, index):
+    """line[index] 가 닫히지 않은 '((' 안(산술식)이나 '${' 안(매개변수 확장: ${a#<<EOF})인지"""
+    _, _, arith, param = shell_state(line, index)
     return arith > 0 or param > 0
 
 
@@ -339,7 +356,8 @@ def strip_heredocs(text):
     """heredoc 본문은 명령이 아니라 데이터다 — 본문 단어(.env 언급 등)로 오탐하지 않게 뺀다.
     다만 구분자를 따옴표로 감싸지 않은 heredoc 은 셸이 본문의 명령 치환을 실행하므로 그 본문은 따로 돌려준다"""
     out, expanded, pending = [], [], []
-    for line in text.split("\n"):
+    lines = text.split("\n")
+    for n, line in enumerate(lines):
         if pending:
             delimiter, quoted = pending[0]
             if line.strip() == delimiter:
@@ -347,6 +365,13 @@ def strip_heredocs(text):
             elif not quoted:
                 expanded.append(line)
             continue
+        # '<<' 앞에 주석을 열 수 있는 '#'(단어 첫 글자, 따옴표 밖)가 있으면 주석인지 확장 값인지(${a:- #}, $${ # })
+        # 판정이 틀릴 수 있다. 어느 쪽으로 틀려도 다음 줄을 heredoc 본문으로 잘못 뺄 수 있으므로, 여기부터는 빼지 않고 전부 명령으로 본다
+        first = line.find("<<")
+        if first > 0 and any(c == "#" and (i == 0 or line[i - 1] in " \t;&|()") and shell_state(line, i)[0] is None
+                             for i, c in enumerate(line[:first])):
+            out += lines[n:]
+            break
         out.append(line)
         # 구분자는 셸 단어 전체다('END-TEXT', E"OF", \EOF). 따옴표·역슬래시가 섞이면 본문을 치환하지 않는다
         pending = [(re.sub(r"['\"\\]", "", m.group(1)), bool(re.search(r"['\"\\]", m.group(1))))
@@ -636,7 +661,10 @@ for index, (sep, seg, group) in enumerate(segments):
         continue
     prog = seg[0].rsplit("/", 1)[-1] if seg else ""
     args = seg[1:]
-    operands = [a for a in args if not a.startswith("-")]
+    end_opts = args.index("--") if "--" in args else len(args)
+    if 0 < end_opts < len(args) and value_option(prog, args[end_opts - 1]):
+        end_opts = len(args)  # 값을 받는 옵션 바로 뒤의 '--' 는 그 값이다('cp --suffix -- a lock -v') → 옵션 끝이 아니다
+    operands = [a for a in args[:end_opts] if not a.startswith("-") and a != "--"] + args[end_opts + 1:]  # '--' 뒤는 '-x' 도 피연산자
     recursive = prog == "rm" and any(a in ("--recursive", "-r", "-R") or (not a.startswith("--") and re.match(r"^-[a-zA-Z]*[rR]", a)) for a in args)
 
     if prog in ("cd", "pushd", "popd"):
@@ -750,8 +778,11 @@ for index, (sep, seg, group) in enumerate(segments):
         block = "secret-read"; break  # .env 를 다른 곳으로 옮겨 읽는 우회. .env 로 복사(cp .env.example .env)는 허용
 
     # rsync -n·--dry-run 은 아무것도 바꾸지 않는다(삭제 예정 목록만 본다)
-    if prog == "rsync" and any(k == "-n" or long_opt(k, "--dry-run", min_len=4) for k, _ in scan(args, RSYNC_SHORT_TAKES, RSYNC_LONG_TAKES, RSYNC_LONG_FLAGS)[0]):
+    ropts = scan(args, RSYNC_SHORT_TAKES, RSYNC_LONG_TAKES, RSYNC_LONG_FLAGS)[0] if prog == "rsync" else []
+    if any(k == "-n" or long_opt(k, "--dry-run", min_len=4) for k, _ in ropts):
         dest = None
+    # 로그·배치 파일은 dry-run 이어도 쓴다
+    writes += [v for k, v in ropts if v and k in ("--log-file", "--write-batch", "--only-write-batch")]
     if prog in ("sed", "perl") and any(a.startswith("--in-place") or re.match(r"^-[a-zA-Z]*i", a) for a in args):
         writes += operands
     elif prog in ("tee", "rm", "truncate", "shred", "touch"):
@@ -780,8 +811,94 @@ for index, (sep, seg, group) in enumerate(segments):
         # -exec 명령에 직접 쓴 경로('-exec rm backend/uv.lock \\;')는 -name 과 상관없이 그대로 쓰인다. 고른 파일({})만 -name 으로 좁혀진다
         for b in fbranches:
             exec_args = b["command"][1:]
-            fixed = [a for a in exec_args if "{}" not in a and not a.startswith("-")]
             cmd = (b["command"][:1] or [""])[0].rsplit("/", 1)[-1]
+            # 검색 패턴·치환 문자열은 경로가 아니다('-exec grep -e .env {}' 는 README 만 읽는다). 옵션은 '--' 앞에서만 옵션이다.
+            # rg·ag 의 -g·--glob 는 읽을 파일을 고르는 값이라 빼지 않는다
+            # 값을 받는 짧은 옵션 글자: 패턴·읽는 파일·glob(읽을 파일 고르기)·그 밖의 값.
+            # ag 의 -A·-B·-C 는 다음 인자가 숫자가 아니면 값으로 먹지 않아 넣지 않는다
+            short_takes = {"grep": {"e": "pattern", "f": "patfile", **dict.fromkeys("ABCDdm", "value")},
+                           "rg": {"e": "pattern", "r": "pattern", "f": "patfile", "g": "glob", **dict.fromkeys("ABCEGMTjmt", "value")},
+                           "ag": {"p": "file", "g": "glob", "G": "glob", "m": "value"}}.get(
+                               "grep" if cmd in ("egrep", "fgrep") else cmd, {})
+            # 값을 다음 인자로 받는 그 밖의 긴 옵션('--label -m x .env' 의 -m 은 라벨 값). grep·ag 는 줄임도 받고 rg 는 받지 않는다
+            long_values = {"grep": ("--after-context", "--before-context", "--context", "--binary-files", "--devices", "--directories",
+                                    "--exclude", "--exclude-dir", "--include", "--group-separator", "--label", "--max-count"),
+                           "rg": ("--after-context", "--before-context", "--context", "--color", "--colors", "--context-separator", "--glob-not",
+                                  "--dfa-size-limit", "--encoding", "--engine", "--field-context-separator", "--field-match-separator",
+                                  "--generate", "--hostname-bin", "--hyperlink-format", "--max-columns", "--max-count", "--max-depth",
+                                  "--max-filesize", "--path-separator", "--pre", "--pre-glob", "--regex-size-limit", "--sort", "--sortr",
+                                  "--threads", "--type", "--type-add", "--type-clear", "--type-not"),
+                           "ag": ("--ignore", "--ignore-dir", "--depth", "--pager", "--workers", "--max-count")}.get(
+                               "grep" if cmd in ("egrep", "fgrep") else cmd, ())
+            def long_value(key):
+                # getopt_long 은 이름이 똑같은 옵션을 먼저 고른다: grep 의 '--binary'(-U)는 '--binary-files' 의 줄임이 아닌 플래그
+                if cmd == "rg" or key in ("--binary",):
+                    return key in long_values
+                return key in long_values or key not in NAME_OPTIONS and long_opt(key, *long_values)
+            def takes(x):
+                """값을 받는 옵션이면 (종류, 붙은 값 또는 None). patfile 은 패턴을 읽는 파일(-f), 아니면 (None, None). 붙은 값이 없으면 다음 인자가 값이다.
+                짧은 옵션 묶음은 getopt 처럼 왼쪽부터 읽는다: 값을 받는 첫 글자 뒤의 나머지가 값이다('-fe' 는 -f e, '-g.env' 는 -g .env)"""
+                if not short_takes or x == "--" or not x.startswith("-"):
+                    return None, None
+                if x.startswith("--"):
+                    key, eq, val = x.partition("=")
+                    kind = ("pattern" if long_opt(key, "--regexp") or cmd == "rg" and long_opt(key, "--replace")
+                            else "glob" if cmd in ("rg", "ag") and key in ("--glob", "--iglob")
+                            else "patfile" if cmd != "ag" and long_opt(key, "--file")
+                            else "file" if file_option(key) or cmd == "ag" and long_opt(key, "--path-to-ignore")
+                                or cmd == "rg" and key in ("--in", "--in0")
+                            else "value" if long_value(key) else None)
+                    if kind is None and not eq:
+                        return "maybe", None  # 모르는 긴 옵션은 다음 인자를 값(읽는 파일일 수도)으로 받을 수 있다
+                    return (kind, val if eq else None) if kind else (None, None)
+                for j, c in enumerate(x[1:], 1):
+                    if c in short_takes:
+                        return short_takes[c], x[j + 1:] or None
+                    if not c.isalnum():  # 숫자는 grep 의 -NUM(문맥 줄 수)이라 건너뛰고 계속 읽는다('-5ee' 는 -5 -e e)
+                        break
+                return None, None
+            def exec_reads(posix, eat_maybe):
+                """-exec 검색 명령이 읽는 고정 경로. posix 면 첫 피연산자 뒤에서 옵션 읽기를 멈춘다(POSIXLY_CORRECT).
+                eat_maybe 면 모르는 긴 옵션이 다음 인자를 값(읽는 파일)으로 먹는다고 본다"""
+                at = {"pattern": set(), "patfile": set(), "file": set(), "glob": set(), "value": set()}
+                inline = {"pattern": [], "patfile": [], "file": [], "glob": [], "value": []}
+                k, pre, seen_operand, skip, maybe = 0, exec_args, False, 1, []
+                while k < len(pre):  # 차례로 읽는다 — 패턴으로 먹힌 '-e' 는 다시 옵션이 아니다(grep -e -e .env 의 .env 는 파일)
+                    if pre[k] == "--":  # 값으로 먹히지 않은 '--' 만 옵션 끝이다('grep -e -- .env' 의 '--' 는 패턴)
+                        break
+                    if posix and seen_operand and pre[k].startswith("-"):
+                        skip = 0  # POSIX: 첫 피연산자 뒤는 '-e' 도 파일 이름이다('grep x -e .env' 는 .env 를 읽는다)
+                        break
+                    seen_operand = seen_operand or not pre[k].startswith("-")
+                    kind, val = takes(pre[k])
+                    if kind and val is not None:
+                        inline[kind].append(val)
+                    elif kind == "maybe" and eat_maybe and k + 1 < len(pre):
+                        at["file"].add(k + 1)
+                        k += 1
+                    elif kind == "maybe":
+                        if k + 1 < len(pre):
+                            maybe.append(pre[k + 1])  # 값으로 먹혀도, 피연산자여도 읽는 쪽으로 본다(위치는 그대로 피연산자)
+                    elif kind and k + 1 < len(pre):
+                        # 파일을 읽는 옵션의 따로 쓴 값('-f -e', '--exclude-from .env', '--ignore-file .env')은 패턴이 아니라 읽는 파일이다
+                        at[kind].add(k + 1)
+                        k += 1
+                    k += 1
+                pre, post = exec_args[:k], exec_args[k + skip:]
+                file_at = at["patfile"] | at["file"]
+                globs = [pre[k] for k in at["glob"]] + inline["glob"]
+                positional = [a for k, a in enumerate(pre) if not any(k in v for v in at.values()) and not a.startswith("-")] + post
+                # -e·-f(붙인 값·'=' 포함)로 패턴을 줬으면 첫 인자도 파일이다. --exclude-from 같은 파일 옵션은 패턴이 아니다
+                given = at["pattern"] or at["patfile"] or inline["pattern"] or inline["patfile"]
+                if short_takes and not given and positional and "{}" not in positional[0]:
+                    positional = positional[1:]  # -e·-f 가 없으면 첫 인자가 패턴
+                reads = ([a for a in positional if "{}" not in a] + [pre[k] for k in sorted(file_at)] + inline["patfile"] + inline["file"]
+                         + [a for a in maybe if "{}" not in a])
+                if any(is_secret_env(g) or matches_secret(g, icase=True) for g in globs):
+                    reads.append(".env")  # .env 류를 고르는 glob 은 그 파일을 읽는다
+                return reads
+            # 실행 환경의 POSIXLY_CORRECT 는 명령만 보고 알 수 없다(export POSIX""LY_CORRECT) → GNU 순서 바꾸기와 POSIX 둘 다 본다
+            fixed = [r for posix in (False, True) for eat in (False, True) if short_takes or not (posix or eat) for r in exec_reads(posix, eat)]
             if cmd in COPIERS:
                 # 원본·목적지 역할은 {} 를 빼기 전 인자 순서로 정한다('-exec cp backend/uv.lock {}' 의 lock 은 원본)
                 target, tpos = copy_target(cmd, exec_args)
@@ -830,7 +947,7 @@ for index, (sep, seg, group) in enumerate(segments):
     # 디렉터리째 복사(cp -r·rsync)해 보호 디렉터리를 덮어쓰거나 그 안에 쓰는 것도 막는다
     if prog == "rsync" or (prog in COPIERS and any(COPY_RECURSIVE.match(a) or a in ("--recursive", "--archive") for a in args)):
         hit = hit or next((k for c in copied for p in expand(c) for k in [overlaps_protected(p, inside=True, lock_parents=False)] if k), None)
-        deletes = prog == "rsync" and any(a == "--del" or a.startswith("--delete") for a in args)  # --delay-updates 는 아니다
+        deletes = any(k == "--del" or k.startswith("--delete") for k, _ in ropts)  # 옵션 값('--exclude --delete')·--delay-updates 는 아니다
         hit = hit or ("lock" if any(copy_overwrites_lock(src, c, deletes) for src, c in zip(sources, copied)) else None)
     if hit:
         block = "protected:" + hit; break
