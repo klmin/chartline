@@ -19,7 +19,6 @@
 #       주석 안의 따옴표로 줄이 묶이는 경우까지는 못 잡는다. 파이프로 넘긴 파일 목록(find | xargs grep), export 한 RIPGREP_CONFIG_PATH,
 #       SECRET_SAMPLES 에 없는 이름(.env.foo)과만 맞는 --include 패턴도 못 잡는다.
 #       "$(…)" 안에서 다시 열리는 따옴표·주석 문맥은 추적하지 않는다(echo "$(echo "'")" '<<EOF' 뒤 줄을 heredoc 본문으로 볼 수 있다).
-#       find -exec 안의 rg·grep 은 맨 앞 명령만큼 자세히 보지 않는다(--hidden·-r 재귀로 디렉터리째 읽기).
 #       반대로 작은따옴표 안의 $(...)·`...`(실행되지 않는 문자열)도 치환으로 보고 막는다 — 따옴표 추적은 $'...'·heredoc·주석과
 #       얽혀 우회가 생기기 쉬워서, 오탐(과하게 막음)을 택했다. 막히면 문자열을 파일로 쓰거나 표현을 바꾼다.
 #       최종 방어는 CI(uv sync --locked·pnpm install --frozen-lockfile·API 타입 drift 검사)와 브랜치 보호다.
@@ -221,6 +220,7 @@ def find_parse(args):
                     command = unwrap(list(chunk[1:-1] if chunk[-1] in (";", "\\;", "+") else chunk[1:]))[0]
                 branches.append({"names": names, "empty": "-empty" in cond,
                                  "dirs": any(a == "-type" and b == "d" for a, b in zip(cond, cond[1:])),
+                                 "files": any(a == "-type" and b == "f" for a, b in zip(cond, cond[1:])),
                                  "action": action[0], "command": command})
             cur = []
         else:
@@ -262,6 +262,38 @@ def value_option(prog, arg):
         return False
     first = next((k for k, c in enumerate(arg[1:], 1) if c in short), None)
     return first == len(arg) - 1
+
+
+def recursive_secret_read(prog, args):
+    """재귀 검색이 .env 까지 읽는지. rg·ag 는 숨김·.gitignore 파일(.env)을 기본으로 건너뛰지만 그 옵션을 끄면 읽고,
+    grep -r 은 기본으로 .env 까지 읽으므로 --include 로 .env 가 아닌 파일만 고를 때만 허용한다"""
+    unhide = ("--hidden", "--no-ignore", "--no-ignore-vcs", "--no-ignore-dot", "--unrestricted", "--skip-vcs-ignores",
+              "--all-types", "--search-zip")
+    # rg: -u(unrestricted)·-.(hidden). -g·--glob·--iglob 는 ignore 규칙보다 앞서서('rg -g "*" KEY' 는 .env 도 읽는다)
+    # 제외('!...')가 아니면서 .env 류와 맞을 수 있는 glob 은 막는다. rg 는 긴 옵션 줄임을 받지 않는다
+    if prog == "rg":
+        ropts, _ = scan(args, "ABCdeEfgjmMrtT", ("--glob", "--iglob", "--regexp", "--file", "--type", "--type-not", "--max-count",
+                                                 "--context", "--after-context", "--before-context", "--max-depth", "--threads", "--replace"))
+        if any(k in unhide or k in ("-u", "-.") for k, _ in ropts) or any(
+                k in ("-g", "--glob", "--iglob") and v and not v.startswith("!") and any(matches_secret(p, icase=k == "--iglob") for p in braces(v))
+                for k, v in ropts):
+            return True
+    # ag 는 getopt_long 이라 줄임(--hi)도 받는다
+    if prog == "ag" and any(long_opt(a, *unhide, min_len=4) or short_flags(a, "uU", "ABCGgmp") for a in args):
+        return True
+    # grep: -r·-R·--recursive·-d recurse·--directories=recurse(줄임 포함)는 .env 까지 읽는다.
+    # --include 로 .env 가 아닌 파일만 고를 때만 허용한다. 옵션 값(-e --include=..)·'--' 뒤 인자는 include 가 아니다
+    if prog in ("grep", "egrep", "fgrep", "rgrep"):
+        gopts, _ = scan(args, "ABCDdefm", ("--regexp", "--file", "--after-context", "--before-context", "--context", "--devices",
+                                           "--directories", "--max-count", "--include", "--exclude", "--exclude-dir", "--exclude-from",
+                                           "--label", "--binary-files"), long_flags=("--binary",))
+        recursive_grep = prog == "rgrep" or any(k in ("-r", "-R") or long_opt(k, "--recursive", "--dereference-recursive", min_len=5)
+                             or (k == "-d" or long_opt(k, "--directories", min_len=4)) and v and len(v) >= 3 and "recurse".startswith(v)
+                             for k, v in gopts)
+        includes = [v or "" for k, v in gopts if long_opt(k, "--include", min_len=5)]
+        if recursive_grep and (not includes or any(is_secret_env(p) or matches_secret(p) for i in includes for p in braces(i))):
+            return True
+    return False
 
 
 # rsync 에서 값을 받는 옵션. 값은 '-' 로 시작해도 값이다('--exclude -n' 의 -n 은 dry-run 이 아니다)
@@ -742,32 +774,8 @@ for index, (sep, seg, group) in enumerate(segments):
     # rg 는 설정 파일(RIPGREP_CONFIG_PATH)로도 옵션을 받는다 — unwrap 이 VAR= 를 떼기 전의 words 로 본다
     if prog == "rg" and any(w.startswith("RIPGREP_CONFIG_PATH=") for w in words):
         block = "secret-read"; break
-    unhide = ("--hidden", "--no-ignore", "--no-ignore-vcs", "--no-ignore-dot", "--unrestricted", "--skip-vcs-ignores",
-              "--all-types", "--search-zip")
-    # rg: -u(unrestricted)·-.(hidden). -g·--glob·--iglob 는 ignore 규칙보다 앞서서('rg -g "*" KEY' 는 .env 도 읽는다)
-    # 제외('!...')가 아니면서 .env 류와 맞을 수 있는 glob 은 막는다. rg 는 긴 옵션 줄임을 받지 않는다
-    if prog == "rg":
-        ropts, _ = scan(args, "ABCdeEfgjmMrtT", ("--glob", "--iglob", "--regexp", "--file", "--type", "--type-not", "--max-count",
-                                                 "--context", "--after-context", "--before-context", "--max-depth", "--threads", "--replace"))
-        if any(k in unhide or k in ("-u", "-.") for k, _ in ropts) or any(
-                k in ("-g", "--glob", "--iglob") and v and not v.startswith("!") and any(matches_secret(p, icase=k == "--iglob") for p in braces(v))
-                for k, v in ropts):
-            block = "secret-read"; break
-    # ag 는 getopt_long 이라 줄임(--hi)도 받는다
-    if prog == "ag" and any(long_opt(a, *unhide, min_len=4) or short_flags(a, "uU", "ABCGgmp") for a in args):
+    if recursive_secret_read(prog, args):
         block = "secret-read"; break
-    # grep: -r·-R·--recursive·-d recurse·--directories=recurse(줄임 포함)는 .env 까지 읽는다.
-    # --include 로 .env 가 아닌 파일만 고를 때만 허용한다. 옵션 값(-e --include=..)·'--' 뒤 인자는 include 가 아니다
-    if prog in ("grep", "egrep", "fgrep"):
-        gopts, _ = scan(args, "ABCDdefm", ("--regexp", "--file", "--after-context", "--before-context", "--context", "--devices",
-                                           "--directories", "--max-count", "--include", "--exclude", "--exclude-dir", "--exclude-from",
-                                           "--label", "--binary-files"), long_flags=("--binary",))
-        recursive_grep = any(k in ("-r", "-R") or long_opt(k, "--recursive", "--dereference-recursive", min_len=5)
-                             or (k == "-d" or long_opt(k, "--directories", min_len=4)) and v and len(v) >= 3 and "recurse".startswith(v)
-                             for k, v in gopts)
-        includes = [v or "" for k, v in gopts if long_opt(k, "--include", min_len=5)]
-        if recursive_grep and (not includes or any(is_secret_env(p) or matches_secret(p) for i in includes for p in braces(i))):
-            block = "secret-read"; break
     # find -exec(rm 류 말고)는 고른 파일을 그대로 넘긴다(cat·cp·timeout cat …). 동작 앞의 -name 이 .env 류와 맞지 않을 때만 허용
     if prog == "find":
         _, fwide, fbranches = find_parse(args)
@@ -857,7 +865,7 @@ for index, (sep, seg, group) in enumerate(segments):
                     if not c.isalnum():  # 숫자는 grep 의 -NUM(문맥 줄 수)이라 건너뛰고 계속 읽는다('-5ee' 는 -5 -e e)
                         break
                 return None, None
-            def exec_reads(posix, eat_maybe):
+            def exec_reads(posix, eat_maybe, with_maybe=True):
                 """-exec 검색 명령이 읽는 고정 경로. posix 면 첫 피연산자 뒤에서 옵션 읽기를 멈춘다(POSIXLY_CORRECT).
                 eat_maybe 면 모르는 긴 옵션이 다음 인자를 값(읽는 파일)으로 먹는다고 본다"""
                 at = {"pattern": set(), "patfile": set(), "file": set(), "glob": set(), "value": set()}
@@ -893,12 +901,18 @@ for index, (sep, seg, group) in enumerate(segments):
                 if short_takes and not given and positional and "{}" not in positional[0]:
                     positional = positional[1:]  # -e·-f 가 없으면 첫 인자가 패턴
                 reads = ([a for a in positional if "{}" not in a] + [pre[k] for k in sorted(file_at)] + inline["patfile"] + inline["file"]
-                         + [a for a in maybe if "{}" not in a])
+                         + [a for a in maybe if "{}" not in a and with_maybe])
                 if any(is_secret_env(g) or matches_secret(g, icase=True) for g in globs):
                     reads.append(".env")  # .env 류를 고르는 glob 은 그 파일을 읽는다
                 return reads
             # 실행 환경의 POSIXLY_CORRECT 는 명령만 보고 알 수 없다(export POSIX""LY_CORRECT) → GNU 순서 바꾸기와 POSIX 둘 다 본다
             fixed = [r for posix in (False, True) for eat in (False, True) if short_takes or not (posix or eat) for r in exec_reads(posix, eat)]
+            # 고정 디렉터리('-exec grep -r x . \;')나 경로 없이(rg 는 현재 디렉터리) 재귀 검색하면 -name 과 상관없이 트리 전체(.env 포함)를 읽는다.
+            # 고른 것({})만 재귀하는 것은 -type f 로 파일만 고를 때만 그 파일만 읽는다('-name . -exec grep -r x {}' 는 트리 전체, '{}/..' 는 상위)
+            only_selected = b["files"] and not exec_reads(False, False, with_maybe=False) and "{}" in exec_args \
+                and not any("{}" in a and a != "{}" for a in exec_args)
+            if (short_takes or cmd == "rgrep") and not only_selected and recursive_secret_read(cmd, exec_args):
+                block = "secret-read"; break
             if cmd in COPIERS:
                 # 원본·목적지 역할은 {} 를 빼기 전 인자 순서로 정한다('-exec cp backend/uv.lock {}' 의 lock 은 원본)
                 target, tpos = copy_target(cmd, exec_args)
