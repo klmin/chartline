@@ -364,6 +364,17 @@ for c in "timeout 5 </dev/null cat README.md" "fd -e py -x sed -i s/a/b/" "fd -e
   expect 0 guard-bash.sh "$(bash_cmd "$c")"
 done
 
+# ── guard-bash: Codex 1라운드(#12)·리뷰 — 파이프 안 셸의 cd 는 바깥에 남지 않는다, RIPGREP_CONFIG_PATH 는 검색어가 아니라 정할 때만 ──
+for c in "echo 'cd /tmp' | sh; rm -r backend" "(echo 'cd /tmp' | sh); rm -r backend" "export RIPGREP_CONFIG_PATH; rg x" \
+         "set -a; read RIPGREP_CONFIG_PATH < f; rg x" "declare -nx p=RIPGREP_CONFIG_PATH; p=/tmp/x; rg x" \
+         "env -S 'RIPGREP_CONFIG_PATH=/tmp/x rg foo'" "sudo -s 'A=1 cat .env'" "echo 'echo .env' | sh | xargs cat"; do
+  expect 2 guard-bash.sh "$(bash_cmd "$c")"
+done
+for c in "rg -n RIPGREP_CONFIG_PATH .claude/hooks/guard-bash.sh" "cat notes | grep RIPGREP_CONFIG_PATH; rg foo" "echo 'cd /tmp' | sh; ls" \
+         "echo hi | sh | cat" "A=1 uv run pytest"; do
+  expect 0 guard-bash.sh "$(bash_cmd "$c")"
+done
+
 # ── guard-bash: rm -rf 는 확인 ──
 for c in "rm -rf build" "rm -fr build" "rm -r -f build" "rm --recursive --force build" \
          "cd frontend/.next && rm -rf *" "cd /tmp/x && rm -rf ./*" "echo \$(cd frontend/.next && rm -rf *)"; do

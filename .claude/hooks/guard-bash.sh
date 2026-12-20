@@ -875,6 +875,21 @@ def list_verdict(feed, consumer, replace, group):
     return ("piped-list" if consumes or edits else None), []
 
 
+def sets_rg_config(segs):
+    """rg 설정 파일 경로(RIPGREP_CONFIG_PATH)를 정할 수 있는지. 읽기·검색 명령(rg -n RIPGREP_CONFIG_PATH)에서는 명령 이름 앞(대입)만,
+    그 밖의 명령(export·declare -n·read·printf -v·set -a 뒤 대입 등)에서는 이름이 단어로 나오기만 해도 정한다고 본다"""
+    for _, seg, _ in segs:
+        words = split_redirects(seg)[0]
+        cmd = unwrap(words)[0]
+        prog = cmd[0].rsplit("/", 1)[-1] if cmd else ""
+        # 읽기 명령에서도 대입 꼴(VAR=…)은 낱말 어디에 있든 본다(env -S 'RIPGREP_CONFIG_PATH=x rg …' 는 한 낱말 안에 있다)
+        if any(re.search(r"(?<![A-Za-z0-9_])RIPGREP_CONFIG_PATH\+?=", t) for t in words) or any(
+                re.search(r"(?<![A-Za-z0-9_])RIPGREP_CONFIG_PATH(?![A-Za-z0-9_])", t)
+                for t in (words[:len(words) - len(cmd)] if prog in READERS else words)):
+            return True
+    return False
+
+
 def find_feeding(find, consumer, replace):
     """'find … | xargs cmd' → 'find … -exec cmd {} +'(같은 파일을 넘긴다). 목록 꼴을 바꾸는 동작(-printf·-ls·-exec 등)이 있으면 None"""
     args = find[1:]
@@ -944,8 +959,8 @@ def unwrap(seg):
     (실제 명령, 래퍼가 바꾼 작업 디렉터리 목록, xargs 옵션 {replace: -I 문자열, argfile: -a 여부} 또는 None)을 돌려준다"""
     chdirs, xargs = [], None
     while seg:
-        while seg and re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", seg[0]):
-            seg = seg[1:]
+        while len(seg) > 1 and re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", seg[0]):
+            seg = seg[1:]  # 마지막 낱말은 남긴다: 'sudo -s "A=1 cat .env"' 의 문자열은 대입이 아니라 명령이다
         if seg and seg[0] in KEYWORDS:
             seg = seg[1:]
             continue
@@ -1043,10 +1058,16 @@ def protected_kind(path):
 block, ask = None, False
 segments = commands(os.environ["CMD"])
 # rg 는 설정 파일(RIPGREP_CONFIG_PATH)로도 옵션(--hidden 등)을 받는다. 앞에 붙이든 export·declare 로 내보내든 명령 어디서 정하면 rg 를 막는다
-rg_config = any("RIPGREP_CONFIG_PATH" in t for _, s, _ in segments for t in s)
+rg_config = sets_rg_config(segments)
+RESTORE = object()  # 끼워 넣은 명령(파이프로 받은 셸 입력 등)이 끝나면 바깥 작업 디렉터리를 되돌리는 표시(구분자 자리라 입력으로 만들 수 없다)
+restores = []
 made_count = 0  # 파이프 입력으로 만들어 끼운 명령 수
 current, previous, saved, pushed, seen, conditional = {cwd}, {cwd}, [], [], {cwd}, 0
 for index, (sep, seg, group) in enumerate(segments):
+    if sep is RESTORE:
+        # 파이프 안의 셸은 하위 프로세스다 — 그 안의 cd 는 바깥에 남지 않는다
+        current, previous, saved, pushed, conditional = restores[seg["state"]]
+        continue
     if group and group != segments[index - 1][2]:
         # 명령 치환은 바깥 명령이 다 나온 뒤에 이어진다. 어느 시점에 도는지 몰라 거쳐 간 디렉터리 전부에서 시작해 안의 cd 를 따라간다
         current, previous, saved, pushed, conditional = set(seen), set(seen), [], [], 0
@@ -1074,8 +1095,10 @@ for index, (sep, seg, group) in enumerate(segments):
 
     # 파이프로 받은 입력: 셸(bash·sh·source /dev/stdin)은 명령으로 실행하고, xargs 는 앞 명령의 출력(파일 목록)을 인자로 붙인다.
     # 내용을 아는 입력(echo·printf 의 글, find 가 고른 파일)은 그 명령을 만들어 바로 뒤에서 같은 규칙으로 본다. 모르면 막는다
-    piped = sep in ("|", "|&") and index > 0 and segments[index - 1][2] == group
-    producer = unwrap(split_redirects(segments[index - 1][1])[0])[0] if piped else []
+    before = segments[index - 1] if index > 0 else ("", [], -1)
+    before = before[1]["origin"] if before[0] is RESTORE else before  # 끼운 명령 뒤의 파이프는 끼우게 한 원래 명령에서 받는다
+    piped = sep in ("|", "|&") and before[2] == group
+    producer = unwrap(split_redirects(before[1])[0])[0] if piped else []
     pname = producer[0].rsplit("/", 1)[-1] if producer else ""
     new = []
     if piped and runs_input(seg):
@@ -1084,7 +1107,7 @@ for index, (sep, seg, group) in enumerate(segments):
             block = "piped-shell"; break
         new = commands(text, 1)
     if xargs is not None and seg:
-        feed = piped_list(producer, segments[index - 1][0] in ("|", "|&")) if piped and not xargs["argfile"] else None
+        feed = piped_list(producer, before[0] in ("|", "|&")) if piped and not xargs["argfile"] else None
         verdict, made = list_verdict(feed, seg, xargs["replace"], group)
         if verdict:
             block = verdict; break
@@ -1100,8 +1123,9 @@ for index, (sep, seg, group) in enumerate(segments):
         made_count += len(new)
         if made_count > 500:
             raise RecursionError("too many")  # 끝없이 만들어지면 막는다(parse-error)
-        segments[index + 1:index + 1] = new
-        rg_config = rg_config or any("RIPGREP_CONFIG_PATH" in t for _, s, _ in new for t in s)
+        restores.append((set(current), set(previous), list(saved), list(pushed), conditional))
+        segments[index + 1:index + 1] = new + [(RESTORE, {"state": len(restores) - 1, "origin": (sep, words, group)}, group)]
+        rg_config = rg_config or sets_rg_config(new)
 
     if prog in ("cd", "pushd", "popd"):
         target = next((a for a in args if a == "-" or not a.startswith("-")), "~")  # operands 는 '-' 를 뺀다
