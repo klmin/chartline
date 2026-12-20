@@ -263,6 +263,11 @@ for c in "echo ok # <<EOF${nl}git push -f origin main" "rsync -a --delete $empty
          'find . -name README.md -exec rg --in .env x {} \;' 'find . -name README.md -exec rg --in0 .env x {} \;' \
          'find . -name README.md -exec rg --in=.env x {} \;' 'find . -name README.md -exec grep --unknown-opt .env x {} \;' \
          'find . -name README.md -exec rg --newopt -e .env -e x {} \;' 'find . -name README.md -exec grep --newopt -e .env -e x {} \;' \
+         'find . -name README.md -exec rg --hidden x . \;' 'find . -name README.md -exec grep -R x . \;' 'find . -name README.md -exec grep -rn x backend \;' \
+         'find . -name README.md -exec rg -uuu x \;' 'find . -name README.md -exec grep -r x \;' 'find . -name README.md -exec ag -u x \;' \
+         'find . -name README.md -exec grep -r --include=.env x . \;' 'find . -name README.md -exec grep -d recurse x . \;' \
+         'find . -name . -exec grep -r x {} \;' 'find . -name . -exec rg -uu x {} \;' 'find . -type f -name README.md -exec grep -r x {}/.. \;' \
+         'rgrep x .' 'find . -name README.md -exec rgrep x . \;' 'find . -name "*.py" -exec grep -rn foo {} +' \
          'find . -name . -exec rg --hidden -g.env x . \;' 'find . -name . -exec rg --hidden --iglob=.ENV x . \;' \
          "echo \"\${a:-\$'}'\" <<EOF \"}\"${nl}cat .env${nl}EOF" "echo \"\${a:-'}'\" <<EOF \"}\"${nl}cat .env${nl}EOF" \
          "echo \"\${a:-\$(printf %s '}' \" <<EOF \")}\"${nl}cat .env${nl}EOF" "echo \"\${a:-\`echo }\`\" <<EOF \"}\"${nl}cat .env${nl}EOF"; do
@@ -281,6 +286,8 @@ for c in "cat <<'EOF' # note${nl}x${nl}EOF" "echo a#<<EOF${nl}x${nl}EOF" "rsync 
          'find . -name README.md -exec grep -m 1 .env {} \;' 'find . -name README.md -exec grep -ef x {} \;' \
          'find . -name README.md -exec grep --exclude-from ok.txt .env {} \;' 'find . -name README.md -exec grep -e.env {} \;' 'find . -name README.md -exec grep -5e .env {} \;' \
          'find . -name README.md -exec grep --label L .env {} \;' 'find . -name README.md -exec rg -t md .env {} \;' \
+         'find . -name README.md -exec rg x . \;' 'find . -type f -name "*.py" -exec grep -rn foo {} +' 'find . -type f -name README.md -exec rg --hidden x {} \;' \
+         'find . -name README.md -exec grep -r --include=*.py x . \;' \
          "git commit -m \"\$(cat <<'EOF'${nl}fix: .env 읽기 차단${nl}EOF${nl})\"" \
          "echo \"\${HOME}\"; cat <<'EOF'${nl}cat .env${nl}EOF" "echo \"\${HOME:-x}\" \"\${a}\"; cat <<'EOF'${nl}cat .env${nl}EOF"; do
   expect 0 guard-bash.sh "$(bash_cmd "$c")"
