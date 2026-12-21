@@ -515,6 +515,18 @@ for c in "cat .env\$(true)" "cat \$(true).env" "echo x > backend/uv.lock\$(true)
   expect 2 guard-bash.sh "$(bash_cmd "$c")"
 done
 
+# Codex 1라운드(#13): 조건부 쓰기는 앞 내용도 본다, 인자가 다른 같은 스크립트는 따로 본다, source·함수 안의 cd 는 뒤에 남는다
+printf 'cat "$1"\n' > "$scr/read.sh"; printf 'cd frontend/src/lib/api/generated\n' > "$scr/go.sh"
+for c in "echo 'cat .env' > $scr/zr.sh; false && echo 'echo hi' > $scr/zr.sh; bash $scr/zr.sh" \
+  "bash $scr/read.sh README.md; bash $scr/read.sh .env" "source $scr/go.sh; echo x > schema.d.ts" \
+  "g() { cd frontend/src/lib/api/generated; }; g; echo x > schema.d.ts"; do
+  expect 2 guard-bash.sh "$(bash_cmd "$c")"
+done
+for c in "echo 'ls' > $scr/zr.sh; false && echo 'echo hi' > $scr/zr.sh; bash $scr/zr.sh" \
+  "bash $scr/read.sh README.md; bash $scr/read.sh README.md" "bash $scr/go.sh; echo x > schema.d.ts"; do
+  expect 0 guard-bash.sh "$(bash_cmd "$c")"
+done
+
 # ── guard-bash: rm -rf 는 확인 ──
 for c in "rm -rf build" "rm -fr build" "rm -r -f build" "rm --recursive --force build" \
          "cd frontend/.next && rm -rf *" "cd /tmp/x && rm -rf ./*" "echo \$(cd frontend/.next && rm -rf *)"; do

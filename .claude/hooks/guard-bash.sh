@@ -1551,6 +1551,7 @@ for index, (sep, seg, group) in enumerate(segments):
     # 셸이 실행하는 스크립트 파일(bash x.sh·source x.sh·bash < x.sh·./x.sh·bash <(…))은 그 내용을 명령으로 본다.
     # 커밋된 파일은 리뷰를 거쳤으니 보지 않는다. 이 명령이 쓴 파일은 쓴 내용(echo·printf·heredoc·cat)을, 모르면(curl -o x.sh, 아직 없는 파일) 막는다
     scripts = []  # (경로, 위치 인자, 직접 실행인지)
+    inline_new = []  # 지금 셸에서 도는 명령(source 한 스크립트·함수·별칭) — 작업 디렉터리를 되돌리지 않는다
     shell_cmd = seg[1:] if prog == "busybox" else seg
     shell_name = program(shell_cmd)
     file_reads = [raw[k + 1].translate(UNLITERAL) for k, t in enumerate(raw[:-1]) if t in ("<", "<>")]  # here-string 은 파일이 아니다
@@ -1572,25 +1573,27 @@ for index, (sep, seg, group) in enumerate(segments):
     for path, params, direct in scripts:
         if is_secret_env(path):
             block = "secret-read"; break
-        key = path if path.startswith("__SUBST") else frozenset(absolutes(path))
-        if key in EXPANDED_SCRIPTS:
-            continue  # 같은 스크립트는 한 번만 펼친다($0 으로 자신을 부르는 스크립트가 끝없이 커지지 않게)
-        EXPANDED_SCRIPTS.add(key)
         text = script_text(path, direct)
         if text is None:
             block = "script-unknown"; break
-        if text:
-            new += commands(fill_positional(text, [path] + params), 1)
+        # 같은 스크립트를 같은 인자·같은 본문으로는 한 번만 펼친다($0 으로 자신을 부르는 스크립트가 끝없이 커지지 않게).
+        # 인자나 본문이 다르면(bash r.sh README.md; bash r.sh .env) 따로 본다
+        key = (path if path.startswith("__SUBST") else frozenset(absolutes(path)), tuple(params), text)
+        if not text or key in EXPANDED_SCRIPTS:
+            continue
+        EXPANDED_SCRIPTS.add(key)
+        # source·. 는 지금 셸에서 돈다 — 그 안의 cd 가 뒤 명령에 남는다(되돌리지 않는다)
+        (inline_new if shell_name in ("source", ".") else new).extend(commands(fill_positional(text, [path] + params), 1))
     if block:
         break
-    # 명령 안에서 정의한 함수·별칭은 부르는 곳에서 인자를 채운 본문을 명령으로 본다
+    # 명령 안에서 정의한 함수·별칭은 부르는 곳에서 인자를 채운 본문을 명령으로 본다(지금 셸에서 돈다 — cd 가 뒤에 남는다)
     # 펼치는 횟수는 이름마다 5번·모두 100번까지다(재귀·서로 부르는 함수가 끝없이 커지지 않게. 넘으면 더 펼치지 않는다 — 한계)
     if prog in FUNCS and INLINED.get(prog, 0) < 5 and sum(INLINED.values()) < 100 and not over_budget():
         INLINED[prog] = INLINED.get(prog, 0) + 1
-        new += [x for body in FUNCS[prog] for x in commands(fill_positional(body, [prog] + args), 1)]
+        inline_new += [x for body in FUNCS[prog] for x in commands(fill_positional(body, [prog] + args), 1)]
     if seg and seg[0] in ALIASES and INLINED.get(seg[0], 0) < 5 and sum(INLINED.values()) < 100:
         INLINED[seg[0]] = INLINED.get(seg[0], 0) + 1
-        new += commands(ALIASES[seg[0]] + " " + shlex.join(args), 1)
+        inline_new += commands(ALIASES[seg[0]] + " " + shlex.join(args), 1)
     # ssh: 원격 명령(호스트 뒤 인자)·ProxyCommand·LocalCommand 도 명령으로 본다(원격이 이 컴퓨터일 수 있다). 명령이 없으면 표준 입력을 실행한다
     if prog == "ssh":
         i, rest, opts = 0, [], []
@@ -1665,12 +1668,15 @@ for index, (sep, seg, group) in enumerate(segments):
            ([a.split("=", 1)[1]] if a.startswith("--env-file=") else [args[k + 1]] if a == "--env-file" and k + 1 < len(args) else [])):
         block = "secret-read"; break
     # 이 명령이 쓰는 파일의 내용을 기록한다(뒤에서 그 파일을 셸로 실행하면 쓴 내용을 본다). 모르면 None
+    # 조건부 쓰기(false && echo … > x.sh)는 실행되지 않을 수 있어 앞 내용도 가능한 내용으로 남긴다(둘 다 본다)
+    maybe = conditional > 0 or sep in ("&&", "||") or after in ("&&", "||", "&")
     def remember(word, text, append=False):
         if "$" in word or "__SUBST" in word:
             return
         for a in absolutes(word):
             prev = WRITTEN[a] if a in WRITTEN else (read_text(a) if os.path.exists(a) else "")
-            WRITTEN[a] = None if text is None or append and prev is None else (prev if append else "") + text
+            text_now = None if text is None or append and prev is None else (prev if append else "") + text
+            WRITTEN[a] = text_now if not maybe or text_now == prev else None if prev is None or text_now is None else prev + "\n" + text_now
     out_text = command_output(seg, stdin_text, reads)
     for k, t in enumerate(raw[:-1]):
         if t in WRITE_REDIRECTS or t == ">&" and not re.fullmatch(r"\d+-?|-", raw[k + 1]):
@@ -1701,13 +1707,14 @@ for index, (sep, seg, group) in enumerate(segments):
         if verdict:
             block = verdict; break
         new += made
-    if new:
-        made_count += len(new)
+    if new or inline_new:
+        made_count += len(new) + len(inline_new)
         if made_count > 20000:
             raise RecursionError("too many")  # 끝없이 만들어지면 막는다(parse-error)
         restores.append((set(current), set(previous), list(saved), list(pushed), conditional))
-        segments[index + 1:index + 1] = new + [(RESTORE, {"state": len(restores) - 1, "origin": (sep, words, group)}, group)]
-        rg_config = rg_config or sets_rg_config(new)
+        # 하위 셸에서 도는 명령 뒤에는 작업 디렉터리를 되돌리고, 지금 셸에서 도는 명령은 그 뒤에 둔다(cd 가 뒤 명령에 남는다)
+        segments[index + 1:index + 1] = new + [(RESTORE, {"state": len(restores) - 1, "origin": (sep, words, group)}, group)] + inline_new
+        rg_config = rg_config or sets_rg_config(new + inline_new)
 
     if prog in ("cd", "pushd", "popd"):
         target = next((a for a in args if a == "-" or not a.startswith("-")), "~")  # operands 는 '-' 를 뺀다
