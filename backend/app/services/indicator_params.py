@@ -76,7 +76,9 @@ def parse_indicators(
 
 
 MAX_LINE_PARAMS_TEXT = 200
-LINE_PARAM = re.compile(r"\s*([a-z_]+)\s*:\s*([+-]?\d+(?:\.\d+)?)\s*")
+# 이름과 값을 나눠 각각 검사한다 — 공백·이름을 한 식에 넣으면 역추적이 입력 길이의 제곱으로 는다(CodeQL)
+PARAM_NAME = re.compile(r"[a-z_]+")
+PARAM_VALUE = re.compile(r"[+-]?\d+(?:\.\d+)?")  # 10진수만(1_000·1e3·nan 은 받지 않는다)
 
 
 def parse_line_params(formula_name: str, text: str | None) -> LineRequest:
@@ -84,12 +86,11 @@ def parse_line_params(formula_name: str, text: str | None) -> LineRequest:
     formula = formulas.get(formula_name)
     given: dict[str, float] = {}
     for part in filter(None, (p.strip() for p in (text or "").split(","))):
-        matched = LINE_PARAM.fullmatch(part)
-        if not matched:
+        name, _, value = (x.strip() for x in part.partition(":"))
+        if not (PARAM_NAME.fullmatch(name) and PARAM_VALUE.fullmatch(value)):
             raise InvalidIndicatorParam(
                 f"{formula_name}: '이름:값' 을 쉼표로 이어 쓴다(값은 10진수)"
             )
-        name, value = matched.groups()
         if name in given:
             raise InvalidIndicatorParam(f"{formula_name}: {name} 를 두 번 썼다")
         given[name] = float(value)
