@@ -71,3 +71,96 @@ def macd(xs: list[float], fast: int, slow: int, signal: int) -> tuple[Values, Va
         None if a is None or b is None else a - b for a, b in zip(line, sig, strict=True)
     ]
     return line, sig, hist
+
+
+def atr(high: list[float], low: list[float], close: list[float], n: int) -> Values:
+    """Wilder ATR: TR 은 둘째 봉부터, 첫 ATR 은 TR n 개의 평균, 이후 (avg·(n-1) + TR) / n"""
+    out: Values = [None] * len(close)
+    if len(close) <= n:
+        return out
+    tr = [
+        max(high[i] - low[i], abs(high[i] - close[i - 1]), abs(low[i] - close[i - 1]))
+        for i in range(1, len(close))
+    ]
+    avg = sum(tr[:n]) / n
+    out[n] = avg
+    for i in range(n + 1, len(close)):
+        avg = (avg * (n - 1) + tr[i - 1]) / n
+        out[i] = avg
+    return out
+
+
+# ── 지지·저항선(ADR 0009) — 반복문으로 옮긴 정의 ──
+
+Pivot = tuple[int, str, float, int]  # (봉, "high"/"low", 가격, 확정 봉)
+
+
+def pivots(
+    high: list[float], low: list[float], atr_: Values, left: int, right: int, k: float
+) -> list[Pivot]:
+    out: list[Pivot] = []
+    for i in range(left, len(high) - right):
+        window = range(i - left, i + right + 1)
+        hs, ls = [high[j] for j in window], [low[j] for j in window]
+        vol = atr_[i + right]
+        if vol is None or any(math.isnan(x) for x in hs + ls):
+            continue
+        # 같은 최고가가 여럿이면 가장 왼쪽 봉만: 왼쪽은 더 낮아야(<), 오른쪽은 넘지 않아야(<=) 한다
+        if (
+            all(high[j] < high[i] for j in window if j < i)
+            and all(high[j] <= high[i] for j in window if j > i)
+            and high[i] - min(ls) >= k * vol
+        ):
+            out.append((i, "high", high[i], i + right))
+        if (
+            all(low[j] > low[i] for j in window if j < i)
+            and all(low[j] >= low[i] for j in window if j > i)
+            and max(hs) - low[i] >= k * vol
+        ):
+            out.append((i, "low", low[i], i + right))
+    return sorted(out)
+
+
+def lines(
+    ps: list[Pivot],
+    end: int,
+    atr_end: float,
+    close_end: float,
+    tol: float,
+    min_touches: int,
+    lookback: int,
+    max_lines: int,
+) -> list[tuple[float, str, int, int, int, int]]:
+    """(가격, 종류, 반응 수, 첫 반응, 마지막 반응, 유효 시작)"""
+    recent = sorted(
+        (p for p in ps if p[3] <= end and p[0] > end - lookback), key=lambda p: (p[2], p[0])
+    )
+    groups: list[list[Pivot]] = []
+    for p in recent:
+        if groups and p[2] - groups[-1][0][2] <= tol * atr_end:
+            groups[-1].append(p)
+        else:
+            groups.append([p])
+    found = []
+    for g in groups:
+        if len(g) < min_touches:
+            continue
+        price = sum(p[2] for p in g) / len(g)
+        kind = "support" if price <= close_end else "resistance"
+        found.append(
+            (
+                price,
+                kind,
+                len(g),
+                min(p[0] for p in g),
+                max(p[0] for p in g),
+                sorted(p[3] for p in g)[min_touches - 1],
+            )
+        )
+    out = []
+    for kind in ("support", "resistance"):
+        same = sorted(
+            (f for f in found if f[1] == kind), key=lambda f: (abs(f[0] - close_end), f[0])
+        )
+        out += same[:max_lines]
+    return out
