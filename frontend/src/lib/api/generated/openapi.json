@@ -132,6 +132,14 @@
             "title": "Interval",
             "type": "string"
           },
+          "lines": {
+            "description": "금액선. 끄면 빈 목록",
+            "items": {
+              "$ref": "#/components/schemas/PriceLineOut"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
           "source": {
             "title": "Source",
             "type": "string"
@@ -146,9 +154,106 @@
           "adjusted",
           "source",
           "candles",
-          "indicators"
+          "indicators",
+          "lines"
         ],
         "title": "Chart",
+        "type": "object"
+      },
+      "FormulaOut": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "params": {
+            "items": {
+              "$ref": "#/components/schemas/FormulaParamOut"
+            },
+            "title": "Params",
+            "type": "array"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "version",
+          "title",
+          "params"
+        ],
+        "title": "FormulaOut",
+        "type": "object"
+      },
+      "FormulaParamOut": {
+        "properties": {
+          "default": {
+            "title": "Default",
+            "type": "number"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "integer": {
+            "title": "Integer",
+            "type": "boolean"
+          },
+          "max": {
+            "title": "Max",
+            "type": "number"
+          },
+          "min": {
+            "title": "Min",
+            "type": "number"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "default",
+          "min",
+          "max",
+          "integer",
+          "description"
+        ],
+        "title": "FormulaParamOut",
+        "type": "object"
+      },
+      "FormulaRef": {
+        "description": "금액선의 계산 근거: 계산식 이름·버전·파라미터",
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "params": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "title": "Params",
+            "type": "object"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "version",
+          "params"
+        ],
+        "title": "FormulaRef",
         "type": "object"
       },
       "HTTPValidationError": {
@@ -341,6 +446,62 @@
         "title": "MacdLines",
         "type": "object"
       },
+      "PriceLineOut": {
+        "description": "금액선 하나(수평선). 날짜는 거래소 현지 날짜다.\n\nas_of 는 계산 기준 봉(장중인 오늘 봉은 빼고 확정된 마지막 봉), valid_from 은 반응이 min_touches 번 쌓인 것이 확정된 봉이다.\n가격은 as_of 까지 묶인 반응 전체의 평균이라 valid_from 날의 선 가격과 다를 수 있다(ADR 0009)",
+        "properties": {
+          "as_of": {
+            "format": "date",
+            "title": "As Of",
+            "type": "string"
+          },
+          "first_touch": {
+            "format": "date",
+            "title": "First Touch",
+            "type": "string"
+          },
+          "formula": {
+            "$ref": "#/components/schemas/FormulaRef"
+          },
+          "kind": {
+            "enum": [
+              "support",
+              "resistance"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "last_touch": {
+            "format": "date",
+            "title": "Last Touch",
+            "type": "string"
+          },
+          "price": {
+            "title": "Price",
+            "type": "number"
+          },
+          "touches": {
+            "title": "Touches",
+            "type": "integer"
+          },
+          "valid_from": {
+            "format": "date",
+            "title": "Valid From",
+            "type": "string"
+          }
+        },
+        "required": [
+          "price",
+          "kind",
+          "touches",
+          "first_touch",
+          "last_touch",
+          "valid_from",
+          "as_of",
+          "formula"
+        ],
+        "title": "PriceLineOut",
+        "type": "object"
+      },
       "Rsi": {
         "properties": {
           "period": {
@@ -452,6 +613,31 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/formulas": {
+      "get": {
+        "operationId": "list_formulas_api_formulas_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/FormulaOut"
+                  },
+                  "title": "Response List Formulas Api Formulas Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Formulas",
+        "tags": [
+          "formulas"
+        ]
+      }
+    },
     "/api/symbols": {
       "get": {
         "operationId": "search_symbols_api_symbols_get",
@@ -516,7 +702,7 @@
     },
     "/api/symbols/{code}/chart": {
       "get": {
-        "description": "일봉(수정주가)과 요청한 지표. 지표 배열은 candles 와 같은 길이·인덱스이고 앞부분(워밍업 전)은 null",
+        "description": "일봉(수정주가)과 요청한 지표·금액선. 지표 배열은 candles 와 같은 길이·인덱스이고 앞부분(워밍업 전)은 null.\n금액선(sr)은 끝일 기준, 장중인 오늘 봉을 뺀 확정된 마지막 봉 시점이다(ADR 0009)",
         "operationId": "get_chart_api_symbols__code__chart_get",
         "parameters": [
           {
@@ -679,6 +865,37 @@
               ],
               "description": "거래량 이동평균 기간(20)",
               "title": "Volume Ma"
+            }
+          },
+          {
+            "description": "지지선·저항선(계산식 support_resistance) 켜기",
+            "in": "query",
+            "name": "sr",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "지지선·저항선(계산식 support_resistance) 켜기",
+              "title": "Sr",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "지지·저항 파라미터 '이름:값' 쉼표 목록(left:5,right:5,tol:0.5). 이름·범위는 /api/formulas",
+            "in": "query",
+            "name": "sr_params",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "지지·저항 파라미터 '이름:값' 쉼표 목록(left:5,right:5,tol:0.5). 이름·범위는 /api/formulas",
+              "title": "Sr Params"
             }
           }
         ],

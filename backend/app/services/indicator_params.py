@@ -1,6 +1,7 @@
 """지표 쿼리 파라미터 파싱('ma=5,20,60', 'bb=20,2', 'macd=12,26,9'). 상한은 phase1-chart.md "API" — 계산이 폭주하지 않게 막는다."""
 
-from app.services.schemas import IndicatorRequest
+from app.analysis import formulas
+from app.services.schemas import IndicatorRequest, LineRequest
 
 MAX_LINES = 6  # MA·EMA 각각 최대 개수
 PERIOD_MIN, PERIOD_MAX = 2, 250
@@ -70,3 +71,24 @@ def parse_indicators(
         macd=lines,
         volume_ma=volume_ma,
     )
+
+
+MAX_LINE_PARAMS_TEXT = 200
+
+
+def parse_line_params(formula_name: str, text: str | None) -> LineRequest:
+    """'left:5,right:5,tol:0.5' → 범위 검사를 마친 계산식 파라미터. 형식·이름·범위가 틀리면 InvalidIndicatorParam"""
+    formula = formulas.get(formula_name)
+    given: dict[str, float] = {}
+    for part in filter(None, (p.strip() for p in (text or "").split(","))):
+        name, sep, value = part.partition(":")
+        try:
+            given[name.strip()] = float(value)
+        except ValueError:
+            raise InvalidIndicatorParam(f"{formula_name}: '이름:값' 을 쉼표로 이어 쓴다") from None
+        if not sep:
+            raise InvalidIndicatorParam(f"{formula_name}: '이름:값' 을 쉼표로 이어 쓴다")
+    try:
+        return LineRequest(formula, formula.resolve(given))
+    except ValueError as error:
+        raise InvalidIndicatorParam(str(error)) from None

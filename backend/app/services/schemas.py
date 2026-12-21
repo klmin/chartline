@@ -1,11 +1,13 @@
 """차트 API 응답 DTO. 지표 배열은 candles 와 같은 길이·같은 인덱스이고, 값이 없으면 null(NaN 을 넣지 않는다)."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from datetime import date
 from math import ceil
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.analysis.formulas import Formula
 from app.market.schemas import Candle, Symbol
 
 Values = list[float | None]
@@ -86,6 +88,38 @@ class Indicators(BaseModel):
     macd: MacdLines | None = None
 
 
+@dataclass(frozen=True)
+class LineRequest:
+    """켤 금액선 계산식과 범위 검사를 마친 파라미터(Formula.resolve 결과)"""
+
+    formula: Formula
+    params: dict[str, float] = field(default_factory=dict)
+
+
+class FormulaRef(BaseModel):
+    """금액선의 계산 근거: 계산식 이름·버전·파라미터"""
+
+    name: str
+    version: int
+    params: dict[str, float]
+
+
+class PriceLineOut(BaseModel):
+    """금액선 하나(수평선). 날짜는 거래소 현지 날짜다.
+
+    as_of 는 계산 기준 봉(장중인 오늘 봉은 빼고 확정된 마지막 봉), valid_from 은 반응이 min_touches 번 쌓인 것이 확정된 봉이다.
+    가격은 as_of 까지 묶인 반응 전체의 평균이라 valid_from 날의 선 가격과 다를 수 있다(ADR 0009)"""
+
+    price: float
+    kind: Literal["support", "resistance"]
+    touches: int
+    first_touch: date
+    last_touch: date
+    valid_from: date
+    as_of: date
+    formula: FormulaRef
+
+
 class Chart(BaseModel):
     model_config = ConfigDict(json_schema_serialization_defaults_required=True)
 
@@ -95,3 +129,20 @@ class Chart(BaseModel):
     source: str
     candles: list[Candle]
     indicators: Indicators = Field(default_factory=Indicators)
+    lines: list[PriceLineOut] = Field(default_factory=list, description="금액선. 끄면 빈 목록")
+
+
+class FormulaParamOut(BaseModel):
+    name: str
+    default: float
+    min: float
+    max: float
+    integer: bool
+    description: str
+
+
+class FormulaOut(BaseModel):
+    name: str
+    version: int
+    title: str
+    params: list[FormulaParamOut]
