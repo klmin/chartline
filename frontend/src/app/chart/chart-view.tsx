@@ -15,7 +15,9 @@ import {
   indicatorQuery,
   type Toggles,
 } from "@/lib/indicators";
+import { SR_QUERY } from "@/lib/price-lines";
 
+import { LinesPanel } from "./lines-panel";
 import { PriceChart } from "./price-chart";
 
 /** 정적 내보내기라 종목은 경로가 아니라 쿼리(?code=)로 받는다(ADR 0006) */
@@ -36,8 +38,9 @@ function SymbolChart({ code }: { code: string }) {
   // 범위는 고른 순간의 날짜로 고정한다(렌더마다 오늘을 다시 계산하면 쿼리 키가 바뀐다)
   const [range, setRange] = useState(() => rangeFor("1y"));
   const [toggles, setToggles] = useState<Toggles>(DEFAULT_TOGGLES);
-  const { data, error, isPending, isFetching } = useQuery({
-    ...chartQueries.daily(code, range, indicatorQuery(toggles)),
+  const [sr, setSr] = useState(false);
+  const { data, error, isPending, isFetching, isPlaceholderData } = useQuery({
+    ...chartQueries.daily(code, range, { ...indicatorQuery(toggles), ...(sr ? SR_QUERY : {}) }),
     placeholderData: (previous) => previous, // 기간을 바꾸는 동안 이전 차트를 그대로 둔다
   });
 
@@ -89,6 +92,13 @@ function SymbolChart({ code }: { code: string }) {
           </label>
         ))}
       </fieldset>
+      <fieldset>
+        <legend>금액선</legend>
+        <label>
+          <input type="checkbox" checked={sr} onChange={(e) => setSr(e.target.checked)} />
+          지지·저항
+        </label>
+      </fieldset>
       {/* 금액선·지표는 참고값이다 — 계산 근거를 함께 보여 준다(AGENTS.md) */}
       {basisText(toggles) && (
         <p>계산: {basisText(toggles)}. 요청 기간 앞 250봉 이상을 더 받아 계산한 뒤 자른다.</p>
@@ -100,7 +110,16 @@ function SymbolChart({ code }: { code: string }) {
       ) : data.candles.length === 0 ? (
         <p>이 기간에는 시세가 없습니다</p>
       ) : (
-        <PriceChart chart={data} precision={pricePrecision(code)} />
+        <>
+          <PriceChart chart={data} precision={pricePrecision(code)} />
+          {/* 이전 응답을 잠시 보여 주는 동안은 선이 없는 것과 구분한다 */}
+          {sr &&
+            (isPlaceholderData ? (
+              <p>지지·저항선을 계산하는 중…</p>
+            ) : (
+              <LinesPanel lines={data.lines} precision={pricePrecision(code)} />
+            ))}
+        </>
       )}
     </section>
   );
