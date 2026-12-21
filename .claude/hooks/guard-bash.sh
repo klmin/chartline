@@ -27,7 +27,8 @@
 # 인터프리터 인라인 코드(python -c·node -e·perl -e·awk·heredoc·here-string·파이프로 넘긴 코드)에 .env 류 경로나 dotenv 로드가 보이면,
 #   그리고 --env-file .env 는 읽는 것으로 본다. 출력 프로세스 치환 안의 셸(… > >(bash))은 모르는 입력이라 막는다.
 # 래퍼(timeout 5·nice -n 5·env -u X·sudo -u u 등)는 옵션·인자까지 걷어 내고, glob(.env*)은 맞는 파일까지 보며,
-# 상대 경로는 훅 입력의 cwd 에서 명령 중 cd 를 따라간 디렉터리 기준으로 본다. 서브셸이 끝나면 되돌리고 cd -·pushd·popd 도 따른다.
+# 상대 경로는 훅 입력의 cwd 에서 명령 중 cd 를 따라간 디렉터리 기준으로 본다. 서브셸이 끝나면 cd·변수를 되돌리고 cd -·pushd·popd 도 따른다.
+# 함수 본문(정의만 하고 부르지 않을 수 있다) 안의 쓰기·대입·cd 는 if 안처럼 조건부로 본다.
 # cd 의 성공이 불확실하면(|| 뒤, 파이프 안, 없는 디렉터리로 cd 한 뒤 ';') 이전·이후 디렉터리를 모두 기준으로 본다.
 # 보호 디렉터리(또는 그 상위)를 재귀 삭제·이동·find -delete 하거나 그 안으로 재귀 복사하면 막는다.
 # 한 명령 줄에 차단과 rm -rf 확인이 같이 있으면 차단이 우선한다.
@@ -960,7 +961,7 @@ def expand(path):
         word = word.replace("[^", "[!")
         out.append(word)
         if GLOB_CHARS.search(word):
-            out += [m for b in bases for m in glob.glob(os.path.join(b, os.path.expanduser(word)))]
+            out += [m for b in sorted(bases) for m in sorted(glob.glob(os.path.join(b, os.path.expanduser(word))))]  # 셸처럼 이름 순
     return out
 
 
@@ -1218,7 +1219,7 @@ def file_text(word):
             if text is None:
                 return None
             texts.append(text)
-    return "\n".join(texts) if texts else None
+    return "".join(texts) if texts else None  # glob·중괄호로 고른 파일 여럿은 cat 처럼 사이에 아무것도 넣지 않고 잇는다
 
 
 def command_output(cmd, stdin=None, reads=()):
@@ -1472,6 +1473,32 @@ def script_text(word, direct=False):
     return text
 
 
+def fd_variants(ops, raw):
+    """셸 피연산자의 두 가지 읽기: 그대로, 리다이렉트 바로 앞 숫자(sh 0<<EOF 의 0)를 fd 로 보고 뺀 꼴.
+    토큰으로는 '0<<' 와 '0 <<'(인자 0)가 구별되지 않아 둘 다 본다. 리다이렉트 앞 숫자가 없으면 그대로 하나"""
+    fds = [t for t, nxt in zip(raw, raw[1:]) if t.isdigit() and (nxt in REDIRECTS or nxt == "<<")]
+    dropped = list(ops)
+    for fd in fds:
+        k = len(dropped) - 1 - dropped[::-1].index(fd) if fd in dropped else None
+        if k is not None:
+            del dropped[k]
+    return [ops] if dropped == ops else [ops, dropped]
+
+
+def opens_function(index):
+    """segments[index] 가 함수 정의 본문을 여는지 — 'f() {'·'function f {'·'function f() {'·'f() ( … )'"""
+    sep, seg, group = segments[index]
+    if isinstance(seg, list) and seg[:1] == ["function"] and seg[2:3] == ["{"]:
+        return True
+    lead = [segments[k] for k in range(index - 3, index) if k >= 0]
+    def named(k):  # lead[k] 가 'f'·'function f' 인지
+        return isinstance(lead[k][1], list) and (len(lead[k][1]) == 1 or lead[k][1][:1] == ["function"] and len(lead[k][1]) == 2)
+    shape = [(x[0], x[1]) for x in lead[-2:]]
+    if sep == ")" and seg[:1] == ["{"] and len(lead) >= 2 and shape[-1:] == [("(", [])] and named(-2):
+        return True
+    return sep == "(" and len(lead) == 3 and shape == [("(", []), (")", [])] and named(0) and all(x[2] == group for x in lead)
+
+
 block, ask = None, False
 segments = commands(os.environ["CMD"])
 # rg 는 설정 파일(RIPGREP_CONFIG_PATH)로도 옵션(--hidden 등)을 받는다. 앞에 붙이든 export·declare 로 내보내든 명령 어디서 정하면 rg 를 막는다
@@ -1480,23 +1507,40 @@ RESTORE = object()  # 끼워 넣은 명령(파이프로 받은 셸 입력 등)�
 restores = []
 made_count = 0  # 파이프 입력으로 만들어 끼운 명령 수
 current, previous, saved, pushed, seen, conditional = {cwd}, {cwd}, [], [], {cwd}, 0
+# frames: 서브셸 '(' 마다 (들어갈 때의 변수, 함수 본문인지) — ')' 에서 변수를 되돌린다(서브셸 안 대입은 밖에 남지 않는다).
+# groups_open: '{' 마다 함수 본문인지. 함수 본문(정의만 하고 부르지 않을 수 있다) 안의 쓰기·대입·cd 는 조건부로 본다
+frames, groups_open = [], []
 for index, (sep, seg, group) in enumerate(segments):
     if PRE_BLOCKS:
         block = PRE_BLOCKS[0]; break
     if sep is RESTORE:
         # 파이프 안의 셸은 하위 프로세스다 — 그 안의 cd 는 바깥에 남지 않는다
-        current, previous, saved, pushed, conditional = restores[seg["state"]]
+        current, previous, saved, pushed, conditional, frames, groups_open = restores[seg["state"]]
         continue
     if group and group != segments[index - 1][2]:
         # 명령 치환은 바깥 명령이 다 나온 뒤에 이어진다. 어느 시점에 도는지 몰라 거쳐 간 디렉터리 전부에서 시작해 안의 cd 를 따라간다
-        current, previous, saved, pushed, conditional = set(seen), set(seen), [], [], 0
+        current, previous, saved, pushed, conditional, frames, groups_open = set(seen), set(seen), [], [], 0, [], []
     head = seg[0] if seg else ""
     conditional += head in ("if", "case", "while", "until", "for", "select")  # 이 안의 cd 는 실행 여부가 불확실하다
     conditional -= head in ("fi", "esac", "done") and conditional > 0
+    function_body = opens_function(index)
     if sep == "(":
         saved.append(current)
+        frames.append(({k: list(v) for k, v in VARS.items()}, function_body))
     elif sep == ")" and saved and not conditional:  # case 패턴의 ')' 는 서브셸 끝이 아니다
         current = saved.pop()  # 서브셸 안의 cd 는 밖에 남지 않는다
+        if frames:
+            outer_vars, _ = frames.pop()
+            VARS.clear(); VARS.update(outer_vars)
+    lead = seg[:3] if seg[:1] == ["function"] else seg
+    for k, t in enumerate(lead):
+        if t == "{":
+            groups_open.append(function_body and sep != "("); function_body = False
+        elif t == "}" and groups_open:
+            groups_open.pop()
+        elif t not in KEYWORDS and t != "function" and not (seg[:1] == ["function"] and k == 1):
+            break
+    maybe_run = conditional > 0 or any(groups_open) or any(f for _, f in frames)  # 실행 여부가 불확실한 자리(if 안·함수 본문)
     bases = current
     # 명령 안에서 정한 변수(f=.env; cat $f)·값을 아는 명령 치환($(echo .env))을 펼친다. 값이 여럿이면 나머지 꼴을 바로 뒤에 끼워 같은 규칙으로 본다
     new = []
@@ -1517,7 +1561,7 @@ for index, (sep, seg, group) in enumerate(segments):
     words, reads, writes = split_redirects(seg)
     after = segments[index + 1][0] if index + 1 < len(segments) else ""
     record_vars(words, raw, segments[index + 1] if index + 1 < len(segments) else None,
-                conditional > 0 or sep in ("&&", "||", "|", "|&") or after in ("|", "|&", "&"))
+                maybe_run or sep in ("&&", "||", "|", "|&") or after in ("|", "|&", "&"))
     seg, chdirs, xargs = unwrap(words)
     for d in chdirs:  # 리다이렉트는 바깥 셸 기준이라 원래 기준도 남긴다(넓게 본다)
         bases = bases | {os.path.normpath(os.path.join(b, os.path.expanduser(d))) for b in current}
@@ -1556,12 +1600,12 @@ for index, (sep, seg, group) in enumerate(segments):
     shell_name = program(shell_cmd)
     file_reads = [raw[k + 1].translate(UNLITERAL) for k, t in enumerate(raw[:-1]) if t in ("<", "<>")]  # here-string 은 파일이 아니다
     if shell_name in SHELLS:
-        inline, stdin_flag, ops = shell_call(shell_cmd)
-        ops = [a for a in ops if not a.isdigit()]  # 'sh 0<<EOF' 의 0 은 fd 다
-        if not inline and ops and not stdin_flag and ops[0] not in STDIN_PATHS and not re.fullmatch(r"/(dev|proc/self)/fd/\d+", ops[0]):
-            scripts.append((ops[0], ops[1:], False))
-        elif not inline and file_reads and not piped:
-            scripts.append((file_reads[-1], ops, False))
+        inline, stdin_flag, all_ops = shell_call(shell_cmd)
+        for ops in fd_variants(all_ops, raw):
+            if not inline and ops and not stdin_flag and ops[0] not in STDIN_PATHS and not re.fullmatch(r"/(dev|proc/self)/fd/\d+", ops[0]):
+                scripts.append((ops[0], ops[1:], False))
+            elif not inline and file_reads and not piped:
+                scripts.append((file_reads[-1], ops, False))
     elif shell_name in ("source", "."):
         ops = shell_cmd[2:] if shell_cmd[1:2] == ["--"] else shell_cmd[1:]
         if ops and ops[0] not in STDIN_PATHS:
@@ -1588,7 +1632,8 @@ for index, (sep, seg, group) in enumerate(segments):
         break
     # 명령 안에서 정의한 함수·별칭은 부르는 곳에서 인자를 채운 본문을 명령으로 본다(지금 셸에서 돈다 — cd 가 뒤에 남는다)
     # 펼치는 횟수는 이름마다 5번·모두 100번까지다(재귀·서로 부르는 함수가 끝없이 커지지 않게. 넘으면 더 펼치지 않는다 — 한계)
-    if prog in FUNCS and INLINED.get(prog, 0) < 5 and sum(INLINED.values()) < 100 and not over_budget():
+    defining = index + 2 < len(segments) and segments[index + 1][:2] == ("(", []) and segments[index + 2][0] == ")"  # 'f() …' 는 정의다(부르지 않는다)
+    if prog in FUNCS and not defining and INLINED.get(prog, 0) < 5 and sum(INLINED.values()) < 100 and not over_budget():
         INLINED[prog] = INLINED.get(prog, 0) + 1
         inline_new += [x for body in FUNCS[prog] for x in commands(fill_positional(body, [prog] + args), 1)]
     if seg and seg[0] in ALIASES and INLINED.get(seg[0], 0) < 5 and sum(INLINED.values()) < 100:
@@ -1669,7 +1714,7 @@ for index, (sep, seg, group) in enumerate(segments):
         block = "secret-read"; break
     # 이 명령이 쓰는 파일의 내용을 기록한다(뒤에서 그 파일을 셸로 실행하면 쓴 내용을 본다). 모르면 None
     # 조건부 쓰기(false && echo … > x.sh)는 실행되지 않을 수 있어 앞 내용도 가능한 내용으로 남긴다(둘 다 본다)
-    maybe = conditional > 0 or sep in ("&&", "||") or after in ("&&", "||", "&")
+    maybe = maybe_run or sep in ("&&", "||") or after in ("&&", "||", "&")
     def remember(word, text, append=False):
         if "$" in word or "__SUBST" in word:
             return
@@ -1711,7 +1756,7 @@ for index, (sep, seg, group) in enumerate(segments):
         made_count += len(new) + len(inline_new)
         if made_count > 20000:
             raise RecursionError("too many")  # 끝없이 만들어지면 막는다(parse-error)
-        restores.append((set(current), set(previous), list(saved), list(pushed), conditional))
+        restores.append((set(current), set(previous), list(saved), list(pushed), conditional, list(frames), list(groups_open)))
         # 하위 셸에서 도는 명령 뒤에는 작업 디렉터리를 되돌리고, 지금 셸에서 도는 명령은 그 뒤에 둔다(cd 가 뒤 명령에 남는다)
         segments[index + 1:index + 1] = new + [(RESTORE, {"state": len(restores) - 1, "origin": (sep, words, group)}, group)] + inline_new
         rg_config = rg_config or sets_rg_config(new + inline_new)
@@ -1725,7 +1770,7 @@ for index, (sep, seg, group) in enumerate(segments):
             pushed.append(current)
         after = segments[index + 1][0] if index + 1 < len(segments) else ""
         # 다음 명령이 cd 성공 뒤에만 돌거나(&&) 디렉터리가 있으면 확정. || 앞뒤·파이프·백그라운드면 불확실
-        certain = not conditional and sep not in ("||", "|", "|&", "&") and after not in ("||", "|", "|&", "&") \
+        certain = not maybe_run and sep not in ("||", "|", "|&", "&") and after not in ("||", "|", "|&", "&") \
             and (after == "&&" or all(os.path.isdir(d) for d in new))
         previous, current = current, (new if certain else current | new)
         if len(current) > 64:
