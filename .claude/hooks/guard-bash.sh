@@ -10,23 +10,33 @@
 #   보호 파일에 쓰는 명령(sed -i·>·tee·cp·mv·rm)   → 막음. lock 파일(uv.lock·pnpm-lock.yaml)·생성 API 타입(guard-files.sh 와 같은 대상)
 # 줄바꿈·서브셸·명령 치환($(...), `...`, 따옴표 안 포함)도 각각 한 명령으로 보고, heredoc 본문은 데이터라 검사하지 않는다.
 # 셸에 넘긴 문자열·입력(bash -c '…', eval, su -c, watch, trap, find -exec sh -c, bash <<< '…', bash <<EOF·cat <<EOF | sh,
-# bash /dev/stdin, eval "$(cat <<EOF …)")도 명령으로 본다. $'…'(\x2e 등)는 풀어서 본다. 셸에 파이프로 넘긴 입력은 echo·printf 의
-# 단순한 글만 허용하고(그 글을 명령으로 본다), 그 밖(curl … | sh, … | cat | sh)은 막는다. 펼치기가 5단을 넘거나 검사가 10초를 넘으면 막는다.
+# bash /dev/stdin, eval "$(cat <<EOF …)")도 명령으로 본다. $'…'(\x2e 등)는 풀어서 본다. 셸에 파이프로 넘긴 입력은 echo·printf·cat 파일의
+# 아는 글만 허용하고(그 글을 명령으로 본다), 그 밖(curl … | sh, … | cat | sh)은 막는다. 펼치기가 5단을 넘거나 검사가 10초를 넘으면 막는다.
 # 명령을 대신 실행하는 도구(uv run·pnpm exec·npx)는 하위 명령 뒤 인자의 앞 몇 자리부터를 각각 명령으로 본다(옵션 값을 다 몰라도). fd -x 는 find -exec 처럼 본다.
 # xargs 로 넘긴 목록은 내용을 아는 것(echo·printf 의 글을 xargs 처럼 나눈 것, find 가 고른 파일 → find -exec 로 바꿔 본다)과
 # .env 를 내지 않는 목록(git ls-files·git grep -l·git diff --name-only, ls, fd, grep -l·rg -l)만 허용한다.
 # 그 밖의 목록(cat list | xargs, xargs -a, grep -o 출력)으로 읽거나 쓰거나 셸에 넘기면 막는다.
 # find -exec 가 고른 파일({})에 쓰면(sed -i·cp x {}·mv {}) -name 이 보호 파일과 맞을 수 있고 찾는 경로가 보호 파일에 닿을 때 막는다.
 # rg 의 설정 파일(RIPGREP_CONFIG_PATH)은 앞에 붙이든 export·declare 로 내보내든 명령 어디서 정하면 rg 를 막는다.
+# 셸이 실행하는 스크립트 파일(bash x.sh·source x.sh·bash < x.sh·./x.sh·cat x.sh | sh·bash <(echo …))은 내용을 명령으로 본다(위치 인자 $1 을 채워서).
+#   커밋된 파일과 설치된 프로그램·셸 설정(/usr/bin, ~/.bashrc 등 저장소·임시 디렉터리·홈의 점 아닌 경로 밖)은 보지 않는다. 같은 스크립트는 한 번만 펼친다.
+#   이 명령이 쓴 파일은 쓴 내용(echo·printf·heredoc·cat·cp)으로 보고, 내용을 모르면(curl -o x.sh) 막는다. 펼치기에 5초를 넘기면 더 펼치지 않는다.
+# 명령 안에서 정한 변수(f=.env; cat $f, for·read·printf -v·배열, ${f:-…}·${f%…}·${f/…} 등)와 출력을 아는 명령 치환($(echo .env))은
+#   값을 넣어 본다(조건부로 정하면 가능한 값 모두). 명령 안에서 정의한 별칭·함수는 부르는 곳에서 인자를 채운 본문을 명령으로 본다.
+# parallel·sem 은 템플릿에 입력(::: 값·파이프 목록)을 붙인 명령으로(xargs 처럼), ssh 는 원격 명령·ProxyCommand·표준 입력을 명령으로 본다.
+# 인터프리터 인라인 코드(python -c·node -e·perl -e·awk·heredoc·here-string·파이프로 넘긴 코드)에 .env 류 경로나 dotenv 로드가 보이면,
+#   그리고 --env-file .env 는 읽는 것으로 본다. 출력 프로세스 치환 안의 셸(… > >(bash))은 모르는 입력이라 막는다.
 # 래퍼(timeout 5·nice -n 5·env -u X·sudo -u u 등)는 옵션·인자까지 걷어 내고, glob(.env*)은 맞는 파일까지 보며,
 # 상대 경로는 훅 입력의 cwd 에서 명령 중 cd 를 따라간 디렉터리 기준으로 본다. 서브셸이 끝나면 되돌리고 cd -·pushd·popd 도 따른다.
 # cd 의 성공이 불확실하면(|| 뒤, 파이프 안, 없는 디렉터리로 cd 한 뒤 ';') 이전·이후 디렉터리를 모두 기준으로 본다.
 # 보호 디렉터리(또는 그 상위)를 재귀 삭제·이동·find -delete 하거나 그 안으로 재귀 복사하면 막는다.
 # 한 명령 줄에 차단과 rm -rf 확인이 같이 있으면 차단이 우선한다.
 #   rm 에 r·f 옵션이 함께 있음                     → 사용자에게 확인(ask)
-# 한계: 변수·스크립트 파일(bash x.sh)·별칭으로 감싼 명령, 목록에 없는 프로그램(python 등)으로 읽고 쓰는 것,
-#       주석 안의 따옴표로 줄이 묶이는 경우까지는 못 잡는다. 셸 스크립트 파일·프로세스 치환으로 셸에 넘긴 입력의 내용은 보지 않는다
-#       (bash x.sh, bash < x.sh, source <(…)). parallel·ssh 처럼 목록에 없는 실행기도 못 잡는다.
+# 한계: 명령 밖에서 정한 변수·별칭·함수, 명령 출력으로 정한 값(f=$(ls -a | grep env); eval "$(…)"·source <(kubectl …) 처럼
+#       출력을 모르는 치환), 이 명령이 모르는 방법으로 만든 스크립트(tar x 뒤 bash x.sh), 커밋된 스크립트의 내용,
+#       인터프리터의 스크립트 파일(python x.py)·이어 붙여 만든 경로('.e'+'nv')·암묵적으로 .env 를 읽는 도구(pydantic-settings,
+#       docker compose config), package.json scripts·Makefile, 목록에 없는 프로그램으로 쓰는 것, ssh -F 설정 파일의 ProxyCommand,
+#       주석 안의 따옴표로 줄이 묶이는 경우까지는 못 잡는다. 함수·별칭은 이름마다 5번·모두 100번까지만 펼친다.
 #       SECRET_SAMPLES 에 없는 이름(.env.foo)과만 맞는 --include 패턴도 못 잡는다.
 #       "$(…)" 안의 따옴표 문맥은 따로 보되, 치환 안 case 패턴의 ')' 는 치환 끝으로 잘못 셀 수 있다 — 그래서 따로 보는 해석과
 #       안 보는 해석 중 하나라도 따옴표·주석 안이면 '<<' 를 heredoc 으로 보지 않는다(본문을 명령으로 남겨 막는 쪽).
@@ -40,7 +50,9 @@ set -u
 cmd=$(tool_input command) || fail_closed
 
 verdict=$(CMD="$cmd" HOOK_INPUT="$hook_input" HOOK_DIR="$(dirname "$0")" python3 - <<'PY' 2>/dev/null || echo "parse-error"
-import fnmatch, glob, itertools, json, os, re, shlex, signal, subprocess
+import fnmatch, glob, itertools, json, os, re, shlex, signal, subprocess, time
+
+STARTED = time.monotonic()
 
 if hasattr(signal, "SIGALRM"):
     signal.alarm(10)  # 검사가 10초 안에 끝나지 않으면 죽어서 parse-error 로 막는다(훅 타임아웃은 통과로 처리된다)
@@ -432,10 +444,12 @@ def strip_heredocs(text, run_all=False):
     lines = text.split("\n")
     for n, line in enumerate(lines):
         if pending:
-            delimiter, quoted, run = pending[0]
+            delimiter, quoted, run, body = pending[0]
             if line.strip() == delimiter:
                 pending.pop(0)
-            elif run:
+                continue
+            HEREDOCS[body].append(line)
+            if run:
                 out.append(line)  # 셸이 실행하는 본문은 명령이다. 그 안의 '<<' 는 새 heredoc 으로 보지 않는다(본문을 빼지 않는 쪽)
             elif not quoted:
                 expanded.append(line)
@@ -452,15 +466,35 @@ def strip_heredocs(text, run_all=False):
         # 줄이 파이프(|·|&·줄 잇기)로 끝나면 본문 뒤 줄의 명령(셸일 수 있다)이 본문을 받는다 → 이때도 본문을 명령으로 남긴다
         run = run_all or runs_shell(line) or bool(re.search(r"((?<!\|)\||\|&|\\)\s*$", line))
         # 구분자는 셸 단어 전체다('END-TEXT', E"OF", \EOF). 따옴표·역슬래시가 섞이면 본문을 치환하지 않는다
-        pending = [(re.sub(r"['\"\\]", "", m.group(1)), bool(re.search(r"['\"\\]", m.group(1))), run)
-                   for m in re.finditer(r"(?<!<)<<(?!<)-?[ \t]*((?:[^\s;&|<>()'\"\\]|\\.|'[^']*'|\"[^\"]*\")+)", line)
-                   if not quoted_at(line, m.start()) and not in_arith(line, m.start()) and not in_comment(line, m.start())
-                   and not re.fullmatch(r"\d+|=.*", m.group(1))]  # 따옴표 안·산술식($((1<<2))·((a<<=1)))의 '<<' 는 heredoc 이 아니다
+        found = [m for m in re.finditer(r"(?<!<)<<(?!<)-?[ \t]*((?:[^\s;&|<>()'\"\\]|\\.|'[^']*'|\"[^\"]*\")+)", line)
+                 if not quoted_at(line, m.start()) and not in_arith(line, m.start()) and not in_comment(line, m.start())
+                 and not re.fullmatch(r"\d+|=.*", m.group(1))]  # 따옴표 안·산술식($((1<<2))·((a<<=1)))의 '<<' 는 heredoc 이 아니다
+        pending = []
+        for m in found:
+            HEREDOCS.append([])
+            pending.append((re.sub(r"['\"\\]", "", m.group(1)), bool(re.search(r"['\"\\]", m.group(1))), run, len(HEREDOCS) - 1))
+        # 구분자를 번호 붙은 자리표시(__HEREDOCn__)로 바꿔 둔다 — 본문을 받는 명령(cat > x.sh <<EOF, python3 - <<EOF)이 그 본문을 찾는다
+        for m, (*_, body) in reversed(list(zip(found, pending))):
+            line = line[:m.start(1)] + f"__HEREDOC{body}__" + line[m.end(1):]
+        out[-1] = line
     return "\n".join(out), "\n".join(expanded)
 
 
+SUBSTS = []  # 자리표시 번호 → (여는 꼴 '$('·'`'·'<('·'>(', 안쪽 명령)
+OUTPUT_SUBSTS = set()  # 출력 프로세스 치환 >(…) 의 안쪽 명령(앞 명령의 출력을 표준 입력으로 받는다)
+HEREDOCS = []  # heredoc 본문(줄 목록). 구분자 자리표시 __HEREDOCn__ 의 n
+PRE_BLOCKS = []  # 세그먼트를 보기 전에 정한 차단 판정
+FUNCS = {}  # 명령 안에서 정의한 셸 함수 → 본문
+
+
+def placeholder(opener, body):
+    SUBSTS.append((opener, body))
+    return f"__SUBST{len(SUBSTS) - 1}__"
+
+
 def substitutions(text):
-    """$(...)·`...`·<(...) 의 안쪽 명령을 따옴표와 상관없이 꺼낸다(괄호 짝 맞춤). 바깥은 자리표시로 바꾼다"""
+    """$(...)·`...`·<(...) 의 안쪽 명령을 따옴표와 상관없이 꺼낸다(괄호 짝 맞춤). 바깥은 번호 붙은 자리표시(__SUBSTn__)로 바꾼다 —
+    자리표시는 앞뒤 글자와 한 낱말로 남아(.e$(echo n)v) 출력을 아는 치환(echo·printf)은 나중에 값으로 바꿔 본다"""
     inner, outer, i = [], [], 0
     while i < len(text):
         if text.startswith("$(", i) or text.startswith("<(", i) or text.startswith(">(", i):
@@ -468,11 +502,14 @@ def substitutions(text):
             while j < len(text) and depth:
                 depth += {"(": 1, ")": -1}.get(text[j], 0)
                 j += 1
-            inner.append(text[i + 2:j - 1]); outer.append(" __SUBST__ "); i = j
+            inner.append(text[i + 2:j - 1]); outer.append(placeholder(text[i:i + 2], inner[-1]))
+            if text.startswith(">(", i):
+                OUTPUT_SUBSTS.add(inner[-1])
+            i = j
         elif text[i] == "`":
             j = text.find("`", i + 1)
             j = len(text) if j < 0 else j
-            inner.append(text[i + 1:j]); outer.append(" __SUBST__ "); i = j + 1
+            inner.append(text[i + 1:j]); outer.append(placeholder("`", inner[-1])); i = j + 1
         else:
             outer.append(text[i]); i += 1
     return inner, "".join(outer)
@@ -578,6 +615,7 @@ def commands(text, depth=0, run=False):
     body, expanded = strip_heredocs(text, run)
     inner, outer = substitutions(body)
     inner += substitutions(expanded)[0]  # 따옴표 없는 heredoc 본문의 $(...)·`...` 는 실행된다
+    define_functions(outer)
     segs, sep, cur = [], "", []
     for t in tokenize(outer):
         if t in SEPARATORS:
@@ -593,7 +631,11 @@ def commands(text, depth=0, run=False):
         # 바깥이 치환 결과를 명령으로 돌리면(eval "$(cat <<EOF …)") 치환 안 heredoc 본문도 명령이다
         runner = any(shell_scripts(w) or runs_input(w) for _, seg, _ in segs for w in [split_redirects(seg)[0]])
         for sub in inner:
-            segs.extend(commands(sub, depth + 1, run or runner))
+            made = commands(sub, depth + 1, run or runner)
+            # '… > >(bash)', 'tee >(sh)' — 출력 프로세스 치환 안의 셸은 앞 명령의 출력(내용을 모른다)을 실행한다
+            if sub in OUTPUT_SUBSTS and made and runs_input(split_redirects(made[0][1])[0]):
+                PRE_BLOCKS.append("piped-shell")
+            segs.extend(made)
         for sub in scripts:
             segs.extend(commands(sub, depth + 1))
     return segs
@@ -702,9 +744,7 @@ def shell_scripts(words):
     if not inline:
         return []
     script, params = (operands or [""])[0], operands[1:]
-    filled = re.sub(r"\$\{?([0-9@*])\}?", lambda m: " ".join(params[1:]) if m.group(1) in "@*"
-                    else params[int(m.group(1))] if int(m.group(1)) < len(params) else "", script)
-    return list(dict.fromkeys([filled] + operands))
+    return list(dict.fromkeys([fill_positional(script, params)] + operands))
 
 
 def program(words):
@@ -1055,6 +1095,383 @@ def protected_kind(path):
     return None
 
 
+class Seg(list):
+    """펼친 세그먼트(변수·치환 값을 넣은 꼴). origin 은 같은 명령을 여러 값으로 펼쳤을 때 그 명령 앞 세그먼트(파이프 입력을 찾을 때)"""
+    def __init__(self, words, origin=None):
+        super().__init__(words)
+        self.origin = origin
+
+
+VARS = {}  # 명령 안에서 정한 변수 → 가능한 값들(조건부로 정하면 여럿)
+ALIASES = {}  # 명령 안에서 정한 별칭 → 값
+WRITTEN = {}  # 명령이 쓰는 파일(절대 경로) → 쓴 내용(모르면 None)
+EXPANDED_SCRIPTS = set()  # 이미 펼친 스크립트(절대 경로 묶음)
+INLINED = {}  # 함수·별칭을 펼친 횟수(재귀 함수가 끝없이 펼쳐지지 않게)
+DECLARERS = ("export", "declare", "typeset", "local", "readonly")
+# 인라인 코드(-c·-e·heredoc·here-string)로 파일을 읽을 수 있는 인터프리터 — 코드에 .env 류 경로가 보이면 막는다
+CODE_RUNNERS = re.compile(r"python[0-9.]*|pypy3?|node|nodejs|deno|bun|perl|ruby|php|lua|luajit|Rscript|osascript|pwsh|powershell|g?awk|mawk|nawk")
+SECRET_MENTION = re.compile(r"(?:^|(?<=[\s'\"(,=<:\[{]))([^\s'\"(),;<>|&`\[\]{}]*\.env[^\s'\"(),;<>|&`]*)")
+DOTENV_LOADERS = re.compile(r"load_dotenv|dotenv_values|dotenv/config|require\(\s*['\"]dotenv['\"]\s*\)|from\s+['\"]dotenv['\"]|import\s+['\"]dotenv")
+SSH_TAKES = "BbcDEeFIiJLlmOoPpQRSWw"  # ssh 의 값을 받는 짧은 옵션
+PARALLEL_SOURCES = (":::", "::::", ":::+", "::::+")
+VAR_REF = re.compile(r"__SUBST(\d+)__|\$\{([^{}]*)\}|\$([A-Za-z_][A-Za-z0-9_]*)")
+
+
+def mentions_secret(text):
+    """인라인 코드가 .env 류 경로를 적거나 dotenv 로 불러오는지(.env.example 은 아니다). 문자열을 이어 붙여 만든 경로는 못 본다"""
+    return bool(DOTENV_LOADERS.search(text)) or any(is_secret_env(c.rstrip(".,;:")) for c in SECRET_MENTION.findall(text))
+
+
+def fill_positional(script, params):
+    """위치 매개변수($0·$1·${2}·"$@"·$*)를 넘긴 값으로 채운다(params[0] 이 $0)"""
+    return re.sub(r"\$\{?([0-9@*])\}?", lambda m: " ".join(params[1:]) if m.group(1) in "@*"
+                  else params[int(m.group(1))] if int(m.group(1)) < len(params) else "", script)
+
+
+def define_functions(text):
+    """'name() { … }'·'function name { … }' 의 본문을 기록한다 — 부르는 곳에서 인자를 채워 명령으로 본다"""
+    for m in re.finditer(r"(?:\bfunction\s+([A-Za-z_][\w:.-]*)\s*(?:\(\s*\))?|(?<![\w$.-])([A-Za-z_][\w:.-]*)\s*\(\s*\))\s*([{(])", text):
+        start = text.rfind("\n", 0, m.start()) + 1  # 따옴표·주석 판정은 그 줄 안에서(긴 스크립트에서 매번 처음부터 훑지 않게)
+        if quoted_at(text[start:m.end()], m.start() - start) or in_comment(text[start:m.end()], m.start() - start):
+            continue
+        opener, closer = m.group(3), "}" if m.group(3) == "{" else ")"
+        depth, j, quote = 1, m.end(), None
+        while j < len(text) and depth:
+            c = text[j]
+            if quote:
+                j += c == "\\" and quote == '"'
+                quote = None if c == quote else quote
+            elif c == "\\":
+                j += 1
+            elif c in "'\"":
+                quote = c
+            else:
+                depth += (c == opener) - (c == closer)
+            j += 1
+        FUNCS.setdefault(m.group(1) or m.group(2), []).append(text[m.end():j - 1])
+
+
+def heredoc_input(raw):
+    """세그먼트가 표준 입력으로 받는 heredoc 본문·here-string"""
+    out = []
+    for k, t in enumerate(raw[:-1]):
+        m = re.fullmatch(r"-?__HEREDOC(\d+)__", raw[k + 1]) if t == "<<" else None
+        if m:
+            out.append("\n".join(HEREDOCS[int(m.group(1))]) + "\n")
+        elif t == "<<<":
+            out.append(raw[k + 1].translate(UNLITERAL) + "\n")
+    return out
+
+
+def tracked(word):
+    """저장소에 커밋된(추적하는) 파일인지 — 리뷰를 거친 스크립트라 내용까지 보지 않는다"""
+    paths = [a for a in absolutes(word) if TOP and a.startswith(TOP + "/")]
+    if not paths or len(paths) != len(absolutes(word)):
+        return False
+    try:
+        return all(subprocess.run(["git", "-C", TOP, "ls-files", "--error-unmatch", "--", os.path.relpath(a, TOP)],
+                                  capture_output=True).returncode == 0 for a in paths)
+    except OSError:
+        return False
+
+
+TEMP_DIRS = tuple({os.path.realpath(d) for d in ("/tmp", "/var/tmp", os.environ.get("TMPDIR") or "/tmp")})
+
+
+def authored(path):
+    """에이전트가 만들었을 수 있는 스크립트 위치인지: 저장소 안, 임시 디렉터리, 홈(점 디렉터리·점 파일 밖).
+    설치된 프로그램(/usr/bin/xzgrep)·셸 설정(~/.bashrc, ~/.nvm)은 보지 않는다"""
+    real = os.path.realpath(path)
+    home = os.path.realpath(os.path.expanduser("~"))
+    if TOP and (real + "/").startswith(TOP + "/") or any((real + "/").startswith(d.rstrip("/") + "/") for d in TEMP_DIRS):
+        return True
+    return real.startswith(home + "/") and not any(part.startswith(".") for part in os.path.relpath(real, home).split("/"))
+
+
+def read_text(path, limit=1_000_000):
+    """디스크의 파일 내용(.env 류는 읽지 않는다). 없거나 너무 크면 None"""
+    if is_secret_env(path) or not os.path.isfile(path):
+        return None
+    try:
+        if os.path.getsize(path) > limit:
+            return None
+        with open(path, "rb") as fh:
+            return fh.read().decode("utf-8", "replace")
+    except OSError:
+        return None
+
+
+def file_text(word):
+    """셸이 읽을 파일의 내용: 이 명령이 쓴 파일은 쓴 내용, 프로세스 치환 <(…) 은 그 출력. 모르거나(없는 파일 포함) .env 류면 None"""
+    if word == "/dev/null":
+        return ""
+    m = re.fullmatch(r"__SUBST(\d+)__", word)
+    if m:
+        opener, body = SUBSTS[int(m.group(1))]
+        return subst_output(body) if opener == "<(" else None
+    if "__SUBST" in word or "$" in word or is_secret_env(word):
+        return None
+    texts = []
+    for path in [p for p in expand(word) if not GLOB_CHARS.search(p)]:
+        for a in absolutes(path):
+            text = WRITTEN[a] if a in WRITTEN else read_text(a)
+            if text is None:
+                return None
+            texts.append(text)
+    return "\n".join(texts) if texts else None
+
+
+def command_output(cmd, stdin=None, reads=()):
+    """명령이 내는 글 — 아는 꼴만 푼다(echo·printf, cat 파일·입력, $(< 파일), dirname·basename). 모르면 None"""
+    if not cmd:
+        return file_text(reads[-1]) if reads else None
+    name, args = cmd[0].rsplit("/", 1)[-1], cmd[1:]
+    if name in ("echo", "printf"):
+        text = printed(cmd)
+        return None if text is None else text + ("\n" if name == "echo" else "")
+    if name == "cat" and not any(a.startswith("-") and a != "-" for a in args):
+        parts = [stdin if a == "-" else file_text(a) for a in args or ["-"]]
+        return None if any(p is None for p in parts) else "".join(parts)
+    if name in ("dirname", "basename") and len(args) == 1 and not args[0].startswith("-"):
+        path = args[0].rstrip("/") or "/"
+        return (os.path.dirname(path) or ".") if name == "dirname" else os.path.basename(path)
+    return None
+
+
+def stdin_of(raw, reads, producer_text=None):
+    """세그먼트의 표준 입력 내용(heredoc·here-string, '< 파일', 파이프로 받은 앞 명령의 출력). 모르면 None"""
+    docs = heredoc_input(raw)
+    if docs:
+        return "".join(docs)
+    if reads:
+        return file_text(reads[-1])
+    return producer_text
+
+
+def subst_output(body):
+    """명령 치환·프로세스 치환 안 명령의 출력(명령 하나이고 아는 꼴일 때만). 모르면 None"""
+    if "\n" in body.strip() or "<<" in body.replace("<<<", ""):
+        return None
+    tokens = tokenize(body)
+    if any(t in SEPARATORS for t in tokens):
+        return None
+    words, reads, _ = split_redirects(tokens)
+    return command_output(unwrap(words)[0], stdin_of(tokens, reads), reads)
+
+
+def var_values(name):
+    if name in VARS:
+        return VARS[name]
+    if name == "HOME":
+        return [os.path.expanduser("~")]
+    if name == "PWD":
+        return sorted(bases)
+    return None
+
+
+def param_values(expr):
+    """${…} 의 가능한 값. 기본값(${a:-x})은 명령 밖에서 정한 값을 모르니 기본값 쪽을 본다. 모르면 None"""
+    if expr.startswith("#") and len(expr) > 1:
+        vals = var_values(expr[1:])
+        return None if vals is None else [None if v is None else str(len(v)) for v in vals]
+    m = re.fullmatch(r"([A-Za-z_][A-Za-z0-9_]*)(\[[^\]]*\])?(.*)", expr, re.S)
+    if not m:
+        return None
+    vals, op = var_values(m.group(1)), m.group(3)
+    if not op:
+        return vals
+    d = re.fullmatch(r"(:?)([-=?+])(.*)", op, re.S)
+    if d:
+        alt = word_variants(d.group(3))
+        if d.group(2) == "+":
+            return alt + [""]
+        return alt if vals is None else [v for v in vals if v] + (alt if "" in vals or None in vals or not d.group(1) else [])
+    if vals is None:
+        return None
+    out = [None if v is None else transform(v, op) for v in vals]
+    return out if any(v is not None for v in out) else None
+
+
+def transform(v, op):
+    """값을 바꾸는 확장(#·##·%·%%·/·//·:off:len·^^·,,). 모르는 꼴이면 None"""
+    m = re.fullmatch(r"(##|#|%%|%)(.*)", op, re.S)
+    if m:
+        kind, pat = m.group(1), (word_variants(m.group(2)) or [""])[0]
+        for k in (range(len(v) + 1) if kind in ("#", "%%") else range(len(v), -1, -1)):
+            if kind[0] == "#" and fnmatch.fnmatchcase(v[:k], pat):
+                return v[k:]
+            if kind[0] == "%" and fnmatch.fnmatchcase(v[k:], pat):
+                return v[:k]
+        return v
+    m = re.fullmatch(r"/([/#%]?)([^/]*)(?:/(.*))?", op, re.S)
+    if m:
+        mode, pat, rep = m.group(1), (word_variants(m.group(2)) or [""])[0], (word_variants(m.group(3) or "") or [""])[0]
+        if not pat:
+            return v
+        rx = fnmatch.translate(pat)
+        rx = ("^" if mode == "#" else "") + re.sub(r"\\[Zz]$", "", rx) + ("$" if mode == "%" else "")  # 끝 고정(3.14 부터 \z) 은 뗀다
+        return re.sub(rx, lambda _: rep, v, count=0 if mode == "/" else 1)
+    m = re.fullmatch(r":\s*(-?\d+)\s*(?::\s*(-?\d+)\s*)?", op)
+    if m:
+        off = int(m.group(1))
+        off = max(len(v) + off, 0) if off < 0 else off
+        if m.group(2) is None:
+            return v[off:]
+        n = int(m.group(2))
+        return v[off:off + n] if n >= 0 else v[off:len(v) + n]
+    cases = {"^^": v.upper(), ",,": v.lower(), "^": v[:1].upper() + v[1:], ",": v[:1].lower() + v[1:], "~~": v.swapcase(), "~": v.swapcase()}
+    return cases.get(op)
+
+
+def word_variants(t, limit=16):
+    """낱말의 변수·명령 치환 중 값을 아는 것을 펼친 꼴들(최대 limit 개). 모르는 것은 그대로 둔다"""
+    out = []
+
+    def go(prefix, rest):
+        if len(out) >= limit:
+            return
+        m = VAR_REF.search(rest)
+        if not m:
+            out.append(prefix + rest)
+            return
+        if m.group(1) is not None:
+            opener, body = SUBSTS[int(m.group(1))]
+            text = subst_output(body) if opener in ("$(", "`") else None
+            # 출력을 모르는 치환이 .env·보호 경로에 붙어 있으면(cat .env$(true)) 빈 출력 꼴도 본다
+            bare = re.sub(r"__SUBST\d+__", "", t)
+            vals = [text.rstrip("\n")] if text is not None else [None, ""] if bare and (is_secret_env(bare) or protected(bare)) else None
+        elif m.group(2) is not None:
+            vals = param_values(m.group(2))
+        else:
+            vals = var_values(m.group(3))
+        if vals is None:
+            go(prefix + rest[:m.end()], rest[m.end():])
+            return
+        for v in list(dict.fromkeys(vals))[:limit]:
+            if v is None:  # 모르는 값은 그대로 둔다
+                go(prefix + rest[:m.end()], rest[m.end():])
+            else:
+                go(prefix + rest[:m.start()] + v.translate(PROTECT), rest[m.end():])
+    go("", t)
+    return out
+
+
+def over_budget():
+    """펼치기(변수·스크립트·함수)에 쓴 시간이 5초를 넘었는지 — 넘으면 더 펼치지 않는다(10초 alarm 으로 막히지 않게, 한계)"""
+    return time.monotonic() - STARTED > 5
+
+
+def segment_variants(seg, limit=16):
+    """세그먼트 낱말마다 펼친 꼴의 곱(최대 limit 개). 펼친 값에 공백·줄바꿈이 있으면 낱말을 나눈 꼴(따옴표 없는 확장)도 본다"""
+    if over_budget():
+        return [list(seg)]
+    per = []
+    for t in seg:
+        opts = []
+        for v in word_variants(t):
+            opts.append([v])
+            pieces = [x for x in re.split(r"[\s\ue00a]+", v) if x]
+            if v != t and len(pieces) > 1 and VAR_REF.fullmatch(t):
+                opts.append(pieces)
+        per.append(opts)
+    out = []
+    for combo in itertools.product(*per):
+        out.append([w for part in combo for w in part])
+        if len(out) >= limit:
+            break
+    return out
+
+
+def set_var(name, values, union):
+    """조건부로 정하면 앞 값(정한 적 없으면 None — 명령 밖 값이라 펼치지 않는다)도 가능한 값으로 남긴다"""
+    VARS[name] = list(dict.fromkeys((VARS.get(name, [None]) if union else []) + list(values)))[:16]
+
+
+def record_vars(words, raw, following, union):
+    """변수·별칭을 정하는 명령(a=1, export a=1, for a in …, read a <<< …, printf -v a …, alias x=…)을 기록한다.
+    조건부(if 안, && · || 앞뒤)로 정하면 앞 값과 함께 둘 다 가능한 값으로 둔다"""
+    w = list(words)
+    while w and w[0] in KEYWORDS:
+        w = w[1:]
+    if not w:
+        return
+    if all(re.match(r"[A-Za-z_][A-Za-z0-9_]*(\[[^\]]*\])?\+?=", x) for x in w):
+        for x in w:
+            key, _, value = x.partition("=")
+            name = re.sub(r"\[.*|\+$", "", key)
+            if value == "" and following is not None and len(w) == 1 and following[0] == "(":
+                set_var(name, split_redirects(following[1])[0] or [""], union)  # 배열 a=(x y)
+                continue
+            set_var(name, [None if old is None else old + value for old in VARS.get(name, [None])] if key.endswith("+") else [value], union or "[" in key)
+        return
+    name = w[0].rsplit("/", 1)[-1]
+    if name in DECLARERS:
+        for x in w[1:]:
+            m = re.match(r"([A-Za-z_][A-Za-z0-9_]*)(\[[^\]]*\])?(\+?)=(.*)", x, re.S)
+            if m:
+                set_var(m.group(1), [m.group(4)], union)
+    elif name in ("for", "select") and len(w) > 2 and w[2] == "in":
+        set_var(w[1], w[3:] or [""], False)
+    elif name == "alias":
+        for x in w[1:]:
+            if "=" in x and not x.startswith("-"):
+                key, _, value = x.partition("=")
+                ALIASES[key] = value
+    elif name in ("read", "mapfile", "readarray"):
+        names, k = [], 1
+        takes = "adinNptu" if name == "read" else "dnOsuCc"  # 값을 받는 옵션
+        while k < len(w):
+            x = w[k]; k += 1
+            if x.startswith("-") and len(x) > 1:
+                k += x[-1] in takes
+            else:
+                names.append(x)
+        given = [x.rstrip("\n") for x in heredoc_input(raw)]
+        if names and given:
+            set_var(names[0], given + [p for g in given for p in g.split("\n")], union)
+    elif name == "printf" and len(w) > 2 and w[1] == "-v":
+        text = printed(["printf"] + w[3:])
+        if text is not None:
+            set_var(w[2], [text], union)
+
+
+def script_text(word, direct=False):
+    """셸이 실행할 스크립트 파일의 내용 → 글, '' (살펴볼 것 없음: 커밋된 파일·셸 스크립트가 아닌 실행 파일·값을 모르는 경로) 또는 None(내용을 모름)"""
+    whole = re.fullmatch(r"__SUBST(\d+)__", word)
+    if "$" in word or "__SUBST" in word and not whole or whole and SUBSTS[int(whole.group(1))][0] != "<(":
+        return ""  # 명령 밖·명령 출력으로 정한 경로는 알 수 없다(한계)
+    if whole:  # 프로세스 치환 <(…): 출력을 아는 꼴(echo·printf·cat)만 본다. 모르면(source <(kubectl completion bash)) 보지 않는다 — 한계
+        return file_text(word) or ""
+    written = any(a in WRITTEN for a in absolutes(word))
+    if not written and (not word or over_budget() or not all(authored(a) for a in absolutes(word)) or tracked(word)
+                        or not any(os.path.isfile(a) for p in expand(word) for a in absolutes(p))):
+        return ""  # 커밋된 파일, 없는 파일·디렉터리(실행되지 않는다. 이 명령이 모르는 방법으로 만들면 못 본다 — 한계)
+    if direct and not written:
+        head = b""
+        for a in absolutes(word):
+            try:
+                with open(a, "rb") as fh:
+                    head = fh.read(4096)
+                break
+            except OSError:
+                continue
+        if b"\0" in head or head.startswith(b"\x7fELF"):
+            return ""  # 실행 파일(바이너리)
+    text = file_text(word)
+    if text is None:
+        return None
+    if direct and not text.startswith("#!") and not re.fullmatch(r"[^.]*|.*\.(sh|bash|zsh|ksh)", word.rsplit("/", 1)[-1]):
+        return ""  # shebang 없는 셸 스크립트로 보지 않는 확장자(.py 등)
+    if direct and text.startswith("#!"):
+        parts = text.split("\n", 1)[0][2:].split()
+        interp = parts[0].rsplit("/", 1)[-1] if parts else ""
+        if interp == "env":
+            interp = next((p for p in parts[1:] if not p.startswith("-") and "=" not in p), "")
+        if interp not in SHELLS:
+            return ""  # 다른 인터프리터의 스크립트(python·node)는 보지 않는다(한계)
+    return text
+
+
 block, ask = None, False
 segments = commands(os.environ["CMD"])
 # rg 는 설정 파일(RIPGREP_CONFIG_PATH)로도 옵션(--hidden 등)을 받는다. 앞에 붙이든 export·declare 로 내보내든 명령 어디서 정하면 rg 를 막는다
@@ -1064,6 +1481,8 @@ restores = []
 made_count = 0  # 파이프 입력으로 만들어 끼운 명령 수
 current, previous, saved, pushed, seen, conditional = {cwd}, {cwd}, [], [], {cwd}, 0
 for index, (sep, seg, group) in enumerate(segments):
+    if PRE_BLOCKS:
+        block = PRE_BLOCKS[0]; break
     if sep is RESTORE:
         # 파이프 안의 셸은 하위 프로세스다 — 그 안의 cd 는 바깥에 남지 않는다
         current, previous, saved, pushed, conditional = restores[seg["state"]]
@@ -1079,7 +1498,26 @@ for index, (sep, seg, group) in enumerate(segments):
     elif sep == ")" and saved and not conditional:  # case 패턴의 ')' 는 서브셸 끝이 아니다
         current = saved.pop()  # 서브셸 안의 cd 는 밖에 남지 않는다
     bases = current
+    # 명령 안에서 정한 변수(f=.env; cat $f)·값을 아는 명령 치환($(echo .env))을 펼친다. 값이 여럿이면 나머지 꼴을 바로 뒤에 끼워 같은 규칙으로 본다
+    new = []
+    if not isinstance(seg, Seg):
+        variants = segment_variants(seg)
+        changed = [v for v in variants if v != list(seg)]
+        if changed:
+            if len(variants) > 1 and program(split_redirects(seg)[0]) in ("cd", "pushd", "popd"):
+                variants = [[t if k == 0 or t.startswith("-") else "__SUBST__" for k, t in enumerate(seg)]]  # 갈 곳이 여럿이면 모르는 곳으로
+            origin = segments[index - 1] if index > 0 else ("", [], -1)
+            segments[index + 1:index + 1] = [(sep, Seg(v, origin), group) for v in variants[1:]]
+            seg = Seg(variants[0], getattr(seg, "origin", None))
+            segments[index] = (sep, seg, group)
+            # 펼친 값이 셸 문자열이면(bash -c "$cmd", eval "$(cat x.sh)") 그 안도 명령이다
+            for v in changed:
+                new += [x for script in shell_scripts(split_redirects(v)[0]) for x in commands(script, 1)]
+    raw = list(seg)
     words, reads, writes = split_redirects(seg)
+    after = segments[index + 1][0] if index + 1 < len(segments) else ""
+    record_vars(words, raw, segments[index + 1] if index + 1 < len(segments) else None,
+                conditional > 0 or sep in ("&&", "||", "|", "|&") or after in ("|", "|&", "&"))
     seg, chdirs, xargs = unwrap(words)
     for d in chdirs:  # 리다이렉트는 바깥 셸 기준이라 원래 기준도 남긴다(넓게 본다)
         bases = bases | {os.path.normpath(os.path.join(b, os.path.expanduser(d))) for b in current}
@@ -1097,15 +1535,165 @@ for index, (sep, seg, group) in enumerate(segments):
     # 내용을 아는 입력(echo·printf 의 글, find 가 고른 파일)은 그 명령을 만들어 바로 뒤에서 같은 규칙으로 본다. 모르면 막는다
     before = segments[index - 1] if index > 0 else ("", [], -1)
     before = before[1]["origin"] if before[0] is RESTORE else before  # 끼운 명령 뒤의 파이프는 끼우게 한 원래 명령에서 받는다
+    before = getattr(raw_seg := segments[index][1], "origin", None) or before  # 같은 명령의 다른 펼침은 원래 앞 명령에서 받는다
     piped = sep in ("|", "|&") and before[2] == group
-    producer = unwrap(split_redirects(before[1])[0])[0] if piped else []
+    before_words, before_reads, _ = split_redirects(before[1]) if piped else ([], [], [])
+    producer = unwrap(before_words)[0] if piped else []
     pname = producer[0].rsplit("/", 1)[-1] if producer else ""
-    new = []
+    # 앞 명령의 출력(아는 꼴만: echo·printf 의 글, cat 한 파일)
+    produced = command_output(producer, stdin_of(list(before[1]), before_reads), before_reads) if piped else None
+    stdin_text = stdin_of(raw, reads, produced)
     if piped and runs_input(seg):
-        text = printed(producer) if pname in ("echo", "printf") else None
-        if text is None:
+        if produced is None:
             block = "piped-shell"; break
-        new = commands(text, 1)
+        new += commands(produced, 1)
+
+    # 셸이 실행하는 스크립트 파일(bash x.sh·source x.sh·bash < x.sh·./x.sh·bash <(…))은 그 내용을 명령으로 본다.
+    # 커밋된 파일은 리뷰를 거쳤으니 보지 않는다. 이 명령이 쓴 파일은 쓴 내용(echo·printf·heredoc·cat)을, 모르면(curl -o x.sh, 아직 없는 파일) 막는다
+    scripts = []  # (경로, 위치 인자, 직접 실행인지)
+    inline_new = []  # 지금 셸에서 도는 명령(source 한 스크립트·함수·별칭) — 작업 디렉터리를 되돌리지 않는다
+    shell_cmd = seg[1:] if prog == "busybox" else seg
+    shell_name = program(shell_cmd)
+    file_reads = [raw[k + 1].translate(UNLITERAL) for k, t in enumerate(raw[:-1]) if t in ("<", "<>")]  # here-string 은 파일이 아니다
+    if shell_name in SHELLS:
+        inline, stdin_flag, ops = shell_call(shell_cmd)
+        ops = [a for a in ops if not a.isdigit()]  # 'sh 0<<EOF' 의 0 은 fd 다
+        if not inline and ops and not stdin_flag and ops[0] not in STDIN_PATHS and not re.fullmatch(r"/(dev|proc/self)/fd/\d+", ops[0]):
+            scripts.append((ops[0], ops[1:], False))
+        elif not inline and file_reads and not piped:
+            scripts.append((file_reads[-1], ops, False))
+    elif shell_name in ("source", "."):
+        ops = shell_cmd[2:] if shell_cmd[1:2] == ["--"] else shell_cmd[1:]
+        if ops and ops[0] not in STDIN_PATHS:
+            scripts.append((ops[0], ops[1:], False))
+        elif file_reads and not piped:
+            scripts.append((file_reads[-1], ops[1:], False))
+    elif seg and "/" in seg[0] and not re.search(r"\$|__SUBST", seg[0]) and not re.match(r"[A-Za-z_][A-Za-z0-9_]*\+?=", seg[0]):
+        scripts.append((seg[0], args, True))
+    for path, params, direct in scripts:
+        if is_secret_env(path):
+            block = "secret-read"; break
+        text = script_text(path, direct)
+        if text is None:
+            block = "script-unknown"; break
+        # 같은 스크립트를 같은 인자·같은 본문으로는 한 번만 펼친다($0 으로 자신을 부르는 스크립트가 끝없이 커지지 않게).
+        # 인자나 본문이 다르면(bash r.sh README.md; bash r.sh .env) 따로 본다
+        key = (path if path.startswith("__SUBST") else frozenset(absolutes(path)), tuple(params), text)
+        if not text or key in EXPANDED_SCRIPTS:
+            continue
+        EXPANDED_SCRIPTS.add(key)
+        # source·. 는 지금 셸에서 돈다 — 그 안의 cd 가 뒤 명령에 남는다(되돌리지 않는다)
+        (inline_new if shell_name in ("source", ".") else new).extend(commands(fill_positional(text, [path] + params), 1))
+    if block:
+        break
+    # 명령 안에서 정의한 함수·별칭은 부르는 곳에서 인자를 채운 본문을 명령으로 본다(지금 셸에서 돈다 — cd 가 뒤에 남는다)
+    # 펼치는 횟수는 이름마다 5번·모두 100번까지다(재귀·서로 부르는 함수가 끝없이 커지지 않게. 넘으면 더 펼치지 않는다 — 한계)
+    if prog in FUNCS and INLINED.get(prog, 0) < 5 and sum(INLINED.values()) < 100 and not over_budget():
+        INLINED[prog] = INLINED.get(prog, 0) + 1
+        inline_new += [x for body in FUNCS[prog] for x in commands(fill_positional(body, [prog] + args), 1)]
+    if seg and seg[0] in ALIASES and INLINED.get(seg[0], 0) < 5 and sum(INLINED.values()) < 100:
+        INLINED[seg[0]] = INLINED.get(seg[0], 0) + 1
+        inline_new += commands(ALIASES[seg[0]] + " " + shlex.join(args), 1)
+    # ssh: 원격 명령(호스트 뒤 인자)·ProxyCommand·LocalCommand 도 명령으로 본다(원격이 이 컴퓨터일 수 있다). 명령이 없으면 표준 입력을 실행한다
+    if prog == "ssh":
+        i, rest, opts = 0, [], []
+        while i < len(args):
+            a = args[i]; i += 1
+            if a == "--":
+                rest = args[i:]; break
+            if a.startswith("-") and len(a) > 1:
+                for k, c in enumerate(a[1:], 1):
+                    if c in SSH_TAKES:
+                        value = a[k + 1:]
+                        if not value and i < len(args):
+                            value = args[i]; i += 1
+                        opts.append((c, value)); break
+                continue
+            rest = args[i - 1:]; break
+        remote = [" ".join(rest[1:])] if rest[1:] else []
+        for c, value in opts:
+            m = re.match(r"(?i)\s*(proxycommand|localcommand|knownhostscommand|remotecommand)\s*(?:=|\s)\s*(.*)", value, re.S) if c == "o" else None
+            if m:
+                remote.append(m.group(2))
+        has_stdin = piped or reads or heredoc_input(raw)
+        made = [x for r in remote for x in commands(r, 1)]
+        # 원격 명령이 없거나 표준 입력을 실행하는 셸(ssh h bash -s < x.sh)이면 입력도 명령이다
+        if rest and has_stdin and (not remote or any(runs_input(split_redirects(x[1])[0]) for x in made)):
+            if stdin_text is None:
+                block = "piped-shell"; break
+            made += commands(stdin_text, 1)
+        new += made
+    # GNU parallel·sem: 명령 템플릿에 입력(::: 값, 파이프 목록)을 붙여 셸로 돌린다 — xargs 처럼 본다. 옵션을 다 몰라 앞 몇 자리부터를 템플릿 후보로 본다
+    if prog in ("parallel", "sem"):
+        k = next((k for k, a in enumerate(args) if a in PARALLEL_SOURCES), len(args))
+        head, items, unknown, source = args[:k], [], False, None
+        for a in args[k:]:
+            if a in PARALLEL_SOURCES:
+                source = a
+            elif source in (":::", ":::+"):
+                items.append(a)
+            else:
+                unknown = True  # :::: 파일
+        unknown |= any(re.fullmatch(r"-a.*|--arg-file(=.*)?|--a(rg?)?(=.*)?", a) for a in head)
+        has_input = bool(items) or unknown or piped or bool(reads) or bool(heredoc_input(raw))
+        only_options = all(a.startswith("-") or j and head[j - 1].startswith("-") for j, a in enumerate(head))
+        for j in range(min(len(head), 6) + only_options):
+            template = head[j:]
+            if prog == "sem" or not has_input:
+                new += commands(" ".join(template), 1) if prog == "sem" and template else []
+                continue
+            if not template:  # 입력 줄마다 명령이다
+                if items:
+                    new += [x for item in items for x in commands(item, 1)]
+                elif stdin_text is None:
+                    block = "piped-shell"; break
+                else:
+                    new += commands(stdin_text, 1)
+                continue
+            joined = re.sub(r"\{[^{}\s]*\}", "{}", " ".join(template))
+            joined += "" if "{}" in joined else " {}"
+            consumer = ["sh", "-c", joined] if re.search(r"[;&|<>()$`'\"\\\ue000-\ue0ff]", joined) else joined.split()
+            feed = ("items", items) if items else None if unknown else piped_list(producer, before[0] in ("|", "|&")) if piped else None
+            verdict, made = list_verdict(feed, consumer, "{}", group)
+            if verdict:
+                block = verdict; break
+            new += made
+        if block:
+            break
+    # 인라인 코드(python -c·node -e·heredoc·here-string·파이프로 넘긴 코드)에 .env 류 경로가 보이면 읽는 것으로 본다
+    if CODE_RUNNERS.fullmatch(prog) and any(t and mentions_secret(t) for t in args + heredoc_input(raw) + ([produced] if produced else [])):
+        block = "secret-read"; break
+    # --env-file .env(uv run·node·docker·bun)는 .env 를 읽어 환경변수로 넣는다
+    if any(is_secret_env(v) for k, a in enumerate(args) for v in
+           ([a.split("=", 1)[1]] if a.startswith("--env-file=") else [args[k + 1]] if a == "--env-file" and k + 1 < len(args) else [])):
+        block = "secret-read"; break
+    # 이 명령이 쓰는 파일의 내용을 기록한다(뒤에서 그 파일을 셸로 실행하면 쓴 내용을 본다). 모르면 None
+    # 조건부 쓰기(false && echo … > x.sh)는 실행되지 않을 수 있어 앞 내용도 가능한 내용으로 남긴다(둘 다 본다)
+    maybe = conditional > 0 or sep in ("&&", "||") or after in ("&&", "||", "&")
+    def remember(word, text, append=False):
+        if "$" in word or "__SUBST" in word:
+            return
+        for a in absolutes(word):
+            prev = WRITTEN[a] if a in WRITTEN else (read_text(a) if os.path.exists(a) else "")
+            text_now = None if text is None or append and prev is None else (prev if append else "") + text
+            WRITTEN[a] = text_now if not maybe or text_now == prev else None if prev is None or text_now is None else prev + "\n" + text_now
+    out_text = command_output(seg, stdin_text, reads)
+    for k, t in enumerate(raw[:-1]):
+        if t in WRITE_REDIRECTS or t == ">&" and not re.fullmatch(r"\d+-?|-", raw[k + 1]):
+            remember(raw[k + 1].translate(UNLITERAL), out_text, append=t in (">>", "&>>"))
+    if prog == "tee":
+        for o in operands:
+            remember(o, stdin_text, append=any(a in ("-a", "--append") for a in args))
+    elif prog in COPIERS and len(operands) >= 2:
+        dst = operands[-1]
+        dst = dst.rstrip("/") + "/" + operands[0].rstrip("/").rsplit("/", 1)[-1] if any(os.path.isdir(a) for a in absolutes(dst)) else dst
+        remember(dst, file_text(operands[0]) if len(operands) == 2 else None)
+    elif prog in ("sed", "perl") and any(a.startswith("--in-place") or re.match(r"^-[a-zA-Z]*i", a) for a in args) or prog in ("truncate", "patch"):
+        for o in operands:
+            remember(o, None)
+    for a, b in zip(args, args[1:] + [""]):
+        if prog == "curl" and a in ("-o", "--output") or prog == "wget" and a in ("-O", "--output-document") or prog == "dd" and a.startswith("of="):
+            remember(a[3:] if a.startswith("of=") else b, None)
     if xargs is not None and seg:
         feed = piped_list(producer, before[0] in ("|", "|&")) if piped and not xargs["argfile"] else None
         verdict, made = list_verdict(feed, seg, xargs["replace"], group)
@@ -1119,18 +1707,19 @@ for index, (sep, seg, group) in enumerate(segments):
         if verdict:
             block = verdict; break
         new += made
-    if new:
-        made_count += len(new)
-        if made_count > 500:
+    if new or inline_new:
+        made_count += len(new) + len(inline_new)
+        if made_count > 20000:
             raise RecursionError("too many")  # 끝없이 만들어지면 막는다(parse-error)
         restores.append((set(current), set(previous), list(saved), list(pushed), conditional))
-        segments[index + 1:index + 1] = new + [(RESTORE, {"state": len(restores) - 1, "origin": (sep, words, group)}, group)]
-        rg_config = rg_config or sets_rg_config(new)
+        # 하위 셸에서 도는 명령 뒤에는 작업 디렉터리를 되돌리고, 지금 셸에서 도는 명령은 그 뒤에 둔다(cd 가 뒤 명령에 남는다)
+        segments[index + 1:index + 1] = new + [(RESTORE, {"state": len(restores) - 1, "origin": (sep, words, group)}, group)] + inline_new
+        rg_config = rg_config or sets_rg_config(new + inline_new)
 
     if prog in ("cd", "pushd", "popd"):
         target = next((a for a in args if a == "-" or not a.startswith("-")), "~")  # operands 는 '-' 를 뺀다
         new = (pushed.pop() if pushed else current | seen) if prog == "popd" else previous if target == "-" else absolutes(target)
-        if "__SUBST__" in target:  # cd "$(git rev-parse --show-toplevel)" 처럼 치환이 든 대상은 알 수 없다
+        if "__SUBST" in target:  # cd "$(git rev-parse --show-toplevel)" 처럼 치환이 든 대상은 알 수 없다
             new = current | seen | ({TOP} if TOP else set())
         if prog == "pushd":
             pushed.append(current)
@@ -1425,13 +2014,17 @@ case "$verdict" in
   piped-shell)
     echo "내용을 알 수 없는 입력을 셸에 넘기는 명령(… | sh)은 막혀 있습니다. 스크립트를 파일로 저장해 내용을 확인한 뒤 'bash 파일' 로 실행하세요." >&2
     exit 2 ;;
+  script-unknown)
+    echo "셸로 실행할 스크립트의 내용을 알 수 없어 막았습니다(이 명령에서 내려받거나 만든 파일, 출력을 모르는 프로세스 치환). 파일을 먼저 만들고 내용을 확인한 뒤 따로 실행하세요." >&2
+    exit 2 ;;
   piped-list)
     echo "파이프로 받은 파일 목록(… | xargs 명령)이 무엇인지 알 수 없어 막았습니다. find … -exec, 파일을 직접 적은 명령, 또는 find·git ls-files 로 만든 목록을 쓰세요." >&2
     exit 2 ;;
   rm-rf)
     printf '%s\n' '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"ask","permissionDecisionReason":"rm -r -f 계열 명령입니다. 지울 대상이 맞는지 확인하세요."}}'
     exit 0 ;;
-  parse-error)
+  ok) ;;
+  *)  # parse-error 와 알 수 없는 판정은 막는다
     echo "명령을 검사하지 못해 안전을 위해 막았습니다. python3 가 필요합니다(.claude/hooks/guard-bash.sh)." >&2
     exit 2 ;;
 esac
