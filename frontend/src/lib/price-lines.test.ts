@@ -1,0 +1,65 @@
+import { describe, expect, it } from "vitest";
+
+import {
+  byPriceDesc,
+  defaultRef,
+  formatPrice,
+  formulaText,
+  lineTitle,
+  priceRangeWith,
+  type PriceLine,
+} from "./price-lines";
+
+const line = (price: number, kind: PriceLine["kind"], touches = 2): PriceLine => ({
+  price,
+  kind,
+  touches,
+  first_touch: "2026-01-02",
+  last_touch: "2026-02-02",
+  valid_from: "2026-01-09",
+  as_of: "2026-12-14",
+  formula: { name: "support_resistance", version: 1, params: { left: 5, tol: 0.5 } },
+});
+
+describe("price-lines", () => {
+  it("제목은 종류와 반응 횟수", () => {
+    expect(lineTitle(line(1, "support", 4))).toBe("지지 4회");
+    expect(lineTitle(line(1, "resistance"))).toBe("저항 2회");
+  });
+
+  it("높은 가격부터, 원본은 그대로", () => {
+    const lines = [line(1, "support"), line(3, "resistance"), line(2, "support")];
+    expect(byPriceDesc(lines).map((l) => l.price)).toEqual([3, 2, 1]);
+    expect(lines.map((l) => l.price)).toEqual([1, 3, 2]);
+  });
+
+  it("계산 근거 문장", () => {
+    expect(formulaText(line(1, "support").formula)).toBe(
+      "support_resistance v1 · left 5 · tol 0.5",
+    );
+  });
+
+  it("가격 자릿수", () => {
+    expect(formatPrice(72500.4, 0)).toBe("72,500");
+    expect(formatPrice(182.5, 2)).toBe("182.50");
+  });
+
+  it("가격축 범위는 화면 밖 선까지 넓힌다", () => {
+    const range = { minValue: 100, maxValue: 120 };
+    expect(priceRangeWith(range, [line(90, "support"), line(110, "resistance")])).toEqual({
+      minValue: 90,
+      maxValue: 120,
+    });
+    expect(priceRangeWith(range, [])).toEqual(range);
+  });
+
+  it("계산식 기본값으로 근거를 만든다", () => {
+    const formula = {
+      name: "support_resistance",
+      version: 1,
+      title: "지지선·저항선",
+      params: [{ name: "left", default: 5, min: 2, max: 20, description: "", integer: true }],
+    };
+    expect(formulaText(defaultRef(formula))).toBe("support_resistance v1 · left 5");
+  });
+});

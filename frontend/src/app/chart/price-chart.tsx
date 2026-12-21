@@ -5,6 +5,8 @@ import {
   createChart,
   HistogramSeries,
   LineSeries,
+  LineStyle,
+  type AutoscaleInfo,
   type IChartApi,
   type ISeriesApi,
   type SeriesType,
@@ -14,16 +16,26 @@ import { useEffect, useRef } from "react";
 import type { Chart } from "@/lib/api/chart";
 import { DOWN_COLOR, toCandleData, toVolumeData, UP_COLOR } from "@/lib/chart-data";
 import { toLineData } from "@/lib/indicators";
+import { LINE_KINDS, lineTitle, NO_LINES, priceRangeWith, type PriceLine } from "@/lib/price-lines";
 
 const LINE_COLORS = ["#f08c00", "#2f9e44", "#7048e8", "#495057", "#e64980", "#1098ad"];
 const BAND_COLOR = "#868e96";
 
 /**
- * 메인 창: 캔들 + 이동평균·볼린저밴드 + 거래량(아래 20% 겹침, 거래량 이평).
+ * 메인 창: 캔들 + 지지·저항 수평선 + 이동평균·볼린저밴드 + 거래량(아래 20% 겹침, 거래량 이평).
  * RSI·MACD 는 아래 창(pane)으로 — 같은 차트라 시간축이 함께 움직인다.
  * 데이터가 바뀌면 차트를 다시 만든다(지표 조합이 바뀌면 창 구성도 바뀐다).
  */
-export function PriceChart({ chart, precision = 2 }: { chart: Chart; precision?: number }) {
+export function PriceChart({
+  chart,
+  lines = NO_LINES,
+  precision = 2,
+}: {
+  chart: Chart;
+  /** 그릴 금액선. 근거(패널)와 함께 보일 때만 넘긴다 */
+  lines?: readonly PriceLine[];
+  precision?: number;
+}) {
   const container = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -34,15 +46,15 @@ export function PriceChart({ chart, precision = 2 }: { chart: Chart; precision?:
       timeScale: { borderVisible: false },
       rightPriceScale: { borderVisible: false },
     });
-    draw(api, chart, precision);
+    draw(api, chart, lines, precision);
     api.timeScale().fitContent();
     return () => api.remove();
-  }, [chart, precision]);
+  }, [chart, lines, precision]);
 
   return <div ref={container} className="price-chart" aria-label="가격 차트" role="img" />;
 }
 
-function draw(api: IChartApi, chart: Chart, precision: number) {
+function draw(api: IChartApi, chart: Chart, lines: readonly PriceLine[], precision: number) {
   const { candles, indicators } = chart;
   const line = (pane: number, values: readonly (number | null)[], color: string, title: string) => {
     const s: ISeriesApi<SeriesType> = api.addSeries(
@@ -61,9 +73,25 @@ function draw(api: IChartApi, chart: Chart, precision: number) {
     wickDownColor: DOWN_COLOR,
     borderVisible: false,
     priceFormat: { type: "price", precision, minMove: 10 ** -precision },
+    autoscaleInfoProvider: (original: () => AutoscaleInfo | null) => {
+      const base = original();
+      return base?.priceRange
+        ? { ...base, priceRange: priceRangeWith(base.priceRange, lines) }
+        : base;
+    },
   });
   price.priceScale().applyOptions({ scaleMargins: { top: 0.05, bottom: 0.25 } });
   price.setData(toCandleData(candles));
+  for (const line of lines) {
+    price.createPriceLine({
+      price: line.price,
+      color: LINE_KINDS[line.kind].color,
+      lineWidth: 1,
+      lineStyle: LineStyle.Dashed,
+      axisLabelVisible: true,
+      title: lineTitle(line),
+    });
+  }
 
   Object.entries(indicators.ma).forEach(([n, v], i) => line(0, v, LINE_COLORS[i % 6]!, `MA${n}`));
   Object.entries(indicators.ema).forEach(([n, v], i) =>
