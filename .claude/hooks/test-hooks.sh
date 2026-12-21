@@ -503,6 +503,17 @@ for c in \
   expect 0 guard-bash.sh "$(bash_cmd "$c")"
 done
 expect 0 guard-bash.sh "$(bash_cmd "bash .claude/hooks/test-hooks.sh")"  # 커밋된 스크립트는 내용을 보지 않는다
+# 리뷰 사례: && 앞의 대입은 조건부가 아니다, $0 으로 자신을 부르는 스크립트, 출력을 모르는 치환이 붙은 .env·lock, ssh 표준 입력
+printf 'usage="Usage: $0 <env>"\n[ -n "$1" ] || { echo "$usage"; exit 1; }\nexec sudo "$0" "$@"\n' > "$scr/self.sh"; chmod +x "$scr/self.sh"
+for c in "tmp=\$(mktemp -d) && cd \"\$tmp\" && rm -rf \"\$tmp\"" "d=build && rm -rf \"\$d\"/*" "[ -n \"\$X\" ] && d=build; rm -rf \"\$d\""; do
+  expect ask guard-bash.sh "$(bash_cmd "$c")"
+done
+for c in "bash $scr/self.sh staging" "$scr/self.sh staging" "ssh host < /dev/null" "XD=\"\$(mktemp -d)\"; rm -r \"\$XD\""; do
+  expect 0 guard-bash.sh "$(bash_cmd "$c")"
+done
+for c in "cat .env\$(true)" "cat \$(true).env" "echo x > backend/uv.lock\$(true)" "ssh localhost bash -s < $scr/evil.sh"; do
+  expect 2 guard-bash.sh "$(bash_cmd "$c")"
+done
 
 # ── guard-bash: rm -rf 는 확인 ──
 for c in "rm -rf build" "rm -fr build" "rm -r -f build" "rm --recursive --force build" \
