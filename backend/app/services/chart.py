@@ -11,14 +11,12 @@ import numpy as np
 
 from app.analysis import indicators as ind
 from app.analysis.formulas import Ohlcv
-from app.analysis.formulas.support_resistance import ATR_PERIOD
 from app.core.cache import TtlCache
 from app.market.calendar import exchange_today
 from app.market.port import CandleSource
 from app.market.schemas import Candle, Symbol, SymbolKind
 from app.market.search import SymbolSearch
 from app.services.schemas import (
-    SEED_DECAY,
     BollingerBands,
     Chart,
     FormulaRef,
@@ -50,13 +48,9 @@ def to_calendar_days(bars: int) -> timedelta:
 
 
 def lines_start(end: date, request: LineRequest) -> date:
-    """금액선 계산에 쓰는 첫 날짜: 끝일 앞으로 lookback + 피벗 창 + ATR 워밍업(Wilder 평활 시작점 영향이 1e-6 아래) 거래일.
+    """금액선 계산에 쓰는 첫 날짜: 끝일 앞으로 계산식이 요구하는 봉 수(Formula.history_bars)만큼의 거래일.
     요청 시작일과 상관없이 끝일로만 정한다 — 화면 기간을 바꿔도 같은 끝일이면 같은 선이 나온다"""
-    p = request.params
-    bars = (
-        int(p.get("lookback", 0) + p.get("left", 0) + p.get("right", 0)) + SEED_DECAY * ATR_PERIOD
-    )
-    return end - to_calendar_days(bars)
+    return end - to_calendar_days(request.formula.history_bars(request.params))
 
 
 def to_ohlcv(candles: list[Candle]) -> Ohlcv:
@@ -172,8 +166,9 @@ class ChartService:
         lines: LineRequest | None = None,
     ) -> Chart:
         fetch_from = warmup_start(start, request)
+        lines_end = min(end, self._today())  # 미래 끝일로 구간을 잡으면 데이터가 든 봉이 모자라다
         if lines:
-            fetch_from = min(fetch_from, lines_start(end, lines))
+            fetch_from = min(fetch_from, lines_start(lines_end, lines))
         # 종목 정보(검색 소스)와 시세를 함께 받는다 — 검색이 느려도 시세 대기와 겹친다
         all_candles, symbol = await asyncio.gather(
             self._daily_candles(code, fetch_from, end), self.symbol(code)
@@ -188,24 +183,25 @@ class ChartService:
             indicators=compute_indicators(all_candles, request, keep_from)
             if not request.empty
             else Indicators(),
-            lines=self._lines(code, all_candles, end, lines) if lines else [],
+            lines=self._lines(code, all_candles, lines_end, lines) if lines else [],
         )
 
     def _lines(
         self, code: str, candles: list[Candle], end: date, request: LineRequest
     ) -> list[PriceLineOut]:
         """확정된 봉만으로 계산한다: 거래소 현지 날짜로 오늘인 봉은 장중이라 아직 바뀐다(ADR 0009 6항).
-        계산 구간은 끝일로만 정해(lines_start) 같은 끝일·같은 파라미터면 결과가 같다 → ADR 0005 키로 캐시(ADR 0010)"""
+        계산 구간은 끝일로만 정해(lines_start) 같은 끝일·같은 파라미터면 결과가 같다 → ADR 0005 키로 캐시(ADR 0010).
+        키에는 첫 봉의 수정 종가를 넣는다: 분할·배당으로 과거 가격이 다시 계산되면 첫 봉 값도 바뀌어 옛 선을 쓰지 않는다"""
         today = exchange_today(code, self._now())
         first = lines_start(end, request)
         settled = [c for c in candles if first <= c.t < today]
         if not settled:
             return []
         formula = request.formula
-        params = ",".join(f"{k}={v:g}" for k, v in sorted(request.params.items()))
+        params = ",".join(f"{k}={v!r}" for k, v in sorted(request.params.items()))
         key = (
             f"lines:{self._candles.name}:{code}:1d:adjusted:{formula.name}:{formula.version}:"
-            f"{params}:{settled[0].t}:{settled[-1].t}"
+            f"{params}:{settled[0].t}:{settled[0].c!r}:{settled[-1].t}"
         )
         cached = self._lines_cache.get(key)
         if cached is not None:

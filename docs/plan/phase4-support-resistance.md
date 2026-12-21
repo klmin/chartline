@@ -57,7 +57,7 @@ GET /api/symbols/005930.KS/chart?…&sr=true&sr_params=left:5,right:5,tol:0.5
       { "price": 71250.0, "kind": "support", "touches": 3,
         "first_touch": "2026-03-04", "last_touch": "2026-10-21", "valid_from": "2026-05-12", "as_of": "2026-12-14",
         "formula": { "name": "support_resistance", "version": 1,
-                     "params": { "left": 5, "right": 5, "k": 1.0, "tol": 0.5, "min_touches": 2, "lookback": 250, "max_lines": 3 } } }
+                     "params": { "left": 5.0, "right": 5.0, "k": 1.0, "tol": 0.5, "min_touches": 2.0, "lookback": 250.0, "max_lines": 3.0 } } }
     ] }
 
 GET /api/formulas
@@ -68,7 +68,8 @@ GET /api/formulas
 - `sr` 가 없으면 `lines` 는 빈 목록이다(3단계 응답과 호환)
 - 파라미터 형식·범위 밖·모르는 이름, `sr` 없이 `sr_params` 만 주면 422
 - `as_of` 는 계산 기준 봉이다. 거래소 현지 날짜로 오늘인 봉(장중)은 뺀다. 시간대는 코드로 정한다(`.KS`·`.KQ`·`^KS11` 서울, `.T` 도쿄, 그 밖 뉴욕 — `market/calendar.py`). 장 마감 뒤에도 그날 봉은 다음 날부터 쓴다(몇 시간 늦는 대신 거래소별 마감 시각을 몰라도 된다)
-- 계산 구간은 끝일로만 정한다(끝일 앞 lookback + 창 + ATR 워밍업 196봉). 화면 시작일을 바꿔도 같은 끝일이면 같은 선이다
+- 계산 구간은 끝일로만 정한다(끝일 앞 `Formula.history_bars`: lookback + 창 + ATR 워밍업 196봉). 화면 시작일을 바꿔도 같은 끝일이면 같은 선이다. 끝일이 오늘보다 뒤면 오늘로 잡는다
+- `sr_params` 는 `이름:10진수` 를 쉼표로 잇는다. 같은 이름을 두 번 쓰면 422
 - 생성 타입(`pnpm api:generate`)을 같은 PR 에서 갱신한다(H7 drift 검사)
 
 ## 화면
@@ -78,7 +79,8 @@ GET /api/formulas
 - 파라미터 편집은 이번 단계에서 하지 않는다(기본값만). `/api/formulas` 는 다음 계산식부터 화면이 쓴다
 
 ## 캐시(ADR 0010)
-- 키: `lines:{source}:{code}:{interval}:{adjusted}:{formula}:{version}:{params}:{계산 구간 첫 봉}:{기준 봉}`
+- 키: `lines:{source}:{code}:{interval}:{adjusted}:{formula}:{version}:{params}:{계산 구간 첫 봉}:{첫 봉 수정 종가}:{기준 봉}`
+- 파라미터는 손실 없는 표기(`repr`)로 쓴다. 첫 봉 수정 종가는 분할·배당으로 과거 가격이 다시 계산되면 바뀌어 옛 선을 쓰지 않게 한다
 - 만료는 캔들 캐시와 같다(오늘 봉이면 짧게)
 
 ## 테스트

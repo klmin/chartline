@@ -66,6 +66,8 @@ class Formula:
     title: str
     params: tuple[ParamSpec, ...]
     compute: Callable[[Ohlcv, Params], list[PriceLine]] = field(repr=False)
+    # 마지막 봉 시점 값을 내는 데 필요한 최근 봉 수(워밍업 포함). 서비스는 이만큼만 받아 계산한다
+    history_bars: Callable[[dict[str, float]], int] = field(repr=False)
 
     def resolve(self, overrides: Params | None = None) -> dict[str, float]:
         """기본값에 덮어쓸 값을 합친다. 모르는 이름·범위 밖·정수 자리의 소수는 ValueError"""

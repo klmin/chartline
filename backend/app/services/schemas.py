@@ -8,10 +8,10 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.analysis.formulas import Formula
+from app.analysis.indicators import SEED_DECAY
 from app.market.schemas import Candle, Symbol
 
 Values = list[float | None]
-SEED_DECAY = 14  # ln(1e6) ≈ 13.8
 
 
 @dataclass(frozen=True)

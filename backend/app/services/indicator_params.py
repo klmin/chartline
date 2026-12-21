@@ -1,5 +1,7 @@
 """지표 쿼리 파라미터 파싱('ma=5,20,60', 'bb=20,2', 'macd=12,26,9'). 상한은 phase1-chart.md "API" — 계산이 폭주하지 않게 막는다."""
 
+import re
+
 from app.analysis import formulas
 from app.services.schemas import IndicatorRequest, LineRequest
 
@@ -74,6 +76,7 @@ def parse_indicators(
 
 
 MAX_LINE_PARAMS_TEXT = 200
+LINE_PARAM = re.compile(r"\s*([a-z_]+)\s*:\s*([+-]?\d+(?:\.\d+)?)\s*")
 
 
 def parse_line_params(formula_name: str, text: str | None) -> LineRequest:
@@ -81,13 +84,15 @@ def parse_line_params(formula_name: str, text: str | None) -> LineRequest:
     formula = formulas.get(formula_name)
     given: dict[str, float] = {}
     for part in filter(None, (p.strip() for p in (text or "").split(","))):
-        name, sep, value = part.partition(":")
-        try:
-            given[name.strip()] = float(value)
-        except ValueError:
-            raise InvalidIndicatorParam(f"{formula_name}: '이름:값' 을 쉼표로 이어 쓴다") from None
-        if not sep:
-            raise InvalidIndicatorParam(f"{formula_name}: '이름:값' 을 쉼표로 이어 쓴다")
+        matched = LINE_PARAM.fullmatch(part)
+        if not matched:
+            raise InvalidIndicatorParam(
+                f"{formula_name}: '이름:값' 을 쉼표로 이어 쓴다(값은 10진수)"
+            )
+        name, value = matched.groups()
+        if name in given:
+            raise InvalidIndicatorParam(f"{formula_name}: {name} 를 두 번 썼다")
+        given[name] = float(value)
     try:
         return LineRequest(formula, formula.resolve(given))
     except ValueError as error:

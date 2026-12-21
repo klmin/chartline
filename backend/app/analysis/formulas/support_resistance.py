@@ -5,7 +5,7 @@ from dataclasses import replace
 
 import numpy as np
 
-from app.analysis.indicators import atr
+from app.analysis.indicators import SEED_DECAY, atr
 from app.analysis.pivots import Pivot, confirmed_pivots
 
 from .contract import Formula, Ohlcv, Params, ParamSpec, PriceLine
@@ -96,6 +96,11 @@ def _support_resistance(ohlcv: Ohlcv, params: Params) -> list[PriceLine]:
     )
 
 
+def history_bars(params: dict[str, float]) -> int:
+    """lookback + 피벗 창 + ATR 워밍업(Wilder 평활 시작점 영향이 1e-6 아래)"""
+    return int(params["lookback"] + params["left"] + params["right"]) + SEED_DECAY * ATR_PERIOD
+
+
 SUPPORT_RESISTANCE = Formula(
     name="support_resistance",
     version=1,
@@ -110,4 +115,5 @@ SUPPORT_RESISTANCE = Formula(
         ParamSpec("max_lines", 3, 1, 10, "지지·저항 각각 최대 개수", integer=True),
     ),
     compute=support_resistance,
+    history_bars=history_bars,
 )

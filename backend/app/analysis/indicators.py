@@ -12,6 +12,7 @@ import talib
 from talib import MA_Type  # type: ignore[attr-defined]  # 0.8 타입 정보가 MA_Type 을 내보내지 않는다
 
 Series = npt.NDArray[np.float64]
+SEED_DECAY = 14  # ln(1e6) ≈ 13.8: 재귀 평활의 시작점 영향이 e^-14(≈1e-6) 아래가 되는 감쇠 배수
 
 
 def _f64(values: npt.ArrayLike) -> Series:

@@ -12,9 +12,9 @@ from app.core.cache import TtlCache
 from app.market.calendar import exchange_today, exchange_zone
 from app.market.schemas import Candle
 from app.market.search import SymbolSearch
-from app.services.chart import ChartService, compute_lines, lines_start, to_ohlcv
+from app.services.chart import ChartService, compute_lines, lines_start, to_ohlcv, warmup_start
 from app.services.indicator_params import InvalidIndicatorParam, parse_line_params
-from app.services.schemas import LineRequest, PriceLineOut
+from app.services.schemas import IndicatorRequest, LineRequest, PriceLineOut
 from tests.market.fakes import FakeSource, stock
 from tests.services.test_chart import Clock, FakeCandles
 
@@ -104,6 +104,71 @@ async def test_lines_are_cached_by_formula_params_and_range() -> None:
         lines=replace(counted, params=formula.resolve({"tol": 1})),
     )
     assert len(calls) == 2  # 파라미터가 다르면 다시 계산한다
+    for tol in (0.1234567, 0.1234571):  # 유효숫자 6자리로는 같은 값 — 키는 손실 없이 쓴다
+        out = await chart.daily(
+            "005930.KS",
+            date(2026, 12, 1),
+            END,
+            lines=replace(counted, params=formula.resolve({"tol": tol})),
+        )
+        assert {line.formula.params["tol"] for line in out.lines} == {tol}
+    assert len(calls) == 4
+
+
+class AdjustedWave(WaveCandles):
+    """분할을 흉내 낸다: scale 을 바꾸면 과거 가격 전체가 다시 계산된다(auto_adjust)"""
+
+    scale = 1.0
+
+    async def daily(self, code: str, start: date, end: date) -> list[Candle]:
+        s = self.scale
+        return [
+            c.model_copy(update={"o": c.o * s, "h": c.h * s, "l": c.l * s, "c": c.c * s})
+            for c in await super().daily(code, start, end)
+        ]
+
+
+async def test_readjusted_prices_do_not_reuse_old_lines() -> None:
+    candles = AdjustedWave()
+    chart = service(candles)
+    before = await chart.daily("005930.KS", date(2026, 12, 1), END, lines=DEFAULT)
+    candles.scale = 0.5
+    # 긴 지표 워밍업으로 받는 구간이 달라 캔들은 새로 받는다(분할 후 가격). 선 계산 구간은 같지만 기준 가격이 바뀌었다
+    after = await chart.daily(
+        "005930.KS", date(2026, 12, 1), END, IndicatorRequest(ema=(200,)), lines=DEFAULT
+    )
+    assert [x.price for x in after.lines] == pytest.approx([x.price / 2 for x in before.lines])
+
+
+async def test_future_end_uses_today_range() -> None:
+    chart = service(WaveCandles())
+    today = await chart.daily("005930.KS", date(2026, 12, 1), END, lines=DEFAULT)
+    future = await chart.daily("005930.KS", date(2026, 12, 1), date(2029, 12, 1), lines=DEFAULT)
+    assert future.lines == today.lines != []
+
+
+async def test_past_end_includes_end_day_bar() -> None:
+    # 장중 봉 제외는 거래소 기준 오늘에만 걸린다. 지난 끝일은 그날 봉까지 확정이다
+    chart = await service(WaveCandles()).daily(
+        "005930.KS", date(2026, 11, 2), date(2026, 12, 10), lines=DEFAULT
+    )
+    assert {line.as_of for line in chart.lines} == {date(2026, 12, 10)}
+
+
+async def test_future_contract_uses_new_york_today() -> None:
+    chart = await service(WaveCandles()).daily("CL=F", date(2026, 12, 1), END, lines=DEFAULT)
+    assert {line.as_of for line in chart.lines} == {date(2026, 12, 11)}
+
+
+async def test_fetch_from_is_earlier_of_indicator_warmup_and_lines() -> None:
+    start = date(2026, 12, 1)
+    small = IndicatorRequest(ma=(5,))
+    big = IndicatorRequest(ema=(200,))
+    for request in (small, big):
+        candles = WaveCandles()
+        await service(candles).daily("005930.KS", start, END, request, lines=DEFAULT)
+        assert candles.calls[0][1] == min(warmup_start(start, request), lines_start(END, DEFAULT))
+    assert warmup_start(start, big) < lines_start(END, DEFAULT) < warmup_start(start, small)
 
 
 async def test_no_lines_requested_no_extra_fetch() -> None:
@@ -158,7 +223,21 @@ def test_parse_line_params() -> None:
 
 
 @pytest.mark.parametrize(
-    "text", ["left", "left:", "left:x", "nope:1", "left:1", "tol:99", "left:2.5", "k:nan"]
+    "text",
+    [
+        "left",
+        "left:",
+        "left:x",
+        "nope:1",
+        "left:1",
+        "tol:99",
+        "left:2.5",
+        "k:nan",
+        "tol:0.4,tol:1.9",  # 중복
+        "lookback:1_000",  # float() 는 받지만 10진수 표기만 받는다
+        "tol:1e-1",
+        ":5",
+    ],
 )
 def test_parse_line_params_rejects(text: str) -> None:
     with pytest.raises(InvalidIndicatorParam):

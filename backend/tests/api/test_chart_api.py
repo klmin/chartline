@@ -179,6 +179,7 @@ def test_chart_with_support_resistance(wave_client: TestClient) -> None:
         {"sr": "true", "sr_params": "tol:99"},  # 범위 밖
         {"sr": "true", "sr_params": "nope:1"},  # 모르는 이름
         {"sr": "true", "sr_params": "left"},  # 형식
+        {"sr": "true", "sr_params": "tol:0.4,tol:1.9"},  # 중복 이름
         {"sr_params": "tol:0.4"},  # sr 없이 파라미터만
         {"sr": "true", "sr_params": "a" * 201},  # 길이 상한
     ],
