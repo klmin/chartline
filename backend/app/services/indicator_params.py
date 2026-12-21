@@ -1,6 +1,9 @@
 """지표 쿼리 파라미터 파싱('ma=5,20,60', 'bb=20,2', 'macd=12,26,9'). 상한은 phase1-chart.md "API" — 계산이 폭주하지 않게 막는다."""
 
-from app.services.schemas import IndicatorRequest
+import re
+
+from app.analysis import formulas
+from app.services.schemas import IndicatorRequest, LineRequest
 
 MAX_LINES = 6  # MA·EMA 각각 최대 개수
 PERIOD_MIN, PERIOD_MAX = 2, 250
@@ -70,3 +73,28 @@ def parse_indicators(
         macd=lines,
         volume_ma=volume_ma,
     )
+
+
+MAX_LINE_PARAMS_TEXT = 200
+# 이름과 값을 나눠 각각 검사한다 — 공백·이름을 한 식에 넣으면 역추적이 입력 길이의 제곱으로 는다(CodeQL)
+PARAM_NAME = re.compile(r"[a-z_]+")
+PARAM_VALUE = re.compile(r"[+-]?\d+(?:\.\d+)?")  # 10진수만(1_000·1e3·nan 은 받지 않는다)
+
+
+def parse_line_params(formula_name: str, text: str | None) -> LineRequest:
+    """'left:5,right:5,tol:0.5' → 범위 검사를 마친 계산식 파라미터. 형식·이름·범위가 틀리면 InvalidIndicatorParam"""
+    formula = formulas.get(formula_name)
+    given: dict[str, float] = {}
+    for part in filter(None, (p.strip() for p in (text or "").split(","))):
+        name, _, value = (x.strip() for x in part.partition(":"))
+        if not (PARAM_NAME.fullmatch(name) and PARAM_VALUE.fullmatch(value)):
+            raise InvalidIndicatorParam(
+                f"{formula_name}: '이름:값' 을 쉼표로 이어 쓴다(값은 10진수)"
+            )
+        if name in given:
+            raise InvalidIndicatorParam(f"{formula_name}: {name} 를 두 번 썼다")
+        given[name] = float(value)
+    try:
+        return LineRequest(formula, formula.resolve(given))
+    except ValueError as error:
+        raise InvalidIndicatorParam(str(error)) from None

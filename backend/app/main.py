@@ -17,6 +17,7 @@ from app.market.search import SymbolSearch
 from app.market.yahoo_search import YahooSearchSource
 from app.market.yfinance_candles import YFinanceCandles
 from app.services.chart import ChartService
+from app.services.formula_router import router as formula_router
 
 # HTTP 클라이언트의 요청 로그(INFO)에는 쿼리 문자열의 인증키가 그대로 남는다
 logging.getLogger("httpx2").setLevel(logging.WARNING)
@@ -82,6 +83,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         allow_headers=["*"],
     )
     app.include_router(market_router)
+    app.include_router(formula_router)
 
     @app.get("/health", response_model=Health)
     def health() -> Health:

@@ -13,6 +13,7 @@ from app.market.search import SymbolSearch
 from app.services.chart import ChartService
 from tests.market.fakes import FakeSource, stock
 from tests.services.test_chart import CANDLE, FakeCandles
+from tests.services.test_chart_lines import WaveCandles
 
 
 @pytest.fixture
@@ -44,6 +45,7 @@ def test_chart(client: TestClient, candles: FakeCandles) -> None:
         "source": "fake",
         "candles": [{"t": "2026-12-14", "o": 1.0, "h": 2.0, "l": 0.5, "c": 1.5, "v": 10.0}],
         "indicators": {"ma": {}, "ema": {}, "bb": None, "volume_ma": {}, "rsi": None, "macd": None},
+        "lines": [],
     }
     assert candles.calls == [("005930.KS", date(2026, 1, 2), date(2026, 12, 14))]
     assert CANDLE.t.isoformat() == "2026-12-14"
@@ -134,3 +136,74 @@ def test_chart_with_indicators(client: TestClient, candles: FakeCandles) -> None
 )
 def test_rejects_invalid_indicator_params(client: TestClient, params: dict[str, str | int]) -> None:
     assert client.get("/api/symbols/AAPL/chart", params=params).status_code == 422
+
+
+@pytest.fixture
+def wave_client() -> Iterator[TestClient]:
+    app = create_app()
+    app.state.symbol_search = SymbolSearch([FakeSource([stock("005930.KS", "삼성전자")])])
+    app.state.chart_service = ChartService(
+        WaveCandles(), app.state.symbol_search, TtlCache[str, list[Candle]](ttl_seconds=60)
+    )
+    with TestClient(app) as client:
+        yield client
+
+
+def test_chart_with_support_resistance(wave_client: TestClient) -> None:
+    response = wave_client.get(
+        "/api/symbols/005930.KS/chart",
+        params={"from": "2026-06-01", "to": "2026-12-14", "sr": "true", "sr_params": "tol:0.4"},
+    )
+
+    assert response.status_code == 200
+    lines = response.json()["lines"]
+    assert lines
+    first = lines[0]
+    assert set(first) == {
+        "price",
+        "kind",
+        "touches",
+        "first_touch",
+        "last_touch",
+        "valid_from",
+        "as_of",
+        "formula",
+    }
+    assert first["formula"]["name"] == "support_resistance"
+    assert first["formula"]["params"]["tol"] == 0.4
+
+
+@pytest.mark.parametrize(
+    "params",
+    [
+        {"sr": "true", "sr_params": "tol:99"},  # 범위 밖
+        {"sr": "true", "sr_params": "nope:1"},  # 모르는 이름
+        {"sr": "true", "sr_params": "left"},  # 형식
+        {"sr": "true", "sr_params": "tol:0.4,tol:1.9"},  # 중복 이름
+        {"sr_params": "tol:0.4"},  # sr 없이 파라미터만
+        {"sr": "true", "sr_params": "a" * 201},  # 길이 상한
+    ],
+)
+def test_rejects_invalid_line_params(wave_client: TestClient, params: dict[str, str]) -> None:
+    assert wave_client.get("/api/symbols/005930.KS/chart", params=params).status_code == 422
+
+
+def test_list_formulas(client: TestClient) -> None:
+    response = client.get("/api/formulas")
+
+    assert response.status_code == 200
+    (formula,) = response.json()
+    assert (formula["name"], formula["version"], formula["title"]) == (
+        "support_resistance",
+        1,
+        "지지선·저항선",
+    )
+    left = next(p for p in formula["params"] if p["name"] == "left")
+    assert left == {
+        "name": "left",
+        "default": 5.0,
+        "min": 2.0,
+        "max": 20.0,
+        "integer": True,
+        "description": "피벗 왼쪽 창(봉)",
+    }

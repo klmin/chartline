@@ -4,6 +4,23 @@
  */
 
 export interface paths {
+    "/api/formulas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Formulas */
+        get: operations["list_formulas_api_formulas_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/symbols": {
         parameters: {
             query?: never;
@@ -30,7 +47,8 @@ export interface paths {
         };
         /**
          * Get Chart
-         * @description 일봉(수정주가)과 요청한 지표. 지표 배열은 candles 와 같은 길이·인덱스이고 앞부분(워밍업 전)은 null
+         * @description 일봉(수정주가)과 요청한 지표·금액선. 지표 배열은 candles 와 같은 길이·인덱스이고 앞부분(워밍업 전)은 null.
+         *     금액선(sr)은 끝일 기준, 장중인 오늘 봉을 뺀 확정된 마지막 봉 시점이다(ADR 0009)
          */
         get: operations["get_chart_api_symbols__code__chart_get"];
         put?: never;
@@ -108,9 +126,54 @@ export interface components {
              * @constant
              */
             interval: "1d";
+            /**
+             * Lines
+             * @description 금액선. 끄면 빈 목록
+             */
+            lines: components["schemas"]["PriceLineOut"][];
             /** Source */
             source: string;
             symbol: components["schemas"]["Symbol"];
+        };
+        /** FormulaOut */
+        FormulaOut: {
+            /** Name */
+            name: string;
+            /** Params */
+            params: components["schemas"]["FormulaParamOut"][];
+            /** Title */
+            title: string;
+            /** Version */
+            version: number;
+        };
+        /** FormulaParamOut */
+        FormulaParamOut: {
+            /** Default */
+            default: number;
+            /** Description */
+            description: string;
+            /** Integer */
+            integer: boolean;
+            /** Max */
+            max: number;
+            /** Min */
+            min: number;
+            /** Name */
+            name: string;
+        };
+        /**
+         * FormulaRef
+         * @description 금액선의 계산 근거: 계산식 이름·버전·파라미터
+         */
+        FormulaRef: {
+            /** Name */
+            name: string;
+            /** Params */
+            params: {
+                [key: string]: number;
+            };
+            /** Version */
+            version: number;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -158,6 +221,45 @@ export interface components {
             /** Slow */
             slow: number;
         };
+        /**
+         * PriceLineOut
+         * @description 금액선 하나(수평선). 날짜는 거래소 현지 날짜다.
+         *
+         *     as_of 는 계산 기준 봉(장중인 오늘 봉은 빼고 확정된 마지막 봉), valid_from 은 반응이 min_touches 번 쌓인 것이 확정된 봉이다.
+         *     가격은 as_of 까지 묶인 반응 전체의 평균이라 valid_from 날의 선 가격과 다를 수 있다(ADR 0009)
+         */
+        PriceLineOut: {
+            /**
+             * As Of
+             * Format: date
+             */
+            as_of: string;
+            /**
+             * First Touch
+             * Format: date
+             */
+            first_touch: string;
+            formula: components["schemas"]["FormulaRef"];
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "support" | "resistance";
+            /**
+             * Last Touch
+             * Format: date
+             */
+            last_touch: string;
+            /** Price */
+            price: number;
+            /** Touches */
+            touches: number;
+            /**
+             * Valid From
+             * Format: date
+             */
+            valid_from: string;
+        };
         /** Rsi */
         Rsi: {
             /** Period */
@@ -204,6 +306,26 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    list_formulas_api_formulas_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FormulaOut"][];
+                };
+            };
+        };
+    };
     search_symbols_api_symbols_get: {
         parameters: {
             query: {
@@ -256,6 +378,10 @@ export interface operations {
                 macd?: string | null;
                 /** @description 거래량 이동평균 기간(20) */
                 volume_ma?: number | null;
+                /** @description 지지선·저항선(계산식 support_resistance) 켜기 */
+                sr?: boolean;
+                /** @description 지지·저항 파라미터 '이름:값' 쉼표 목록(left:5,right:5,tol:0.5). 이름·범위는 /api/formulas */
+                sr_params?: string | null;
             };
             header?: never;
             path: {
