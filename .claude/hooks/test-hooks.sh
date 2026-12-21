@@ -526,6 +526,32 @@ for c in "echo 'ls' > $scr/zr.sh; false && echo 'echo hi' > $scr/zr.sh; bash $sc
   "bash $scr/read.sh README.md; bash $scr/read.sh README.md" "bash $scr/go.sh; echo x > schema.d.ts"; do
   expect 0 guard-bash.sh "$(bash_cmd "$c")"
 done
+# Codex 2라운드(#13): 부르지 않은 함수 본문은 조건부, 숫자 인자는 리다이렉트 앞일 때만 fd 로도 본다,
+# 서브셸 안 대입은 밖에 남지 않는다, glob 으로 고른 파일 여럿은 사이에 아무것도 넣지 않고 잇는다
+printf 'cat "$2"\n' > "$scr/read2.sh"; mkdir -p "$scr/parts"; printf 'cat .e' > "$scr/parts/p1"; printf 'nv\n' > "$scr/parts/p2"
+for c in "echo 'cat .env' > $scr/zf.sh; unused() { echo hi > $scr/zf.sh; }; bash $scr/zf.sh" \
+  "echo 'cat .env' > $scr/zf.sh; unused() {${nl}echo hi > $scr/zf.sh${nl}}${nl}bash $scr/zf.sh" \
+  'f=.env; unused() { f=README.md; }; cat "$f"' "run() { echo 'cat .env' > $scr/zf.sh; }; run; bash $scr/zf.sh" \
+  "bash $scr/read2.sh 123 .env" "sh $scr/read2.sh 0 .env" "bash $scr/read2.sh 9 < /dev/null .env" "sh 0<<X${nl}cat .env${nl}X" \
+  'f=.env; (f=README.md); cat "$f"' 'f=.env; ( f=README.md; cd /tmp ); cat "$f"' 'f=README.md; (f=.env; cat "$f")' \
+  "cat $scr/parts/p* | bash" "bash < <(cat $scr/parts/p*)"; do
+  expect 2 guard-bash.sh "$(bash_cmd "$c")"
+done
+# 리뷰: fd 숫자는 자리로 뺀다, 짝이 맞는 ')' 만 서브셸 끝, 줄바꿈 낀 함수 정의·본문 안 치환, 로캘마다 다른 glob 순서
+printf 'cat "$1"\n' > "$scr/read1.sh"; printf 'cat .e' > "$scr/parts/qa"; printf 'nv\n' > "$scr/parts/qB"
+for c in "bash $scr/read1.sh 2>/dev/null .env 2" "bash $scr/read2.sh 2 2>/dev/null .env 2" \
+  '(f=.env; { case a in a) :;; esac; }; cat "$f")' '(f=.env; ! case a in a) :;; esac; cat "$f")' \
+  'if true; then (true); fi; f=.env; { case a in a) :;; esac; }; cat "$f"' 'f=.env; if true; then (f=README.md); fi; cat "$f"' \
+  "echo 'cat .env' > $scr/zf.sh; unused()${nl}{ echo hi > $scr/zf.sh; }; bash $scr/zf.sh" \
+  "echo 'cat .env' > $scr/zf.sh; function unused${nl}{ echo hi > $scr/zf.sh; }; bash $scr/zf.sh" \
+  "echo 'cat .env' > $scr/zf.sh; function unused ( echo hi > $scr/zf.sh ); bash $scr/zf.sh" \
+  "echo 'cat .env' > $scr/zf.sh; unused() { : \$(echo hi > $scr/zf.sh); }; x=\$(bash $scr/zf.sh)" "cat $scr/parts/q* | bash"; do
+  expect 2 guard-bash.sh "$(bash_cmd "$c")"
+done
+for c in "echo hi > $scr/zf.sh; run() { bash $scr/zf.sh; }; run" "bash $scr/read2.sh 123 README.md" "sh 0<<X${nl}echo hi${nl}X" \
+  'f=README.md; (f=.env; true); cat "$f"' "bash $scr/read1.sh 2 2>/dev/null .env" 'f=README.md; for x in a b; do (f=.env; true); done; cat "$f"'; do
+  expect 0 guard-bash.sh "$(bash_cmd "$c")"
+done
 
 # ── guard-bash: rm -rf 는 확인 ──
 for c in "rm -rf build" "rm -fr build" "rm -r -f build" "rm --recursive --force build" \
