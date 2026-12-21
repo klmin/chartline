@@ -1309,7 +1309,7 @@ def transform(v, op):
         if not pat:
             return v
         rx = fnmatch.translate(pat)
-        rx = ("^" if mode == "#" else "") + (rx[:-2] if rx.endswith("\\Z") else rx) + ("$" if mode == "%" else "")
+        rx = ("^" if mode == "#" else "") + re.sub(r"\\[Zz]$", "", rx) + ("$" if mode == "%" else "")  # 끝 고정(3.14 부터 \z) 은 뗀다
         return re.sub(rx, lambda _: rep, v, count=0 if mode == "/" else 1)
     m = re.fullmatch(r":\s*(-?\d+)\s*(?::\s*(-?\d+)\s*)?", op)
     if m:
