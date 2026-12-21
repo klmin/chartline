@@ -71,6 +71,12 @@ def macd(close: npt.ArrayLike, fast: int, slow: int, signal: int) -> Macd:
     return Macd(_f64(m), _f64(s), _f64(h))
 
 
+def atr(high: npt.ArrayLike, low: npt.ArrayLike, close: npt.ArrayLike, period: int) -> Series:
+    """Wilder ATR. TR = max(고-저, |고-전일종가|, |저-전일종가|), 첫 값은 2번째 봉부터 n 개 TR 의 평균이고
+    이후 avg = (avg·(n-1) + TR) / n (TA-Lib). 첫 봉은 전일 종가가 없어 쓰지 않는다 → 앞 n 개는 NaN"""
+    return _f64(talib.ATR(_f64(high), _f64(low), _f64(close), timeperiod=period))
+
+
 def volume_ma(volume: npt.ArrayLike, period: int) -> Series:
     """거래량 n 일 단순 평균. 거래량이 없는 봉(NaN)이 든 창만 NaN 이다.
 
