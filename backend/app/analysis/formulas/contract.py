@@ -13,7 +13,7 @@ Params = Mapping[str, float]
 
 @dataclass(frozen=True)
 class Ohlcv:
-    """일봉(날짜 오름차순). 값이 빠진 봉은 NaN. 날짜는 서비스 계층이 봉 번호로 맞춘다"""
+    """일봉(날짜 오름차순). 값이 빠진 봉은 NaN(계산식이 빼고 계산한다). 날짜는 서비스 계층이 봉 번호로 맞춘다"""
 
     open: npt.NDArray[np.float64]
     high: npt.NDArray[np.float64]
@@ -24,11 +24,13 @@ class Ohlcv:
     def __len__(self) -> int:
         return len(self.close)
 
+    def take(self, rows: "npt.NDArray[np.intp] | slice[int, int, None]") -> "Ohlcv":
+        """고른 봉만(봉 번호 배열 또는 슬라이스)"""
+        return Ohlcv(*(a[rows] for a in (self.open, self.high, self.low, self.close, self.volume)))
+
     def upto(self, end: int) -> "Ohlcv":
         """end 봉까지(포함) — 그 시점에 알 수 있던 데이터"""
-        return Ohlcv(
-            *(a[: end + 1] for a in (self.open, self.high, self.low, self.close, self.volume))
-        )
+        return self.take(slice(0, end + 1))
 
 
 @dataclass(frozen=True)
@@ -40,7 +42,9 @@ class PriceLine:
     touches: int  # 반응 횟수(묶인 피벗 수)
     first_touch: int
     last_touch: int
-    valid_from: int  # 이 봉부터 그 시점 데이터만으로 이 선을 그릴 수 있다
+    # min_touches 번째 반응이 확정된 봉. 가격은 기준 시점까지 묶인 피벗 전체의 평균이라 그날의 선 가격과 다를 수 있다
+    # (봉별 선 이력은 봉마다 다시 계산한다 — ADR 0009 5항)
+    valid_from: int
 
 
 @dataclass(frozen=True)
@@ -73,6 +77,8 @@ class Formula:
         out: dict[str, float] = {}
         for spec in self.params:
             value = given.get(spec.name, spec.default)
+            if isinstance(value, bool) or not isinstance(value, int | float):
+                raise ValueError(f"{self.name}.{spec.name} 는 숫자여야 한다: {value!r}")
             if not np.isfinite(value) or not spec.min <= value <= spec.max:
                 raise ValueError(
                     f"{self.name}.{spec.name} 는 {spec.min}~{spec.max} 이어야 한다: {value}"

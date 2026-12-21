@@ -204,24 +204,61 @@ def test_support_resistance_matches_reference(walk: Ohlcv, overrides: dict[str, 
     assert got  # 비교할 선이 실제로 있다
 
 
+def ticked(ohlcv: Ohlcv, missing: list[int]) -> Ohlcv:
+    """가격을 0.5 단위로 반올림해 같은 값(가장 왼쪽 규칙)이 생기게 하고, 몇 봉은 빠진 봉(NaN)으로"""
+    high, low, close = (np.round(a * 2) / 2 for a in (ohlcv.high, ohlcv.low, ohlcv.close))
+    for i in missing:
+        high[i] = low[i] = close[i] = NAN
+    return Ohlcv(ohlcv.open, high, low, close, ohlcv.volume)
+
+
+@pytest.mark.parametrize("seed", range(5))
+def test_pivots_match_reference_with_ties_and_gaps(seed: int) -> None:
+    data = ticked(make_ohlcv(300, seed), missing=[40, 41, 150])
+    vol = np.ones(300)  # ATR 은 NaN 을 끝까지 퍼뜨리므로 고정값으로 창 판정만 교차한다
+    for left, right, k in [(5, 5, 1.0), (2, 3, 0.0)]:
+        got = confirmed_pivots(data.high, data.low, vol, left=left, right=right, k=k)
+        expected = ref.pivots(list(data.high), list(data.low), [1.0] * 300, left, right, k)
+        assert [(p.index, p.side, p.price, p.confirmed_at) for p in got] == expected
+        assert {40, 41, 150}.isdisjoint(p.index for p in got)
+
+
+def test_missing_bars_are_dropped_and_indices_restored(walk: Ohlcv) -> None:
+    """빠진 봉이 ATR 을 끝까지 NaN 으로 만들어 선이 사라지지 않게, 그 봉을 빼고 계산한 뒤 봉 번호를 되돌린다"""
+    gaps = [100, 101, 350]
+    data = ticked(walk, missing=gaps)
+    kept = np.array([i for i in range(len(walk)) if i not in gaps])
+    expected = SUPPORT_RESISTANCE(data.take(kept))
+    got = SUPPORT_RESISTANCE(data)
+    assert got
+    assert [x.price for x in got] == [x.price for x in expected]
+    assert [(x.first_touch, x.last_touch, x.valid_from) for x in got] == [
+        (int(kept[x.first_touch]), int(kept[x.last_touch]), int(kept[x.valid_from]))
+        for x in expected
+    ]
+
+
 # ── 미래 데이터 없음 ──
 
 
-@pytest.mark.parametrize("t", [30, 150, 333, 480, 599])
-def test_no_lookahead(walk: Ohlcv, t: int) -> None:
+@pytest.mark.parametrize("t", [150, 333, 480, 599])
+@pytest.mark.parametrize("overrides", [{}, {"left": 3, "right": 8}])
+def test_no_lookahead(walk: Ohlcv, t: int, overrides: dict[str, float]) -> None:
     """t 까지 자른 입력의 결과 = 전체에서 t 까지 확정된 피벗만 쓴 결과. 뒤 봉이 붙어도 그 시점 결과가 바뀌지 않는다"""
-    params = SUPPORT_RESISTANCE.resolve()
+    params = SUPPORT_RESISTANCE.resolve(overrides)
+    left, right = int(params["left"]), int(params["right"])
     vol = atr(walk.high, walk.low, walk.close, ATR_PERIOD)
-    full = confirmed_pivots(walk.high, walk.low, vol, left=5, right=5, k=1.0)
+    full = confirmed_pivots(walk.high, walk.low, vol, left=left, right=right, k=params["k"])
     upto = walk.upto(t)
-    assert confirmed_pivots(upto.high, upto.low, vol[: t + 1], left=5, right=5, k=1.0) == [
-        p for p in full if p.confirmed_at <= t
-    ]
-    lines = SUPPORT_RESISTANCE(upto)
+    assert confirmed_pivots(
+        upto.high, upto.low, vol[: t + 1], left=left, right=right, k=params["k"]
+    ) == [p for p in full if p.confirmed_at <= t]
+    lines = SUPPORT_RESISTANCE(upto, overrides)
     assert lines == lines_from_pivots(
         full, end=t, atr_end=float(vol[t]), close_end=float(walk.close[t]), params=params
     )
-    assert all(x.valid_from <= t and x.last_touch <= t - 5 for x in lines)
+    assert lines  # 비교할 선이 실제로 있다
+    assert all(x.valid_from <= t and x.last_touch <= t - right for x in lines)
 
 
 def test_recent_extreme_is_not_a_pivot_until_confirmed() -> None:
@@ -260,7 +297,17 @@ def test_resolve_defaults_and_types() -> None:
 
 @pytest.mark.parametrize(
     "overrides",
-    [{"nope": 1}, {"left": 1}, {"tol": 9}, {"left": 2.5}, {"k": NAN}, {"k": math.inf}],
+    [
+        {"nope": 1},
+        {"left": 1},
+        {"tol": 9},
+        {"left": 2.5},
+        {"k": NAN},
+        {"k": math.inf},
+        {"left": "5"},
+        {"k": None},
+        {"left": True},
+    ],
 )
 def test_resolve_rejects_bad_params(overrides: dict[str, float]) -> None:
     with pytest.raises(ValueError, match="support_resistance"):

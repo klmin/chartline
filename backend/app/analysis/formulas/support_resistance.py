@@ -1,6 +1,7 @@
 """지지선·저항선(ADR 0009): 확정된 피벗을 ATR 폭으로 묶어 여러 번 반응한 가격대를 찾는다."""
 
 from collections.abc import Sequence
+from dataclasses import replace
 
 import numpy as np
 
@@ -57,7 +58,27 @@ def _line(group: Sequence[Pivot], close_end: float, min_touches: int) -> PriceLi
 
 
 def support_resistance(ohlcv: Ohlcv, params: Params) -> list[PriceLine]:
-    """마지막 봉 시점의 지지·저항선"""
+    """마지막 봉 시점의 지지·저항선. 고가·저가·종가가 빠진 봉은 빼고 계산하고 봉 번호는 원래대로 돌린다
+    (TA-Lib ATR 은 NaN 하나로 그 뒤가 전부 NaN 이 된다)"""
+    kept = np.flatnonzero(
+        np.isfinite(ohlcv.high) & np.isfinite(ohlcv.low) & np.isfinite(ohlcv.close)
+    )
+    if len(kept) < len(ohlcv):
+        lines = _support_resistance(ohlcv.take(kept), params)
+        at = kept.tolist()
+        return [
+            replace(
+                x,
+                first_touch=at[x.first_touch],
+                last_touch=at[x.last_touch],
+                valid_from=at[x.valid_from],
+            )
+            for x in lines
+        ]
+    return _support_resistance(ohlcv, params)
+
+
+def _support_resistance(ohlcv: Ohlcv, params: Params) -> list[PriceLine]:
     if len(ohlcv) == 0:
         return []
     vol = atr(ohlcv.high, ohlcv.low, ohlcv.close, ATR_PERIOD)

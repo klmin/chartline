@@ -13,8 +13,9 @@
 ```
 analysis/
   formulas/
-    __init__.py        레지스트리: register(name, version, defaults, fn), get(name), list()
-    contract.py        PriceLine(price, kind, basis, valid_from, …), Ohlcv 입력 타입
+    __init__.py        레지스트리: get(name), all_formulas()
+    contract.py        Ohlcv 입력, PriceLine(price, kind, touches, first_touch, last_touch, valid_from),
+                       Formula(name, version, title, params, compute) — resolve 로 파라미터 범위 검증
     support_resistance.py
   pivots.py            confirmed_pivots(high, low, atr, left, right, k) → [Pivot(index, price, side, confirmed_at)]
 ```
@@ -31,7 +32,7 @@ analysis/
   | `lookback` | 250 | 50~1000 | 피벗을 찾는 최근 봉 수 |
   | `max_lines` | 3 | 1~10 | 지지·저항 각각 최대 개수 |
 
-- 기준 시점은 요청 구간의 **마지막 봉**이다. 화면이 1년을 보여 줘도 선은 끝일 기준이다
+- 기준 시점은 요청 구간의 **확정된 마지막 봉**이다. 화면이 1년을 보여 줘도 선은 끝일 기준이다. 장중인 오늘 봉은 빼고 계산한다(ADR 0009 6항). 근거(계산식·파라미터)는 서비스가 레지스트리에서 붙인다
 - 워밍업: `lookback + left + ATR 워밍업(14·14 ≈ 200봉, 지표와 같은 기준)` 만큼 앞 봉을 더 가져온다. 3단계 `warmup_start` 를 넓혀 쓴다
 - 틀리기 쉬운 곳
 
@@ -40,7 +41,8 @@ analysis/
   | 미래 데이터 | `find_peaks` 의 prominence·width 는 뒤쪽 봉을 본다. 쓰지 않는다(ADR 0009). 마지막 `right` 봉 안의 고점·저점은 아직 피벗이 아니다 |
   | 같은 값 고점 | 창 안에 최고가가 여럿이면 가장 왼쪽 하나만 쓴다. 안 하면 같은 반응이 두 번 세진다 |
   | ATR 워밍업 | ATR 이 null 인 봉에서 확정되는 피벗은 버린다(폭을 판단할 수 없다) |
-  | 빠진 봉 | high·low 가 NaN 인 봉은 피벗이 될 수 없고, 창 안에 있으면 그 창은 판단하지 않는다 |
+  | 빠진 봉 | 고가·저가·종가가 NaN 인 봉은 계산에서 빼고 봉 번호는 원래대로 돌린다(TA-Lib ATR 은 NaN 하나로 뒤가 전부 NaN). `confirmed_pivots` 만 따로 쓸 때는 빠진 봉이 든 창을 판단하지 않는다 |
+  | 유효 시작 봉 | "반응이 min_touches 번 쌓인 것이 확정된 봉"이다. 선 가격은 기준 시점까지의 평균이라, 그날의 선 가격과 같다는 뜻이 아니다. 봉별 이력은 봉마다 다시 계산한다 |
   | 종가와 같은 선 | 종가 이하 = 지지(같으면 지지) |
   | 응답 | 선이 없으면 빈 목록. NaN·Infinity 를 넣지 않는다 |
 
