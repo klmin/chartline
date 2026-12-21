@@ -607,12 +607,14 @@ def tokenize(text):
 
 
 GROUPS = itertools.count(1)
+GROUP_TEXT, MAYBE_BODIES = {}, set()  # 묶음 번호 → 펼친 글, 조건부 자리(함수 본문·if 안)에서 나온 치환 본문
 
 
 def commands(text, depth=0, run=False):
     """명령 하나하나를 (앞 구분자, 토큰 목록, 묶음 번호)로 나눈다 — 구분자·줄바꿈·서브셸·명령 치환 안쪽까지.
     묶음 번호는 바깥 명령이 0, 명령 치환은 하나마다 새 번호다(그 안의 cd 를 따로 따라가려고)"""
     group = next(GROUPS) if depth else 0
+    GROUP_TEXT[group] = text
     body, expanded = strip_heredocs(text, run)
     inner, outer = substitutions(body)
     inner += substitutions(expanded)[0]  # 따옴표 없는 heredoc 본문의 $(...)·`...` 는 실행된다
@@ -1098,9 +1100,9 @@ def protected_kind(path):
 
 class Seg(list):
     """펼친 세그먼트(변수·치환 값을 넣은 꼴). origin 은 같은 명령을 여러 값으로 펼쳤을 때 그 명령 앞 세그먼트(파이프 입력을 찾을 때)"""
-    def __init__(self, words, origin=None):
+    def __init__(self, words, origin=None, alt=False):
         super().__init__(words)
-        self.origin = origin
+        self.origin, self.alt = origin, alt
 
 
 VARS = {}  # 명령 안에서 정한 변수 → 가능한 값들(조건부로 정하면 여럿)
@@ -1212,14 +1214,20 @@ def file_text(word):
         return subst_output(body) if opener == "<(" else None
     if "__SUBST" in word or "$" in word or is_secret_env(word):
         return None
-    texts = []
+    texts = {}
     for path in [p for p in expand(word) if not GLOB_CHARS.search(p)]:
         for a in absolutes(path):
             text = WRITTEN[a] if a in WRITTEN else read_text(a)
             if text is None:
                 return None
-            texts.append(text)
-    return "".join(texts) if texts else None  # glob·중괄호로 고른 파일 여럿은 cat 처럼 사이에 아무것도 넣지 않고 잇는다
+            texts.setdefault(a, text)
+    if not texts:
+        return None
+    # glob·중괄호로 고른 파일 여럿은 cat 처럼 사이에 아무것도 넣지 않고 잇는다. glob 순서는 셸 로캘에 따라 다르다
+    # (C 는 코드 순, en_US 등은 대소문자를 거의 무시) — 두 순서가 다르면 둘 다 본다(줄을 바꿔 이어 둔다)
+    joined = "".join(texts.values())
+    other = "".join(texts[a] for a in sorted(texts, key=lambda a: (a.casefold(), a))) if GLOB_CHARS.search(word) else joined
+    return joined if other == joined else joined + "\n" + other
 
 
 def command_output(cmd, stdin=None, reads=()):
@@ -1474,29 +1482,46 @@ def script_text(word, direct=False):
 
 
 def fd_variants(ops, raw):
-    """셸 피연산자의 두 가지 읽기: 그대로, 리다이렉트 바로 앞 숫자(sh 0<<EOF 의 0)를 fd 로 보고 뺀 꼴.
+    """셸 피연산자의 두 가지 읽기: 그대로, 리다이렉트 바로 앞 숫자(sh 0<<EOF 의 0)를 fd 로 보고 그 자리만 뺀 꼴.
     토큰으로는 '0<<' 와 '0 <<'(인자 0)가 구별되지 않아 둘 다 본다. 리다이렉트 앞 숫자가 없으면 그대로 하나"""
-    fds = [t for t, nxt in zip(raw, raw[1:]) if t.isdigit() and (nxt in REDIRECTS or nxt == "<<")]
-    dropped = list(ops)
-    for fd in fds:
-        k = len(dropped) - 1 - dropped[::-1].index(fd) if fd in dropped else None
-        if k is not None:
-            del dropped[k]
+    flags, i = [], 0  # split_redirects 가 남기는 단어마다 fd 숫자인지
+    while i < len(raw):
+        if raw[i] in REDIRECTS or raw[i] == "<<":
+            i += 2
+            continue
+        flags.append(raw[i].isdigit() and i + 1 < len(raw) and (raw[i + 1] in REDIRECTS or raw[i + 1] == "<<")); i += 1
+    flags = flags[len(flags) - len(ops):] if 0 < len(ops) <= len(flags) else []  # 피연산자는 단어의 끝부분이다
+    dropped = [a for a, fd in zip(ops, flags) if not fd] if flags else list(ops)
     return [ops] if dropped == ops else [ops, dropped]
 
 
 def opens_function(index):
-    """segments[index] 가 함수 정의 본문을 여는지 — 'f() {'·'function f {'·'function f() {'·'f() ( … )'"""
+    """segments[index] 가 함수 정의 본문을 여는지 — 'f() {'·'function f {'·'function f() {'·'f() ( … )'·'function f ( … )',
+    이름·괄호와 본문 사이 줄바꿈도"""
     sep, seg, group = segments[index]
-    if isinstance(seg, list) and seg[:1] == ["function"] and seg[2:3] == ["{"]:
+    if not isinstance(seg, list):
+        return False
+    if seg[:1] == ["function"] and seg[2:3] == ["{"]:
         return True
-    lead = [segments[k] for k in range(index - 3, index) if k >= 0]
-    def named(k):  # lead[k] 가 'f'·'function f' 인지
-        return isinstance(lead[k][1], list) and (len(lead[k][1]) == 1 or lead[k][1][:1] == ["function"] and len(lead[k][1]) == 2)
-    shape = [(x[0], x[1]) for x in lead[-2:]]
-    if sep == ")" and seg[:1] == ["{"] and len(lead) >= 2 and shape[-1:] == [("(", [])] and named(-2):
-        return True
-    return sep == "(" and len(lead) == 3 and shape == [("(", []), (")", [])] and named(0) and all(x[2] == group for x in lead)
+    def back(k):  # 같은 묶음에서 k 앞의 세그먼트 번호(빈 줄은 건너뛴다). 없으면 None
+        k -= 1
+        while k >= 0 and segments[k][2] == group and segments[k][0] == "\n" and segments[k][1] == []:
+            k -= 1
+        return k if k >= 0 and segments[k][2] == group and isinstance(segments[k][1], list) else None
+    def named(k):  # 'f' 또는 'function f'
+        return k is not None and (len(segments[k][1]) == 1 or segments[k][1][:1] == ["function"] and len(segments[k][1]) == 2)
+    def empty_parens(k):  # k 가 'f()' 의 ')' 이면 이름 쪽 번호
+        if k is None or segments[k][:2] != (")", []):
+            return None
+        k = back(k)
+        return back(k) if k is not None and segments[k][:2] == ("(", []) else None
+    if seg[:1] == ["{"] and sep == ")":  # 'f() {' — 이 세그먼트의 ')' 가 'f()' 의 닫는 괄호
+        k = back(index)
+        return k is not None and segments[k][:2] == ("(", []) and named(back(k))
+    if seg[:1] == ["{"] and sep == "\n" or sep == "(":  # 'f()⏎{'·'function f⏎{'·'f() ( … )'·'function f ( … )'
+        k = back(index)
+        return named(empty_parens(k)) or k is not None and segments[k][1][:1] == ["function"] and len(segments[k][1]) == 2
+    return False
 
 
 block, ask = None, False
@@ -1507,40 +1532,47 @@ RESTORE = object()  # 끼워 넣은 명령(파이프로 받은 셸 입력 등)�
 restores = []
 made_count = 0  # 파이프 입력으로 만들어 끼운 명령 수
 current, previous, saved, pushed, seen, conditional = {cwd}, {cwd}, [], [], {cwd}, 0
-# frames: 서브셸 '(' 마다 (들어갈 때의 변수, 함수 본문인지) — ')' 에서 변수를 되돌린다(서브셸 안 대입은 밖에 남지 않는다).
-# groups_open: '{' 마다 함수 본문인지. 함수 본문(정의만 하고 부르지 않을 수 있다) 안의 쓰기·대입·cd 는 조건부로 본다
-frames, groups_open = [], []
+# frames: 서브셸 '(' 마다 (들어갈 때의 변수, 함수 본문인지, 들어갈 때의 조건 깊이) — 깊이가 같은 ')' 에서만 닫고 변수를 되돌린다
+# (서브셸 안 대입은 밖에 남지 않는다. case 패턴의 'a)' 는 case 안이라 깊이가 달라 닫지 않는다).
+# groups_open: '{' 마다 함수 본문인지. 함수 본문(정의만 하고 부르지 않을 수 있다) 안의 쓰기·대입·cd 는 조건부로 본다.
+# outer_maybe: 지금 묶음(명령 치환·끼운 명령)이 조건부 자리에서 나왔는지
+frames, groups_open, outer_maybe, maybe_run = [], [], False, False
 for index, (sep, seg, group) in enumerate(segments):
     if PRE_BLOCKS:
         block = PRE_BLOCKS[0]; break
     if sep is RESTORE:
         # 파이프 안의 셸은 하위 프로세스다 — 그 안의 cd 는 바깥에 남지 않는다
-        current, previous, saved, pushed, conditional, frames, groups_open = restores[seg["state"]]
+        current, previous, saved, pushed, conditional, frames, groups_open, outer_maybe = restores[seg["state"]]
         continue
     if group and group != segments[index - 1][2]:
         # 명령 치환은 바깥 명령이 다 나온 뒤에 이어진다. 어느 시점에 도는지 몰라 거쳐 간 디렉터리 전부에서 시작해 안의 cd 를 따라간다
+        # 조건부 자리에서 나온 치환(f() { : $(…); })·끼운 명령은 그 안도 조건부다
+        outer_maybe = maybe_run or GROUP_TEXT.get(group) in MAYBE_BODIES
         current, previous, saved, pushed, conditional, frames, groups_open = set(seen), set(seen), [], [], 0, [], []
-    head = seg[0] if seg else ""
-    conditional += head in ("if", "case", "while", "until", "for", "select")  # 이 안의 cd 는 실행 여부가 불확실하다
-    conditional -= head in ("fi", "esac", "done") and conditional > 0
-    function_body = opens_function(index)
-    if sep == "(":
+    alt = getattr(seg, "alt", False)  # 같은 명령을 다른 값으로 펼친 꼴 — 괄호·키워드는 원래 꼴에서 이미 셌다
+    function_body = not alt and opens_function(index)
+    if alt:
+        pass
+    elif sep == "(":
         saved.append(current)
-        frames.append(({k: list(v) for k, v in VARS.items()}, function_body))
-    elif sep == ")" and saved and not conditional:  # case 패턴의 ')' 는 서브셸 끝이 아니다
+        frames.append(({k: list(v) for k, v in VARS.items()}, function_body, conditional))
+    elif sep == ")" and saved and frames and frames[-1][2] == conditional:  # 짝이 맞는 ')' 만 서브셸 끝이다
         current = saved.pop()  # 서브셸 안의 cd 는 밖에 남지 않는다
-        if frames:
-            outer_vars, _ = frames.pop()
-            VARS.clear(); VARS.update(outer_vars)
-    lead = seg[:3] if seg[:1] == ["function"] else seg
-    for k, t in enumerate(lead):
+        outer_vars = frames.pop()[0]
+        VARS.clear(); VARS.update(outer_vars)
+    lead = [] if alt else seg[:3] if seg[:1] == ["function"] else seg
+    for k, t in enumerate(lead):  # 앞쪽 키워드('{ case …'·'! if …'·'then for …')를 차례로 센다
+        conditional += t in ("if", "case", "while", "until", "for", "select")  # 이 안의 cd 는 실행 여부가 불확실하다
+        conditional -= t in ("fi", "esac", "done") and conditional > 0
         if t == "{":
             groups_open.append(function_body and sep != "("); function_body = False
         elif t == "}" and groups_open:
             groups_open.pop()
         elif t not in KEYWORDS and t != "function" and not (seg[:1] == ["function"] and k == 1):
             break
-    maybe_run = conditional > 0 or any(groups_open) or any(f for _, f in frames)  # 실행 여부가 불확실한 자리(if 안·함수 본문)
+    maybe_run = outer_maybe or conditional > 0 or any(groups_open) or any(f[1] for f in frames)  # 실행 여부가 불확실한 자리(if 안·함수 본문)
+    if maybe_run:
+        MAYBE_BODIES.update(SUBSTS[int(n)][1] for t in seg for n in re.findall(r"__SUBST(\d+)__", t) if int(n) < len(SUBSTS))
     bases = current
     # 명령 안에서 정한 변수(f=.env; cat $f)·값을 아는 명령 치환($(echo .env))을 펼친다. 값이 여럿이면 나머지 꼴을 바로 뒤에 끼워 같은 규칙으로 본다
     new = []
@@ -1551,7 +1583,7 @@ for index, (sep, seg, group) in enumerate(segments):
             if len(variants) > 1 and program(split_redirects(seg)[0]) in ("cd", "pushd", "popd"):
                 variants = [[t if k == 0 or t.startswith("-") else "__SUBST__" for k, t in enumerate(seg)]]  # 갈 곳이 여럿이면 모르는 곳으로
             origin = segments[index - 1] if index > 0 else ("", [], -1)
-            segments[index + 1:index + 1] = [(sep, Seg(v, origin), group) for v in variants[1:]]
+            segments[index + 1:index + 1] = [(sep, Seg(v, origin, alt=True), group) for v in variants[1:]]
             seg = Seg(variants[0], getattr(seg, "origin", None))
             segments[index] = (sep, seg, group)
             # 펼친 값이 셸 문자열이면(bash -c "$cmd", eval "$(cat x.sh)") 그 안도 명령이다
@@ -1756,7 +1788,7 @@ for index, (sep, seg, group) in enumerate(segments):
         made_count += len(new) + len(inline_new)
         if made_count > 20000:
             raise RecursionError("too many")  # 끝없이 만들어지면 막는다(parse-error)
-        restores.append((set(current), set(previous), list(saved), list(pushed), conditional, list(frames), list(groups_open)))
+        restores.append((set(current), set(previous), list(saved), list(pushed), conditional, list(frames), list(groups_open), outer_maybe))
         # 하위 셸에서 도는 명령 뒤에는 작업 디렉터리를 되돌리고, 지금 셸에서 도는 명령은 그 뒤에 둔다(cd 가 뒤 명령에 남는다)
         segments[index + 1:index + 1] = new + [(RESTORE, {"state": len(restores) - 1, "origin": (sep, words, group)}, group)] + inline_new
         rg_config = rg_config or sets_rg_config(new + inline_new)

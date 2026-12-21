@@ -537,8 +537,19 @@ for c in "echo 'cat .env' > $scr/zf.sh; unused() { echo hi > $scr/zf.sh; }; bash
   "cat $scr/parts/p* | bash" "bash < <(cat $scr/parts/p*)"; do
   expect 2 guard-bash.sh "$(bash_cmd "$c")"
 done
+# 리뷰: fd 숫자는 자리로 뺀다, 짝이 맞는 ')' 만 서브셸 끝, 줄바꿈 낀 함수 정의·본문 안 치환, 로캘마다 다른 glob 순서
+printf 'cat "$1"\n' > "$scr/read1.sh"; printf 'cat .e' > "$scr/parts/qa"; printf 'nv\n' > "$scr/parts/qB"
+for c in "bash $scr/read1.sh 2>/dev/null .env 2" "bash $scr/read2.sh 2 2>/dev/null .env 2" \
+  '(f=.env; { case a in a) :;; esac; }; cat "$f")' '(f=.env; ! case a in a) :;; esac; cat "$f")' \
+  'if true; then (true); fi; f=.env; { case a in a) :;; esac; }; cat "$f"' 'f=.env; if true; then (f=README.md); fi; cat "$f"' \
+  "echo 'cat .env' > $scr/zf.sh; unused()${nl}{ echo hi > $scr/zf.sh; }; bash $scr/zf.sh" \
+  "echo 'cat .env' > $scr/zf.sh; function unused${nl}{ echo hi > $scr/zf.sh; }; bash $scr/zf.sh" \
+  "echo 'cat .env' > $scr/zf.sh; function unused ( echo hi > $scr/zf.sh ); bash $scr/zf.sh" \
+  "echo 'cat .env' > $scr/zf.sh; unused() { : \$(echo hi > $scr/zf.sh); }; x=\$(bash $scr/zf.sh)" "cat $scr/parts/q* | bash"; do
+  expect 2 guard-bash.sh "$(bash_cmd "$c")"
+done
 for c in "echo hi > $scr/zf.sh; run() { bash $scr/zf.sh; }; run" "bash $scr/read2.sh 123 README.md" "sh 0<<X${nl}echo hi${nl}X" \
-  'f=README.md; (f=.env; true); cat "$f"'; do
+  'f=README.md; (f=.env; true); cat "$f"' "bash $scr/read1.sh 2 2>/dev/null .env" 'f=README.md; for x in a b; do (f=.env; true); done; cat "$f"'; do
   expect 0 guard-bash.sh "$(bash_cmd "$c")"
 done
 
