@@ -15,7 +15,7 @@ import {
   indicatorQuery,
   type Toggles,
 } from "@/lib/indicators";
-import { SR_QUERY } from "@/lib/price-lines";
+import { NO_LINES, SR_QUERY } from "@/lib/price-lines";
 
 import { LinesPanel } from "./lines-panel";
 import { PriceChart } from "./price-chart";
@@ -111,8 +111,12 @@ function SymbolChart({ code }: { code: string }) {
         <p>이 기간에는 시세가 없습니다</p>
       ) : (
         <>
-          <PriceChart chart={data} precision={pricePrecision(code)} />
-          {/* 이전 응답을 잠시 보여 주는 동안은 선이 없는 것과 구분한다 */}
+          {/* 이전 응답을 잠시 보여 주는 동안은 선을 그리지 않는다 — 근거(패널)와 같은 응답의 선만 보인다 */}
+          <PriceChart
+            chart={data}
+            lines={sr && !isPlaceholderData ? data.lines : NO_LINES}
+            precision={pricePrecision(code)}
+          />
           {sr &&
             (isPlaceholderData ? (
               <p>지지·저항선을 계산하는 중…</p>

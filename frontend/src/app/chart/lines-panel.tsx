@@ -1,9 +1,14 @@
+import { useQuery } from "@tanstack/react-query";
+
+import { formulaQueries } from "@/lib/api/formulas";
 import {
   byPriceDesc,
+  defaultRef,
   formatPrice,
   formulaText,
   LINE_KINDS,
   type PriceLine,
+  SR_FORMULA,
 } from "@/lib/price-lines";
 
 /** 금액선 목록과 계산 근거. 금액선은 참고값이다(AGENTS.md 표시 항목) */
@@ -52,7 +57,7 @@ export function LinesPanel({
           </table>
         </>
       ) : (
-        <p>조건에 맞는 선이 없습니다(반응 횟수가 모자라거나 봉이 부족하다).</p>
+        <NoLines />
       )}
       <p>
         <small>
@@ -61,5 +66,17 @@ export function LinesPanel({
         </small>
       </p>
     </section>
+  );
+}
+
+/** 선이 없어도 어떤 조건으로 계산했는지 보여 준다(응답에 근거가 없어 계산식 목록의 기본값을 쓴다) */
+function NoLines() {
+  const { data } = useQuery({ ...formulaQueries.all() });
+  const formula = data?.find((f) => f.name === SR_FORMULA);
+  return (
+    <p>
+      조건에 맞는 선이 없습니다(반응 횟수가 모자라거나 봉이 부족하다).
+      {formula && <> 계산 {formulaText(defaultRef(formula))}</>}
+    </p>
   );
 }

@@ -11,7 +11,9 @@ vi.mock("next/navigation", () => ({
 }));
 // 캔버스를 쓰는 차트 라이브러리는 jsdom 에서 그릴 수 없다 — 받은 데이터만 확인한다
 const setData = vi.fn();
-const createPriceLine = vi.fn();
+// 지금 차트에 그려진 수평선. 차트를 새로 만들면 비운다(이전 차트는 remove 된다)
+const drawn: { price: number; title: string }[] = [];
+const createPriceLine = vi.fn((options: { price: number; title: string }) => drawn.push(options));
 vi.mock("lightweight-charts", () => {
   const series = () => ({
     setData,
@@ -24,12 +26,15 @@ vi.mock("lightweight-charts", () => {
     HistogramSeries: "Histogram",
     LineSeries: "Line",
     LineStyle: { Dashed: 2 },
-    createChart: () => ({
-      addSeries: series,
-      panes: () => [],
-      timeScale: () => ({ fitContent: vi.fn() }),
-      remove: vi.fn(),
-    }),
+    createChart: () => {
+      drawn.length = 0;
+      return {
+        addSeries: series,
+        panes: () => [],
+        timeScale: () => ({ fitContent: vi.fn() }),
+        remove: vi.fn(),
+      };
+    },
   };
 });
 
@@ -87,11 +92,36 @@ function renderView() {
   );
 }
 
+const FORMULAS = [
+  {
+    name: "support_resistance",
+    version: 1,
+    title: "지지선·저항선",
+    params: [
+      { name: "left", default: 5, min: 2, max: 20, description: "", integer: true },
+      { name: "min_touches", default: 2, min: 1, max: 10, description: "", integer: true },
+    ],
+  },
+];
+
+/** sr 을 켠 요청에는 lines 를, /api/formulas 에는 계산식 목록을 준다. hold 가 약속을 주면 그 요청은 풀릴 때까지 기다린다 */
+function serve(lines: unknown[] = LINES, hold?: () => Promise<void> | undefined) {
+  return vi.fn().mockImplementation(async (url: URL) => {
+    await hold?.();
+    if (url.pathname === "/api/formulas") return Response.json(FORMULAS);
+    return Response.json(url.searchParams.get("sr") ? { ...CHART, lines } : CHART);
+  });
+}
+
+/** 지지·저항 제목으로 그린 수평선(RSI 70·30 기준선은 뺀다) */
+const srLines = () => drawn.filter((o) => /지지|저항/.test(o.title));
+
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
   setData.mockClear();
   createPriceLine.mockClear();
+  drawn.length = 0;
   params.code = "005930.KS";
 });
 
@@ -142,13 +172,7 @@ describe("ChartView", () => {
   });
 
   it("지지·저항을 켜면 sr=true 로 받아 수평선과 근거 목록을 보여 준다", async () => {
-    const fetchMock = vi
-      .fn()
-      .mockImplementation((url: URL) =>
-        Promise.resolve(
-          Response.json(url.searchParams.get("sr") ? { ...CHART, lines: LINES } : CHART),
-        ),
-      );
+    const fetchMock = serve();
     vi.stubGlobal("fetch", fetchMock);
     renderView();
     await screen.findByRole("img", { name: "가격 차트" });
@@ -183,18 +207,63 @@ describe("ChartView", () => {
       ),
     ).toBeTruthy();
     expect(within(panel).getByText(/참고값/)).toBeTruthy();
+    // 선 하나에 수평선 하나
+    expect(srLines().map((o) => o.price)).toEqual([61000, 72500.4]);
   });
 
-  it("선이 없으면 안내한다", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn().mockImplementation(() => Promise.resolve(Response.json(CHART))),
-    );
+  it("해외 종목은 소수 둘째 자리까지", async () => {
+    params.code = "AAPL";
+    vi.stubGlobal("fetch", serve([{ ...LINES[0], price: 182.5 }]));
+    renderView();
+    await screen.findByRole("img", { name: "가격 차트" });
+    fireEvent.click(screen.getByRole("checkbox", { name: "지지·저항" }));
+
+    const panel = await screen.findByRole("region", { name: "지지·저항선" });
+    expect(within(panel).getAllByRole("row")[1]?.textContent).toMatch(/^182\.50지지/);
+  });
+
+  it("새 응답을 기다리는 동안은 지난 선을 그리지 않는다", async () => {
+    let release = () => {};
+    let holding = false;
+    const hold = () => (holding ? new Promise<void>((resolve) => (release = resolve)) : undefined);
+    vi.stubGlobal("fetch", serve(LINES, hold));
+    renderView();
+    await screen.findByRole("img", { name: "가격 차트" });
+    fireEvent.click(screen.getByRole("checkbox", { name: "지지·저항" }));
+    await screen.findByRole("region", { name: "지지·저항선" });
+    expect(srLines()).toHaveLength(2);
+
+    // 켠 채로 기간을 바꾼다: 패널은 계산 중, 차트에는 선이 없다
+    holding = true;
+    fireEvent.click(screen.getByRole("button", { name: "3개월" }));
+    expect(await screen.findByText("지지·저항선을 계산하는 중…")).toBeTruthy();
+    expect(srLines()).toEqual([]);
+    holding = false;
+    release();
+    await screen.findByRole("region", { name: "지지·저항선" });
+    expect(srLines()).toHaveLength(2);
+
+    // 끄면 sr 없이 다시 받고, 기다리는 동안에도 선·패널이 바로 사라진다
+    holding = true;
+    fireEvent.click(screen.getByRole("checkbox", { name: "지지·저항" }));
+    expect(screen.queryByRole("region", { name: "지지·저항선" })).toBeNull();
+    expect(screen.queryByText("지지·저항선을 계산하는 중…")).toBeNull();
+    expect(srLines()).toEqual([]);
+    holding = false;
+    release();
+  });
+
+  it("선이 없어도 계산 근거(기본 파라미터)를 보여 준다", async () => {
+    vi.stubGlobal("fetch", serve([]));
     renderView();
     await screen.findByRole("img", { name: "가격 차트" });
     fireEvent.click(screen.getByRole("checkbox", { name: "지지·저항" }));
 
     expect(await screen.findByText(/조건에 맞는 선이 없습니다/)).toBeTruthy();
+    expect(
+      await screen.findByText(/계산 support_resistance v1 · left 5 · min_touches 2/),
+    ).toBeTruthy();
+    expect(srLines()).toEqual([]);
   });
 
   it("기간을 바꾸면 그 기간으로 다시 받는다", async () => {
