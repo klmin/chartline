@@ -86,7 +86,7 @@ klmin/drive(`.claude/hooks`, `.githooks`, `ci.yml`)와 klmin/commerce-saga(`code
   - 끝: 설계 문서 `docs/design/claude-action.md` 를 먼저 쓰고 사람 확인 후 워크플로
   - 명령: `docs/todo/harness.md 의 H8 설계 문서만 먼저 써줘(트리거 제한, 권한 최소화, fork 제외, 봇 push 후 CI 재실행, 비용 상한, Codex 와 루프 방지).`
 
-- [x] **H9. 클라우드 세션 환경 설정**
+- [x] **H9. 클라우드 세션 환경 설정** (#31)
   - 왜: 새 세션마다 uv·pnpm 의존성과 TA-Lib 을 다시 설치한다
   - 끝: 환경 setup script 로 첫 `uv run pytest` 가 설치 없이 시작(저장소 밖 설정이라 승인 필요). H1 이후
   - 명령: `docs/todo/harness.md 의 H9 를 진행해줘. 지금 컨테이너에서 각 설치 단계를 직접 돌려 보고 돈 것만 setup script 로 제안해줘.`
