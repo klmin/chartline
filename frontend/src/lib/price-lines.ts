@@ -11,18 +11,20 @@ export const LINE_KINDS: Record<LineKind, { label: string; color: string }> = {
   resistance: { label: "저항", color: "#e03131" },
   buy: { label: "매수", color: "#0c8599" }, // 파랑은 하락 봉·현재가 선과 겹친다
   stop: { label: "손절", color: "#868e96" },
+  fibonacci: { label: "되돌림", color: "#a0703c" },
 };
 
-export type LineSetKey = "sr" | "buy";
+export type LineSetKey = "sr" | "buy" | "fib";
 export type LineToggles = Record<LineSetKey, boolean>;
 
 /** 켜고 끄는 금액선 묶음. key 는 차트 API 의 쿼리 이름, formula 는 응답 선의 계산식 이름이다. 서버 기본 파라미터로 받는다 */
 export const LINE_SETS: readonly { key: LineSetKey; label: string; formula: string }[] = [
   { key: "sr", label: "지지·저항", formula: "support_resistance" },
   { key: "buy", label: "분할매수", formula: "split_buy" },
+  { key: "fib", label: "피보나치", formula: "fibonacci" },
 ];
 
-export const DEFAULT_LINE_TOGGLES: LineToggles = { sr: false, buy: false };
+export const DEFAULT_LINE_TOGGLES: LineToggles = { sr: false, buy: false, fib: false };
 
 /** 켠 묶음만 쿼리로(순서 고정 → 같은 조합이면 같은 캐시 키) */
 export function lineQuery(toggles: LineToggles): Record<string, string> {
@@ -59,10 +61,11 @@ export function priceRangeWith(
   );
 }
 
-/** 차트 축 라벨 옆 제목: "지지 3회", "1차 매수", "손절" */
+/** 차트 축 라벨 옆 제목: "지지 3회", "1차 매수", "손절", "되돌림 38.2%" */
 export function lineTitle(line: PriceLine): string {
   const { label } = LINE_KINDS[line.kind];
   if (line.buy) return `${line.buy.step}차 ${label}`;
+  if (line.swing) return `${label} ${Number((line.swing.ratio * 100).toFixed(1))}%`;
   return line.kind === "stop" ? label : `${label} ${line.touches}회`;
 }
 

@@ -7,7 +7,7 @@ from typing import Literal
 import numpy as np
 import numpy.typing as npt
 
-Kind = Literal["support", "resistance", "buy", "stop"]
+Kind = Literal["support", "resistance", "buy", "stop", "fibonacci"]
 BuySource = Literal["support", "atr"]
 Params = Mapping[str, float]
 
@@ -45,6 +45,18 @@ class BuyStep:
 
 
 @dataclass(frozen=True)
+class Swing:
+    """되돌림 선이 나누는 구간(ADR 0015). 봉 위치는 입력 Ohlcv 의 번호다"""
+
+    ratio: float  # 0 은 도착점, 1 은 시작점
+    start: int
+    start_price: float
+    end: int  # 시작점보다 나중 봉
+    end_price: float
+    truncated: bool  # 시작점이 창의 첫 봉이라 실제 시작은 더 과거일 수 있다
+
+
+@dataclass(frozen=True)
 class PriceLine:
     """금액선 하나. 봉 위치는 입력 Ohlcv 의 번호다. 종류에 해당하지 않는 값은 None"""
 
@@ -54,10 +66,12 @@ class PriceLine:
     first_touch: int | None
     last_touch: int | None
     # min_touches 번째 반응이 확정된 봉. 가격은 기준 시점까지 묶인 피벗 전체의 평균이라 그날의 선 가격과 다를 수 있다
-    # (봉별 선 이력은 봉마다 다시 계산한다 — ADR 0009 5항). 지지선에서 오지 않은 매수·손절선은 기준 봉
+    # (봉별 선 이력은 봉마다 다시 계산한다 — ADR 0009 5항). 지지선에서 오지 않은 매수·손절선은 기준 봉,
+    # 되돌림 선은 구간의 도착점(ADR 0015 6항)
     valid_from: int
     buy: BuyStep | None = None  # kind="buy"
     loss_rate: float | None = None  # kind="stop": 모두 산 평균단가 대비 손실률(0.08 = 8%)
+    swing: Swing | None = None  # kind="fibonacci"
 
 
 @dataclass(frozen=True)

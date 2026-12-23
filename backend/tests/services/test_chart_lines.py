@@ -7,6 +7,7 @@ from datetime import UTC, date, datetime, timedelta
 import pytest
 
 from app.analysis.formulas import Ohlcv, Params, PriceLine
+from app.analysis.formulas.fibonacci import FIBONACCI
 from app.analysis.formulas.split_buy import SPLIT_BUY
 from app.analysis.formulas.support_resistance import SUPPORT_RESISTANCE
 from app.core.cache import TtlCache
@@ -181,7 +182,10 @@ async def test_fetch_from_is_earlier_of_indicator_warmup_and_lines() -> None:
 async def test_formulas_together_equal_each_alone(reverse: bool) -> None:
     """받는 구간은 켠 계산식 중 가장 긴 것에 맞춘다. 순서와 무관하고, 함께 켜도 각자의 결과가 바뀌지 않는다"""
     long_buy = LineRequest(SPLIT_BUY, SPLIT_BUY.resolve({"lookback": 1000}))
-    requests = [long_buy, DEFAULT] if reverse else [DEFAULT, long_buy]
+    fib = LineRequest(FIBONACCI, FIBONACCI.resolve())
+    requests = [DEFAULT, long_buy, fib]
+    if reverse:
+        requests.reverse()
     start = date(2026, 12, 1)
     candles = WaveCandles()
     together = await service(candles).daily("005930.KS", start, END, lines=requests)
@@ -191,7 +195,25 @@ async def test_formulas_together_equal_each_alone(reverse: bool) -> None:
         for r in requests
     ]
     assert all(alone)
-    assert together.lines == alone[0] + alone[1]
+    assert together.lines == [line for lines in alone for line in lines]
+
+
+async def test_swing_dates_and_longest_lookback() -> None:
+    """가장 긴 창도 달력일로 환산해 받은 봉이 모자라지 않고, 두 점은 그날의 고가·저가다"""
+    request = LineRequest(FIBONACCI, FIBONACCI.resolve({"lookback": 500}))
+    candles = WaveCandles()
+    chart = await service(candles).daily("005930.KS", date(2026, 12, 1), END, lines=[request])
+    assert len(chart.lines) == 7
+    days = await candles.daily("005930.KS", candles.calls[0][1], END)
+    by_day = {c.t: c for c in days.candles}
+    for line in chart.lines:
+        swing = line.swing
+        assert swing
+        assert swing.start_date < swing.end_date == line.valid_from <= line.as_of
+        ends = by_day[swing.start_date], by_day[swing.end_date]
+        rising = swing.end_price > swing.start_price
+        assert swing.start_price == round(ends[0].l if rising else ends[0].h, 6)
+        assert swing.end_price == round(ends[1].h if rising else ends[1].l, 6)
 
 
 def test_compute_lines_keeps_buy_basis() -> None:
@@ -209,6 +231,28 @@ def test_compute_lines_keeps_buy_basis() -> None:
         )
         assert got.last_touch == (None if line.last_touch is None else candles[line.last_touch].t)
         assert (got.buy and got.buy.source) == (line.buy and line.buy.source)
+
+
+@pytest.mark.parametrize(("low_at", "truncated"), [(0, True), (1, False)])
+def test_compute_lines_keeps_truncated(low_at: int, truncated: bool) -> None:
+    """저점이 창(20봉)의 첫 봉이면 잘린 구간이다"""
+    candles = [
+        Candle(
+            t=date(2026, 1, 1) + timedelta(days=i),
+            o=105,
+            h=200 if i == 10 else 110,
+            l=100 if i == low_at else 104,
+            c=105,
+            v=None,
+        )
+        for i in range(20)
+    ]
+    out = compute_lines(candles, LineRequest(FIBONACCI, FIBONACCI.resolve({"lookback": 20})))
+    assert len(out) == 7
+    for line in out:
+        assert line.swing
+        assert line.swing.start_date == candles[low_at].t
+        assert line.swing.truncated is truncated
 
 
 async def test_no_lines_requested_no_extra_fetch() -> None:

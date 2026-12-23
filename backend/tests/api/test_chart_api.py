@@ -193,8 +193,9 @@ def test_chart_with_support_resistance(wave_client: TestClient) -> None:
         "formula",
         "buy",
         "loss_rate",
+        "swing",
     }
-    assert first["buy"] is first["loss_rate"] is None
+    assert first["buy"] is first["loss_rate"] is first["swing"] is None
     assert first["formula"]["name"] == "support_resistance"
     assert first["formula"]["params"]["tol"] == 0.4
 
@@ -211,6 +212,8 @@ def test_chart_with_support_resistance(wave_client: TestClient) -> None:
         {"buy": "true", "buy_params": "steps:9"},  # 범위 밖
         {"buy": "true", "buy_params": "max_lines:3"},  # 다른 계산식의 이름
         {"sr": "true", "sr_params": "a" * 201},  # 길이 상한
+        {"fib": "true", "fib_params": "lookback:501"},  # 범위 밖
+        {"fib_params": "lookback:60"},  # fib 없이 파라미터만
     ],
 )
 def test_rejects_invalid_line_params(wave_client: TestClient, params: dict[str, str]) -> None:
@@ -242,11 +245,28 @@ def test_chart_with_split_buy_after_support_resistance(wave_client: TestClient) 
     assert both["lines"][-3:] == only_buy
 
 
+def test_chart_with_fibonacci_after_others(wave_client: TestClient) -> None:
+    query = {"from": "2026-06-01", "to": "2026-12-14", "fib": "true", "fib_params": "lookback:60"}
+    only = wave_client.get("/api/symbols/005930.KS/chart", params=query).json()["lines"]
+    assert [x["swing"]["ratio"] for x in only] == [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1]
+    first, last = only[0], only[-1]
+    assert (first["kind"], first["touches"], first["buy"]) == ("fibonacci", None, None)
+    assert first["price"] == first["swing"]["end_price"]
+    assert last["price"] == first["swing"]["start_price"]
+    assert first["valid_from"] == first["swing"]["end_date"]
+    assert first["formula"] == {"name": "fibonacci", "version": 1, "params": {"lookback": 60}}
+
+    both = wave_client.get("/api/symbols/005930.KS/chart", params={**query, "buy": "true"}).json()
+    assert [x["formula"]["name"] for x in both["lines"][:-7]] == ["split_buy"] * 4
+    assert both["lines"][-7:] == only
+
+
 def test_list_formulas(client: TestClient) -> None:
     response = client.get("/api/formulas")
 
     assert response.status_code == 200
-    formula, split_buy = response.json()
+    formula, split_buy, fibonacci = response.json()
+    assert (fibonacci["name"], fibonacci["title"]) == ("fibonacci", "피보나치 되돌림")
     assert (split_buy["name"], split_buy["title"]) == ("split_buy", "분할매수 가격")
     assert (formula["name"], formula["version"], formula["title"]) == (
         "support_resistance",

@@ -25,6 +25,7 @@ def on_complete_bars(ohlcv: Ohlcv, compute: Callable[[Ohlcv], list[PriceLine]]) 
             first_touch=None if x.first_touch is None else at[x.first_touch],
             last_touch=None if x.last_touch is None else at[x.last_touch],
             valid_from=at[x.valid_from],
+            swing=x.swing and replace(x.swing, start=at[x.swing.start], end=at[x.swing.end]),
         )
         for x in compute(ohlcv.take(kept))
     ]
