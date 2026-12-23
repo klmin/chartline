@@ -10,6 +10,7 @@ from .contract import BuyStep, Formula, Ohlcv, Params, ParamSpec, PriceLine
 from .support_resistance import (
     ATR_PERIOD,
     PIVOT_PARAMS,
+    Snapshot,
     grouped_lines,
     history_bars,
     snapshot,
@@ -77,21 +78,21 @@ def ladder(
     return lines
 
 
+def ladder_at(at: Snapshot, params: Params) -> list[PriceLine]:
+    """at 시점까지 확정된 피벗으로 낸 매수선과 손절선(백테스트가 봉마다 부른다)"""
+    lines = grouped_lines(**at._asdict(), params=params)
+    return ladder(
+        [x for x in lines if x.kind == "support"],
+        end=at.end,
+        atr_end=at.atr_end,
+        close_end=at.close_end,
+        params=params,
+    )
+
+
 def split_buy(ohlcv: Ohlcv, params: Params) -> list[PriceLine]:
     """마지막 봉 시점의 매수선(1차부터)과 손절선"""
-
-    def compute(bars: Ohlcv) -> list[PriceLine]:
-        at = snapshot(bars, params)
-        lines = grouped_lines(**at._asdict(), params=params)
-        return ladder(
-            [x for x in lines if x.kind == "support"],
-            end=at.end,
-            atr_end=at.atr_end,
-            close_end=at.close_end,
-            params=params,
-        )
-
-    return on_complete_bars(ohlcv, compute)
+    return on_complete_bars(ohlcv, lambda bars: ladder_at(snapshot(bars, params), params))
 
 
 SPLIT_BUY = Formula(

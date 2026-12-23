@@ -58,6 +58,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/symbols/{code}/backtest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Backtest
+         * @description 분할매수 가격(split_buy)대로 사고팔았을 때의 과거 결과와 단순 보유 비교(ADR 0013).
+         *     전날 확정된 가격에 다음 날 지정가로 사고, 하루 안의 순서를 모르면 불리한 쪽으로 본다
+         */
+        get: operations["get_backtest_api_symbols__code__backtest_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/symbols/{code}/chart": {
         parameters: {
             query?: never;
@@ -100,6 +121,60 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * Backtest
+         * @description summary 가 null 이면 그 기간에 계산할 봉이 없다
+         */
+        Backtest: {
+            formula: components["schemas"]["FormulaRef"];
+            /** Missing */
+            missing: string[];
+            open_trade: components["schemas"]["TradeOut"] | null;
+            rules: components["schemas"]["RulesOut"];
+            /** Source */
+            source: string;
+            summary: components["schemas"]["BacktestSummary"] | null;
+            symbol: components["schemas"]["Symbol"];
+            /**
+             * Trades
+             * @default []
+             */
+            trades: components["schemas"]["TradeOut"][];
+        };
+        /**
+         * BacktestSummary
+         * @description 거래 수·승률·평균은 끝난 묶음만 센다. 해당하는 묶음이 없으면 null
+         */
+        BacktestSummary: {
+            /** Ambiguous Bars */
+            ambiguous_bars: number;
+            /** Average Bars Held */
+            average_bars_held: number | null;
+            /** Average Loss */
+            average_loss: number | null;
+            /** Average Win */
+            average_win: number | null;
+            /** Bars */
+            bars: number;
+            /** Exposure */
+            exposure: number;
+            /**
+             * First Date
+             * Format: date
+             */
+            first_date: string;
+            hold: components["schemas"]["PerformanceOut"];
+            /**
+             * Last Date
+             * Format: date
+             */
+            last_date: string;
+            strategy: components["schemas"]["PerformanceOut"];
+            /** Trade Count */
+            trade_count: number;
+            /** Win Rate */
+            win_rate: number | null;
+        };
         /** BollingerBands */
         BollingerBands: {
             /** K */
@@ -179,6 +254,20 @@ export interface components {
             /** Source */
             source: string;
             symbol: components["schemas"]["Symbol"];
+        };
+        /** FillOut */
+        FillOut: {
+            /** Price */
+            price: number;
+            /** Step */
+            step: number;
+            /**
+             * T
+             * Format: date
+             */
+            t: string;
+            /** Weight */
+            weight: number;
         };
         /** FormulaOut */
         FormulaOut: {
@@ -314,6 +403,16 @@ export interface components {
             price: number;
         };
         /**
+         * PerformanceOut
+         * @description 비율(0.1 = 10%). max_drawdown 은 고점 대비 가장 크게 내린 폭(양수)
+         */
+        PerformanceOut: {
+            /** Max Drawdown */
+            max_drawdown: number;
+            /** Total Return */
+            total_return: number;
+        };
+        /**
          * PriceLineOut
          * @description 금액선 하나(수평선). 날짜는 거래소 현지 날짜다. 종류에 해당하지 않는 값은 null 이다.
          *
@@ -358,6 +457,17 @@ export interface components {
             /** Values */
             values: (number | null)[];
         };
+        /** RulesOut */
+        RulesOut: {
+            /** Cost */
+            cost: number;
+            /** Max Hold */
+            max_hold: number;
+            /** Take */
+            take: number;
+            /** Version */
+            version: number;
+        };
         /**
          * Symbol
          * @description 검색·차트에서 쓰는 종목. code 는 시세 제공처(yfinance) 형식이다: 005930.KS, AAPL, CL=F
@@ -374,6 +484,29 @@ export interface components {
             market: string;
             /** Name */
             name: string;
+        };
+        /**
+         * TradeOut
+         * @description 묶음 하나. reason: take 익절, stop 손절, time 기간 만료, null 보유 중(end_date 의 종가로 평가)
+         *
+         *     return_rate 는 준비한 돈 전체 대비 수익률(비용 포함)이라, 1차만 체결된 묶음은 가격 변동보다 작다
+         */
+        TradeOut: {
+            /** Bars Held */
+            bars_held: number;
+            /**
+             * End Date
+             * Format: date
+             */
+            end_date: string;
+            /** End Price */
+            end_price: number;
+            /** Fills */
+            fills: components["schemas"]["FillOut"][];
+            /** Reason */
+            reason: ("take" | "stop" | "time") | null;
+            /** Return Rate */
+            return_rate: number;
         };
         /** ValidationError */
         ValidationError: {
@@ -474,6 +607,65 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+        };
+    };
+    get_backtest_api_symbols__code__backtest_get: {
+        parameters: {
+            query?: {
+                /** @description 시작일(포함). 기본: 끝 5년 전 */
+                from?: string | null;
+                /** @description 끝일(포함). 기본: 오늘 */
+                to?: string | null;
+                /** @description 분할매수 파라미터(차트 API 의 buy_params 와 같다) */
+                buy_params?: string | null;
+                /** @description 익절: 평균단가 위 ATR14 배수 */
+                take?: number;
+                /** @description 최대 보유 봉. 이 봉의 종가에 판다 */
+                max_hold?: number;
+                /** @description 살 때와 팔 때 각각의 비용 비율(0.0015 = 0.15%) */
+                cost?: number;
+            };
+            header?: never;
+            path: {
+                /** @description 시세 코드(005930.KS, AAPL, CL=F) */
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Backtest"];
+                };
+            };
+            /** @description 종목이 없다 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description 시세 제공처 장애 */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

@@ -17,6 +17,8 @@ from app.market.search import SymbolSearch
 from app.market.yahoo_quotes import YahooQuotes
 from app.market.yahoo_search import YahooSearchSource
 from app.market.yfinance_candles import YFinanceCandles
+from app.services.backtest import BacktestService
+from app.services.backtest_router import router as backtest_router
 from app.services.chart import ChartService
 from app.services.formula_router import router as formula_router
 from app.services.overview import OverviewService
@@ -70,6 +72,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     app.state.symbol_search,
                     TtlCache(ttl_seconds=3600, max_entries=256),
                 )
+            if not hasattr(app.state, "backtest_service"):
+                app.state.backtest_service = BacktestService(
+                    app.state.chart_service, TtlCache(ttl_seconds=3600, max_entries=128)
+                )
             if not hasattr(app.state, "overview_service"):
                 # 사용자 요청 안에서 도는 호출이라 재시도를 줄인다
                 quotes = YahooQuotes(
@@ -96,6 +102,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(market_router)
     app.include_router(formula_router)
     app.include_router(overview_router)
+    app.include_router(backtest_router)
 
     @app.get("/health", response_model=Health)
     def health() -> Health:

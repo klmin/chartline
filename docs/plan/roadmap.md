@@ -31,7 +31,7 @@
 | 4 | 지지선·저항선 | `phase4-support-resistance.md` |
 | 5 | 분할매수 가격 | `phase5-split-buy.md` |
 | 6 | 글로벌 시황판 | `phase6-market-overview.md` |
-| 7 | 백테스트 | |
+| 7 | 백테스트 | `phase7-backtest.md` |
 
 실시간 시세, 로그인, Electron 은 그 이후에 한다.
 

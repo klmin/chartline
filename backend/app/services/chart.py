@@ -172,6 +172,10 @@ class ChartService:
         self._now = now
         self._lines_cache = lines_cache or TtlCache[str, list[PriceLineOut]](ttl_seconds=3600)
 
+    @property
+    def source(self) -> str:
+        return self._candles.name
+
     async def daily(
         self,
         code: str,
@@ -185,9 +189,7 @@ class ChartService:
             [warmup_start(start, request), *(lines_start(lines_end, line) for line in lines)]
         )
         # 종목 정보(검색 소스)와 시세를 함께 받는다 — 검색이 느려도 시세 대기와 겹친다
-        daily, symbol = await asyncio.gather(
-            self._daily_candles(code, fetch_from, end), self.symbol(code)
-        )
+        daily, symbol = await asyncio.gather(self.candles(code, fetch_from, end), self.symbol(code))
         all_candles = daily.candles
         # 오늘 봉은 장이 열리기 전이라 비었을 수 있다 → 지난 날만 빠졌다고 알린다
         today = exchange_today(code, self._now())
@@ -242,7 +244,8 @@ class ChartService:
         )
         return found or Symbol(code=code, name=code, market="", kind=guess_kind(code))
 
-    async def _daily_candles(self, code: str, start: date, end: date) -> DailyCandles:
+    async def candles(self, code: str, start: date, end: date) -> DailyCandles:
+        """일봉(캐시). 차트와 백테스트가 같은 봉을 쓴다"""
         # 캐시 키에 제공처·봉 종류·수정주가 여부를 넣는다(AGENTS.md 체크리스트)
         key = f"candles:{self._candles.name}:{code}:1d:adjusted:{start}:{end}"
         cached = self._cache.get(key)
