@@ -280,6 +280,8 @@ def test_registry_lists_support_resistance() -> None:
         "support_resistance",
         "split_buy",
         "fibonacci",
+        "pivot_week",
+        "pivot_month",
     ]
     with pytest.raises(KeyError):
         formulas.get("nope")

@@ -117,9 +117,15 @@ async def get_chart(
             description="되돌림 파라미터 '이름:값' 쉼표 목록(lookback:120). 이름·범위는 /api/formulas",
         ),
     ] = None,
+    pivot_week: Annotated[
+        bool, Query(description="지난주 피벗 포인트(계산식 pivot_week, 파라미터 없음) 켜기")
+    ] = False,
+    pivot_month: Annotated[
+        bool, Query(description="지난달 피벗 포인트(계산식 pivot_month, 파라미터 없음) 켜기")
+    ] = False,
 ) -> Chart:
     """일봉(수정주가)과 요청한 지표·금액선. 지표 배열은 candles 와 같은 길이·인덱스이고 앞부분(워밍업 전)은 null.
-    금액선(sr·buy·fib)은 끝일 기준, 장중인 오늘 봉을 뺀 확정된 마지막 봉 시점이다(ADR 0009·0011·0015)"""
+    금액선(sr·buy·fib·pivot_week·pivot_month)은 끝일 기준, 장중인 오늘 봉을 뺀 확정된 마지막 봉 시점이다(ADR 0009·0011·0015·0016)"""
     try:
         indicators = parse_indicators(
             ma=ma, ema=ema, bb=bb, rsi=rsi, macd=macd, volume_ma=volume_ma, stoch=stoch
@@ -130,6 +136,8 @@ async def get_chart(
                 ("sr", "support_resistance", sr, sr_params),
                 ("buy", "split_buy", buy, buy_params),
                 ("fib", "fibonacci", fib, fib_params),
+                ("pivot_week", "pivot_week", pivot_week, None),
+                ("pivot_month", "pivot_month", pivot_month, None),
             )
             if (line := parse_line_option(option, formula, on, params))
         ]

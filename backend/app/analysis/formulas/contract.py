@@ -7,27 +7,37 @@ from typing import Literal
 import numpy as np
 import numpy.typing as npt
 
-Kind = Literal["support", "resistance", "buy", "stop", "fibonacci"]
+Kind = Literal["support", "resistance", "buy", "stop", "fibonacci", "pivot_point"]
+PivotLevel = Literal["R2", "R1", "P", "S1", "S2"]
+Dates = npt.NDArray[np.datetime64]
 BuySource = Literal["support", "atr"]
 Params = Mapping[str, float]
 
 
 @dataclass(frozen=True)
 class Ohlcv:
-    """일봉(날짜 오름차순). 값이 빠진 봉은 NaN(계산식이 빼고 계산한다). 날짜는 서비스 계층이 봉 번호로 맞춘다"""
+    """일봉(날짜 오름차순). 값이 빠진 봉은 NaN(계산식이 빼고 계산한다). 결과의 봉 번호는 서비스 계층이 날짜로 바꾼다"""
 
     open: npt.NDArray[np.float64]
     high: npt.NDArray[np.float64]
     low: npt.NDArray[np.float64]
     close: npt.NDArray[np.float64]
     volume: npt.NDArray[np.float64]
+    dates: Dates | None = None  # 봉별 날짜(일 단위). 주·월 경계가 필요한 계산식만 쓴다(ADR 0016)
 
     def __len__(self) -> int:
         return len(self.close)
 
     def take(self, rows: "npt.NDArray[np.intp] | slice[int, int, None]") -> "Ohlcv":
         """고른 봉만(봉 번호 배열 또는 슬라이스)"""
-        return Ohlcv(*(a[rows] for a in (self.open, self.high, self.low, self.close, self.volume)))
+        return Ohlcv(
+            self.open[rows],
+            self.high[rows],
+            self.low[rows],
+            self.close[rows],
+            self.volume[rows],
+            None if self.dates is None else self.dates[rows],
+        )
 
     def upto(self, end: int) -> "Ohlcv":
         """end 봉까지(포함) — 그 시점에 알 수 있던 데이터"""
@@ -57,6 +67,19 @@ class Swing:
 
 
 @dataclass(frozen=True)
+class PivotPeriod:
+    """피벗 포인트를 계산한 끝난 기간(ADR 0016). 봉 위치는 입력 Ohlcv 의 번호다"""
+
+    level: PivotLevel
+    start: int
+    end: int  # 기간의 마지막 봉
+    bars: int  # 계산에 쓴 봉 수(휴장·빠진 봉은 세지 않는다)
+    high: float
+    low: float
+    close: float
+
+
+@dataclass(frozen=True)
 class PriceLine:
     """금액선 하나. 봉 위치는 입력 Ohlcv 의 번호다. 종류에 해당하지 않는 값은 None"""
 
@@ -67,11 +90,12 @@ class PriceLine:
     last_touch: int | None
     # min_touches 번째 반응이 확정된 봉. 가격은 기준 시점까지 묶인 피벗 전체의 평균이라 그날의 선 가격과 다를 수 있다
     # (봉별 선 이력은 봉마다 다시 계산한다 — ADR 0009 5항). 지지선에서 오지 않은 매수·손절선은 기준 봉,
-    # 되돌림 선은 구간의 도착점(ADR 0015 6항)
+    # 되돌림 선은 구간의 도착점(ADR 0015 6항), 피벗 포인트는 기간이 끝난 것을 알게 된 봉(ADR 0016 7항)
     valid_from: int
     buy: BuyStep | None = None  # kind="buy"
     loss_rate: float | None = None  # kind="stop": 모두 산 평균단가 대비 손실률(0.08 = 8%)
     swing: Swing | None = None  # kind="fibonacci"
+    pivot: PivotPeriod | None = None  # kind="pivot_point"
 
 
 @dataclass(frozen=True)

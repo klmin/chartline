@@ -6,6 +6,7 @@
 
 import math
 from collections.abc import Callable
+from datetime import date, timedelta
 
 Values = list[float | None]
 
@@ -305,3 +306,43 @@ def fibonacci(
     if bottom < top:  # 상승: 고점에서 내려온다
         return [(r, high[top] - width * r, bottom, top, bottom == first) for r in ratios]
     return [(r, low[bottom] + width * r, top, bottom, top == first) for r in ratios]
+
+
+# ── 피벗 포인트(ADR 0016) ──
+
+
+def pivot_points(
+    days: list[date],
+    high: list[float],
+    low: list[float],
+    close: list[float],
+    end: int,
+    unit: str,
+) -> tuple[list[float], int, int, int] | None:
+    """end 봉까지만 보고 하루씩 훑는다. (R2·R1·P·S1·S2, 첫 봉, 마지막 봉, 알게 된 봉). 낼 기간이 없으면 None"""
+
+    def period(d: date) -> tuple[int, int]:
+        return d.isocalendar()[:2] if unit == "week" else (d.year, d.month)
+
+    def finished_on(i: int) -> bool:
+        d = days[i] + timedelta(days=1)
+        while d.isoweekday() > 5:
+            d += timedelta(days=1)
+        return period(d) != period(days[i])
+
+    last = end
+    if not finished_on(end):
+        while last >= 0 and period(days[last]) == period(days[end]):
+            last -= 1
+    if last < 0:
+        return None
+    start = last
+    while start >= 0 and period(days[start]) == period(days[last]):
+        start -= 1
+    if start < 0:
+        return None
+    start += 1
+    h, lo = max(high[start : last + 1]), min(low[start : last + 1])
+    p = (h + lo + close[last]) / 3
+    prices = [p + h - lo, p + (p - lo), p, p - (h - p), p - h + lo]
+    return prices, start, last, last if finished_on(last) else last + 1

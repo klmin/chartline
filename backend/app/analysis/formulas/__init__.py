@@ -3,12 +3,27 @@
 새 계산식: contract.Formula 를 만들고 아래 _REGISTRY 에 넣은 뒤 골든·미래 데이터 테스트를 더한다.
 """
 
-from .contract import BuySource, BuyStep, Formula, Kind, Ohlcv, Params, ParamSpec, PriceLine, Swing
+from .contract import (
+    BuySource,
+    BuyStep,
+    Formula,
+    Kind,
+    Ohlcv,
+    Params,
+    ParamSpec,
+    PivotLevel,
+    PivotPeriod,
+    PriceLine,
+    Swing,
+)
 from .fibonacci import FIBONACCI
+from .pivot_points import PIVOT_MONTH, PIVOT_WEEK
 from .split_buy import SPLIT_BUY
 from .support_resistance import SUPPORT_RESISTANCE
 
-_REGISTRY: dict[str, Formula] = {f.name: f for f in (SUPPORT_RESISTANCE, SPLIT_BUY, FIBONACCI)}
+_REGISTRY: dict[str, Formula] = {
+    f.name: f for f in (SUPPORT_RESISTANCE, SPLIT_BUY, FIBONACCI, PIVOT_WEEK, PIVOT_MONTH)
+}
 
 
 def get(name: str) -> Formula:
@@ -28,6 +43,8 @@ __all__ = [
     "Ohlcv",
     "ParamSpec",
     "Params",
+    "PivotLevel",
+    "PivotPeriod",
     "PriceLine",
     "Swing",
     "all_formulas",
