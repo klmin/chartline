@@ -32,6 +32,7 @@
 | 5 | 분할매수 가격 | `phase5-split-buy.md` |
 | 6 | 글로벌 시황판 | `phase6-market-overview.md` |
 | 7 | 백테스트 | `phase7-backtest.md` |
+| 8 | 국내 종목 일봉을 한국투자증권 API 로(실측이 통과하면) | `phase8-kis.md` |
 
 실시간 시세, 로그인, Electron 은 그 이후에 한다.
 

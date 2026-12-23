@@ -18,6 +18,10 @@ class Settings(BaseSettings):
     cors_allow_origins: list[str] = ["http://localhost:3000"]
     # 공공데이터포털 인증키(국내 종목 마스터, ADR 0007). 없으면 국내 검색을 끈다. 로그·응답에 넣지 않는다
     data_go_kr_service_key: SecretStr | None = None
+    # 한국투자증권 Open API(ADR 0014). 이 앱키로 주문도 되므로 로그·예외·응답에 넣지 않는다
+    kis_env: Literal["demo", "real"] = "demo"
+    kis_app_key: SecretStr | None = None
+    kis_app_secret: SecretStr | None = None
     http_timeout_seconds: float = 10.0
 
 
