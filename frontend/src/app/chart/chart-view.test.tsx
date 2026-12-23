@@ -129,11 +129,13 @@ const BUY_LINES = [
 
 function renderView() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  render(
+  const view = () => (
     <QueryClientProvider client={client}>
       <ChartView />
-    </QueryClientProvider>,
+    </QueryClientProvider>
   );
+  const { rerender } = render(view());
+  return { rerender: () => rerender(view()) };
 }
 
 const FORMULAS = [
@@ -474,6 +476,7 @@ describe("ChartView", () => {
     renderView();
 
     expect((await screen.findByRole("alert")).textContent).toBe("종목을 찾지 못했습니다");
+    expect(screen.queryByRole("region", { name: "백테스트" })).toBeNull();
   });
 
   it("빈 기간은 안내만", async () => {
@@ -491,5 +494,76 @@ describe("ChartView", () => {
 
     expect(screen.getByRole("heading", { name: "종목을 고르세요" })).toBeTruthy();
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  describe("백테스트 패널", () => {
+    const FILL = { t: "2026-12-10", step: 1, price: 60000.4, weight: 0.333333 };
+    const BACKTEST = {
+      symbol: CHART.symbol,
+      source: "yfinance",
+      formula: BUY_FORMULA,
+      rules: { version: 1, take: 2, max_hold: 60, cost: 0.0015 },
+      missing: [],
+      summary: {
+        first_date: "2021-12-23",
+        last_date: "2026-12-22",
+        bars: 1220,
+        strategy: { total_return: 0.1, max_drawdown: 0.2 },
+        hold: { total_return: 0.5, max_drawdown: 0.4 },
+        trade_count: 0,
+        win_rate: null,
+        average_win: null,
+        average_loss: null,
+        average_bars_held: null,
+        exposure: 0,
+        ambiguous_bars: 0,
+      },
+      trades: [],
+      open_trade: {
+        fills: [FILL],
+        end_date: "2026-12-22",
+        end_price: 58000,
+        reason: null,
+        return_rate: -0.01,
+        bars_held: 9,
+      },
+    };
+    let chartFails = false;
+    const calculate = async () => {
+      chartFails = false;
+      vi.stubGlobal(
+        "fetch",
+        vi.fn().mockImplementation(async (url: URL) => {
+          if (url.pathname.endsWith("/backtest")) return Response.json(BACKTEST);
+          return chartFails ? new Response("", { status: 502 }) : Response.json(CHART);
+        }),
+      );
+      const view = renderView();
+      await screen.findByRole("img", { name: "가격 차트" });
+      fireEvent.click(screen.getByRole("button", { name: "계산" }));
+      await screen.findByText(/^2021-12-23 ~/);
+      return view;
+    };
+
+    it("국내 주식 가격은 소수점 없이 보여 준다", async () => {
+      await calculate();
+      expect(screen.getByText("2026-12-10 1차 60,000")).toBeTruthy();
+    });
+
+    it("차트를 다시 받다 실패해도 결과가 남는다", async () => {
+      await calculate();
+      chartFails = true;
+      fireEvent.click(screen.getByRole("button", { name: "3개월" }));
+      await screen.findByRole("alert");
+      expect(screen.getByText(/^2021-12-23 ~/)).toBeTruthy();
+    });
+
+    it("종목이 바뀌면 앞 종목의 결과를 지운다", async () => {
+      const { rerender } = await calculate();
+      params.code = "000660.KS";
+      rerender();
+      expect(screen.queryByText(/^2021-12-23 ~/)).toBeNull();
+      expect(screen.getByRole("button", { name: "계산" })).toBeTruthy();
+    });
   });
 });
