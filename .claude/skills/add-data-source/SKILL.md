@@ -22,7 +22,7 @@ description: 시세·종목 검색·현재값 제공처(한국투자증권 등)�
 
 ## 2. 호출
 - HTTP 는 `ResilientHttp`, 동기 라이브러리는 `ThreadedCaller`. 타임아웃·재시도·동시 호출 제한이 들어 있다. 직접 만들지 않는다.
-- `ResilientHttp.get_json` 은 아직 헤더를 받지 않고, 404 도 다른 오류와 같은 `ProviderError` 로 준다. 헤더 인증이나 "없는 종목" 판정이 필요하면 `headers` 인자와 `ProviderError` 의 상태 코드를 더해 쓴다(새 호출 코드를 만들지 않는다). GET 만 있으니 토큰을 POST 로 받는 제공처면 그것과 토큰 갱신도 여기에 더한다.
+- 헤더 인증은 `get_json(headers=…)`, 토큰 발급은 `post_json`, 초당 한도는 `RateLimiter` 를 쓴다(본보기 `kis.py`). "없는 종목" 판정은 `ProviderError` 의 `status`·`code` 로 한다. `code` 는 `error_code_fields` 로 정한 본문 필드에서만 꺼낸다. 토큰 발급처럼 다시 부르면 안 되는 호출은 `RetryPolicy(attempts=1)` 로 만든 `ResilientHttp` 를 따로 쓴다. 만료 전에 거절된 토큰을 다시 받는 것은 아직 없다.
 - 다시 해도 같은 오류(429 를 뺀 4xx, 없는 종목)는 재시도하지 않는다. 일시적인 인증 실패로 401 이 오는 제공처는 예외다(`yfinance_candles.classify`). "없는 종목"과 "장애"를 구별하지 못하면 장애로 본다.
 - 키는 `core/config.py` 에 `SecretStr | None` 으로 받고 `.env.example` 에 빈 항목과 설명을 더한다. `.env` 는 열지 않는다. 키가 없어도 앱은 뜬다. 그때 기본 제공처로 받을지 끌지는 ADR 에 정한다. `.env.example` 을 그대로 복사하면 키가 `None` 이 아니라 빈 문자열이므로 둘 다 '없음'으로 본다.
 - 로그·예외·응답에 URL 쿼리, 헤더, 응답 본문을 넣지 않는다. 키가 섞일 수 있다.
