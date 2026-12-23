@@ -1,0 +1,85 @@
+import pytest
+from fastapi.testclient import TestClient
+
+from app.core.cache import TtlCache
+from app.core.config import get_settings
+from app.main import create_app
+from app.market.http import ProviderError, RetryPolicy
+from app.market.port import QuoteSource
+from app.market.search import SymbolSearch
+from app.services.overview import MarketOverview, OverviewService
+from tests.services.test_overview import FakeQuotes, quote
+
+
+def get(source: FakeQuotes) -> tuple[int, object]:
+    app = create_app()
+    app.state.overview_service = OverviewService(source, TtlCache(ttl_seconds=60))
+    response = TestClient(app).get(
+        "/api/market/overview"
+    )  # lifespan 을 켜지 않아 외부를 부르지 않는다
+    return response.status_code, response.json()
+
+
+def test_overview() -> None:
+    status, body = get(FakeQuotes(quote("^KS11")))
+
+    assert status == 200
+    assert isinstance(body, dict)
+    assert body["source"] == "fake"
+    assert [g["name"] for g in body["groups"]] == ["미국", "국내", "환율·금리", "원자재"]
+    assert body["groups"][1]["items"] == [
+        {
+            "code": "^KS11",
+            "name": "코스피",
+            "unit": "price",
+            "quote": {
+                "price": 110.0,
+                "change": 10.0,
+                "change_rate": 0.1,
+                "at": "2026-12-23T11:05:40Z",
+            },
+        },
+        {"code": "^KQ11", "name": "코스닥", "unit": "price", "quote": None},
+    ]
+
+
+@pytest.mark.parametrize(
+    "source", [FakeQuotes(), FakeQuotes(error=ProviderError("yahoo-quote: timeout"))]
+)
+def test_provider_failure_is_502_without_details(source: FakeQuotes) -> None:
+    status, body = get(source)
+
+    assert status == 502
+    assert "yahoo" not in str(body)
+
+
+def test_app_wires_and_closes_yahoo_quotes(monkeypatch: pytest.MonkeyPatch) -> None:
+    """실제 조립: 60초 캐시, 재시도 2회, 앱이 끝나면 스레드 풀을 닫는다"""
+    made: list[tuple[str, object]] = []
+
+    class Source(FakeQuotes):
+        def __init__(self, **kwargs: object) -> None:
+            super().__init__(quote("^GSPC"))
+            made.append(("open", kwargs))
+
+        def close(self) -> None:
+            made.append(("close", None))
+
+    ttls: list[float] = []
+
+    class Service(OverviewService):
+        def __init__(self, source: QuoteSource, cache: TtlCache[str, MarketOverview]) -> None:
+            super().__init__(source, cache)
+            ttls.append(cache._ttl)
+
+    monkeypatch.setattr("app.main.YahooQuotes", Source)
+    monkeypatch.setattr("app.main.OverviewService", Service)
+    app = create_app()
+    app.state.symbol_search = SymbolSearch([])
+    app.state.chart_service = None
+    with TestClient(app) as client:
+        assert client.get("/api/market/overview").status_code == 200
+        timeout = get_settings().http_timeout_seconds
+        assert made == [("open", {"timeout_seconds": timeout, "retry": RetryPolicy(attempts=2)})]
+    assert made[-1] == ("close", None)
+    assert ttls == [60]

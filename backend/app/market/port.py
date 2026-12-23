@@ -1,7 +1,8 @@
+from collections.abc import Sequence
 from datetime import date
 from typing import Protocol
 
-from app.market.schemas import Candle, Symbol
+from app.market.schemas import Candle, Quote, Symbol
 
 
 class SymbolSource(Protocol):
@@ -22,3 +23,11 @@ class CandleSource(Protocol):
     name: str
 
     async def daily(self, code: str, start: date, end: date) -> list[Candle]: ...
+
+
+class QuoteSource(Protocol):
+    """여러 종목의 현재값·등락률(ADR 0012). 받지 못한 종목은 결과에서 빠진다. 제공처 장애면 ProviderError."""
+
+    name: str
+
+    async def quotes(self, codes: Sequence[str]) -> dict[str, Quote]: ...

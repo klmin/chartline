@@ -1,0 +1,128 @@
+import asyncio
+from collections.abc import Sequence
+from datetime import UTC, datetime
+
+import pytest
+
+from app.core.cache import TtlCache
+from app.market.http import ProviderError
+from app.market.schemas import Quote
+from app.services.overview import CODES, OverviewQuote, OverviewService, to_overview_quote
+
+AT = datetime(2026, 12, 23, 11, 5, 40, tzinfo=UTC)
+
+
+def quote(code: str, price: float = 110.0, rate: float | None = 0.1) -> Quote:
+    return Quote(code=code, price=price, change_rate=rate, at=AT)
+
+
+class FakeQuotes:
+    name = "fake"
+
+    def __init__(self, *quotes: Quote, error: Exception | None = None) -> None:
+        self.result = {q.code: q for q in quotes}
+        self.error = error
+        self.calls: list[tuple[str, ...]] = []
+
+    async def quotes(self, codes: Sequence[str]) -> dict[str, Quote]:
+        self.calls.append(tuple(codes))
+        if self.error:
+            raise self.error
+        return self.result
+
+
+def service(source: FakeQuotes, now: list[float] | None = None) -> OverviewService:
+    clock = now or [0.0]
+    return OverviewService(source, TtlCache(ttl_seconds=60, clock=lambda: clock[0]))
+
+
+def test_change_from_rate() -> None:
+    """110 이 +10% 면 전 거래일 종가는 100, 등락폭은 10"""
+    assert to_overview_quote(quote("X")) == OverviewQuote(
+        price=110.0, change=10.0, change_rate=0.1, at=AT
+    )
+    assert to_overview_quote(quote("X", 90.0, -0.1)).change == -10.0
+    unknown = to_overview_quote(quote("X", rate=None))
+    assert (unknown.change, unknown.change_rate) == (None, None)
+
+
+async def test_missing_items_are_null_in_fixed_order() -> None:
+    source = FakeQuotes(quote("^TNX", 5.0, 0.0), quote("^GSPC"))
+
+    result = await service(source).overview()
+
+    items = [i for g in result.groups for i in g.items]
+    assert [i.code for i in items] == list(CODES)
+    assert [i.code for i in items if i.quote] == ["^GSPC", "^TNX"]
+    assert [i.code for i in items if i.unit == "percent"] == ["^TNX"]
+    assert source.calls == [CODES]  # 한 번의 요청으로 모두 받는다
+
+
+async def test_caches_for_ttl() -> None:
+    source, now = FakeQuotes(quote("^GSPC")), [0.0]
+    overview = service(source, now)
+
+    await overview.overview()
+    now[0] = 59.0
+    await overview.overview()
+    assert len(source.calls) == 1
+    now[0] = 60.0
+    await overview.overview()
+    assert len(source.calls) == 2
+
+
+async def test_nothing_received_is_an_error_and_not_cached() -> None:
+    source = FakeQuotes()
+    overview = service(source)
+
+    for _ in range(2):
+        with pytest.raises(ProviderError):
+            await overview.overview()
+    assert len(source.calls) == 2
+
+
+class SlowQuotes(FakeQuotes):
+    async def quotes(self, codes: Sequence[str]) -> dict[str, Quote]:
+        await asyncio.sleep(0.01)
+        return await super().quotes(codes)
+
+
+async def test_concurrent_requests_share_one_refresh() -> None:
+    source = SlowQuotes(quote("^GSPC"))
+    overview = service(source)
+
+    results = await asyncio.gather(*(overview.overview() for _ in range(20)))
+
+    assert len(source.calls) == 1
+    assert all(r == results[0] for r in results)
+
+
+async def test_failed_refresh_is_shared_then_retried() -> None:
+    source = SlowQuotes(error=ProviderError("x"))
+    overview = service(source)
+
+    failed = await asyncio.gather(*(overview.overview() for _ in range(5)), return_exceptions=True)
+    assert [type(r) for r in failed] == [ProviderError] * 5
+    assert len(source.calls) == 1
+
+    source.error, source.result = None, {"^GSPC": quote("^GSPC")}
+    assert (await overview.overview()).groups[0].items[0].quote
+
+
+async def test_cancelled_request_does_not_stop_others() -> None:
+    source = SlowQuotes(quote("^GSPC"))
+    overview = service(source)
+    first, second = (asyncio.create_task(overview.overview()) for _ in range(2))
+    await asyncio.sleep(0)
+
+    first.cancel()
+
+    assert (await second).source == "fake"
+    assert len(source.calls) == 1
+
+
+def test_codes_match_plan() -> None:
+    """phase6-market-overview.md "항목\""""
+    assert CODES == (
+        "^GSPC", "^IXIC", "^VIX", "^KS11", "^KQ11", "KRW=X", "DX-Y.NYB", "^TNX", "CL=F", "GC=F", "SI=F",
+    )  # fmt: skip
