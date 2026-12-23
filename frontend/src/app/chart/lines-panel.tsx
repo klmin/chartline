@@ -45,7 +45,17 @@ const PANELS: Record<
     note: "최근 고점과 저점을 정해진 비율로 나눈 참고값이며 매매 신호가 아닙니다. 선이 여러 개라 가격은 대개 어느 선 가까이에 있습니다. 선에 닿았다는 것만으로 의미를 두지 마세요. 새 고점·저점이 나오면 선을 다시 그리므로, 종가는 늘 구간 안에 있고 돌파했는지는 이 선으로 볼 수 없습니다.",
     Table: FibonacciTable,
   },
+  pivot_week: { title: "피벗 포인트(주)", ...pivotTexts("주") },
+  pivot_month: { title: "피벗 포인트(월)", ...pivotTexts("달") },
 };
+
+function pivotTexts(unit: "주" | "달") {
+  return {
+    empty: `피벗 포인트를 낼 수 없습니다(끝난 ${unit}의 봉이 부족하거나, 거래가 오래 멈췄거나, 그 기간에 0 이하 가격이 있거나 가격이 움직이지 않았거나, 주말에도 거래하는 종목입니다).`,
+    note: `가장 최근에 끝난 ${unit}의 고가·저가·종가로 계산한 참고값이며 매매 신호가 아닙니다. 과거 시세로 재 보았을 때 근처의 다른 가격보다 지지·저항으로 더 잘 맞는다는 근거는 찾지 못했습니다. ${unit}의 마지막 평일이 휴장이면 선이 한 거래일 늦게 바뀝니다.`,
+    Table: PivotTable,
+  };
+}
 
 /** 금액선 묶음 하나의 목록과 계산 근거. 금액선은 참고값이다(AGENTS.md 표시 항목) */
 export function LinesPanel({
@@ -157,27 +167,49 @@ function FibonacciTable({ lines, candles, precision }: TableProps) {
           있습니다.
         </p>
       )}
-      <table>
-        <thead>
-          <tr>
-            <th scope="col">구분</th>
-            <th scope="col">가격</th>
-            <th scope="col">종가 대비</th>
-          </tr>
-        </thead>
-        <tbody>
-          {byPriceDesc(lines).map((line) => (
-            <tr key={lineTitle(line)}>
-              <th scope="row" style={{ color: LINE_KINDS[line.kind].color }}>
-                {lineTitle(line)}
-              </th>
-              <td>{formatPrice(line.price, precision)}</td>
-              <td>{versusClose(line, candles)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <VersusCloseTable lines={lines} candles={candles} precision={precision} />
     </>
+  );
+}
+
+function PivotTable({ lines, candles, precision }: TableProps) {
+  const pivot = lines[0]?.pivot;
+  return (
+    <>
+      {pivot && (
+        <p>
+          계산 기간: {pivot.start_date} ~ {pivot.end_date} ({pivot.bars}봉) · 고가{" "}
+          {formatPrice(pivot.high, precision)} · 저가 {formatPrice(pivot.low, precision)} · 종가{" "}
+          {formatPrice(pivot.close, precision)}
+        </p>
+      )}
+      <VersusCloseTable lines={lines} candles={candles} precision={precision} />
+    </>
+  );
+}
+
+function VersusCloseTable({ lines, candles, precision }: TableProps) {
+  return (
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">구분</th>
+          <th scope="col">가격</th>
+          <th scope="col">종가 대비</th>
+        </tr>
+      </thead>
+      <tbody>
+        {byPriceDesc(lines).map((line) => (
+          <tr key={lineTitle(line)}>
+            <th scope="row" style={{ color: LINE_KINDS[line.kind].color }}>
+              {lineTitle(line)}
+            </th>
+            <td>{formatPrice(line.price, precision)}</td>
+            <td>{versusClose(line, candles)}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }
 

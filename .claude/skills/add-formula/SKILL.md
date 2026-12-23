@@ -18,7 +18,7 @@ ADR(`docs/adr/README.md` 목록에도 추가)에 아래를 정하고 **사용자
 - 순수 함수: `(Ohlcv, Params) -> list[PriceLine]`. 지표는 `app.analysis.indicators` 것만 쓴다.
 - **미래 데이터 금지(P0).** 받은 봉의 마지막 시점에 알 수 있던 것만 쓴다. 뒤 봉이 나와야 정해지는 고점·저점(피벗)은 `pivots.confirmed_pivots` 로 확정된 것만 쓴다. 최근 N 봉의 최고·최저가처럼 마지막 봉에서 이미 정해진 값은 그대로 써도 된다. 장중인 오늘 봉은 서비스가 빼고 넘긴다.
 - `on_complete_bars` 로 감싼다. 고가·저가·종가가 빠진 봉을 빼고 계산한 뒤 봉 번호를 되돌려 준다. **거래량만 빠진 봉은 남는다(NaN)** — 거래량을 쓰는 식은 그 처리를 정하고 테스트한다.
-- `ParamSpec` 마다 최솟값·최댓값을 둔다. 계산량과 받을 봉 수의 상한이 된다. `PriceLine` 에 봉 번호가 든 필드를 더하면 `on_complete_bars` 도 그 번호를 되돌리게 고친다(`swing` 처럼).
+- `ParamSpec` 마다 최솟값·최댓값을 둔다. 계산량과 받을 봉 수의 상한이 된다. `PriceLine` 에 봉 번호가 든 필드를 더하면 `on_complete_bars` 도 그 번호를 되돌리게 고친다(`swing`·`pivot` 처럼). 주·월 경계가 필요하면 `Ohlcv.dates` 를 쓴다(ADR 0016, 테스트 입력에도 날짜를 넣는다).
 - 파라미터 이름은 소문자와 `_` 만 쓴다(`n1` 은 API 에서 늘 422).
 - `history_bars` 는 창과 지표 워밍업을 더한 봉 수다. 모자라면 선이 비거나 전체 이력으로 계산한 값과 달라진다. 화면 기간을 바꿔 봐도 같은 봉으로 계산하므로 드러나지 않는다 → 2절의 테스트로 잡는다.
 - 값을 낼 수 없으면(봉 부족, ATR 0, 0 이하 가격) 예외 대신 빈 목록이거나 그 선만 뺀다.
@@ -34,13 +34,13 @@ ADR(`docs/adr/README.md` 목록에도 추가)에 아래를 정하고 **사용자
 - 빠진 봉이 있을 때의 봉 번호, 빈 입력과 전부 빠진 입력, 값을 내지 않는 조건, 레지스트리 등록과 버전(`test_support_resistance.py` 의 `test_registry_lists_support_resistance` 가 전체 목록을 고정한다)
 
 ## 3. API
-- `backend/app/market/router.py` `get_chart`: `<키>` 와 `<키>_params` 쿼리를 더하고, `sr`·`buy`·`fib` 가 든 튜플에 한 줄 넣고 docstring 을 고친다(OpenAPI 설명에 나간다). 파싱·캐시·날짜 변환은 이미 공통이다.
+- `backend/app/market/router.py` `get_chart`: `<키>` 와 `<키>_params` 쿼리를 더하고, `sr`·`buy`·`fib` 등이 든 튜플에 한 줄 넣고 docstring 을 고친다(OpenAPI 설명에 나간다). 파싱·캐시·날짜 변환은 이미 공통이다.
 - 이어서 `cd frontend && pnpm api:generate`. 하지 않으면 백엔드 `test_committed_openapi_matches_app` 이 실패한다.
 - `tests/api/test_chart_api.py`: 켰을 때 응답, 다른 계산식과 함께 켰을 때, 틀린 파라미터 422, `test_list_formulas`.
 - `tests/services/test_chart_lines.py`: `test_formulas_together_equal_each_alone` 에 더한다.
 
 ## 4. 화면
-1. `src/lib/price-lines.ts`: `LineSetKey`, `LINE_SETS`(`key` 는 API 쿼리 이름, `formula` 는 등록 이름), `DEFAULT_LINE_TOGGLES`(꺼 둔다). 새 종류면 `LINE_KINDS` 의 이름과 색. 색은 종류로 정해지므로 같은 종류를 내는 계산식이 이미 있으면 제목으로 구분되게 한다. **`touches` 가 null 이면 `buy`·`swing` 정보가 있는 선과 손절선 말고는 새 종류도 `lineTitle` 에서 "null회"로 나온다**(`SupportResistanceTable` 도 같다. 타입 검사가 잡지 못한다).
+1. `src/lib/price-lines.ts`: `LineSetKey`, `LINE_SETS`(`key` 는 API 쿼리 이름, `formula` 는 등록 이름), `DEFAULT_LINE_TOGGLES`(꺼 둔다). 새 종류면 `LINE_KINDS` 의 이름과 색. 색은 종류로 정해지므로 같은 종류를 내는 계산식이 이미 있으면 제목으로 구분되게 한다. **`touches` 가 null 이면 `buy`·`swing`·`pivot` 정보가 있는 선과 손절선 말고는 새 종류도 `lineTitle` 에서 "null회"로 나온다**(`SupportResistanceTable` 도 같다. 타입 검사가 잡지 못한다).
 2. `src/app/chart/lines-panel.tsx` `PANELS`: 제목, 선이 없을 때 문구, "참고값" 안내, 표.
 3. `price-lines.test.ts`, `chart-view.test.tsx` 에 켜기·표시·선 없음 사례. `chart-view.test.tsx` 의 가짜 응답(`serve`, `FORMULAS`)도 늘린다.
 

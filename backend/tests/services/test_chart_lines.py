@@ -6,8 +6,9 @@ from datetime import UTC, date, datetime, timedelta
 
 import pytest
 
-from app.analysis.formulas import Ohlcv, Params, PriceLine
+from app.analysis.formulas import Formula, Ohlcv, Params, PriceLine
 from app.analysis.formulas.fibonacci import FIBONACCI
+from app.analysis.formulas.pivot_points import PIVOT_MONTH, PIVOT_WEEK
 from app.analysis.formulas.split_buy import SPLIT_BUY
 from app.analysis.formulas.support_resistance import SUPPORT_RESISTANCE
 from app.core.cache import TtlCache
@@ -183,7 +184,7 @@ async def test_formulas_together_equal_each_alone(reverse: bool) -> None:
     """받는 구간은 켠 계산식 중 가장 긴 것에 맞춘다. 순서와 무관하고, 함께 켜도 각자의 결과가 바뀌지 않는다"""
     long_buy = LineRequest(SPLIT_BUY, SPLIT_BUY.resolve({"lookback": 1000}))
     fib = LineRequest(FIBONACCI, FIBONACCI.resolve())
-    requests = [DEFAULT, long_buy, fib]
+    requests = [DEFAULT, long_buy, fib, LineRequest(PIVOT_WEEK), LineRequest(PIVOT_MONTH)]
     if reverse:
         requests.reverse()
     start = date(2026, 12, 1)
@@ -231,6 +232,32 @@ def test_compute_lines_keeps_buy_basis() -> None:
         )
         assert got.last_touch == (None if line.last_touch is None else candles[line.last_touch].t)
         assert (got.buy and got.buy.source) == (line.buy and line.buy.source)
+
+
+@pytest.mark.parametrize(
+    ("formula", "start", "end", "bars", "valid_from"),
+    [
+        # 기준 봉 12-14(월): 지난주는 12-07~12-11, 지난달은 11-02(월)~11-30(월)
+        (PIVOT_WEEK, date(2026, 12, 7), date(2026, 12, 11), 5, date(2026, 12, 11)),
+        (PIVOT_MONTH, date(2026, 11, 2), date(2026, 11, 30), 21, date(2026, 11, 30)),
+    ],
+)
+async def test_pivot_period_dates(
+    formula: Formula, start: date, end: date, bars: int, valid_from: date
+) -> None:
+    """화면 기간이 짧아도 지난 기간을 다 받고, 기간의 고가·저가·종가가 그날들의 값이다"""
+    candles = WaveCandles()
+    request = LineRequest(formula)
+    chart = await service(candles).daily("005930.KS", date(2026, 12, 10), END, lines=[request])
+    period = (await candles.daily("005930.KS", start, end)).candles
+    assert [x.pivot.level for x in chart.lines if x.pivot] == ["R2", "R1", "P", "S1", "S2"]
+    for line in chart.lines:
+        assert (line.as_of, line.valid_from) == (date(2026, 12, 14), valid_from)
+        assert line.pivot
+        assert (line.pivot.start_date, line.pivot.end_date, line.pivot.bars) == (start, end, bars)
+        assert line.pivot.high == round(max(c.h for c in period), 6)
+        assert line.pivot.low == round(min(c.l for c in period), 6)
+        assert line.pivot.close == round(period[-1].c, 6)
 
 
 @pytest.mark.parametrize(("low_at", "truncated"), [(0, True), (1, False)])

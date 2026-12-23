@@ -155,6 +155,22 @@ const fibLine = (ratio: number, price: number, truncated = false) => ({
   formula: { name: "fibonacci", version: 1, params: { lookback: 120 } },
 });
 
+const pivotLine = (name: string, level: string, price: number) => ({
+  ...fibLine(0, price),
+  kind: "pivot_point",
+  swing: null,
+  pivot: {
+    level,
+    start_date: "2026-12-07",
+    end_date: "2026-12-11",
+    bars: 4,
+    high: 65000,
+    low: 60000,
+    close: 62500,
+  },
+  formula: { name, version: 1, params: {} },
+});
+
 function renderView() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const view = () => (
@@ -188,14 +204,19 @@ const FORMULAS = [
     title: "피보나치 되돌림",
     params: [{ name: "lookback", default: 120, min: 20, max: 500, description: "", integer: true }],
   },
+  { name: "pivot_month", version: 1, title: "피벗 포인트(월)", params: [] },
 ];
 
-/** sr 을 켠 요청에는 lines 를, buy 를 켠 요청에는 buyLines 를, fib 를 켠 요청에는 fibLines 를, /api/formulas 에는 계산식 목록을 준다. hold 가 약속을 주면 그 요청은 풀릴 때까지 기다린다 */
+/** sr 을 켠 요청에는 lines 를, buy 를 켠 요청에는 buyLines 를, fib 를 켠 요청에는 fibLines 를, pivot_week 를 켠 요청에는 pivotLines 를(pivot_month 는 늘 빈 목록), /api/formulas 에는 계산식 목록을 준다. hold 가 약속을 주면 그 요청은 풀릴 때까지 기다린다 */
 function serve(
   lines: unknown[] = LINES,
   hold?: () => Promise<void> | undefined,
   buyLines: unknown[] = BUY_LINES,
   fibLines: unknown[] = [fibLine(0, 75000), fibLine(0.5, 62500), fibLine(1, 50000)],
+  pivotLines: unknown[] = [
+    pivotLine("pivot_week", "R1", 65000),
+    pivotLine("pivot_week", "P", 62500),
+  ],
 ) {
   return vi.fn().mockImplementation(async (url: URL) => {
     await hold?.();
@@ -213,6 +234,7 @@ function serve(
         ...(on("sr") ? lines : []),
         ...(on("buy") ? buyLines : []),
         ...(on("fib") ? fibLines : []),
+        ...(on("pivot_week") ? pivotLines : []),
       ],
     });
   });
@@ -551,6 +573,41 @@ describe("ChartView", () => {
 
     expect(await screen.findByText(/되돌림을 낼 수 없습니다/)).toBeTruthy();
     expect(await screen.findByText(/계산 fibonacci v1 · lookback 120/)).toBeTruthy();
+  });
+
+  it("피벗(주)를 켜면 계산한 기간과 단계별 가격을 보여 준다", async () => {
+    const fetchMock = serve();
+    vi.stubGlobal("fetch", fetchMock);
+    renderView();
+    await screen.findByRole("img", { name: "가격 차트" });
+    fireEvent.click(screen.getByRole("checkbox", { name: "피벗(주)" }));
+
+    const panel = await screen.findByRole("region", { name: "피벗 포인트(주)" });
+    expect((fetchMock.mock.calls[1]?.[0] as URL).searchParams.get("pivot_week")).toBe("true");
+    expect(createPriceLine).toHaveBeenCalledWith(
+      expect.objectContaining({ price: 65000, color: "#9c36b5", title: "주 R1" }),
+    );
+    expect(
+      within(panel).getByText(
+        "계산 기간: 2026-12-07 ~ 2026-12-11 (4봉) · 고가 65,000 · 저가 60,000 · 종가 62,500",
+      ),
+    ).toBeTruthy();
+    const rows = within(panel).getAllByRole("row").slice(1);
+    expect(rows.map((r) => [...r.children].map((c) => c.textContent))).toEqual([
+      ["주 R1", "65,000", "4.0%"],
+      ["주 P", "62,500", "0.0%"],
+    ]);
+    expect(within(panel).getByText(/가장 최근에 끝난 주의 .*근거는 찾지 못했습니다/)).toBeTruthy();
+  });
+
+  it("피벗(월)을 낼 수 없으면 이유와 계산식을 보여 준다", async () => {
+    vi.stubGlobal("fetch", serve());
+    renderView();
+    await screen.findByRole("img", { name: "가격 차트" });
+    fireEvent.click(screen.getByRole("checkbox", { name: "피벗(월)" }));
+
+    expect(await screen.findByText(/끝난 달의 봉이 부족하거나, 거래가 오래 멈췄거나/)).toBeTruthy();
+    expect(await screen.findByText(/계산 pivot_month v1/)).toBeTruthy();
   });
 
   it("매수 가격이 없으면 이유와 기본 파라미터를 보여 준다", async () => {

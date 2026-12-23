@@ -89,7 +89,7 @@ export interface paths {
         /**
          * Get Chart
          * @description 일봉(수정주가)과 요청한 지표·금액선. 지표 배열은 candles 와 같은 길이·인덱스이고 앞부분(워밍업 전)은 null.
-         *     금액선(sr·buy·fib)은 끝일 기준, 장중인 오늘 봉을 뺀 확정된 마지막 봉 시점이다(ADR 0009·0011·0015)
+         *     금액선(sr·buy·fib·pivot_week·pivot_month)은 끝일 기준, 장중인 오늘 봉을 뺀 확정된 마지막 봉 시점이다(ADR 0009·0011·0015·0016)
          */
         get: operations["get_chart_api_symbols__code__chart_get"];
         put?: never;
@@ -414,6 +414,37 @@ export interface components {
             total_return: number;
         };
         /**
+         * PivotPeriodOut
+         * @description 피벗 포인트를 계산한 끝난 주·달(ADR 0016)과 그 기간의 고가·저가·종가.
+         *
+         *     bars 는 계산에 쓴 봉 수다. 휴장이 있거나 제공처가 빠뜨린 날이 있으면 적다
+         */
+        PivotPeriodOut: {
+            /** Bars */
+            bars: number;
+            /** Close */
+            close: number;
+            /**
+             * End Date
+             * Format: date
+             */
+            end_date: string;
+            /** High */
+            high: number;
+            /**
+             * Level
+             * @enum {string}
+             */
+            level: "R2" | "R1" | "P" | "S1" | "S2";
+            /** Low */
+            low: number;
+            /**
+             * Start Date
+             * Format: date
+             */
+            start_date: string;
+        };
+        /**
          * PriceLineOut
          * @description 금액선 하나(수평선). 날짜는 거래소 현지 날짜다. 종류에 해당하지 않는 값은 null 이다.
          *
@@ -421,6 +452,7 @@ export interface components {
          *     가격은 as_of 까지 묶인 반응 전체의 평균이라 valid_from 날의 선 가격과 다를 수 있다(ADR 0009).
          *     매수(buy)·손절(stop)선 중 지지선에서 오지 않은 것은 반응 정보가 null 이고 valid_from 이 as_of 와 같다(ADR 0011).
          *     되돌림(fibonacci)선은 반응 정보가 null 이고 valid_from 이 구간의 도착점 날짜다. 새 고점·저점이 나오면 다시 그린다(ADR 0015).
+         *     피벗 포인트(pivot_point)도 반응 정보가 null 이고, valid_from 은 그 주·달이 끝난 것을 알게 된 날이다(ADR 0016).
          *     loss_rate 는 손절선에만 있는, 모두 산 평균단가 대비 손실률(0.08 = 8%)이다
          */
         PriceLineOut: {
@@ -437,11 +469,12 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "support" | "resistance" | "buy" | "stop" | "fibonacci";
+            kind: "support" | "resistance" | "buy" | "stop" | "fibonacci" | "pivot_point";
             /** Last Touch */
             last_touch: string | null;
             /** Loss Rate */
             loss_rate: number | null;
+            pivot: components["schemas"]["PivotPeriodOut"] | null;
             /** Price */
             price: number;
             swing: components["schemas"]["SwingOut"] | null;
@@ -747,6 +780,10 @@ export interface operations {
                 fib?: boolean;
                 /** @description 되돌림 파라미터 '이름:값' 쉼표 목록(lookback:120). 이름·범위는 /api/formulas */
                 fib_params?: string | null;
+                /** @description 지난주 피벗 포인트(계산식 pivot_week, 파라미터 없음) 켜기 */
+                pivot_week?: boolean;
+                /** @description 지난달 피벗 포인트(계산식 pivot_month, 파라미터 없음) 켜기 */
+                pivot_month?: boolean;
             };
             header?: never;
             path: {

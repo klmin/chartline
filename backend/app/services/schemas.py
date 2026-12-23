@@ -7,7 +7,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.analysis.formulas import BuySource, Formula, Kind
+from app.analysis.formulas import BuySource, Formula, Kind, PivotLevel
 from app.analysis.indicators import SEED_DECAY
 from app.market.schemas import Candle, Symbol
 
@@ -151,6 +151,20 @@ class SwingOut(BaseModel):
     truncated: bool
 
 
+class PivotPeriodOut(BaseModel):
+    """피벗 포인트를 계산한 끝난 주·달(ADR 0016)과 그 기간의 고가·저가·종가.
+
+    bars 는 계산에 쓴 봉 수다. 휴장이 있거나 제공처가 빠뜨린 날이 있으면 적다"""
+
+    level: PivotLevel
+    start_date: date
+    end_date: date
+    bars: int
+    high: float
+    low: float
+    close: float
+
+
 class PriceLineOut(BaseModel):
     """금액선 하나(수평선). 날짜는 거래소 현지 날짜다. 종류에 해당하지 않는 값은 null 이다.
 
@@ -158,6 +172,7 @@ class PriceLineOut(BaseModel):
     가격은 as_of 까지 묶인 반응 전체의 평균이라 valid_from 날의 선 가격과 다를 수 있다(ADR 0009).
     매수(buy)·손절(stop)선 중 지지선에서 오지 않은 것은 반응 정보가 null 이고 valid_from 이 as_of 와 같다(ADR 0011).
     되돌림(fibonacci)선은 반응 정보가 null 이고 valid_from 이 구간의 도착점 날짜다. 새 고점·저점이 나오면 다시 그린다(ADR 0015).
+    피벗 포인트(pivot_point)도 반응 정보가 null 이고, valid_from 은 그 주·달이 끝난 것을 알게 된 날이다(ADR 0016).
     loss_rate 는 손절선에만 있는, 모두 산 평균단가 대비 손실률(0.08 = 8%)이다"""
 
     model_config = ConfigDict(json_schema_serialization_defaults_required=True)
@@ -172,6 +187,7 @@ class PriceLineOut(BaseModel):
     buy: BuyStepOut | None = None
     loss_rate: float | None = None
     swing: SwingOut | None = None
+    pivot: PivotPeriodOut | None = None
     formula: FormulaRef
 
 

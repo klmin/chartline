@@ -25,6 +25,7 @@ from app.services.schemas import (
     Indicators,
     LineRequest,
     MacdLines,
+    PivotPeriodOut,
     PriceLineOut,
     Rsi,
     StochasticLines,
@@ -66,6 +67,7 @@ def to_ohlcv(candles: list[Candle]) -> Ohlcv:
         column([c.l for c in candles]),
         column([c.c for c in candles]),
         column([c.v for c in candles]),
+        np.array([c.t for c in candles], dtype="datetime64[D]"),
     )
 
 
@@ -104,6 +106,16 @@ def compute_lines(candles: list[Candle], request: LineRequest) -> list[PriceLine
                 end_date=candles[line.swing.end].t,
                 end_price=round(line.swing.end_price, 6),
                 truncated=line.swing.truncated,
+            ),
+            pivot=line.pivot
+            and PivotPeriodOut(
+                level=line.pivot.level,
+                start_date=candles[line.pivot.start].t,
+                end_date=candles[line.pivot.end].t,
+                bars=line.pivot.bars,
+                high=round(line.pivot.high, 6),
+                low=round(line.pivot.low, 6),
+                close=round(line.pivot.close, 6),
             ),
             formula=ref,
         )

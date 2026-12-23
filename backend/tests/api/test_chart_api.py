@@ -194,8 +194,9 @@ def test_chart_with_support_resistance(wave_client: TestClient) -> None:
         "buy",
         "loss_rate",
         "swing",
+        "pivot",
     }
-    assert first["buy"] is first["loss_rate"] is first["swing"] is None
+    assert first["buy"] is first["loss_rate"] is first["swing"] is first["pivot"] is None
     assert first["formula"]["name"] == "support_resistance"
     assert first["formula"]["params"]["tol"] == 0.4
 
@@ -261,11 +262,36 @@ def test_chart_with_fibonacci_after_others(wave_client: TestClient) -> None:
     assert both["lines"][-7:] == only
 
 
+def test_chart_with_pivot_points(wave_client: TestClient) -> None:
+    query = {"from": "2026-12-01", "to": "2026-12-14", "pivot_week": "true", "pivot_month": "true"}
+    lines = wave_client.get("/api/symbols/005930.KS/chart", params=query).json()["lines"]
+    levels = ["R2", "R1", "P", "S1", "S2"]
+    assert [(x["formula"]["name"], x["pivot"]["level"]) for x in lines] == [
+        (name, level) for name in ("pivot_week", "pivot_month") for level in levels
+    ]
+    first = lines[0]
+    assert (first["kind"], first["touches"], first["swing"]) == ("pivot_point", None, None)
+    assert first["formula"] == {"name": "pivot_week", "version": 1, "params": {}}
+    assert set(first["pivot"]) == {
+        "level",
+        "start_date",
+        "end_date",
+        "bars",
+        "high",
+        "low",
+        "close",
+    }
+
+
 def test_list_formulas(client: TestClient) -> None:
     response = client.get("/api/formulas")
 
     assert response.status_code == 200
-    formula, split_buy, fibonacci = response.json()
+    formula, split_buy, fibonacci, *pivots = response.json()
+    assert [(p["name"], p["title"], p["params"]) for p in pivots] == [
+        ("pivot_week", "피벗 포인트(주)", []),
+        ("pivot_month", "피벗 포인트(월)", []),
+    ]
     assert (fibonacci["name"], fibonacci["title"]) == ("fibonacci", "피보나치 되돌림")
     assert (split_buy["name"], split_buy["title"]) == ("split_buy", "분할매수 가격")
     assert (formula["name"], formula["version"], formula["title"]) == (
