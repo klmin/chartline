@@ -15,6 +15,7 @@ klmin/drive(`.claude/hooks`, `.githooks`, `ci.yml`)와 klmin/commerce-saga(`code
 | pre-push | `.githooks/pre-push` | push 직전에 바뀐 쪽만 검사 (#4) |
 | CI | `.github/workflows/ci.yml`, `codeql.yml`, `.github/dependabot.yml` | 바뀐 쪽 검사, 생성 API 타입 비교, 필수 체크 `ci-passed` (#6, #7) |
 | PR 진행 | `.claude/skills/steward/` | 올리기 → 지켜보기 → 머지 순서, 상태 확인 스크립트 `pr-status.sh` (#30) |
+| 클라우드 환경 | Claude Code 환경 `chartline`(저장소 밖 설정, 아래 H9) | 새 세션이 의존성이 설치된 상태로 시작. 패키지 저장소, MCP 서버, 시세 호스트만 허용 |
 | Codex | `.github/workflows/codex-review-on-push.yml` | push 마다 `@codex review`. **사람이 할 일:** ① 이 저장소용 `CODEX_TRIGGER_PAT` 발급·등록(다른 저장소 토큰은 그 저장소에만 권한이 있다. 없으면 non-draft PR push 마다 잡 실패) ② Codex 설정에서 이 저장소 Code review 켜기 |
 | PR 템플릿 | `.github/PULL_REQUEST_TEMPLATE.md` | Summary / Notes |
 | 뼈대 | `backend/`, `frontend/`, `compose.yml` | uv + FastAPI, Next.js 16 정적 내보내기(ADR 0006), 로컬 postgres. 명령은 `AGENTS.md` "명령어" (#2) |
@@ -85,10 +86,20 @@ klmin/drive(`.claude/hooks`, `.githooks`, `ci.yml`)와 klmin/commerce-saga(`code
   - 끝: 설계 문서 `docs/design/claude-action.md` 를 먼저 쓰고 사람 확인 후 워크플로
   - 명령: `docs/todo/harness.md 의 H8 설계 문서만 먼저 써줘(트리거 제한, 권한 최소화, fork 제외, 봇 push 후 CI 재실행, 비용 상한, Codex 와 루프 방지).`
 
-- [ ] **H9. 클라우드 세션 환경 설정**
+- [x] **H9. 클라우드 세션 환경 설정**
   - 왜: 새 세션마다 uv·pnpm 의존성과 TA-Lib 을 다시 설치한다
   - 끝: 환경 setup script 로 첫 `uv run pytest` 가 설치 없이 시작(저장소 밖 설정이라 승인 필요). H1 이후
   - 명령: `docs/todo/harness.md 의 H9 를 진행해줘. 지금 컨테이너에서 각 설치 단계를 직접 돌려 보고 돈 것만 setup script 로 제안해줘.`
+  - 결과: 여러 저장소가 함께 쓰는 Default 대신 개인 환경 `chartline` 을 만들었다. 새 세션을 열 때 이 환경을 고른다
+    - 확인(2026-12-23): 새 세션에서 추가 설치 없이 백엔드 398개, 프론트 70개, 야후 실제 호출 2개 테스트 통과
+    - 허용 호스트: `query1.finance.yahoo.com`, `query2.finance.yahoo.com`, `fc.yahoo.com`, `apis.data.go.kr`. 패키지 저장소와 MCP 서버는 기본으로 열려 있다. 시세 제공처를 추가하면 여기에도 더한다
+    - setup script(저장소를 받은 폴더의 상위에서 돈다. 실패해도 세션은 시작하고 세션 시작 훅이 빠진 쪽을 알려 준다):
+      ```bash
+      if [ -d chartline ]; then
+        (cd chartline/backend && uv sync --locked) || rm -rf chartline/backend/.venv
+        (cd chartline/frontend && pnpm install --frozen-lockfile) || rm -rf chartline/frontend/node_modules
+      fi
+      ```
 
 ## 진행 방법
 1. 새 세션을 연다(이 저장소).
