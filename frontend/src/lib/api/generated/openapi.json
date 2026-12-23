@@ -1,6 +1,169 @@
 {
   "components": {
     "schemas": {
+      "Backtest": {
+        "description": "summary 가 null 이면 그 기간에 계산할 봉이 없다",
+        "properties": {
+          "formula": {
+            "$ref": "#/components/schemas/FormulaRef"
+          },
+          "missing": {
+            "items": {
+              "format": "date",
+              "type": "string"
+            },
+            "title": "Missing",
+            "type": "array"
+          },
+          "open_trade": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TradeOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rules": {
+            "$ref": "#/components/schemas/RulesOut"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BacktestSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "symbol": {
+            "$ref": "#/components/schemas/Symbol"
+          },
+          "trades": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/TradeOut"
+            },
+            "title": "Trades",
+            "type": "array"
+          }
+        },
+        "required": [
+          "symbol",
+          "source",
+          "formula",
+          "rules",
+          "missing",
+          "summary",
+          "trades",
+          "open_trade"
+        ],
+        "title": "Backtest",
+        "type": "object"
+      },
+      "BacktestSummary": {
+        "description": "거래 수·승률·평균은 끝난 묶음만 센다. 해당하는 묶음이 없으면 null",
+        "properties": {
+          "ambiguous_bars": {
+            "title": "Ambiguous Bars",
+            "type": "integer"
+          },
+          "average_bars_held": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Average Bars Held"
+          },
+          "average_loss": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Average Loss"
+          },
+          "average_win": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Average Win"
+          },
+          "bars": {
+            "title": "Bars",
+            "type": "integer"
+          },
+          "exposure": {
+            "title": "Exposure",
+            "type": "number"
+          },
+          "first_date": {
+            "format": "date",
+            "title": "First Date",
+            "type": "string"
+          },
+          "hold": {
+            "$ref": "#/components/schemas/PerformanceOut"
+          },
+          "last_date": {
+            "format": "date",
+            "title": "Last Date",
+            "type": "string"
+          },
+          "strategy": {
+            "$ref": "#/components/schemas/PerformanceOut"
+          },
+          "trade_count": {
+            "title": "Trade Count",
+            "type": "integer"
+          },
+          "win_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Win Rate"
+          }
+        },
+        "required": [
+          "first_date",
+          "last_date",
+          "bars",
+          "strategy",
+          "hold",
+          "trade_count",
+          "win_rate",
+          "average_win",
+          "average_loss",
+          "average_bars_held",
+          "exposure",
+          "ambiguous_bars"
+        ],
+        "title": "BacktestSummary",
+        "type": "object"
+      },
       "BollingerBands": {
         "properties": {
           "k": {
@@ -201,6 +364,35 @@
           "lines"
         ],
         "title": "Chart",
+        "type": "object"
+      },
+      "FillOut": {
+        "properties": {
+          "price": {
+            "title": "Price",
+            "type": "number"
+          },
+          "step": {
+            "title": "Step",
+            "type": "integer"
+          },
+          "t": {
+            "format": "date",
+            "title": "T",
+            "type": "string"
+          },
+          "weight": {
+            "title": "Weight",
+            "type": "number"
+          }
+        },
+        "required": [
+          "t",
+          "step",
+          "price",
+          "weight"
+        ],
+        "title": "FillOut",
         "type": "object"
       },
       "FormulaOut": {
@@ -614,6 +806,25 @@
         "title": "OverviewQuote",
         "type": "object"
       },
+      "PerformanceOut": {
+        "description": "비율(0.1 = 10%). max_drawdown 은 고점 대비 가장 크게 내린 폭(양수)",
+        "properties": {
+          "max_drawdown": {
+            "title": "Max Drawdown",
+            "type": "number"
+          },
+          "total_return": {
+            "title": "Total Return",
+            "type": "number"
+          }
+        },
+        "required": [
+          "total_return",
+          "max_drawdown"
+        ],
+        "title": "PerformanceOut",
+        "type": "object"
+      },
       "PriceLineOut": {
         "description": "금액선 하나(수평선). 날짜는 거래소 현지 날짜다. 종류에 해당하지 않는 값은 null 이다.\n\nas_of 는 계산 기준 봉(장중인 오늘 봉은 빼고 확정된 마지막 봉), valid_from 은 반응이 min_touches 번 쌓인 것이 확정된 봉이다.\n가격은 as_of 까지 묶인 반응 전체의 평균이라 valid_from 날의 선 가격과 다를 수 있다(ADR 0009).\n매수(buy)·손절(stop)선 중 지지선에서 오지 않은 것은 반응 정보가 null 이고 valid_from 이 as_of 와 같다(ADR 0011).\nloss_rate 는 손절선에만 있는, 모두 산 평균단가 대비 손실률(0.08 = 8%)이다",
         "properties": {
@@ -744,6 +955,34 @@
         "title": "Rsi",
         "type": "object"
       },
+      "RulesOut": {
+        "properties": {
+          "cost": {
+            "title": "Cost",
+            "type": "number"
+          },
+          "max_hold": {
+            "title": "Max Hold",
+            "type": "integer"
+          },
+          "take": {
+            "title": "Take",
+            "type": "number"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "take",
+          "max_hold",
+          "cost"
+        ],
+        "title": "RulesOut",
+        "type": "object"
+      },
       "Symbol": {
         "description": "검색·차트에서 쓰는 종목. code 는 시세 제공처(yfinance) 형식이다: 005930.KS, AAPL, CL=F",
         "properties": {
@@ -778,6 +1017,61 @@
           "kind"
         ],
         "title": "Symbol",
+        "type": "object"
+      },
+      "TradeOut": {
+        "description": "묶음 하나. reason: take 익절, stop 손절, time 기간 만료, null 보유 중(end_date 의 종가로 평가)\n\nreturn_rate 는 준비한 돈 전체 대비 수익률(비용 포함)이라, 1차만 체결된 묶음은 가격 변동보다 작다",
+        "properties": {
+          "bars_held": {
+            "title": "Bars Held",
+            "type": "integer"
+          },
+          "end_date": {
+            "format": "date",
+            "title": "End Date",
+            "type": "string"
+          },
+          "end_price": {
+            "title": "End Price",
+            "type": "number"
+          },
+          "fills": {
+            "items": {
+              "$ref": "#/components/schemas/FillOut"
+            },
+            "title": "Fills",
+            "type": "array"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "take",
+                  "stop",
+                  "time"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "return_rate": {
+            "title": "Return Rate",
+            "type": "number"
+          }
+        },
+        "required": [
+          "fills",
+          "end_date",
+          "end_price",
+          "reason",
+          "return_rate",
+          "bars_held"
+        ],
+        "title": "TradeOut",
         "type": "object"
       },
       "ValidationError": {
@@ -937,6 +1231,157 @@
         "summary": "Search Symbols",
         "tags": [
           "market"
+        ]
+      }
+    },
+    "/api/symbols/{code}/backtest": {
+      "get": {
+        "description": "분할매수 가격(split_buy)대로 사고팔았을 때의 과거 결과와 단순 보유 비교(ADR 0013).\n전날 확정된 가격에 다음 날 지정가로 사고, 하루 안의 순서를 모르면 불리한 쪽으로 본다",
+        "operationId": "get_backtest_api_symbols__code__backtest_get",
+        "parameters": [
+          {
+            "description": "시세 코드(005930.KS, AAPL, CL=F)",
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "description": "시세 코드(005930.KS, AAPL, CL=F)",
+              "pattern": "^[A-Za-z0-9.\\-=^]{1,20}$",
+              "title": "Code",
+              "type": "string"
+            }
+          },
+          {
+            "description": "시작일(포함). 기본: 끝 5년 전",
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "시작일(포함). 기본: 끝 5년 전",
+              "title": "From"
+            }
+          },
+          {
+            "description": "끝일(포함). 기본: 오늘",
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "끝일(포함). 기본: 오늘",
+              "title": "To"
+            }
+          },
+          {
+            "description": "분할매수 파라미터(차트 API 의 buy_params 와 같다)",
+            "in": "query",
+            "name": "buy_params",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "분할매수 파라미터(차트 API 의 buy_params 와 같다)",
+              "title": "Buy Params"
+            }
+          },
+          {
+            "description": "익절: 평균단가 위 ATR14 배수",
+            "in": "query",
+            "name": "take",
+            "required": false,
+            "schema": {
+              "default": 2.0,
+              "description": "익절: 평균단가 위 ATR14 배수",
+              "maximum": 10,
+              "minimum": 0.5,
+              "title": "Take",
+              "type": "number"
+            }
+          },
+          {
+            "description": "최대 보유 봉. 이 봉의 종가에 판다",
+            "in": "query",
+            "name": "max_hold",
+            "required": false,
+            "schema": {
+              "default": 60,
+              "description": "최대 보유 봉. 이 봉의 종가에 판다",
+              "maximum": 250,
+              "minimum": 5,
+              "title": "Max Hold",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "살 때와 팔 때 각각의 비용 비율(0.0015 = 0.15%)",
+            "in": "query",
+            "name": "cost",
+            "required": false,
+            "schema": {
+              "default": 0.0015,
+              "description": "살 때와 팔 때 각각의 비용 비율(0.0015 = 0.15%)",
+              "maximum": 0.02,
+              "minimum": 0,
+              "title": "Cost",
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Backtest"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "종목이 없다"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "502": {
+            "description": "시세 제공처 장애"
+          }
+        },
+        "summary": "Get Backtest",
+        "tags": [
+          "backtest"
         ]
       }
     },

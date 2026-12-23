@@ -5,6 +5,7 @@
 """
 
 import math
+from collections.abc import Callable
 
 Values = list[float | None]
 
@@ -199,3 +200,60 @@ def split_buy(
     stop_price = prices[-1] - stop * atr_end
     value_at_stop = sum(m / p for m, p in zip(money, prices, strict=True)) * stop_price
     return out, stop_price, (sum(money) - value_at_stop) / sum(money)
+
+
+# ── 백테스트(ADR 0013) — 1000원으로 묶음마다 따라가며 주식 수와 현금을 센다 ──
+
+Plan = tuple[list[tuple[float, float]], float | None, float]  # [(가격, 비중)], 손절가, ATR
+RefTrade = tuple[list[tuple[int, float]], int, float, str, float]
+
+
+def backtest(
+    bars: list[tuple[float, float, float, float]],
+    plan: Callable[[int], Plan | None],
+    start: int,
+    take: float,
+    max_hold: int,
+    cost: float,
+) -> tuple[list[RefTrade], float]:
+    """([(체결 [(봉, 가격)], 끝 봉, 매도가, 이유, 수익률)], 마지막 금액 / 처음 금액). 마지막까지 못 판 묶음의 이유는 open.
+    모든 가격이 양수인 입력만 다룬다"""
+    wealth, trades, day = 1000.0, [], start
+    while day < len(bars):
+        order = plan(day - 1)
+        if order is None or bars[day][2] > order[0][0][0]:
+            day += 1
+            continue
+        steps, stop, atr_ = order
+        budget, cash, shares = wealth, wealth, 0.0
+        spent = units = 0.0  # 비용을 뺀 평균단가용
+        fills: list[tuple[int, float]] = []
+        first, sold = day, None
+        while sold is None:
+            o, h, low, c = bars[day]
+            goal = spent / units + take * atr_ if units else math.inf
+            if o >= goal:
+                sold = (o, "take")
+                break
+            new = [(min(o, p), w) for p, w in steps[len(fills) :] if low <= p]
+            for price, w in new:
+                money = budget * w
+                cash -= money
+                shares += money / price / (1 + cost)
+                spent += money
+                units += money / price
+                fills.append((day, price))
+            if stop is not None and low <= stop:
+                sold = (min(o, stop), "stop")
+            elif not new and h >= goal:
+                sold = (goal, "take")
+            elif day - first == max_hold - 1:
+                sold = (c, "time")
+            elif day == len(bars) - 1:
+                sold = (c, "open")
+            else:
+                day += 1
+        wealth = cash + shares * sold[0] * (1 - cost)
+        trades.append((fills, day, sold[0], sold[1], wealth / budget - 1))
+        day += 1
+    return trades, wealth / 1000

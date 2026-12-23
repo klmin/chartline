@@ -24,6 +24,21 @@ DEFAULT_SPAN_DAYS = 365
 CODE_PATTERN = r"^[A-Za-z0-9.\-=^]{1,20}$"
 
 
+MIN_DATE = date(1970, 1, 1)  # 더 이른 날짜는 워밍업을 빼다가 date 범위를 벗어난다
+
+
+def date_range(start: date | None, end: date, default_days: int) -> tuple[date, date]:
+    """시작일 기본값과 범위 검사. 틀리면 422"""
+    if min(start or end, end) < MIN_DATE:
+        raise HTTPException(422, f"날짜는 {MIN_DATE} 부터다")
+    start = start or end - timedelta(days=default_days)
+    if start > end:
+        raise HTTPException(422, "from 이 to 보다 늦다")
+    if (end - start).days > MAX_SPAN_DAYS:
+        raise HTTPException(422, "기간은 10년까지다")
+    return start, end
+
+
 def symbol_search(request: Request) -> SymbolSearch:
     search: SymbolSearch = request.app.state.symbol_search
     return search
@@ -107,12 +122,7 @@ async def get_chart(
         ]
     except InvalidIndicatorParam as error:
         raise HTTPException(422, str(error)) from None
-    end = end or date.today()
-    start = start or end - timedelta(days=DEFAULT_SPAN_DAYS)
-    if start > end:
-        raise HTTPException(422, "from 이 to 보다 늦다")
-    if (end - start).days > MAX_SPAN_DAYS:
-        raise HTTPException(422, "기간은 10년까지다")
+    start, end = date_range(start, end or date.today(), DEFAULT_SPAN_DAYS)
     try:
         return await chart_service(request).daily(code.upper(), start, end, indicators, lines)
     except CandlesNotFoundError:

@@ -241,3 +241,13 @@ def test_list_formulas(client: TestClient) -> None:
         "integer": True,
         "description": "피벗 왼쪽 창(봉)",
     }
+
+
+@pytest.mark.parametrize(
+    "params", [{"to": "0003-01-05", "buy": "true"}, {"from": "0001-01-01", "to": "0001-01-05"}]
+)
+def test_too_early_dates_are_422(
+    client: TestClient, candles: FakeCandles, params: dict[str, str]
+) -> None:
+    assert client.get("/api/symbols/AAPL/chart", params=params).status_code == 422
+    assert candles.calls == []
