@@ -11,7 +11,8 @@ import yfinance.exceptions as yfe
 
 from app.market.http import ProviderError
 from app.market.port import CandlesNotFoundError
-from app.market.yfinance_candles import YFinanceCandles, classify, fetch_history, to_candles
+from app.market.schemas import DailyCandles
+from app.market.yfinance_candles import YFinanceCandles, classify, fetch_history, to_daily
 
 from .fakes import NO_WAIT
 
@@ -31,7 +32,7 @@ def frame(tz: str = "Asia/Seoul") -> pd.DataFrame:
 
 
 def test_to_candles_uses_exchange_local_date_and_drops_nan() -> None:
-    candles = to_candles(frame("America/New_York"))
+    candles = to_daily(frame("America/New_York")).candles
 
     assert [(c.t, c.o, c.c, c.v) for c in candles] == [
         (date(2026, 12, 11), 100.0, 105.0, 1000.0),
@@ -47,13 +48,37 @@ def test_to_candles_sorts_and_keeps_last_of_duplicate_days() -> None:
         "Low": [1.0, 2.0, 3.0],
         "Close": [1.0, 2.0, 3.0],
     }
-    candles = to_candles(pd.DataFrame({**data, "Volume": [1, 2, 3]}, index=index))
+    candles = to_daily(pd.DataFrame({**data, "Volume": [1, 2, 3]}, index=index)).candles
 
     assert [(c.t, c.c) for c in candles] == [(date(2026, 12, 11), 2.0), (date(2026, 12, 14), 3.0)]
 
 
 def test_to_candles_empty() -> None:
-    assert to_candles(pd.DataFrame()) == []
+    assert to_daily(pd.DataFrame()) == DailyCandles()
+
+
+def test_to_daily_reports_empty_trading_days() -> None:
+    days = {
+        "2026-12-22": math.nan,  # 화: 빈 봉
+        "2026-12-20": math.nan,  # 일: 거래일이 아니다(달러인덱스)
+        "2026-12-21": 0.0,  # 월: 모두 0 도 빈 봉
+        "2026-12-19": math.nan,  # 토
+        "2026-12-18": math.nan,  # 금
+        "2026-12-17": 5.0,
+        "2026-12-23": 7.0,
+    }
+    index = pd.DatetimeIndex([*days, "2026-12-23"]).tz_localize("America/New_York")
+    prices = [*days.values(), math.nan]  # 같은 날이 겹치면 값이 있는 행을 쓴다
+    columns = ["Open", "High", "Low", "Close"]
+    data = pd.DataFrame({**dict.fromkeys(columns, prices), "Volume": 0}, index=index)
+
+    daily = to_daily(data)
+
+    assert [(c.t, c.c) for c in daily.candles] == [
+        (date(2026, 12, 17), 5.0),
+        (date(2026, 12, 23), 7.0),
+    ]
+    assert daily.missing == [date(2026, 12, 18), date(2026, 12, 21), date(2026, 12, 22)]
 
 
 class HttpError(Exception):
@@ -95,9 +120,9 @@ def source(*results: Any) -> tuple[YFinanceCandles, list[tuple[str, date, date]]
 async def test_retries_then_succeeds() -> None:
     yf, calls = source(HttpError(503), ConnectionError(), frame())
 
-    candles = await yf.daily("005930.KS", date(2026, 12, 1), date(2026, 12, 14))
+    daily = await yf.daily("005930.KS", date(2026, 12, 1), date(2026, 12, 14))
 
-    assert len(candles) == 2
+    assert len(daily.candles) == 2
     assert len(calls) == 3
 
 
@@ -120,15 +145,16 @@ async def test_not_found_is_not_retried() -> None:
 async def test_range_without_bars_is_empty() -> None:
     yf, _ = source(yfe.YFPricesMissingError("AAPL", ""))
 
-    assert await yf.daily("AAPL", date(2026, 12, 12), date(2026, 12, 13)) == []
+    assert await yf.daily("AAPL", date(2026, 12, 12), date(2026, 12, 13)) == DailyCandles()
 
 
 @pytest.mark.live
 async def test_live_yfinance_daily() -> None:
     """실제 Yahoo 호출: uv run pytest -m live"""
-    candles = await YFinanceCandles(timeout_seconds=10).daily(
+    daily = await YFinanceCandles(timeout_seconds=10).daily(
         "AAPL", date(2026, 11, 2), date(2026, 11, 30)
     )
+    candles = daily.candles
 
     assert 15 <= len(candles) <= 21
     assert all(c.l <= min(c.o, c.c) <= max(c.o, c.c) <= c.h for c in candles)
@@ -156,6 +182,7 @@ def test_fetch_history_passes_adjusted_inclusive_range(monkeypatch: pytest.Monke
         "interval": "1d",
         "auto_adjust": True,
         "actions": False,
+        "keepna": True,
         "timeout": 7.0,
     }
 

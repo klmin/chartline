@@ -8,6 +8,7 @@ from typing import Literal
 from pydantic import BaseModel
 
 from app.core.cache import TtlCache
+from app.market.fixed import FIXED_SYMBOLS
 from app.market.http import ProviderError
 from app.market.port import QuoteSource
 from app.market.schemas import Quote
@@ -18,22 +19,25 @@ Unit = Literal["price", "percent"]  # percent: 값 자체가 % 인 금리. 등�
 @dataclass(frozen=True)
 class Entry:
     code: str
-    name: str
     unit: Unit = "price"
+
+    @property
+    def name(self) -> str:
+        return FIXED_SYMBOLS[self.code].name
 
 
 GROUPS: tuple[tuple[str, tuple[Entry, ...]], ...] = (
-    ("미국", (Entry("^GSPC", "S&P 500"), Entry("^IXIC", "나스닥"), Entry("^VIX", "VIX"))),
-    ("국내", (Entry("^KS11", "코스피"), Entry("^KQ11", "코스닥"))),
+    ("미국", (Entry("^GSPC"), Entry("^IXIC"), Entry("^VIX"))),
+    ("국내", (Entry("^KS11"), Entry("^KQ11"))),
     (
         "환율·금리",
         (
-            Entry("KRW=X", "원/달러"),
-            Entry("DX-Y.NYB", "달러인덱스"),
-            Entry("^TNX", "미 국채 10년", "percent"),
+            Entry("KRW=X"),
+            Entry("DX-Y.NYB"),
+            Entry("^TNX", "percent"),
         ),
     ),
-    ("원자재", (Entry("CL=F", "WTI 원유"), Entry("GC=F", "금"), Entry("SI=F", "은"))),
+    ("원자재", (Entry("CL=F"), Entry("GC=F"), Entry("SI=F"))),
 )
 CODES = tuple(e.code for _, entries in GROUPS for e in entries)
 

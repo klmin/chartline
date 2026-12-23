@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { DOWN_COLOR, rangeFor, toCandleData, toVolumeData, UP_COLOR } from "./chart-data";
+import {
+  DOWN_COLOR,
+  missingText,
+  rangeFor,
+  toCandleData,
+  toVolumeData,
+  UP_COLOR,
+} from "./chart-data";
 
 const candles = [
   { t: "2026-12-11", o: 100, h: 110, l: 90, c: 105, v: 1000 },
@@ -33,5 +40,14 @@ describe("chart-data", () => {
       to: "2026-12-15",
     });
     expect(rangeFor("3m", new Date(2026, 0, 5))).toEqual({ from: "2025-10-05", to: "2026-01-05" });
+  });
+
+  it("빠진 날은 최근 5일까지 적고 나머지는 센다", () => {
+    expect(missingText(["2026-12-22"])).toContain("보낸 날이 있습니다: 2026-12-22. 차트와");
+    const days = [1, 2, 3, 4, 7, 8].map((d) => `2026-12-0${d}`);
+    expect(missingText(days.slice(1))).not.toContain("외");
+    expect(missingText(days)).toContain(
+      ": 2026-12-02, 2026-12-03, 2026-12-04, 2026-12-07, 2026-12-08 외 1일.",
+    );
   });
 });

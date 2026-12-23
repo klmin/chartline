@@ -146,6 +146,10 @@ class Chart(BaseModel):
     adjusted: bool
     source: str
     candles: list[Candle]
+    missing: list[date] = Field(
+        default_factory=list,
+        description="요청 기간의 지난 평일 중 제공처가 값 없이 보낸 날(휴장일일 수도 있다). 봉·지표·금액선 계산에서 빠졌다",
+    )
     indicators: Indicators = Field(default_factory=Indicators)
     lines: list[PriceLineOut] = Field(default_factory=list, description="금액선. 끄면 빈 목록")
 

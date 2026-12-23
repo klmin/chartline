@@ -13,6 +13,7 @@ const KIND_LABEL: Record<MarketSymbol["kind"], string> = {
   etf: "ETF",
   index: "지수",
   future: "선물",
+  currency: "환율",
 };
 
 export function SymbolSearch({ debounceMs = 250 }: { debounceMs?: number }) {

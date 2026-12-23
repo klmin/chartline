@@ -8,7 +8,7 @@ from app.core.cache import TtlCache
 from app.main import create_app
 from app.market.http import ProviderError
 from app.market.port import CandlesNotFoundError
-from app.market.schemas import Candle
+from app.market.schemas import DailyCandles
 from app.market.search import SymbolSearch
 from app.services.chart import ChartService
 from tests.market.fakes import FakeSource, stock
@@ -26,13 +26,14 @@ def client(candles: FakeCandles) -> Iterator[TestClient]:
     app = create_app()
     app.state.symbol_search = SymbolSearch([FakeSource([stock("005930.KS", "삼성전자")])])
     app.state.chart_service = ChartService(
-        candles, app.state.symbol_search, TtlCache[str, list[Candle]](ttl_seconds=60)
+        candles, app.state.symbol_search, TtlCache[str, DailyCandles](ttl_seconds=60)
     )
     with TestClient(app) as client:
         yield client
 
 
 def test_chart(client: TestClient, candles: FakeCandles) -> None:
+    candles.missing = [date(2026, 12, 11)]
     response = client.get(
         "/api/symbols/005930.ks/chart", params={"from": "2026-01-02", "to": "2026-12-14"}
     )
@@ -44,6 +45,7 @@ def test_chart(client: TestClient, candles: FakeCandles) -> None:
         "adjusted": True,
         "source": "fake",
         "candles": [{"t": "2026-12-14", "o": 1.0, "h": 2.0, "l": 0.5, "c": 1.5, "v": 10.0}],
+        "missing": ["2026-12-11"],
         "indicators": {"ma": {}, "ema": {}, "bb": None, "volume_ma": {}, "rsi": None, "macd": None},
         "lines": [],
     }
@@ -143,7 +145,7 @@ def wave_client() -> Iterator[TestClient]:
     app = create_app()
     app.state.symbol_search = SymbolSearch([FakeSource([stock("005930.KS", "삼성전자")])])
     app.state.chart_service = ChartService(
-        WaveCandles(), app.state.symbol_search, TtlCache[str, list[Candle]](ttl_seconds=60)
+        WaveCandles(), app.state.symbol_search, TtlCache[str, DailyCandles](ttl_seconds=60)
     )
     with TestClient(app) as client:
         yield client

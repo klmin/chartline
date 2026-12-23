@@ -2,7 +2,7 @@ from collections.abc import Sequence
 from datetime import date
 from typing import Protocol
 
-from app.market.schemas import Candle, Quote, Symbol
+from app.market.schemas import DailyCandles, Quote, Symbol
 
 
 class SymbolSource(Protocol):
@@ -18,11 +18,11 @@ class CandlesNotFoundError(Exception):
 class CandleSource(Protocol):
     """일봉 시세 제공처(ADR 0003). start·end 는 거래소 현지 날짜, 둘 다 포함. 수정주가로, 날짜 오름차순으로 돌려준다.
 
-    종목이 없으면 CandlesNotFoundError, 그 기간에 봉이 없으면 빈 목록, 제공처 장애면 ProviderError."""
+    종목이 없으면 CandlesNotFoundError, 그 기간에 봉이 없으면 빈 결과, 제공처 장애면 ProviderError."""
 
     name: str
 
-    async def daily(self, code: str, start: date, end: date) -> list[Candle]: ...
+    async def daily(self, code: str, start: date, end: date) -> DailyCandles: ...
 
 
 class QuoteSource(Protocol):

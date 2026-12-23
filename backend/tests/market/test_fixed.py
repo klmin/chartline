@@ -5,13 +5,22 @@ from app.market.fixed import FixedSymbolSource
 
 @pytest.mark.parametrize(
     ("query", "code"),
-    [("wti", "CL=F"), ("원유", "CL=F"), ("금", "GC=F"), ("silver", "SI=F"), ("CL=F", "CL=F")],
+    [
+        ("wti", "CL=F"),
+        ("원유", "CL=F"),
+        ("금", "GC=F"),
+        ("silver", "SI=F"),
+        ("CL=F", "CL=F"),
+        ("코스피", "^KS11"),
+        ("환율", "KRW=X"),
+        ("krw=x", "KRW=X"),
+        ("s&p", "^GSPC"),
+    ],
 )
 async def test_finds_by_alias_and_code(query: str, code: str) -> None:
     result = await FixedSymbolSource().search(query, 10)
 
     assert [s.code for s in result][:1] == [code]
-    assert result[0].kind == "future"
 
 
 async def test_no_match() -> None:

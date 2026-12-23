@@ -14,7 +14,7 @@ from app.analysis.formulas import Ohlcv
 from app.core.cache import TtlCache
 from app.market.calendar import exchange_today
 from app.market.port import CandleSource
-from app.market.schemas import Candle, Symbol, SymbolKind
+from app.market.schemas import Candle, DailyCandles, Symbol, SymbolKind
 from app.market.search import SymbolSearch
 from app.services.schemas import (
     BollingerBands,
@@ -144,9 +144,11 @@ def compute_indicators(
 
 
 def guess_kind(code: str) -> SymbolKind:
-    """검색 소스가 모르는 코드의 종류를 코드 모양으로 짐작한다(yfinance 표기: CL=F 선물, ^GSPC 지수)"""
+    """검색 소스가 모르는 코드의 종류를 코드 모양으로 짐작한다(yfinance 표기: CL=F 선물, KRW=X 환율, ^GSPC 지수)"""
     if code.endswith("=F"):
         return "future"
+    if code.endswith("=X"):
+        return "currency"
     if code.startswith("^"):
         return "index"
     return "stock"
@@ -157,7 +159,7 @@ class ChartService:
         self,
         candles: CandleSource,
         search: SymbolSearch,
-        cache: TtlCache[str, list[Candle]],
+        cache: TtlCache[str, DailyCandles],
         *,
         today: Callable[[], date] = date.today,
         now: Callable[[], datetime] = lambda: datetime.now(UTC),
@@ -183,9 +185,12 @@ class ChartService:
             [warmup_start(start, request), *(lines_start(lines_end, line) for line in lines)]
         )
         # 종목 정보(검색 소스)와 시세를 함께 받는다 — 검색이 느려도 시세 대기와 겹친다
-        all_candles, symbol = await asyncio.gather(
+        daily, symbol = await asyncio.gather(
             self._daily_candles(code, fetch_from, end), self.symbol(code)
         )
+        all_candles = daily.candles
+        # 오늘 봉은 장이 열리기 전이라 비었을 수 있다 → 지난 날만 빠졌다고 알린다
+        today = exchange_today(code, self._now())
         keep_from = next((i for i, c in enumerate(all_candles) if c.t >= start), len(all_candles))
         return Chart(
             symbol=symbol,
@@ -193,6 +198,7 @@ class ChartService:
             adjusted=True,
             source=self._candles.name,
             candles=all_candles[keep_from:],
+            missing=[day for day in daily.missing if start <= day < today],
             indicators=compute_indicators(all_candles, request, keep_from)
             if not request.empty
             else Indicators(),
@@ -236,16 +242,16 @@ class ChartService:
         )
         return found or Symbol(code=code, name=code, market="", kind=guess_kind(code))
 
-    async def _daily_candles(self, code: str, start: date, end: date) -> list[Candle]:
+    async def _daily_candles(self, code: str, start: date, end: date) -> DailyCandles:
         # 캐시 키에 제공처·봉 종류·수정주가 여부를 넣는다(AGENTS.md 체크리스트)
         key = f"candles:{self._candles.name}:{code}:1d:adjusted:{start}:{end}"
         cached = self._cache.get(key)
         if cached is not None:
             return cached
-        candles = await self._candles.daily(code, start, end)
-        if not candles:
-            return candles  # 빈 결과는 제공처 장애일 수도 있다(yfinance 가 둘을 같은 예외로 준다) → 캐시하지 않는다
+        daily = await self._candles.daily(code, start, end)
+        if not daily.candles:
+            return daily  # 빈 결과는 제공처 장애일 수도 있다(yfinance 가 둘을 같은 예외로 준다) → 캐시하지 않는다
         # 서버 날짜와 거래소 현지 날짜는 하루까지 어긋난다(서버 KST 자정 직후 미국 장은 아직 "어제"). 어제까지 든 구간도 미완성 봉일 수 있다
         ttl = LIVE_TTL_SECONDS if end >= self._today() - timedelta(days=1) else PAST_TTL_SECONDS
-        self._cache.set(key, candles, ttl_seconds=ttl)
-        return candles
+        self._cache.set(key, daily, ttl_seconds=ttl)
+        return daily
