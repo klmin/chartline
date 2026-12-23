@@ -1,0 +1,68 @@
+import type { MarketOverview } from "@/lib/api/overview";
+import { formatPrice } from "@/lib/price-lines";
+
+export type OverviewItem = MarketOverview["groups"][number]["items"][number];
+export type OverviewQuote = NonNullable<OverviewItem["quote"]>;
+export type Trend = "up" | "down" | "flat";
+
+/** 국내 관례: 상승 빨강, 하락 파랑 */
+export const TREND_COLORS: Record<Trend, string | undefined> = {
+  up: "#e03131",
+  down: "#1c7ed6",
+  flat: undefined,
+};
+
+const UNITS: Record<
+  OverviewItem["unit"],
+  {
+    price: (value: number) => string;
+    change: (quote: OverviewQuote) => number | null;
+    suffix: string;
+    digits: number;
+  }
+> = {
+  price: {
+    price: (value) => formatPrice(value, 2),
+    change: ({ change_rate }) => change_rate && change_rate * 100,
+    suffix: "%",
+    digits: 2,
+  },
+  // 값이 % 인 금리: 등락률 대신 등락폭을 bp(0.01%p)로
+  percent: {
+    price: (value) => `${formatPrice(value, 3)}%`,
+    change: ({ change }) => change && change * 100,
+    suffix: "bp",
+    digits: 1,
+  },
+};
+
+export function priceText(unit: OverviewItem["unit"], quote: OverviewQuote): string {
+  return UNITS[unit].price(quote.price);
+}
+
+/** 부호를 붙인 등락. 방향은 반올림한 값으로 정한다(0.00% 는 보합). 등락을 모르면 null */
+export function changeText(
+  unit: OverviewItem["unit"],
+  quote: OverviewQuote,
+): { text: string; trend: Trend } | null {
+  const { change, suffix, digits } = UNITS[unit];
+  const value = change(quote);
+  if (value === null) return null;
+  // 1e-6: 2.975 가 2진 소수로 2.97499… 가 되어 내려가는 것을 막는다
+  const size = (Math.round(Math.abs(value) * 10 ** digits + 1e-6) / 10 ** digits).toFixed(digits);
+  const trend = Number(size) === 0 ? "flat" : value > 0 ? "up" : "down";
+  const sign = { up: "+", down: "-", flat: "" }[trend];
+  return { text: `${sign}${size}${suffix}`, trend };
+}
+
+/** 기준 시각을 보는 사람의 시간대로: "12. 23. 20:05" */
+export function timeText(at: string, timeZone?: string): string {
+  return new Intl.DateTimeFormat("ko-KR", {
+    month: "numeric",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+    timeZone,
+  }).format(new Date(at));
+}
