@@ -12,7 +12,13 @@ import yfinance.exceptions as yfe
 from app.market.http import ProviderError
 from app.market.port import CandlesNotFoundError
 from app.market.schemas import DailyCandles
-from app.market.yfinance_candles import YFinanceCandles, classify, fetch_history, to_daily
+from app.market.yfinance_candles import (
+    YFinanceCandles,
+    adjust,
+    classify,
+    fetch_history,
+    to_daily,
+)
 
 from .fakes import NO_WAIT
 
@@ -79,6 +85,85 @@ def test_to_daily_reports_empty_trading_days() -> None:
         (date(2026, 12, 23), 7.0),
     ]
     assert daily.missing == [date(2026, 12, 18), date(2026, 12, 21), date(2026, 12, 22)]
+
+
+def raw(close: list[float], adjusted: list[float]) -> pd.DataFrame:
+    """auto_adjust=False 의 표. 시가·고가·저가는 종가에서 1 씩 다르다"""
+    index = pd.bdate_range("2026-12-01", periods=len(close)).tz_localize("Asia/Seoul")
+    c = pd.Series(close, index=index)
+    return pd.DataFrame(
+        {
+            "Open": c - 1,
+            "High": c + 1,
+            "Low": c - 2,
+            "Close": c,
+            "Adj Close": pd.Series(adjusted, index=index),
+            "Volume": 10,
+        }
+    )
+
+
+def test_adjust_scales_every_price_but_not_volume() -> None:
+    # 셋째 봉이 배당락: 앞의 비율은 0.9, 뒤는 1
+    result = adjust(raw(close=[100, 200, 100, 110], adjusted=[90, 180, 100, 110]))
+
+    assert result["Close"].tolist() == pytest.approx([90, 180, 100, 110])
+    assert result["Open"].tolist() == pytest.approx([99 * 0.9, 199 * 0.9, 99, 109])
+    assert result["High"].tolist() == pytest.approx([101 * 0.9, 201 * 0.9, 101, 111])
+    assert result["Low"].tolist() == pytest.approx([98 * 0.9, 198 * 0.9, 98, 108])
+    assert result["Volume"].tolist() == [10] * 4
+
+
+def test_adjust_keeps_equal_prices_equal_under_provider_noise() -> None:
+    """원주가가 같은 봉은 배당락 사이에서 수정주가도 정확히 같다(제공처 오차 2e-6)"""
+    noise = [2e-6, 0, 0, 1e-6, -2e-6]  # 중앙값은 0
+    close = [100.0] * 5
+    before = [c * 0.9 * (1 + e) for c, e in zip(close, noise, strict=True)]
+    result = adjust(raw(close=[*close, 100.0, 100.0], adjusted=[*before, 100.0, 100.0]))
+
+    lows = result["Low"].tolist()
+    assert len(set(lows[:5])) == 1
+    assert lows[0] == pytest.approx(98 * 0.9, rel=1e-7)
+    assert lows[5:] == [98.0, 98.0]
+
+
+def test_adjust_keeps_ties_of_averages_whatever_the_ratio() -> None:
+    """지지선은 저점의 평균이고 체결은 저가와 비교한다. 비율이 요청마다 조금 달라도 동점이 뒤집히면 안 된다"""
+    for step in range(200):
+        ratio = 0.97 * (1 + step * 1e-9)
+        close = [1532.0, 1542.0, 1537.0]  # 저가는 2 낮다: 1530 과 1540 의 평균이 1535
+        low = adjust(raw(close=close, adjusted=[c * ratio for c in close]))["Low"].tolist()
+        assert (low[0] + low[1]) / 2 == low[2]
+        assert sum([low[2]] * 7) / 7 == low[2]
+
+
+@pytest.mark.parametrize("scale", [1, 0.01])  # 오래된 봉은 배당이 쌓여 비율이 작다
+def test_adjust_keeps_small_dividends(scale: float) -> None:
+    # 가장 작은 실제 배당(4.7e-5)도 다른 구간이다
+    adjusted = [a * scale for a in [99.9953, 99.9953, 100.0, 100.0]]
+    result = adjust(raw(close=[100.0] * 4, adjusted=adjusted))
+    assert result["Close"].tolist() == pytest.approx(adjusted, rel=1e-7)
+
+
+def test_adjust_separates_a_falling_ratio() -> None:
+    # 비율이 내려가도 다른 구간이다
+    result = adjust(raw(close=[100.0] * 4, adjusted=[100.0, 100.0, 90.0, 90.0]))
+    assert result["Close"].tolist() == pytest.approx([100, 100, 90, 90], rel=1e-7)
+
+
+def test_adjust_leaves_missing_bars_missing() -> None:
+    nan = math.nan
+    result = adjust(raw(close=[100, nan, 100, 0, 100], adjusted=[90, nan, 90, 0, 90]))
+    daily = to_daily(result)
+
+    assert [c.c for c in daily.candles] == pytest.approx([90, 90, 90])
+    assert daily.missing == [date(2026, 12, 2), date(2026, 12, 4)]
+
+
+def test_adjust_handles_negative_prices_and_empty_frames() -> None:
+    result = adjust(raw(close=[20.0, -37.0, 10.0], adjusted=[20.0, -37.0, 10.0]))  # 2020년 WTI
+    assert result["Close"].tolist() == [20.0, -37.0, 10.0]
+    assert adjust(pd.DataFrame()).empty
 
 
 class HttpError(Exception):
@@ -170,17 +255,19 @@ def test_fetch_history_passes_adjusted_inclusive_range(monkeypatch: pytest.Monke
 
         def history(self, **kwargs: Any) -> pd.DataFrame:
             seen.update(kwargs)
-            return frame()
+            return raw(close=[100.0, 100.0], adjusted=[50.0, 50.0])
 
     monkeypatch.setattr("app.market.yfinance_candles.yf.Ticker", Ticker)
-    fetch_history("AAPL", date(2026, 12, 1), date(2026, 12, 14), 7.0)
+    result = fetch_history("AAPL", date(2026, 12, 1), date(2026, 12, 14), 7.0)
+
+    assert list(result["Close"]) == [50.0, 50.0]  # 수정주가
 
     assert seen == {
         "code": "AAPL",
         "start": "2026-12-01",
         "end": "2026-12-15",
         "interval": "1d",
-        "auto_adjust": True,
+        "auto_adjust": False,
         "actions": False,
         "keepna": True,
         "timeout": 7.0,

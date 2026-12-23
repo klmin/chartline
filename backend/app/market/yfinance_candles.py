@@ -5,8 +5,10 @@ from collections.abc import Callable
 from datetime import date, timedelta
 from typing import Any
 
+import numpy as np
 import pandas as pd
 import yfinance as yf
+from numpy.typing import NDArray
 
 from app.market.http import DEFAULT_RETRY, ProviderError, RetryPolicy
 from app.market.port import CandlesNotFoundError
@@ -18,22 +20,52 @@ yf.config.debug.hide_exceptions = False
 
 SATURDAY = 5
 
+# 수정 비율의 이웃한 두 봉 차이가 이보다 작으면 제공처의 오차다. 25개 종목에서 오차는 2.4e-6 이하, 배당은 4.7e-5 이상이었다
+RATIO_NOISE = 1e-5
+
 Fetch = Callable[[str, date, date, float], pd.DataFrame]
 
 
 def fetch_history(code: str, start: date, end: date, timeout: float) -> pd.DataFrame:
-    """end 는 yfinance 에서 제외라 하루 더한다. auto_adjust: 분할·배당을 반영한 수정주가.
+    """분할·배당을 반영한 수정주가. end 는 yfinance 에서 제외라 하루 더한다.
+    auto_adjust 를 끄고 직접 조정한다: 켜면 Adj Close 의 오차가 봉마다 다르게 들어간다(adjust).
     keepna: 기본값이면 거래량까지 0 인 빈 봉(지수)을 yfinance 가 미리 버려 빠진 날을 알 수 없다"""
     frame: pd.DataFrame = yf.Ticker(code).history(
         start=start.isoformat(),
         end=(end + timedelta(days=1)).isoformat(),
         interval="1d",
-        auto_adjust=True,
+        auto_adjust=False,
         actions=False,
         keepna=True,
         timeout=timeout,
     )
-    return frame
+    return adjust(frame)
+
+
+def adjust(frame: pd.DataFrame) -> pd.DataFrame:
+    """OHLC 에 수정 비율(Adj Close / Close)을 곱한다. 분할은 제공처가 Close 에 이미 반영했다.
+
+    비율은 배당락 사이에서 일정해야 하는데, Yahoo 의 Adj Close 는 봉마다·요청마다 1e-6 쯤 다르다.
+    그대로 곱하면 원래 같던 가격이 달라져 피벗과 지정가 체결이 요청마다 바뀐다 → 배당락 사이는 중앙값 하나로 맞춘다.
+    중앙값도 요청마다 1e-7 쯤 다르다. 원주가(Yahoo 는 float32 로 준다)와 비율이 둘 다 24비트면 곱과 합이 float64 에서
+    반올림되지 않아, 비율이 얼마든 "저점의 평균 = 저가" 같은 동점이 그대로 남는다 → 비율을 float32 로 줄인다"""
+    if frame.empty:
+        return frame
+    ratio = steady((frame["Adj Close"] / frame["Close"]).to_numpy(float)).astype(np.float32)
+    prices = ["Open", "High", "Low", "Close"]
+    return frame.assign(**{name: frame[name] * ratio.astype(float) for name in prices})
+
+
+def steady(ratio: NDArray[np.float64]) -> NDArray[np.float64]:
+    """이웃한 값의 차이가 RATIO_NOISE 이하로 이어지는 구간을 중앙값 하나로 바꾼다. 빈 값(NaN)은 그대로 둔다"""
+    result = ratio.copy()
+    known = np.flatnonzero(np.isfinite(ratio))
+    values = ratio[known]
+    jumps = np.flatnonzero(np.abs(np.diff(values)) > RATIO_NOISE * np.abs(values[:-1])) + 1
+    for run in np.split(known, jumps):
+        if run.size:
+            result[run] = np.median(ratio[run])
+    return result
 
 
 def _number(value: Any) -> float | None:
