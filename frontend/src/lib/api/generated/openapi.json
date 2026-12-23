@@ -64,6 +64,39 @@
         "title": "BollingerBands",
         "type": "object"
       },
+      "BuyStepOut": {
+        "description": "분할매수 한 차수(ADR 0011). 비중은 금액 기준이고 모든 차수의 합이 1 이다.\n\naverage_price 는 1차부터 이 차수까지 모두 샀을 때의 평균단가(수수료·세금·호가 단위 미반영),\nsource 는 가격의 출처(support 지지선, atr ATR 간격으로 채움)다",
+        "properties": {
+          "average_price": {
+            "title": "Average Price",
+            "type": "number"
+          },
+          "source": {
+            "enum": [
+              "support",
+              "atr"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "step": {
+            "title": "Step",
+            "type": "integer"
+          },
+          "weight": {
+            "title": "Weight",
+            "type": "number"
+          }
+        },
+        "required": [
+          "step",
+          "weight",
+          "average_price",
+          "source"
+        ],
+        "title": "BuyStepOut",
+        "type": "object"
+      },
       "Candle": {
         "description": "일봉 하나. t 는 거래소 현지 날짜, 가격은 수정주가(분할·배당 반영). 거래량이 없으면 null",
         "properties": {
@@ -447,17 +480,34 @@
         "type": "object"
       },
       "PriceLineOut": {
-        "description": "금액선 하나(수평선). 날짜는 거래소 현지 날짜다.\n\nas_of 는 계산 기준 봉(장중인 오늘 봉은 빼고 확정된 마지막 봉), valid_from 은 반응이 min_touches 번 쌓인 것이 확정된 봉이다.\n가격은 as_of 까지 묶인 반응 전체의 평균이라 valid_from 날의 선 가격과 다를 수 있다(ADR 0009)",
+        "description": "금액선 하나(수평선). 날짜는 거래소 현지 날짜다. 종류에 해당하지 않는 값은 null 이다.\n\nas_of 는 계산 기준 봉(장중인 오늘 봉은 빼고 확정된 마지막 봉), valid_from 은 반응이 min_touches 번 쌓인 것이 확정된 봉이다.\n가격은 as_of 까지 묶인 반응 전체의 평균이라 valid_from 날의 선 가격과 다를 수 있다(ADR 0009).\n매수(buy)·손절(stop)선 중 지지선에서 오지 않은 것은 반응 정보가 null 이고 valid_from 이 as_of 와 같다(ADR 0011).\nloss_rate 는 손절선에만 있는, 모두 산 평균단가 대비 손실률(0.08 = 8%)이다",
         "properties": {
           "as_of": {
             "format": "date",
             "title": "As Of",
             "type": "string"
           },
+          "buy": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BuyStepOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "first_touch": {
-            "format": "date",
-            "title": "First Touch",
-            "type": "string"
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Touch"
           },
           "formula": {
             "$ref": "#/components/schemas/FormulaRef"
@@ -465,23 +515,50 @@
           "kind": {
             "enum": [
               "support",
-              "resistance"
+              "resistance",
+              "buy",
+              "stop"
             ],
             "title": "Kind",
             "type": "string"
           },
           "last_touch": {
-            "format": "date",
-            "title": "Last Touch",
-            "type": "string"
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Touch"
+          },
+          "loss_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Loss Rate"
           },
           "price": {
             "title": "Price",
             "type": "number"
           },
           "touches": {
-            "title": "Touches",
-            "type": "integer"
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Touches"
           },
           "valid_from": {
             "format": "date",
@@ -497,6 +574,8 @@
           "last_touch",
           "valid_from",
           "as_of",
+          "buy",
+          "loss_rate",
           "formula"
         ],
         "title": "PriceLineOut",
@@ -702,7 +781,7 @@
     },
     "/api/symbols/{code}/chart": {
       "get": {
-        "description": "일봉(수정주가)과 요청한 지표·금액선. 지표 배열은 candles 와 같은 길이·인덱스이고 앞부분(워밍업 전)은 null.\n금액선(sr)은 끝일 기준, 장중인 오늘 봉을 뺀 확정된 마지막 봉 시점이다(ADR 0009)",
+        "description": "일봉(수정주가)과 요청한 지표·금액선. 지표 배열은 candles 와 같은 길이·인덱스이고 앞부분(워밍업 전)은 null.\n금액선(sr·buy)은 끝일 기준, 장중인 오늘 봉을 뺀 확정된 마지막 봉 시점이다(ADR 0009·0011)",
         "operationId": "get_chart_api_symbols__code__chart_get",
         "parameters": [
           {
@@ -896,6 +975,37 @@
               ],
               "description": "지지·저항 파라미터 '이름:값' 쉼표 목록(left:5,right:5,tol:0.5). 이름·범위는 /api/formulas",
               "title": "Sr Params"
+            }
+          },
+          {
+            "description": "분할매수 가격(계산식 split_buy) 켜기",
+            "in": "query",
+            "name": "buy",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "분할매수 가격(계산식 split_buy) 켜기",
+              "title": "Buy",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "분할매수 파라미터 '이름:값' 쉼표 목록(steps:3,gap:1,ramp:0). 이름·범위는 /api/formulas",
+            "in": "query",
+            "name": "buy_params",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "분할매수 파라미터 '이름:값' 쉼표 목록(steps:3,gap:1,ramp:0). 이름·범위는 /api/formulas",
+              "title": "Buy Params"
             }
           }
         ],

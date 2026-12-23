@@ -168,7 +168,10 @@ def test_chart_with_support_resistance(wave_client: TestClient) -> None:
         "valid_from",
         "as_of",
         "formula",
+        "buy",
+        "loss_rate",
     }
+    assert first["buy"] is first["loss_rate"] is None
     assert first["formula"]["name"] == "support_resistance"
     assert first["formula"]["params"]["tol"] == 0.4
 
@@ -181,6 +184,9 @@ def test_chart_with_support_resistance(wave_client: TestClient) -> None:
         {"sr": "true", "sr_params": "left"},  # 형식
         {"sr": "true", "sr_params": "tol:0.4,tol:1.9"},  # 중복 이름
         {"sr_params": "tol:0.4"},  # sr 없이 파라미터만
+        {"sr": "true", "buy_params": "steps:2"},  # buy 없이 파라미터만
+        {"buy": "true", "buy_params": "steps:9"},  # 범위 밖
+        {"buy": "true", "buy_params": "max_lines:3"},  # 다른 계산식의 이름
         {"sr": "true", "sr_params": "a" * 201},  # 길이 상한
     ],
 )
@@ -188,11 +194,37 @@ def test_rejects_invalid_line_params(wave_client: TestClient, params: dict[str, 
     assert wave_client.get("/api/symbols/005930.KS/chart", params=params).status_code == 422
 
 
+def test_chart_with_split_buy_after_support_resistance(wave_client: TestClient) -> None:
+    query = {
+        "from": "2026-06-01",
+        "to": "2026-12-14",
+        "buy": "true",
+        "buy_params": "steps:2,ramp:1",
+    }
+    only_buy = wave_client.get("/api/symbols/005930.KS/chart", params=query).json()["lines"]
+    assert [x["kind"] for x in only_buy] == ["buy", "buy", "stop"]
+    first, second, stop = only_buy
+    assert (first["buy"]["step"], first["buy"]["average_price"]) == (1, first["price"])
+    assert [x["buy"]["weight"] for x in (first, second)] == [0.333333, 0.666667]
+    assert second["price"] < second["buy"]["average_price"] < first["price"]
+    assert stop["buy"] is stop["touches"] is stop["first_touch"] is None
+    assert 0 < stop["loss_rate"] < 1
+    assert stop["valid_from"] == stop["as_of"]
+    assert stop["formula"]["name"] == "split_buy"
+
+    both = wave_client.get("/api/symbols/005930.KS/chart", params={**query, "sr": "true"}).json()
+    names = [x["formula"]["name"] for x in both["lines"]]
+    assert names == sorted(names, reverse=True)  # support_resistance 다음 split_buy
+    assert set(names) == {"support_resistance", "split_buy"}
+    assert both["lines"][-3:] == only_buy
+
+
 def test_list_formulas(client: TestClient) -> None:
     response = client.get("/api/formulas")
 
     assert response.status_code == 200
-    (formula,) = response.json()
+    formula, split_buy = response.json()
+    assert (split_buy["name"], split_buy["title"]) == ("split_buy", "분할매수 가격")
     assert (formula["name"], formula["version"], formula["title"]) == (
         "support_resistance",
         1,

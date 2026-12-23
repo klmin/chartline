@@ -48,7 +48,7 @@ export interface paths {
         /**
          * Get Chart
          * @description 일봉(수정주가)과 요청한 지표·금액선. 지표 배열은 candles 와 같은 길이·인덱스이고 앞부분(워밍업 전)은 null.
-         *     금액선(sr)은 끝일 기준, 장중인 오늘 봉을 뺀 확정된 마지막 봉 시점이다(ADR 0009)
+         *     금액선(sr·buy)은 끝일 기준, 장중인 오늘 봉을 뺀 확정된 마지막 봉 시점이다(ADR 0009·0011)
          */
         get: operations["get_chart_api_symbols__code__chart_get"];
         put?: never;
@@ -92,6 +92,26 @@ export interface components {
             period: number;
             /** Upper */
             upper: (number | null)[];
+        };
+        /**
+         * BuyStepOut
+         * @description 분할매수 한 차수(ADR 0011). 비중은 금액 기준이고 모든 차수의 합이 1 이다.
+         *
+         *     average_price 는 1차부터 이 차수까지 모두 샀을 때의 평균단가(수수료·세금·호가 단위 미반영),
+         *     source 는 가격의 출처(support 지지선, atr ATR 간격으로 채움)다
+         */
+        BuyStepOut: {
+            /** Average Price */
+            average_price: number;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "support" | "atr";
+            /** Step */
+            step: number;
+            /** Weight */
+            weight: number;
         };
         /**
          * Candle
@@ -223,10 +243,12 @@ export interface components {
         };
         /**
          * PriceLineOut
-         * @description 금액선 하나(수평선). 날짜는 거래소 현지 날짜다.
+         * @description 금액선 하나(수평선). 날짜는 거래소 현지 날짜다. 종류에 해당하지 않는 값은 null 이다.
          *
          *     as_of 는 계산 기준 봉(장중인 오늘 봉은 빼고 확정된 마지막 봉), valid_from 은 반응이 min_touches 번 쌓인 것이 확정된 봉이다.
-         *     가격은 as_of 까지 묶인 반응 전체의 평균이라 valid_from 날의 선 가격과 다를 수 있다(ADR 0009)
+         *     가격은 as_of 까지 묶인 반응 전체의 평균이라 valid_from 날의 선 가격과 다를 수 있다(ADR 0009).
+         *     매수(buy)·손절(stop)선 중 지지선에서 오지 않은 것은 반응 정보가 null 이고 valid_from 이 as_of 와 같다(ADR 0011).
+         *     loss_rate 는 손절선에만 있는, 모두 산 평균단가 대비 손실률(0.08 = 8%)이다
          */
         PriceLineOut: {
             /**
@@ -234,26 +256,23 @@ export interface components {
              * Format: date
              */
             as_of: string;
-            /**
-             * First Touch
-             * Format: date
-             */
-            first_touch: string;
+            buy: components["schemas"]["BuyStepOut"] | null;
+            /** First Touch */
+            first_touch: string | null;
             formula: components["schemas"]["FormulaRef"];
             /**
              * Kind
              * @enum {string}
              */
-            kind: "support" | "resistance";
-            /**
-             * Last Touch
-             * Format: date
-             */
-            last_touch: string;
+            kind: "support" | "resistance" | "buy" | "stop";
+            /** Last Touch */
+            last_touch: string | null;
+            /** Loss Rate */
+            loss_rate: number | null;
             /** Price */
             price: number;
             /** Touches */
-            touches: number;
+            touches: number | null;
             /**
              * Valid From
              * Format: date
@@ -382,6 +401,10 @@ export interface operations {
                 sr?: boolean;
                 /** @description 지지·저항 파라미터 '이름:값' 쉼표 목록(left:5,right:5,tol:0.5). 이름·범위는 /api/formulas */
                 sr_params?: string | null;
+                /** @description 분할매수 가격(계산식 split_buy) 켜기 */
+                buy?: boolean;
+                /** @description 분할매수 파라미터 '이름:값' 쉼표 목록(steps:3,gap:1,ramp:0). 이름·범위는 /api/formulas */
+                buy_params?: string | null;
             };
             header?: never;
             path: {

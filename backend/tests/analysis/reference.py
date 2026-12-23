@@ -164,3 +164,38 @@ def lines(
         )
         out += same[:max_lines]
     return out
+
+
+# ── 분할매수(ADR 0011) ──
+
+
+def split_buy(
+    supports: list[float],
+    atr_end: float,
+    close_end: float,
+    steps: int,
+    gap: float,
+    max_gap: float,
+    ramp: float,
+    stop: float,
+) -> tuple[list[tuple[float, float, float, str]], float, float]:
+    """[(가격, 비중, 누적 평균단가, 출처)], 손절가, 손실률. 모든 가격이 양수인 입력만 다룬다"""
+    prices: list[float] = []
+    sources: list[str] = []
+    for _ in range(steps):
+        base = prices[-1] if prices else close_end
+        chosen = None
+        for s in sorted(supports, reverse=True):  # 높은 가격부터 = 가까운 순
+            if base - max_gap * atr_end <= s <= base - gap * atr_end:
+                chosen = s
+                break
+        sources.append("atr" if chosen is None else "support")
+        prices.append(base - gap * atr_end if chosen is None else chosen)
+    money = [1000 * (1 + ramp * n) for n in range(steps)]
+    out = []
+    for n in range(steps):
+        quantity = sum(money[i] / prices[i] for i in range(n + 1))
+        out.append((prices[n], money[n] / sum(money), sum(money[: n + 1]) / quantity, sources[n]))
+    stop_price = prices[-1] - stop * atr_end
+    value_at_stop = sum(m / p for m, p in zip(money, prices, strict=True)) * stop_price
+    return out, stop_price, (sum(money) - value_at_stop) / sum(money)

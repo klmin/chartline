@@ -276,7 +276,7 @@ def test_recent_extreme_is_not_a_pivot_until_confirmed() -> None:
 
 def test_registry_lists_support_resistance() -> None:
     assert formulas.get("support_resistance") is SUPPORT_RESISTANCE
-    assert [f.name for f in formulas.all_formulas()] == ["support_resistance"]
+    assert [f.name for f in formulas.all_formulas()] == ["support_resistance", "split_buy"]
     with pytest.raises(KeyError):
         formulas.get("nope")
 

@@ -4,7 +4,7 @@
 EMA·Wilder 평활처럼 시작점 영향이 남는 지표가 기준 도구와 어긋난다(phase1-chart.md "지표")."""
 
 import asyncio
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from datetime import UTC, date, datetime, timedelta
 
 import numpy as np
@@ -18,6 +18,7 @@ from app.market.schemas import Candle, Symbol, SymbolKind
 from app.market.search import SymbolSearch
 from app.services.schemas import (
     BollingerBands,
+    BuyStepOut,
     Chart,
     FormulaRef,
     IndicatorRequest,
@@ -72,15 +73,27 @@ def compute_lines(candles: list[Candle], request: LineRequest) -> list[PriceLine
         return []
     formula = request.formula
     ref = FormulaRef(name=formula.name, version=formula.version, params=request.params)
+
+    def day(bar: int | None) -> date | None:
+        return None if bar is None else candles[bar].t
+
     return [
         PriceLineOut(
             price=round(line.price, 6),
             kind=line.kind,
             touches=line.touches,
-            first_touch=candles[line.first_touch].t,
-            last_touch=candles[line.last_touch].t,
+            first_touch=day(line.first_touch),
+            last_touch=day(line.last_touch),
             valid_from=candles[line.valid_from].t,
             as_of=candles[-1].t,
+            buy=line.buy
+            and BuyStepOut(
+                step=line.buy.step,
+                weight=round(line.buy.weight, 6),
+                average_price=round(line.buy.average_price, 6),
+                source=line.buy.source,
+            ),
+            loss_rate=None if line.loss_rate is None else round(line.loss_rate, 6),
             formula=ref,
         )
         for line in formula.compute(to_ohlcv(candles), request.params)
@@ -163,12 +176,12 @@ class ChartService:
         start: date,
         end: date,
         request: IndicatorRequest = NO_INDICATORS,
-        lines: LineRequest | None = None,
+        lines: Sequence[LineRequest] = (),
     ) -> Chart:
-        fetch_from = warmup_start(start, request)
         lines_end = min(end, self._today())  # 미래 끝일로 구간을 잡으면 데이터가 든 봉이 모자라다
-        if lines:
-            fetch_from = min(fetch_from, lines_start(lines_end, lines))
+        fetch_from = min(
+            [warmup_start(start, request), *(lines_start(lines_end, line) for line in lines)]
+        )
         # 종목 정보(검색 소스)와 시세를 함께 받는다 — 검색이 느려도 시세 대기와 겹친다
         all_candles, symbol = await asyncio.gather(
             self._daily_candles(code, fetch_from, end), self.symbol(code)
@@ -183,7 +196,7 @@ class ChartService:
             indicators=compute_indicators(all_candles, request, keep_from)
             if not request.empty
             else Indicators(),
-            lines=self._lines(code, all_candles, lines_end, lines) if lines else [],
+            lines=[x for line in lines for x in self._lines(code, all_candles, lines_end, line)],
         )
 
     def _lines(

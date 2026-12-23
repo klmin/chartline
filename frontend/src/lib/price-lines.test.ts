@@ -18,6 +18,8 @@ const line = (price: number, kind: PriceLine["kind"], touches = 2): PriceLine =>
   last_touch: "2026-02-02",
   valid_from: "2026-01-09",
   as_of: "2026-12-14",
+  buy: null,
+  loss_rate: null,
   formula: { name: "support_resistance", version: 1, params: { left: 5, tol: 0.5 } },
 });
 

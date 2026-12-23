@@ -7,7 +7,8 @@ from typing import Literal
 import numpy as np
 import numpy.typing as npt
 
-Kind = Literal["support", "resistance"]
+Kind = Literal["support", "resistance", "buy", "stop"]
+BuySource = Literal["support", "atr"]
 Params = Mapping[str, float]
 
 
@@ -34,17 +35,29 @@ class Ohlcv:
 
 
 @dataclass(frozen=True)
+class BuyStep:
+    """분할매수 한 차수(ADR 0011)"""
+
+    step: int  # 1 부터
+    weight: float  # 전체 매수 금액 중 비율(모든 차수의 합 1)
+    average_price: float  # 1차부터 이 차수까지 모두 샀을 때 평균단가
+    source: BuySource  # 가격의 출처: 지지선, 또는 ATR 간격으로 채움
+
+
+@dataclass(frozen=True)
 class PriceLine:
-    """금액선 하나. 봉 위치는 입력 Ohlcv 의 번호다"""
+    """금액선 하나. 봉 위치는 입력 Ohlcv 의 번호다. 종류에 해당하지 않는 값은 None"""
 
     price: float
     kind: Kind
-    touches: int  # 반응 횟수(묶인 피벗 수)
-    first_touch: int
-    last_touch: int
+    touches: int | None  # 반응 횟수(묶인 피벗 수)
+    first_touch: int | None
+    last_touch: int | None
     # min_touches 번째 반응이 확정된 봉. 가격은 기준 시점까지 묶인 피벗 전체의 평균이라 그날의 선 가격과 다를 수 있다
-    # (봉별 선 이력은 봉마다 다시 계산한다 — ADR 0009 5항)
+    # (봉별 선 이력은 봉마다 다시 계산한다 — ADR 0009 5항). 지지선에서 오지 않은 매수·손절선은 기준 봉
     valid_from: int
+    buy: BuyStep | None = None  # kind="buy"
+    loss_rate: float | None = None  # kind="stop": 모두 산 평균단가 대비 손실률(0.08 = 8%)
 
 
 @dataclass(frozen=True)

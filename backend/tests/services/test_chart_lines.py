@@ -52,7 +52,7 @@ def service(candles: FakeCandles, clock: Clock | None = None) -> ChartService:
 
 async def test_lines_use_settled_bars_and_dates() -> None:
     candles = WaveCandles()
-    chart = await service(candles).daily("005930.KS", date(2026, 12, 1), END, lines=DEFAULT)
+    chart = await service(candles).daily("005930.KS", date(2026, 12, 1), END, lines=[DEFAULT])
 
     assert chart.lines
     assert {line.kind for line in chart.lines} == {"support", "resistance"}
@@ -71,14 +71,14 @@ async def test_lines_use_settled_bars_and_dates() -> None:
 
 async def test_today_bar_depends_on_exchange_timezone() -> None:
     # 같은 시각에 뉴욕은 아직 12-14 → 12-14 봉이 '오늘'이라 12-11(금)까지가 확정
-    chart = await service(WaveCandles()).daily("AAPL", date(2026, 12, 1), END, lines=DEFAULT)
+    chart = await service(WaveCandles()).daily("AAPL", date(2026, 12, 1), END, lines=[DEFAULT])
     assert {line.as_of for line in chart.lines} == {date(2026, 12, 11)}
 
 
 async def test_same_end_gives_same_lines_whatever_the_start() -> None:
     chart = service(WaveCandles())
-    a = await chart.daily("005930.KS", date(2026, 12, 1), END, lines=DEFAULT)
-    b = await chart.daily("005930.KS", date(2025, 1, 2), END, lines=DEFAULT)
+    a = await chart.daily("005930.KS", date(2026, 12, 1), END, lines=[DEFAULT])
+    b = await chart.daily("005930.KS", date(2025, 1, 2), END, lines=[DEFAULT])
     assert a.lines == b.lines
 
 
@@ -92,16 +92,16 @@ async def test_lines_are_cached_by_formula_params_and_range() -> None:
     formula = replace(SUPPORT_RESISTANCE, compute=counting)
     counted = LineRequest(formula, formula.resolve())
     chart = service(WaveCandles())
-    await chart.daily("005930.KS", date(2026, 12, 1), END, lines=counted)
+    await chart.daily("005930.KS", date(2026, 12, 1), END, lines=[counted])
     await chart.daily(
-        "005930.KS", date(2026, 11, 1), END, lines=counted
+        "005930.KS", date(2026, 11, 1), END, lines=[counted]
     )  # 같은 끝일 → 같은 계산 구간
     assert len(calls) == 1
     await chart.daily(
         "005930.KS",
         date(2026, 12, 1),
         END,
-        lines=replace(counted, params=formula.resolve({"tol": 1})),
+        lines=[replace(counted, params=formula.resolve({"tol": 1}))],
     )
     assert len(calls) == 2  # 파라미터가 다르면 다시 계산한다
     for tol in (0.1234567, 0.1234571):  # 유효숫자 6자리로는 같은 값 — 키는 손실 없이 쓴다
@@ -109,7 +109,7 @@ async def test_lines_are_cached_by_formula_params_and_range() -> None:
             "005930.KS",
             date(2026, 12, 1),
             END,
-            lines=replace(counted, params=formula.resolve({"tol": tol})),
+            lines=[replace(counted, params=formula.resolve({"tol": tol}))],
         )
         assert {line.formula.params["tol"] for line in out.lines} == {tol}
     assert len(calls) == 4
@@ -131,32 +131,32 @@ class AdjustedWave(WaveCandles):
 async def test_readjusted_prices_do_not_reuse_old_lines() -> None:
     candles = AdjustedWave()
     chart = service(candles)
-    before = await chart.daily("005930.KS", date(2026, 12, 1), END, lines=DEFAULT)
+    before = await chart.daily("005930.KS", date(2026, 12, 1), END, lines=[DEFAULT])
     candles.scale = 0.5
     # 긴 지표 워밍업으로 받는 구간이 달라 캔들은 새로 받는다(분할 후 가격). 선 계산 구간은 같지만 기준 가격이 바뀌었다
     after = await chart.daily(
-        "005930.KS", date(2026, 12, 1), END, IndicatorRequest(ema=(200,)), lines=DEFAULT
+        "005930.KS", date(2026, 12, 1), END, IndicatorRequest(ema=(200,)), lines=[DEFAULT]
     )
     assert [x.price for x in after.lines] == pytest.approx([x.price / 2 for x in before.lines])
 
 
 async def test_future_end_uses_today_range() -> None:
     chart = service(WaveCandles())
-    today = await chart.daily("005930.KS", date(2026, 12, 1), END, lines=DEFAULT)
-    future = await chart.daily("005930.KS", date(2026, 12, 1), date(2029, 12, 1), lines=DEFAULT)
+    today = await chart.daily("005930.KS", date(2026, 12, 1), END, lines=[DEFAULT])
+    future = await chart.daily("005930.KS", date(2026, 12, 1), date(2029, 12, 1), lines=[DEFAULT])
     assert future.lines == today.lines != []
 
 
 async def test_past_end_includes_end_day_bar() -> None:
     # 장중 봉 제외는 거래소 기준 오늘에만 걸린다. 지난 끝일은 그날 봉까지 확정이다
     chart = await service(WaveCandles()).daily(
-        "005930.KS", date(2026, 11, 2), date(2026, 12, 10), lines=DEFAULT
+        "005930.KS", date(2026, 11, 2), date(2026, 12, 10), lines=[DEFAULT]
     )
     assert {line.as_of for line in chart.lines} == {date(2026, 12, 10)}
 
 
 async def test_future_contract_uses_new_york_today() -> None:
-    chart = await service(WaveCandles()).daily("CL=F", date(2026, 12, 1), END, lines=DEFAULT)
+    chart = await service(WaveCandles()).daily("CL=F", date(2026, 12, 1), END, lines=[DEFAULT])
     assert {line.as_of for line in chart.lines} == {date(2026, 12, 11)}
 
 
@@ -166,7 +166,7 @@ async def test_fetch_from_is_earlier_of_indicator_warmup_and_lines() -> None:
     big = IndicatorRequest(ema=(200,))
     for request in (small, big):
         candles = WaveCandles()
-        await service(candles).daily("005930.KS", start, END, request, lines=DEFAULT)
+        await service(candles).daily("005930.KS", start, END, request, lines=[DEFAULT])
         assert candles.calls[0][1] == min(warmup_start(start, request), lines_start(END, DEFAULT))
     assert warmup_start(start, big) < lines_start(END, DEFAULT) < warmup_start(start, small)
 
