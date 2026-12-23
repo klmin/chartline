@@ -197,7 +197,11 @@ def judge_dividends(found: dict[str, list[Step]]) -> Check:
 
 
 def judge_repeat(
-    first: Sequence[KisRow], again: Sequence[KisRow], shifted: Sequence[KisRow]
+    first: Sequence[KisRow],
+    again: Sequence[KisRow],
+    shifted: Sequence[KisRow],
+    *,
+    shifted_start: date,
 ) -> Check:
     """같은 구간을 다시 받은 것과, 구간 경계를 옮겨 받은 것이 겹치는 날에 모두 같아야 한다.
     가격과 거래량으로만 정하고, 다른 필드(전일 대비 등)의 차이는 이름만 적는다"""
@@ -206,7 +210,7 @@ def judge_repeat(
     repeated = [(by_day[row_day(row)], row) for row in again if row_day(row) in by_day]
     overlap = [(by_day[row_day(row)], row) for row in shifted if row_day(row) in by_day]
     # 옮긴 구간과 겹치는 기간의 봉은 빠짐없이 와야 한다
-    expected = sum(day >= row_day(shifted[0]) for day in by_day) if shifted else 0
+    expected = sum(day >= shifted_start for day in by_day)
     bars = [
         sum(any(a.get(f) != b.get(f) for f in BAR_FIELDS) for a, b in pairs)
         for pairs in (repeated, overlap)
@@ -361,7 +365,7 @@ async def measure(connect: Connect, yahoo: Yahoo, today: date) -> tuple[list[Che
         first = await rows_of(kis, "005930", start, stop)
         again = await rows_of(kis, "005930", start, stop)
         shifted = await rows_of(kis, "005930", start + shift, stop + shift)
-        return judge_repeat(first, again, shifted)
+        return judge_repeat(first, again, shifted, shifted_start=start + shift)
 
     async def shape(code: str, start: date, stop: date) -> str:
         return describe_shape(await kis.payload(code, start, stop, adjusted=True))

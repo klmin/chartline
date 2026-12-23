@@ -244,7 +244,9 @@ def bar(day: str, **fields: str) -> KisRow:
 def test_repeat_ignores_other_fields_but_names_them() -> None:
     first = [bar("20250102"), bar("20250103")]
 
-    check = judge_repeat(first, first, [bar("20250103", prdy_vrss="0")])
+    check = judge_repeat(
+        first, first, [bar("20250103", prdy_vrss="0")], shifted_start=date(2025, 1, 3)
+    )
 
     assert check.passed
     assert "prdy_vrss" in check.detail
@@ -253,9 +255,9 @@ def test_repeat_ignores_other_fields_but_names_them() -> None:
 @pytest.mark.parametrize(
     ("again", "shifted"),
     [
-        ([bar("20250102"), bar("20250103", stck_clpr="101")], [bar("20250103")]),
-        ([bar("20250102")], [bar("20250103")]),
-        ([bar("20250102"), bar("20250103")], [bar("20250102", stck_clpr="101")]),
+        ([bar("20250102"), bar("20250103", stck_clpr="101")], [bar("20250102"), bar("20250103")]),
+        ([bar("20250102")], [bar("20250102"), bar("20250103")]),
+        ([bar("20250102"), bar("20250103")], [bar("20250102", stck_clpr="101"), bar("20250103")]),
         ([bar("20250102"), bar("20250103")], [bar("20250102")]),
         ([bar("20250102"), bar("20250103")], []),
     ],
@@ -263,7 +265,18 @@ def test_repeat_ignores_other_fields_but_names_them() -> None:
 def test_repeat_fails_on_changed_or_missing_bars(
     again: list[KisRow], shifted: list[KisRow]
 ) -> None:
-    assert not judge_repeat([bar("20250102"), bar("20250103")], again, shifted).passed
+    first = [bar("20250102"), bar("20250103")]
+
+    assert not judge_repeat(first, again, shifted, shifted_start=date(2025, 1, 2)).passed
+
+
+def test_repeat_fails_when_first_overlapping_bar_is_missing() -> None:
+    first = [bar("20250102"), bar("20250103"), bar("20250106")]
+
+    check = judge_repeat(first, first, [bar("20250106")], shifted_start=date(2025, 1, 3))
+
+    assert not check.passed
+    assert "받은 날짜가 다르다" in check.detail
 
 
 def test_windows_cover_period_without_gap_or_overlap() -> None:
