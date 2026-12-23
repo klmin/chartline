@@ -15,7 +15,7 @@ import {
   indicatorQuery,
   type Toggles,
 } from "@/lib/indicators";
-import { NO_LINES, SR_QUERY } from "@/lib/price-lines";
+import { DEFAULT_LINE_TOGGLES, LINE_SETS, lineQuery, NO_LINES } from "@/lib/price-lines";
 
 import { LinesPanel } from "./lines-panel";
 import { PriceChart } from "./price-chart";
@@ -38,9 +38,10 @@ function SymbolChart({ code }: { code: string }) {
   // 범위는 고른 순간의 날짜로 고정한다(렌더마다 오늘을 다시 계산하면 쿼리 키가 바뀐다)
   const [range, setRange] = useState(() => rangeFor("1y"));
   const [toggles, setToggles] = useState<Toggles>(DEFAULT_TOGGLES);
-  const [sr, setSr] = useState(false);
+  const [lineToggles, setLineToggles] = useState(DEFAULT_LINE_TOGGLES);
+  const lineSets = LINE_SETS.filter((s) => lineToggles[s.key]);
   const { data, error, isPending, isFetching, isPlaceholderData } = useQuery({
-    ...chartQueries.daily(code, range, { ...indicatorQuery(toggles), ...(sr ? SR_QUERY : {}) }),
+    ...chartQueries.daily(code, range, { ...indicatorQuery(toggles), ...lineQuery(lineToggles) }),
     placeholderData: (previous) => previous, // 기간을 바꾸는 동안 이전 차트를 그대로 둔다
   });
 
@@ -94,10 +95,16 @@ function SymbolChart({ code }: { code: string }) {
       </fieldset>
       <fieldset>
         <legend>금액선</legend>
-        <label>
-          <input type="checkbox" checked={sr} onChange={(e) => setSr(e.target.checked)} />
-          지지·저항
-        </label>
+        {LINE_SETS.map((s) => (
+          <label key={s.key}>
+            <input
+              type="checkbox"
+              checked={lineToggles[s.key]}
+              onChange={(e) => setLineToggles((t) => ({ ...t, [s.key]: e.target.checked }))}
+            />
+            {s.label}
+          </label>
+        ))}
       </fieldset>
       {/* 금액선·지표는 참고값이다 — 계산 근거를 함께 보여 준다(AGENTS.md) */}
       {basisText(toggles) && (
@@ -114,15 +121,21 @@ function SymbolChart({ code }: { code: string }) {
           {/* 이전 응답을 잠시 보여 주는 동안은 선을 그리지 않는다 — 근거(패널)와 같은 응답의 선만 보인다 */}
           <PriceChart
             chart={data}
-            lines={sr && !isPlaceholderData ? data.lines : NO_LINES}
+            lines={lineSets.length > 0 && !isPlaceholderData ? data.lines : NO_LINES}
             precision={pricePrecision(code)}
           />
-          {sr &&
-            (isPlaceholderData ? (
-              <p>지지·저항선을 계산하는 중…</p>
-            ) : (
-              <LinesPanel lines={data.lines} precision={pricePrecision(code)} />
-            ))}
+          {isPlaceholderData
+            ? lineSets.length > 0 && <p>금액선을 계산하는 중…</p>
+            : lineSets.map((s) => (
+                <LinesPanel
+                  key={s.key}
+                  set={s.key}
+                  formula={s.formula}
+                  lines={data.lines}
+                  candles={data.candles}
+                  precision={pricePrecision(code)}
+                />
+              ))}
         </>
       )}
     </section>
