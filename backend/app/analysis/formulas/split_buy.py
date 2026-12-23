@@ -15,14 +15,23 @@ from .support_resistance import (
     snapshot,
 )
 
+# ATR 이 종가의 이 비율보다 작으면 내지 않는다. Wilder ATR 은 거래정지로 가격이 멈춰도 0 이 되지 않고 줄기만 해,
+# 모든 차수가 사실상 같은 가격이 된다
+MIN_ATR_RATIO = 0.0005
+# 종가의 이 비율 이하는 0 으로 본다(0.4 에서 0.1 을 네 번 빼면 부동소수 오차로 양수가 남는다)
+ZERO_RATIO = 1e-6
+
 
 def ladder(
     supports: Sequence[PriceLine], *, end: int, atr_end: float, close_end: float, params: Params
 ) -> list[PriceLine]:
     """1차부터의 매수선과 손절선. 차수마다 이전 가격(1차는 종가)의 gap~max_gap·ATR 아래에서 가장 가까운 지지선을 쓰고,
     없으면 딱 gap·ATR 아래로 한다. 0 이하 가격은 내지 않는다"""
-    if not (np.isfinite(close_end) and np.isfinite(atr_end) and atr_end > 0):
+    if not (np.isfinite(close_end) and np.isfinite(atr_end) and close_end > 0):
         return []
+    if atr_end < close_end * MIN_ATR_RATIO:
+        return []
+    zero = close_end * ZERO_RATIO
     picked: list[tuple[float, PriceLine | None]] = []
     previous = close_end
     for _ in range(int(params["steps"])):
@@ -32,7 +41,7 @@ def ladder(
             (s for s in supports if floor <= s.price <= limit), key=lambda s: s.price, default=None
         )
         previous = support.price if support else limit
-        if previous <= 0:
+        if previous <= zero:
             break
         picked.append((previous, support))
     if not picked:
@@ -61,7 +70,7 @@ def ladder(
         for i, (price, support) in enumerate(picked)
     ]
     stop = picked[-1][0] - params["stop"] * atr_end
-    if stop > 0:
+    if stop > zero:
         lines.append(
             PriceLine(stop, "stop", None, None, None, end, loss_rate=1 - stop / averages[-1])
         )

@@ -7,6 +7,7 @@ from datetime import UTC, date, datetime, timedelta
 import pytest
 
 from app.analysis.formulas import Ohlcv, Params, PriceLine
+from app.analysis.formulas.split_buy import SPLIT_BUY
 from app.analysis.formulas.support_resistance import SUPPORT_RESISTANCE
 from app.core.cache import TtlCache
 from app.market.calendar import exchange_today, exchange_zone
@@ -169,6 +170,40 @@ async def test_fetch_from_is_earlier_of_indicator_warmup_and_lines() -> None:
         await service(candles).daily("005930.KS", start, END, request, lines=[DEFAULT])
         assert candles.calls[0][1] == min(warmup_start(start, request), lines_start(END, DEFAULT))
     assert warmup_start(start, big) < lines_start(END, DEFAULT) < warmup_start(start, small)
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+async def test_formulas_together_equal_each_alone(reverse: bool) -> None:
+    """받는 구간은 켠 계산식 중 가장 긴 것에 맞춘다. 순서와 무관하고, 함께 켜도 각자의 결과가 바뀌지 않는다"""
+    long_buy = LineRequest(SPLIT_BUY, SPLIT_BUY.resolve({"lookback": 1000}))
+    requests = [long_buy, DEFAULT] if reverse else [DEFAULT, long_buy]
+    start = date(2026, 12, 1)
+    candles = WaveCandles()
+    together = await service(candles).daily("005930.KS", start, END, lines=requests)
+    assert candles.calls[0][1] == lines_start(END, long_buy) < lines_start(END, DEFAULT)
+    alone = [
+        (await service(WaveCandles()).daily("005930.KS", start, END, lines=[r])).lines
+        for r in requests
+    ]
+    assert all(alone)
+    assert together.lines == alone[0] + alone[1]
+
+
+def test_compute_lines_keeps_buy_basis() -> None:
+    candles = [wave(date(2026, 1, 1) + timedelta(days=i), i) for i in range(300)]
+    # 상한을 넓혀 1차는 지지선에서, 나머지는 ATR 로 채워지게 한다
+    params = SPLIT_BUY.resolve({"max_gap": 20})
+    out = compute_lines(candles, LineRequest(SPLIT_BUY, params))
+    expected = SPLIT_BUY(to_ohlcv(candles), params)
+    assert {x.buy.source for x in out if x.buy} == {"support", "atr"}
+    assert len(out) == len(expected)
+    for got, line in zip(out, expected, strict=True):
+        assert got.touches == line.touches
+        assert got.first_touch == (
+            None if line.first_touch is None else candles[line.first_touch].t
+        )
+        assert got.last_touch == (None if line.last_touch is None else candles[line.last_touch].t)
+        assert (got.buy and got.buy.source) == (line.buy and line.buy.source)
 
 
 async def test_no_lines_requested_no_extra_fetch() -> None:

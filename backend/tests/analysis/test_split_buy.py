@@ -123,6 +123,33 @@ def test_non_positive_prices_are_not_emitted() -> None:
     assert climb([], close=2) == []  # 1차가 0
 
 
+def test_zero_within_float_error_is_not_a_price() -> None:
+    # 0.4 에서 0.1 씩 네 번 빼면 0 이 아니라 2.8e-17 이 남는다
+    assert 0 < 0.4 - 0.1 - 0.1 - 0.1 - 0.1 < 1e-15
+    # 4차는 0 이라 내지 않고 세 차수에 1/3 씩 나눈다. 손절(0.1 - 0.1)도 없다
+    lines = climb([], close=0.4, atr_end=0.1, steps=4)
+    assert [(round(x.price, 9), x.kind) for x in lines] == [
+        (0.3, "buy"),
+        (0.2, "buy"),
+        (0.1, "buy"),
+    ]
+    assert [x.buy.weight for x in lines if x.buy] == pytest.approx([1 / 3] * 3)
+
+
+def test_long_halt_gives_no_lines() -> None:
+    # 거래정지: 같은 가격의 봉이 이어지면 ATR 이 0 으로 줄어들 뿐 0 이 되지 않는다
+    walk = make_ohlcv(300, 1)
+    assert SPLIT_BUY(walk)
+    halted = Ohlcv(
+        *(
+            np.append(a, np.full(120, walk.close[-1]))
+            for a in (walk.open, walk.high, walk.low, walk.close, walk.volume)
+        )
+    )
+    assert atr(halted.high, halted.low, halted.close, ATR_PERIOD)[-1] > 0
+    assert SPLIT_BUY(halted) == []
+
+
 @pytest.mark.parametrize(
     ("close", "atr_end"), [(math.nan, 2), (100, math.nan), (100, 0), (-37.6, 2)]
 )
