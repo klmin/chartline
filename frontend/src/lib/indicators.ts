@@ -2,7 +2,7 @@ import type { LineData, WhitespaceData } from "lightweight-charts";
 
 import type { Candle, Chart } from "@/lib/api/chart";
 
-export type IndicatorKey = "ma" | "ema" | "bb" | "volume_ma" | "rsi" | "macd";
+export type IndicatorKey = "ma" | "ema" | "bb" | "volume_ma" | "rsi" | "macd" | "stoch";
 export type Toggles = Record<IndicatorKey, boolean>;
 
 /** 기본 파라미터(phase1-chart.md). 화면에 계산 근거로 함께 보여 준다 */
@@ -18,6 +18,12 @@ export const INDICATORS: readonly {
   { key: "volume_ma", label: "거래량 이평", param: "20", basis: "거래량 SMA 20" },
   { key: "rsi", label: "RSI", param: "14", basis: "RSI 14(Wilder)" },
   { key: "macd", label: "MACD", param: "12,26,9", basis: "MACD 12·26·9" },
+  {
+    key: "stoch",
+    label: "스토캐스틱",
+    param: "14,3,3",
+    basis: "스토캐스틱 %K 14(평활 3)·%D 3",
+  },
 ];
 
 export const DEFAULT_TOGGLES: Toggles = {
@@ -27,6 +33,7 @@ export const DEFAULT_TOGGLES: Toggles = {
   volume_ma: false,
   rsi: true,
   macd: true,
+  stoch: false,
 };
 
 /** 켠 지표만 쿼리로. 키 순서를 고정해 같은 조합이면 같은 캐시 키가 되게 한다 */

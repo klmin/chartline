@@ -46,7 +46,15 @@ def test_chart(client: TestClient, candles: FakeCandles) -> None:
         "source": "fake",
         "candles": [{"t": "2026-12-14", "o": 1.0, "h": 2.0, "l": 0.5, "c": 1.5, "v": 10.0}],
         "missing": ["2026-12-11"],
-        "indicators": {"ma": {}, "ema": {}, "bb": None, "volume_ma": {}, "rsi": None, "macd": None},
+        "indicators": {
+            "ma": {},
+            "ema": {},
+            "bb": None,
+            "volume_ma": {},
+            "rsi": None,
+            "macd": None,
+            "stoch": None,
+        },
         "lines": [],
     }
     assert candles.calls == [("005930.KS", date(2026, 1, 2), date(2026, 12, 14))]
@@ -106,6 +114,7 @@ def test_chart_with_indicators(client: TestClient, candles: FakeCandles) -> None
             "rsi": 14,
             "macd": "12,26,9",
             "volume_ma": 20,
+            "stoch": "14,3,2",
         },
     )
 
@@ -114,6 +123,14 @@ def test_chart_with_indicators(client: TestClient, candles: FakeCandles) -> None
     assert set(body["indicators"]["ma"]) == {"5", "20"}
     assert body["indicators"]["bb"]["period"] == 20
     assert body["indicators"]["macd"]["slow"] == 26
+    # 봉이 하나뿐이라 값은 null 이고, 배열 길이는 캔들과 같다
+    assert body["indicators"]["stoch"] == {
+        "period": 14,
+        "smooth": 3,
+        "signal": 2,
+        "k": [None],
+        "d": [None],
+    }
     _, start, _ = candles.calls[0]
     assert start < date(2026, 12, 1) - timedelta(days=250)  # 워밍업 봉을 더 받는다
 
@@ -134,6 +151,10 @@ def test_chart_with_indicators(client: TestClient, candles: FakeCandles) -> None
         {"macd": "26,12,9"},
         {"macd": "12,26"},
         {"volume_ma": 999},
+        {"stoch": "14,3"},
+        {"stoch": "1,3,3"},
+        {"stoch": "251,3,3"},
+        {"stoch": "14,3,x"},
     ],
 )
 def test_rejects_invalid_indicator_params(client: TestClient, params: dict[str, str | int]) -> None:

@@ -24,11 +24,17 @@ class IndicatorRequest:
     rsi: int | None = None
     macd: tuple[int, int, int] | None = None
     volume_ma: int | None = None
+    stoch: tuple[int, int, int] | None = None
+
+    @property
+    def stoch_window(self) -> int:
+        """%K 창 → 평활 → %D 로 창을 이어 쓴다: 첫 값에 필요한 봉 수"""
+        return sum(self.stoch) - 2 if self.stoch else 0
 
     @property
     def lookback(self) -> int:
         """값이 처음 나오는 데 필요한 봉 수(가장 긴 창)"""
-        periods = [*self.ma, *self.ema, self.rsi or 0, self.volume_ma or 0]
+        periods = [*self.ma, *self.ema, self.rsi or 0, self.volume_ma or 0, self.stoch_window]
         if self.bb:
             periods.append(self.bb[0])
         if self.macd:
@@ -38,9 +44,14 @@ class IndicatorRequest:
     @property
     def warmup_bars(self) -> int:
         """기준 도구(전체 이력)와 값이 같아지려면 앞에 더 받아야 하는 봉 수.
-        SMA·BB·거래량 MA 는 창만 채우면 정확하다. 지수 평활은 시작점 영향이 (1-a)^k 로만 줄어,
+        SMA·BB·거래량 MA·스토캐스틱은 창만 채우면 정확하다. 지수 평활은 시작점 영향이 (1-a)^k 로만 줄어,
         영향이 e^-SEED_DECAY(≈1e-6) 아래가 되는 k = SEED_DECAY/a 를 받는다. EMA 는 a=2/(n+1), Wilder RSI 는 a=1/n"""
-        windows = [*self.ma, self.volume_ma or 0, self.bb[0] if self.bb else 0]
+        windows = [
+            *self.ma,
+            self.volume_ma or 0,
+            self.bb[0] if self.bb else 0,
+            self.stoch_window,
+        ]
         emas = [*self.ema, *(self.macd[1:] if self.macd else ())]
         decays = [ceil(SEED_DECAY * (n + 1) / 2) for n in emas]
         if self.rsi:
@@ -74,6 +85,16 @@ class MacdLines(BaseModel):
     histogram: Values
 
 
+class StochasticLines(BaseModel):
+    """Slow 스토캐스틱. period 는 %K 창, smooth 는 %K 평활, signal 은 %D 기간"""
+
+    period: int
+    smooth: int
+    signal: int
+    k: Values
+    d: Values
+
+
 class Indicators(BaseModel):
     """키는 기간(문자열): ma["20"] 은 20일 이동평균. 끈 지표는 빈 객체·null"""
 
@@ -86,6 +107,7 @@ class Indicators(BaseModel):
     volume_ma: dict[str, Values] = Field(default_factory=dict)
     rsi: Rsi | None = None
     macd: MacdLines | None = None
+    stoch: StochasticLines | None = None
 
 
 @dataclass(frozen=True)

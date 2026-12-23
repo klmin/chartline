@@ -10,6 +10,7 @@ from app.market.schemas import Candle, DailyCandles
 from app.market.search import SymbolSearch
 from app.services.chart import ChartService, guess_kind, warmup_start
 from app.services.schemas import IndicatorRequest
+from tests.analysis import reference as ref
 from tests.market.fakes import FakeSource, stock
 
 TODAY = date(2026, 12, 15)
@@ -202,6 +203,8 @@ def test_lookback_and_warmup_start() -> None:
     assert IndicatorRequest(ma=(300,), rsi=14).warmup_bars == 300
     assert IndicatorRequest(rsi=100).warmup_bars == 1400
     assert IndicatorRequest(macd=(12, 26, 9), bb=(20, 2)).warmup_bars == 189  # 14·27/2
+    stoch = IndicatorRequest(stoch=(200, 100, 50))
+    assert (stoch.lookback, stoch.warmup_bars, stoch.empty) == (348, 348, False)
     assert warmup_start(date(2026, 12, 1), IndicatorRequest(ma=(5,))) == date(
         2026, 12, 1
     ) - timedelta(days=410)
@@ -257,6 +260,21 @@ async def test_warmup_gives_same_values_as_full_history() -> None:
         assert got == pytest.approx(want[tail], abs=1e-4)
 
 
+async def test_stochastic_equals_reference_over_full_history() -> None:
+    """고가·저가·종가를 제자리에 넘기고, 요청 시작일 앞의 봉을 충분히 받는다.
+    하한(250봉)보다 긴 창만 켜서 다른 지표의 워밍업이 부족함을 가리지 않게 한다"""
+    params, candles = (200, 100, 50), WalkCandles()
+    request = IndicatorRequest(stoch=params)
+    got = (await service(candles).daily("A", date(2026, 6, 1), TODAY, request)).indicators.stoch
+    bars = candles.bars
+    k, d = ref.stochastic([b.h for b in bars], [b.l for b in bars], [b.c for b in bars], *params)
+
+    assert got is not None
+    assert (got.period, got.smooth, got.signal) == params
+    assert got.k == pytest.approx(k[-len(got.k) :], abs=1e-6)
+    assert got.d == pytest.approx(d[-len(got.d) :], abs=1e-6)
+
+
 async def test_warmup_covers_holidays() -> None:
     """휴장이 많아도 요청 시작일 앞에 워밍업 봉 수 이상을 받는다"""
     candles = WalkCandles()
@@ -291,7 +309,13 @@ async def test_empty_candles_with_all_indicators() -> None:
             return DailyCandles()
 
     request = IndicatorRequest(
-        ma=(5,), ema=(20,), bb=(20, 2.0), rsi=14, macd=(12, 26, 9), volume_ma=20
+        ma=(5,),
+        ema=(20,),
+        bb=(20, 2.0),
+        rsi=14,
+        macd=(12, 26, 9),
+        volume_ma=20,
+        stoch=(14, 3, 3),
     )
     chart = await service(Empty()).daily("A", date(2026, 1, 1), date(2026, 1, 2), request)
     assert chart.candles == []

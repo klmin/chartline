@@ -5,8 +5,8 @@
 ## 범위
 - 종목 검색(이름·코드 자동완성), WTI·금·은 고정 항목
 - 일봉 OHLCV(기간 지정, 수정주가)
-- 지표: 이동평균(SMA 5·20·60·120, EMA 선택), 거래량 + 거래량 이평, 볼린저밴드(20, 2), RSI(14), MACD(12, 26, 9)
-- 화면: 캔들 + MA·BB + 거래량 막대(메인 창), RSI 창, MACD 창(MACD·시그널·히스토그램). 지표 켜기·끄기, 기간 설정
+- 지표: 이동평균(SMA 5·20·60·120, EMA 선택), 거래량 + 거래량 이평, 볼린저밴드(20, 2), RSI(14), MACD(12, 26, 9), 스토캐스틱(14, 3, 3)
+- 화면: 캔들 + MA·BB + 거래량 막대(메인 창), RSI 창, MACD 창(MACD·시그널·히스토그램), 스토캐스틱 창(%K·%D). 지표 켜기·끄기, 기간 설정
 
 하지 않음: 매매 주문, 분봉·실시간(나중에).
 
@@ -24,7 +24,7 @@ backend/
       router.py             GET /api/symbols, GET /api/symbols/{code}/chart
       schemas.py            응답 DTO(Pydantic)
     analysis/
-      indicators.py         TA-Lib 래퍼: sma, ema, bbands, rsi, macd, volume_ma (Series → Series)
+      indicators.py         TA-Lib 래퍼: sma, ema, bbands, rsi, macd, stochastic, volume_ma (Series → Series)
     services/chart.py       캔들 조회 + 워밍업 + 지표 계산 + 기간 자르기
   tests/
     analysis/test_indicators.py   골든 테스트
@@ -37,7 +37,7 @@ GET /api/symbols?q=삼성&limit=20
 → [{ "code": "005930.KS", "name": "삼성전자", "market": "KOSPI", "kind": "stock" }]
 
 GET /api/symbols/005930.KS/chart?from=2025-01-01&to=2026-12-15&interval=1d
-    &ma=5,20,60,120&ema=12,26&bb=20,2&rsi=14&macd=12,26,9&volume_ma=20
+    &ma=5,20,60,120&ema=12,26&bb=20,2&rsi=14&macd=12,26,9&volume_ma=20&stoch=14,3,3
 → {
     "symbol": { "code": "005930.KS", "name": "삼성전자", "market": "KOSPI", "kind": "stock" },
     "interval": "1d",
@@ -50,7 +50,8 @@ GET /api/symbols/005930.KS/chart?from=2025-01-01&to=2026-12-15&interval=1d
       "bb":        { "period": 20, "k": 2, "upper": […], "middle": […], "lower": […] },
       "volume_ma": { "20": […] },
       "rsi":       { "period": 14, "values": [null, …] },
-      "macd":      { "fast": 12, "slow": 26, "signal": 9, "macd": […], "signal_line": […], "histogram": […] }
+      "macd":      { "fast": 12, "slow": 26, "signal": 9, "macd": […], "signal_line": […], "histogram": […] },
+      "stoch":     { "period": 14, "smooth": 3, "signal": 3, "k": […], "d": […] }
     }
   }
 ```
@@ -67,8 +68,9 @@ GET /api/symbols/005930.KS/chart?from=2025-01-01&to=2026-12-15&interval=1d
 | EMA(n) | α = 2/(n+1) | TA-Lib 은 첫 n 개 SMA 로 시드한다. pandas `ewm` 과 앞부분 값이 다르다 — TA-Lib 으로 통일(ADR 0004) |
 | RSI(14) | Wilder 평활 | 단순평균 RSI 와 값이 다르다. 하락만 0 이면 100. 상승·하락이 모두 0(완전 횡보)이면 도구마다 다르다(설치한 TA-Lib 0.8.4 는 50, TradingView 는 100 — ADR 0008) → 응답은 `null` 로 두고 골든 테스트에서 별도 사례로 고정 |
 | MACD | EMA12 − EMA26, 시그널 = MACD 의 EMA9 | 안정되려면 수십~백여 봉 필요 |
+| 스토캐스틱(14, 3, 3) | Slow. %K = 100·(종가 − 14일 최저)/(14일 최고 − 14일 최저)의 SMA 3, %D = %K 의 SMA 3 | Fast(평활 없음)와 다르다. TA-Lib 은 %K 도 %D 가 나오는 18번째 봉부터 준다. 14일 최고와 최저가 같으면(거래정지) 0/0 인데 TA-Lib 은 0 을 준다 → 그 봉이 평균에 드는 %K·%D 를 모두 `null` 로 둔다 |
 | 볼린저밴드 | SMA ± k·표준편차 | 모표준편차(ddof=0)인지 표본(ddof=1)인지 — TA-Lib 은 모표준편차 |
-| 워밍업 | 요청 `from` 이전 봉을 더 가져와 계산 후 자른다 | EMA·Wilder 평활은 시작점 영향이 지수적으로만 줄어든다(EMA26 은 (25/27)^n, RSI14 는 (13/14)^n). 필요 봉 = max(SMA·BB 기간, 지수 평활은 시작점 영향이 1e-6 아래가 되는 봉 수(EMA ≈ 7·(n+1), Wilder RSI ≈ 14·n), **250**). 달력일은 1.6배 + 10일로 넉넉히 환산한다. 안 하면 앞부분 지표가 비거나 기준 도구와 어긋난다 |
+| 워밍업 | 요청 `from` 이전 봉을 더 가져와 계산 후 자른다 | EMA·Wilder 평활은 시작점 영향이 지수적으로만 줄어든다(EMA26 은 (25/27)^n, RSI14 는 (13/14)^n). 필요 봉 = max(SMA·BB 기간, 스토캐스틱은 창을 이어 쓴 합(기간 + 평활 + %D − 2), 지수 평활은 시작점 영향이 1e-6 아래가 되는 봉 수(EMA ≈ 7·(n+1), Wilder RSI ≈ 14·n), **250**). 달력일은 1.6배 + 10일로 넉넉히 환산한다. 안 하면 앞부분 지표가 비거나 기준 도구와 어긋난다 |
 | 수정주가 | 분할·배당 반영 가격 | 원주가로 계산하면 분할일에 지표가 튄다. `Adj Close / Close` 비율로 직접 조정한다. `auto_adjust` 를 켜면 제공처 오차(약 1e-6)가 봉마다 다르게 들어가 같은 가격이 달라진다 |
 | 휴장일 | 봉은 거래일만 | 달력일로 자르면 개수가 틀린다 |
 

@@ -27,6 +27,7 @@ from app.services.schemas import (
     MacdLines,
     PriceLineOut,
     Rsi,
+    StochasticLines,
 )
 
 PAST_TTL_SECONDS = 24 * 3600  # 지난 날짜만 든 구간은 바뀌지 않는다
@@ -139,6 +140,14 @@ def compute_indicators(
             macd=cut(m.macd),
             signal_line=cut(m.signal),
             histogram=cut(m.histogram),
+        )
+    if request.stoch:
+        period, smooth, signal = request.stoch
+        high = np.array([c.h for c in candles], dtype=np.float64)
+        low = np.array([c.l for c in candles], dtype=np.float64)
+        s = ind.stochastic(high, low, close, period, smooth, signal)
+        out.stoch = StochasticLines(
+            period=period, smooth=smooth, signal=signal, k=cut(s.k), d=cut(s.d)
         )
     return out
 

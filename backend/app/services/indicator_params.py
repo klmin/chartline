@@ -45,6 +45,7 @@ def parse_indicators(
     rsi: int | None = None,
     macd: str | None = None,
     volume_ma: int | None = None,
+    stoch: str | None = None,
 ) -> IndicatorRequest:
     bands = None
     if bb:
@@ -62,6 +63,10 @@ def parse_indicators(
         if fast >= slow:
             raise InvalidIndicatorParam("macd: 빠른 기간 < 느린 기간")
         lines = (fast, slow, signal)
+    stochastic = None
+    if stoch:
+        k_period, k_smooth, d_period = _ints("stoch", stoch, 3)
+        stochastic = (k_period, k_smooth, d_period)
     for name, value, upper in (("rsi", rsi, RECURSIVE_MAX), ("volume_ma", volume_ma, PERIOD_MAX)):
         if value is not None and not PERIOD_MIN <= value <= upper:
             raise InvalidIndicatorParam(f"{name}: 기간은 {PERIOD_MIN}~{upper}")
@@ -72,6 +77,7 @@ def parse_indicators(
         rsi=rsi,
         macd=lines,
         volume_ma=volume_ma,
+        stoch=stochastic,
     )
 
 

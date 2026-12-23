@@ -1,11 +1,11 @@
 ---
 name: add-indicator
-description: 차트에 표준 지표(스토캐스틱, CCI 등)를 추가하거나 지표 정의를 바꿀 때 사용. 가격에 수평선을 긋는 금액선은 add-formula 를 쓴다.
+description: 차트에 표준 지표(CCI, 윌리엄스 %R 등)를 추가하거나 지표 정의를 바꿀 때 사용. 가격에 수평선을 긋는 금액선은 add-formula 를 쓴다.
 ---
 
 # 지표 추가
 
-이동평균·RSI·MACD 가 본보기다. 같은 자리에 같은 모양으로 넣는다.
+이동평균·RSI·MACD·스토캐스틱(고가·저가를 쓰고 창을 이어 쓴다)이 본보기다. 같은 자리에 같은 모양으로 넣는다.
 
 ## 0. 정의부터
 - `indicators.py` 에 이미 있는지 본다. ATR 은 금액선용으로 계산과 테스트가 있고 API·화면에만 없다.
@@ -30,7 +30,7 @@ description: 차트에 표준 지표(스토캐스틱, CCI 등)를 추가하거�
 | `services/schemas.py` | `Indicators` 에 응답 필드(파라미터 + 값 배열) |
 | `services/indicator_params.py` | `parse_indicators` 에 파싱과 범위 검사. 재귀 평활은 `RECURSIVE_MAX` 로 더 낮게 묶는다 |
 | `market/router.py` | `get_chart` 에 쿼리와 설명을 더하고 `parse_indicators` 로 넘긴다 |
-| `services/chart.py` | `compute_indicators` 에서 계산하고 `cut` 으로 자른다(NaN → null). 지금은 `close`·`volume` 배열만 있으니 고가·저가가 필요하면 만든다 |
+| `services/chart.py` | `compute_indicators` 에서 계산하고 `cut` 으로 자른다(NaN → null) |
 
 이어서 `cd frontend && pnpm api:generate`. 하지 않으면 백엔드 `test_committed_openapi_matches_app` 이 실패한다.
 
@@ -43,7 +43,7 @@ description: 차트에 표준 지표(스토캐스틱, CCI 등)를 추가하거�
 
 ## 4. 화면
 1. `src/lib/indicators.ts`: `IndicatorKey`, `INDICATORS`(`key` 는 API 쿼리 이름, `basis` 는 화면에 보일 계산 근거), `DEFAULT_TOGGLES`. 새 지표는 꺼 둔다.
-2. `src/app/chart/price-chart.tsx` `draw`: 가격 위에 겹쳐 읽는 값(이동평균, 밴드)이면 메인 창(0), 아니면 RSI 처럼 새 창. ATR·MACD 는 단위가 가격이어도 새 창이다(메인 창에 넣으면 가격축이 넓어져 캔들이 납작해진다). 새 창이면 **바로 앞 창 지표의 블록 끝에 `pane += 1` 이 있는지 본다.** 마지막 지표(MACD)에는 없어서 그대로 뒤에 붙이면 같은 창에 겹치고, 테스트는 창 번호를 보지 않아 통과한다. 화면을 띄워 확인한다.
+2. `src/app/chart/price-chart.tsx` `draw`: 가격 위에 겹쳐 읽는 값(이동평균, 밴드)이면 메인 창(0), 아니면 RSI 처럼 새 창. ATR·MACD 는 단위가 가격이어도 새 창이다(메인 창에 넣으면 가격축이 넓어져 캔들이 납작해진다). 새 창 번호는 `newPane()` 으로 받고, `chart-view.test.tsx` 의 창 번호 테스트에 새 지표를 더한다. 화면을 띄워 확인한다.
 3. `indicators.test.ts` 와, 지표 응답을 만드는 `chart-view.test.tsx` 의 가짜 데이터를 고친다.
 
 ## 끝내기

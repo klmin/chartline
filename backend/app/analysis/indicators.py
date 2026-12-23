@@ -72,6 +72,45 @@ def macd(close: npt.ArrayLike, fast: int, slow: int, signal: int) -> Macd:
     return Macd(_f64(m), _f64(s), _f64(h))
 
 
+@dataclass(frozen=True)
+class Stochastic:
+    k: Series
+    d: Series
+
+
+def stochastic(
+    high: npt.ArrayLike,
+    low: npt.ArrayLike,
+    close: npt.ArrayLike,
+    period: int,
+    smooth: int,
+    signal: int,
+) -> Stochastic:
+    """Slow 스토캐스틱: %K = SMA(smooth) of 100·(종가 - n일 최저)/(n일 최고 - n일 최저), %D = SMA(signal) of %K.
+
+    TA-Lib 은 %K 도 %D 가 나오는 봉(period + smooth + signal - 2 번째)부터 준다 — 앞부분은 NaN.
+    n일 최고와 최저가 같으면 0/0 이라 정의되지 않는데 TA-Lib 은 0(과매도처럼 보인다)을 준다.
+    그 봉이 평균에 드는 %K·%D 를 모두 NaN 으로 둔다"""
+    h, low_, c = _f64(high), _f64(low), _f64(close)
+    k, d = talib.STOCH(
+        h,
+        low_,
+        c,
+        fastk_period=period,
+        slowk_period=smooth,
+        slowk_matype=MA_Type.SMA,
+        slowd_period=signal,
+        slowd_matype=MA_Type.SMA,
+    )
+    k, d = _f64(k), _f64(d)
+    bars = np.arange(len(c))
+    flat = talib.MAX(h, timeperiod=period) == talib.MIN(low_, timeperiod=period)
+    since_flat = bars - np.maximum.accumulate(np.where(flat, bars, -np.inf))
+    k[since_flat < smooth] = np.nan
+    d[since_flat < smooth + signal - 1] = np.nan
+    return Stochastic(k, d)
+
+
 def atr(high: npt.ArrayLike, low: npt.ArrayLike, close: npt.ArrayLike, period: int) -> Series:
     """Wilder ATR. TR = max(고-저, |고-전일종가|, |저-전일종가|), 첫 값은 2번째 봉부터 n 개 TR 의 평균이고
     이후 avg = (avg·(n-1) + TR) / n (TA-Lib). 첫 봉은 전일 종가가 없어 쓰지 않는다 → 앞 n 개는 NaN"""
