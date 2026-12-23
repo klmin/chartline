@@ -1,0 +1,146 @@
+// @vitest-environment jsdom
+import { onlineManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { act, cleanup, render, screen, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { timeText } from "@/lib/market-overview";
+
+import { MarketOverview } from "./market-overview";
+
+const AT = "2026-12-23T11:05:40Z";
+const OVERVIEW = {
+  source: "yahoo-quote",
+  groups: [
+    {
+      name: "국내",
+      items: [
+        {
+          code: "^KS11",
+          name: "코스피",
+          unit: "price",
+          quote: { price: 5223.44, change: 50.03, change_rate: 0.00967, at: AT },
+        },
+        { code: "^KQ11", name: "코스닥", unit: "price", quote: null },
+      ],
+    },
+    {
+      name: "환율·금리",
+      items: [
+        {
+          code: "^TNX",
+          name: "미 국채 10년",
+          unit: "percent",
+          quote: { price: 5.011, change: -0.052, change_rate: -0.01, at: AT },
+        },
+      ],
+    },
+  ],
+};
+
+function renderOverview() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={client}>
+      <MarketOverview />
+    </QueryClientProvider>,
+  );
+}
+
+/** 응답 처리와 TanStack Query 의 알림(setTimeout 0)까지 흘려 보낸다 */
+const settle = async (ms = 0) => {
+  await act(() => vi.advanceTimersByTimeAsync(ms));
+  for (let i = 0; i < 3; i++) await act(() => vi.advanceTimersByTimeAsync(10));
+};
+
+const parts = (link: HTMLElement) => [...link.children].map((c) => c.textContent);
+
+beforeEach(() => vi.useFakeTimers());
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+describe("MarketOverview", () => {
+  it("묶음별로 현재값·등락·기준 시각을 보여 주고 차트로 연결한다", async () => {
+    const fetchMock = vi.fn().mockImplementation(async () => Response.json(OVERVIEW));
+    vi.stubGlobal("fetch", fetchMock);
+    renderOverview();
+    expect(screen.getByText("불러오는 중…")).toBeTruthy();
+    await settle();
+
+    expect((fetchMock.mock.calls[0]?.[0] as URL).pathname).toBe("/api/market/overview");
+    const domestic = within(screen.getByRole("list", { name: "국내" })).getAllByRole("link");
+    expect(domestic.map(parts)).toEqual([
+      ["코스피", "5,223.44", "+0.97%", timeText(AT)],
+      ["코스닥", "–", "–"], // 받지 못한 항목도 차트로는 갈 수 있다
+    ]);
+    expect(domestic.map((a) => a.getAttribute("href"))).toEqual([
+      "/chart?code=%5EKS11",
+      "/chart?code=%5EKQ11",
+    ]);
+    expect(screen.getByText("+0.97%").style.color).toBe("rgb(224, 49, 49)");
+    expect(screen.getByText("-5.2bp").style.color).toBe("rgb(28, 126, 214)");
+    expect(screen.getByText(/비공식 시세/)).toBeTruthy();
+    expect(screen.queryByText("불러오는 중…")).toBeNull();
+  });
+
+  it("1분마다 다시 받고, 실패하면 알리면서 마지막 값을 남긴다", async () => {
+    const fetchMock = vi.fn().mockImplementation(async () => Response.json(OVERVIEW));
+    vi.stubGlobal("fetch", fetchMock);
+    renderOverview();
+    await settle();
+
+    fetchMock.mockImplementation(async () => new Response("", { status: 502 }));
+    await settle(60_000);
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(screen.getByRole("alert").textContent).toMatch(
+      /새로 받지 못했습니다.*마지막으로 받은 값/,
+    );
+    expect(screen.getByText("5,223.44")).toBeTruthy();
+
+    fetchMock.mockImplementation(async () => Response.json(OVERVIEW));
+    await settle(60_000);
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("오프라인이면 조용히 멈추지 않고 알린다", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockImplementation(async () => Response.json(OVERVIEW)),
+    );
+    renderOverview();
+    await settle();
+
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("offline")));
+    act(() => onlineManager.setOnline(false));
+    await settle(60_000);
+
+    expect(screen.getByRole("alert")).toBeTruthy();
+    expect(screen.getByText("5,223.44")).toBeTruthy();
+    onlineManager.setOnline(true);
+  });
+
+  it("처음부터 실패하면 안내만", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("", { status: 502 })));
+    renderOverview();
+    await settle();
+
+    expect(screen.getByRole("alert").textContent).toBe(
+      "시황을 받지 못했습니다. 1분마다 다시 시도합니다.",
+    );
+    expect(screen.queryByRole("list")).toBeNull();
+    expect(screen.getByText(/비공식 시세/)).toBeTruthy();
+
+    // 다시 시도하는 동안에도 안내가 그대로다
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => new Promise(() => {})),
+    );
+    await settle(60_000);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("alert")).toBeTruthy();
+    expect(screen.queryByText("불러오는 중…")).toBeNull();
+  });
+});
