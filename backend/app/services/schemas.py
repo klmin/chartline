@@ -7,7 +7,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.analysis.formulas import Formula
+from app.analysis.formulas import BuySource, Formula, Kind
 from app.analysis.indicators import SEED_DECAY
 from app.market.schemas import Candle, Symbol
 
@@ -104,19 +104,37 @@ class FormulaRef(BaseModel):
     params: dict[str, float]
 
 
+class BuyStepOut(BaseModel):
+    """분할매수 한 차수(ADR 0011). 비중은 금액 기준이고 모든 차수의 합이 1 이다.
+
+    average_price 는 1차부터 이 차수까지 모두 샀을 때의 평균단가(수수료·세금·호가 단위 미반영),
+    source 는 가격의 출처(support 지지선, atr ATR 간격으로 채움)다"""
+
+    step: int
+    weight: float
+    average_price: float
+    source: BuySource
+
+
 class PriceLineOut(BaseModel):
-    """금액선 하나(수평선). 날짜는 거래소 현지 날짜다.
+    """금액선 하나(수평선). 날짜는 거래소 현지 날짜다. 종류에 해당하지 않는 값은 null 이다.
 
     as_of 는 계산 기준 봉(장중인 오늘 봉은 빼고 확정된 마지막 봉), valid_from 은 반응이 min_touches 번 쌓인 것이 확정된 봉이다.
-    가격은 as_of 까지 묶인 반응 전체의 평균이라 valid_from 날의 선 가격과 다를 수 있다(ADR 0009)"""
+    가격은 as_of 까지 묶인 반응 전체의 평균이라 valid_from 날의 선 가격과 다를 수 있다(ADR 0009).
+    매수(buy)·손절(stop)선 중 지지선에서 오지 않은 것은 반응 정보가 null 이고 valid_from 이 as_of 와 같다(ADR 0011).
+    loss_rate 는 손절선에만 있는, 모두 산 평균단가 대비 손실률(0.08 = 8%)이다"""
+
+    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
 
     price: float
-    kind: Literal["support", "resistance"]
-    touches: int
-    first_touch: date
-    last_touch: date
+    kind: Kind
+    touches: int | None = None
+    first_touch: date | None = None
+    last_touch: date | None = None
     valid_from: date
     as_of: date
+    buy: BuyStepOut | None = None
+    loss_rate: float | None = None
     formula: FormulaRef
 
 

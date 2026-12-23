@@ -5,10 +5,12 @@ export type PriceLine = Chart["lines"][number];
 export type LineKind = PriceLine["kind"];
 export type FormulaRef = PriceLine["formula"];
 
-/** 지지는 초록, 저항은 빨강 점선(phase4-support-resistance.md "화면") */
+/** 색은 phase4-support-resistance.md·phase5-split-buy.md "화면" */
 export const LINE_KINDS: Record<LineKind, { label: string; color: string }> = {
   support: { label: "지지", color: "#2f9e44" },
   resistance: { label: "저항", color: "#e03131" },
+  buy: { label: "매수", color: "#1c7ed6" },
+  stop: { label: "손절", color: "#868e96" },
 };
 
 /** 켜면 서버 기본 파라미터로 받는다. 파라미터 편집은 다음 계산식부터(같은 문서) */

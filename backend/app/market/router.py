@@ -12,7 +12,7 @@ from app.services.indicator_params import (
     MAX_LINE_PARAMS_TEXT,
     InvalidIndicatorParam,
     parse_indicators,
-    parse_line_params,
+    parse_line_option,
 )
 from app.services.schemas import Chart
 
@@ -82,16 +82,29 @@ async def get_chart(
             description="지지·저항 파라미터 '이름:값' 쉼표 목록(left:5,right:5,tol:0.5). 이름·범위는 /api/formulas",
         ),
     ] = None,
+    buy: Annotated[bool, Query(description="분할매수 가격(계산식 split_buy) 켜기")] = False,
+    buy_params: Annotated[
+        str | None,
+        Query(
+            max_length=MAX_LINE_PARAMS_TEXT,
+            description="분할매수 파라미터 '이름:값' 쉼표 목록(steps:3,gap:1,ramp:0). 이름·범위는 /api/formulas",
+        ),
+    ] = None,
 ) -> Chart:
     """일봉(수정주가)과 요청한 지표·금액선. 지표 배열은 candles 와 같은 길이·인덱스이고 앞부분(워밍업 전)은 null.
-    금액선(sr)은 끝일 기준, 장중인 오늘 봉을 뺀 확정된 마지막 봉 시점이다(ADR 0009)"""
+    금액선(sr·buy)은 끝일 기준, 장중인 오늘 봉을 뺀 확정된 마지막 봉 시점이다(ADR 0009·0011)"""
     try:
         indicators = parse_indicators(
             ma=ma, ema=ema, bb=bb, rsi=rsi, macd=macd, volume_ma=volume_ma
         )
-        if sr_params and not sr:
-            raise InvalidIndicatorParam("sr_params 는 sr=true 와 함께 쓴다")
-        lines = parse_line_params("support_resistance", sr_params) if sr else None
+        lines = [
+            line
+            for option, formula, on, params in (
+                ("sr", "support_resistance", sr, sr_params),
+                ("buy", "split_buy", buy, buy_params),
+            )
+            if (line := parse_line_option(option, formula, on, params))
+        ]
     except InvalidIndicatorParam as error:
         raise HTTPException(422, str(error)) from None
     end = end or date.today()

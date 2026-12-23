@@ -98,3 +98,14 @@ def parse_line_params(formula_name: str, text: str | None) -> LineRequest:
         return LineRequest(formula, formula.resolve(given))
     except ValueError as error:
         raise InvalidIndicatorParam(str(error)) from None
+
+
+def parse_line_option(
+    option: str, formula_name: str, on: bool, text: str | None
+) -> LineRequest | None:
+    """켠 금액선의 요청. 끄고 파라미터만 준 요청은 InvalidIndicatorParam"""
+    if on:
+        return parse_line_params(formula_name, text)
+    if text:
+        raise InvalidIndicatorParam(f"{option}_params 는 {option}=true 와 함께 쓴다")
+    return None

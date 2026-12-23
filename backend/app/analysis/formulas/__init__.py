@@ -3,10 +3,11 @@
 새 계산식: contract.Formula 를 만들고 아래 _REGISTRY 에 넣은 뒤 골든·미래 데이터 테스트를 더한다.
 """
 
-from .contract import Formula, Kind, Ohlcv, Params, ParamSpec, PriceLine
+from .contract import BuySource, BuyStep, Formula, Kind, Ohlcv, Params, ParamSpec, PriceLine
+from .split_buy import SPLIT_BUY
 from .support_resistance import SUPPORT_RESISTANCE
 
-_REGISTRY: dict[str, Formula] = {f.name: f for f in (SUPPORT_RESISTANCE,)}
+_REGISTRY: dict[str, Formula] = {f.name: f for f in (SUPPORT_RESISTANCE, SPLIT_BUY)}
 
 
 def get(name: str) -> Formula:
@@ -18,4 +19,15 @@ def all_formulas() -> list[Formula]:
     return list(_REGISTRY.values())
 
 
-__all__ = ["Formula", "Kind", "Ohlcv", "ParamSpec", "Params", "PriceLine", "all_formulas", "get"]
+__all__ = [
+    "BuySource",
+    "BuyStep",
+    "Formula",
+    "Kind",
+    "Ohlcv",
+    "ParamSpec",
+    "Params",
+    "PriceLine",
+    "all_formulas",
+    "get",
+]

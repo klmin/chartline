@@ -14,6 +14,7 @@
 | [0008](0008-indicator-golden-baseline.md) | 지표 골든 테스트 기준: 손계산 + 독립 구현 교차(기준 도구 CSV 는 나중에) | 채택 |
 | [0009](0009-support-resistance-pivots.md) | 지지선·저항선: 오른쪽 확인 봉으로 확정한 고점·저점을 ATR 폭으로 묶는다 | 채택 |
 | [0010](0010-analysis-result-storage.md) | 분석 결과는 4단계에서 메모리 캐시로, PostgreSQL 저장은 백테스트(7단계)부터 | 채택 |
+| [0011](0011-split-buy-prices.md) | 분할매수 가격: 종가 아래 지지선을 ATR 간격으로 고르고, 없으면 ATR 로 채운다 | 채택 |
 
 ## 템플릿
 
