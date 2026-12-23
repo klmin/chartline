@@ -24,3 +24,10 @@ fieldset label {
 button[aria-pressed="true"] {
   font-weight: bold;
 }
+
+th,
+td {
+  padding: 0.2rem 0.75rem 0.2rem 0;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}

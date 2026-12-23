@@ -13,6 +13,8 @@ vi.mock("next/navigation", () => ({
 const setData = vi.fn();
 // 지금 차트에 그려진 수평선. 차트를 새로 만들면 비운다(이전 차트는 remove 된다)
 const drawn: { price: number; title: string }[] = [];
+/** 차트를 새로 만든 횟수 */
+let created = 0;
 const createPriceLine = vi.fn((options: { price: number; title: string }) => drawn.push(options));
 vi.mock("lightweight-charts", () => {
   const series = () => ({
@@ -27,6 +29,7 @@ vi.mock("lightweight-charts", () => {
     LineSeries: "Line",
     LineStyle: { Dashed: 2 },
     createChart: () => {
+      created += 1;
       drawn.length = 0;
       return {
         addSeries: series,
@@ -83,6 +86,46 @@ const LINES = [
   },
 ];
 
+const BUY_FORMULA = { name: "split_buy", version: 1, params: { steps: 2, gap: 1 } };
+const BUY_LINES = [
+  {
+    price: 61000,
+    kind: "buy",
+    touches: 3,
+    first_touch: "2026-03-02",
+    last_touch: "2026-11-20",
+    valid_from: "2026-05-11",
+    as_of: "2026-12-14",
+    buy: { step: 1, weight: 0.5, average_price: 61000, source: "support" },
+    loss_rate: null,
+    formula: BUY_FORMULA,
+  },
+  {
+    price: 59000,
+    kind: "buy",
+    touches: null,
+    first_touch: null,
+    last_touch: null,
+    valid_from: "2026-12-14",
+    as_of: "2026-12-14",
+    buy: { step: 2, weight: 0.5, average_price: 59983.3, source: "atr" },
+    loss_rate: null,
+    formula: BUY_FORMULA,
+  },
+  {
+    price: 57000,
+    kind: "stop",
+    touches: null,
+    first_touch: null,
+    last_touch: null,
+    valid_from: "2026-12-14",
+    as_of: "2026-12-14",
+    buy: null,
+    loss_rate: 0.04974,
+    formula: BUY_FORMULA,
+  },
+];
+
 function renderView() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
@@ -102,19 +145,40 @@ const FORMULAS = [
       { name: "min_touches", default: 2, min: 1, max: 10, description: "", integer: true },
     ],
   },
+  {
+    name: "split_buy",
+    version: 1,
+    title: "분할매수 가격",
+    params: [{ name: "steps", default: 3, min: 1, max: 5, description: "", integer: true }],
+  },
 ];
 
-/** sr 을 켠 요청에는 lines 를, /api/formulas 에는 계산식 목록을 준다. hold 가 약속을 주면 그 요청은 풀릴 때까지 기다린다 */
-function serve(lines: unknown[] = LINES, hold?: () => Promise<void> | undefined) {
+/** sr 을 켠 요청에는 lines 를, buy 를 켠 요청에는 buyLines 를, /api/formulas 에는 계산식 목록을 준다. hold 가 약속을 주면 그 요청은 풀릴 때까지 기다린다 */
+function serve(
+  lines: unknown[] = LINES,
+  hold?: () => Promise<void> | undefined,
+  buyLines: unknown[] = BUY_LINES,
+) {
   return vi.fn().mockImplementation(async (url: URL) => {
     await hold?.();
     if (url.pathname === "/api/formulas") return Response.json(FORMULAS);
-    return Response.json(url.searchParams.get("sr") ? { ...CHART, lines } : CHART);
+    const on = (key: string) => url.searchParams.get(key) === "true";
+    return Response.json({
+      ...CHART,
+      // 앞뒤 봉의 종가를 다르게 둔다 — 종가 대비는 기준 봉(12-14)으로만 계산해야 한다
+      candles: [
+        { t: "2026-12-11", o: 50000, h: 51000, l: 49000, c: 50000, v: 10 },
+        { t: "2026-12-14", o: 62000, h: 63000, l: 61500, c: 62500, v: 10 },
+        { t: "2026-12-15", o: 70000, h: 71000, l: 69000, c: 70000, v: 10 },
+      ],
+      lines: [...(on("sr") ? lines : []), ...(on("buy") ? buyLines : [])],
+    });
   });
 }
 
 /** 지지·저항 제목으로 그린 수평선(RSI 70·30 기준선은 뺀다) */
 const srLines = () => drawn.filter((o) => /지지|저항/.test(o.title));
+const buyTitles = () => drawn.filter((o) => /매수|손절/.test(o.title)).map((o) => o.title);
 
 afterEach(() => {
   cleanup();
@@ -236,7 +300,7 @@ describe("ChartView", () => {
     // 켠 채로 기간을 바꾼다: 패널은 계산 중, 차트에는 선이 없다
     holding = true;
     fireEvent.click(screen.getByRole("button", { name: "3개월" }));
-    expect(await screen.findByText("지지·저항선을 계산하는 중…")).toBeTruthy();
+    expect(await screen.findByText("금액선을 계산하는 중…")).toBeTruthy();
     expect(srLines()).toEqual([]);
     holding = false;
     release();
@@ -247,7 +311,7 @@ describe("ChartView", () => {
     holding = true;
     fireEvent.click(screen.getByRole("checkbox", { name: "지지·저항" }));
     expect(screen.queryByRole("region", { name: "지지·저항선" })).toBeNull();
-    expect(screen.queryByText("지지·저항선을 계산하는 중…")).toBeNull();
+    expect(screen.queryByText("금액선을 계산하는 중…")).toBeNull();
     expect(srLines()).toEqual([]);
     holding = false;
     release();
@@ -264,6 +328,110 @@ describe("ChartView", () => {
       await screen.findByText(/계산 support_resistance v1 · left 5 · min_touches 2/),
     ).toBeTruthy();
     expect(srLines()).toEqual([]);
+  });
+
+  it("분할매수를 켜면 buy=true 로 받아 매수·손절선과 차수별 근거를 보여 준다", async () => {
+    const fetchMock = serve();
+    vi.stubGlobal("fetch", fetchMock);
+    renderView();
+    await screen.findByRole("img", { name: "가격 차트" });
+    fireEvent.click(screen.getByRole("checkbox", { name: "분할매수" }));
+
+    const panel = await screen.findByRole("region", { name: "분할매수 가격" });
+    const query = (fetchMock.mock.calls[1]?.[0] as URL).searchParams;
+    expect([query.get("buy"), query.get("sr")]).toEqual(["true", null]);
+    expect(createPriceLine).toHaveBeenCalledWith(
+      expect.objectContaining({ price: 61000, color: "#0c8599", title: "1차 매수" }),
+    );
+    expect(createPriceLine).toHaveBeenCalledWith(
+      expect.objectContaining({ price: 57000, color: "#868e96", title: "손절" }),
+    );
+    expect(buyTitles()).toEqual(["1차 매수", "2차 매수", "손절"]);
+
+    // 종가 62,500 대비: 61000 → -2.4%, 59000 → -5.6%, 57000 → -8.8%
+    const rows = within(panel).getAllByRole("row").slice(1);
+    expect(rows.map((r) => [...r.children].map((c) => c.textContent))).toEqual([
+      [
+        "1차 매수",
+        "61,000",
+        "-2.4%",
+        "50.0%",
+        "61,000",
+        "지지선 반응 3회(2026-03-02 ~ 2026-11-20)",
+      ],
+      ["2차 매수", "59,000", "-5.6%", "50.0%", "59,983", "ATR 간격(가까운 지지선 없음)"],
+      ["손절", "57,000", "-8.8%", "–", "–", "모두 샀을 때 손실 5.0%"],
+    ]);
+    expect(within(panel).getByText(/2026-12-14 종가까지 .* split_buy v1 · steps 2/)).toBeTruthy();
+    expect(within(panel).getByText(/투자 권유가 아닙니다/)).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "지지·저항선" })).toBeNull();
+  });
+
+  it("해외 종목, 응답 순서가 섞임, 기준 봉이 표시 봉에 없음", async () => {
+    params.code = "AAPL";
+    const [first, second, stop] = BUY_LINES;
+    const lines = [
+      { ...stop, price: 170.126 },
+      { ...second, price: 175.5, buy: { ...second!.buy, average_price: 178.244 } },
+      { ...first, price: 181.25, buy: { ...first!.buy, average_price: 181.25 } },
+    ].map((l) => ({ ...l, as_of: "2026-12-10" }));
+    vi.stubGlobal("fetch", serve(LINES, undefined, lines));
+    renderView();
+    await screen.findByRole("img", { name: "가격 차트" });
+    fireEvent.click(screen.getByRole("checkbox", { name: "분할매수" }));
+
+    const panel = await screen.findByRole("region", { name: "분할매수 가격" });
+    const rows = within(panel).getAllByRole("row").slice(1);
+    expect(rows.map((r) => [...r.children].slice(0, 5).map((c) => c.textContent))).toEqual([
+      ["1차 매수", "181.25", "–", "50.0%", "181.25"],
+      ["2차 매수", "175.50", "–", "50.0%", "178.24"],
+      ["손절", "170.13", "–", "–", "–"],
+    ]);
+  });
+
+  it("금액선이 꺼져 있으면 응답을 기다리는 동안 차트를 다시 만들지 않는다", async () => {
+    let release = () => {};
+    let holding = false;
+    const hold = () => (holding ? new Promise<void>((resolve) => (release = resolve)) : undefined);
+    vi.stubGlobal("fetch", serve(LINES, hold));
+    renderView();
+    await screen.findByRole("img", { name: "가격 차트" });
+    const before = created;
+
+    holding = true;
+    fireEvent.click(screen.getByRole("button", { name: "3개월" }));
+    await screen.findByText("불러오는 중…");
+    expect(created).toBe(before);
+
+    holding = false;
+    release();
+    await vi.waitFor(() => expect(created).toBe(before + 1));
+  });
+
+  it("지지·저항과 분할매수를 함께 켜면 각 패널에 자기 선만 보인다", async () => {
+    vi.stubGlobal("fetch", serve());
+    renderView();
+    await screen.findByRole("img", { name: "가격 차트" });
+    fireEvent.click(screen.getByRole("checkbox", { name: "지지·저항" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "분할매수" }));
+
+    const buy = await screen.findByRole("region", { name: "분할매수 가격" });
+    const sr = screen.getByRole("region", { name: "지지·저항선" });
+    expect(within(sr).getAllByRole("row")).toHaveLength(1 + LINES.length);
+    expect(within(buy).getAllByRole("row")).toHaveLength(1 + BUY_LINES.length);
+    expect(srLines()).toHaveLength(LINES.length);
+    expect(buyTitles()).toHaveLength(BUY_LINES.length);
+  });
+
+  it("매수 가격이 없으면 이유와 기본 파라미터를 보여 준다", async () => {
+    vi.stubGlobal("fetch", serve(LINES, undefined, []));
+    renderView();
+    await screen.findByRole("img", { name: "가격 차트" });
+    fireEvent.click(screen.getByRole("checkbox", { name: "분할매수" }));
+
+    expect(
+      await screen.findByText(/매수 가격을 낼 수 없습니다.*split_buy v1 · steps 3/),
+    ).toBeTruthy();
   });
 
   it("기간을 바꾸면 그 기간으로 다시 받는다", async () => {

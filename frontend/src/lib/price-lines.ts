@@ -9,13 +9,30 @@ export type FormulaRef = PriceLine["formula"];
 export const LINE_KINDS: Record<LineKind, { label: string; color: string }> = {
   support: { label: "지지", color: "#2f9e44" },
   resistance: { label: "저항", color: "#e03131" },
-  buy: { label: "매수", color: "#1c7ed6" },
+  buy: { label: "매수", color: "#0c8599" }, // 파랑은 하락 봉·현재가 선과 겹친다
   stop: { label: "손절", color: "#868e96" },
 };
 
-/** 켜면 서버 기본 파라미터로 받는다. 파라미터 편집은 다음 계산식부터(같은 문서) */
-export const SR_QUERY: Readonly<Record<string, string>> = { sr: "true" };
-export const SR_FORMULA = "support_resistance";
+export type LineSetKey = "sr" | "buy";
+export type LineToggles = Record<LineSetKey, boolean>;
+
+/** 켜고 끄는 금액선 묶음. key 는 차트 API 의 쿼리 이름, formula 는 응답 선의 계산식 이름이다. 서버 기본 파라미터로 받는다 */
+export const LINE_SETS: readonly { key: LineSetKey; label: string; formula: string }[] = [
+  { key: "sr", label: "지지·저항", formula: "support_resistance" },
+  { key: "buy", label: "분할매수", formula: "split_buy" },
+];
+
+export const DEFAULT_LINE_TOGGLES: LineToggles = { sr: false, buy: false };
+
+/** 켠 묶음만 쿼리로(순서 고정 → 같은 조합이면 같은 캐시 키) */
+export function lineQuery(toggles: LineToggles): Record<string, string> {
+  return Object.fromEntries(LINE_SETS.filter((s) => toggles[s.key]).map((s) => [s.key, "true"]));
+}
+
+export function linesOf(lines: readonly PriceLine[], formula: string): PriceLine[] {
+  return lines.filter((line) => line.formula.name === formula);
+}
+
 /** 선을 그리지 않을 때 넘긴다(같은 참조라 차트를 다시 만들지 않는다) */
 export const NO_LINES: readonly PriceLine[] = [];
 
@@ -42,9 +59,16 @@ export function priceRangeWith(
   );
 }
 
-/** 차트 축 라벨 옆 제목: "지지 3회" */
+/** 차트 축 라벨 옆 제목: "지지 3회", "1차 매수", "손절" */
 export function lineTitle(line: PriceLine): string {
-  return `${LINE_KINDS[line.kind].label} ${line.touches}회`;
+  const { label } = LINE_KINDS[line.kind];
+  if (line.buy) return `${line.buy.step}차 ${label}`;
+  return line.kind === "stop" ? label : `${label} ${line.touches}회`;
+}
+
+/** 0.0512 → "5.1%" */
+export function formatPercent(ratio: number): string {
+  return `${(ratio * 100).toFixed(1)}%`;
 }
 
 /** 위(높은 가격)부터 — 차트에서 보는 순서와 같다 */

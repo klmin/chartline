@@ -3,8 +3,10 @@ import { describe, expect, it } from "vitest";
 import {
   byPriceDesc,
   defaultRef,
+  formatPercent,
   formatPrice,
   formulaText,
+  lineQuery,
   lineTitle,
   priceRangeWith,
   type PriceLine,
@@ -27,6 +29,23 @@ describe("price-lines", () => {
   it("제목은 종류와 반응 횟수", () => {
     expect(lineTitle(line(1, "support", 4))).toBe("지지 4회");
     expect(lineTitle(line(1, "resistance"))).toBe("저항 2회");
+  });
+
+  it("매수는 차수, 손절은 이름만", () => {
+    const step = { step: 2, weight: 0.5, average_price: 1, source: "atr" as const };
+    expect(lineTitle({ ...line(1, "buy"), touches: null, buy: step })).toBe("2차 매수");
+    expect(lineTitle({ ...line(1, "stop"), touches: null, loss_rate: 0.1 })).toBe("손절");
+  });
+
+  it("켠 묶음만 쿼리로", () => {
+    expect(lineQuery({ sr: false, buy: false })).toEqual({});
+    expect(lineQuery({ sr: false, buy: true })).toEqual({ buy: "true" });
+    expect(Object.keys(lineQuery({ buy: true, sr: true }))).toEqual(["sr", "buy"]);
+  });
+
+  it("비율", () => {
+    expect(formatPercent(0.0512)).toBe("5.1%");
+    expect(formatPercent(-0.024)).toBe("-2.4%");
   });
 
   it("높은 가격부터, 원본은 그대로", () => {
