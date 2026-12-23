@@ -32,6 +32,22 @@ td {
   font-variant-numeric: tabular-nums;
 }
 
+.backtest form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: center;
+}
+
+.backtest td {
+  vertical-align: top;
+}
+
+.backtest .scroll {
+  overflow-x: auto;
+  white-space: nowrap;
+}
+
 .overview ul {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));

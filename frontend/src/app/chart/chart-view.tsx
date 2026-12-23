@@ -5,8 +5,8 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 
-import { ApiError } from "@/lib/api/client";
 import { chartQueries } from "@/lib/api/chart";
+import { errorMessage, isNotFound } from "@/lib/api/error-message";
 import { missingText, RANGES, rangeFor, type RangeKey } from "@/lib/chart-data";
 import {
   basisText,
@@ -17,6 +17,7 @@ import {
 } from "@/lib/indicators";
 import { DEFAULT_LINE_TOGGLES, LINE_SETS, lineQuery, NO_LINES } from "@/lib/price-lines";
 
+import { BacktestPanel } from "./backtest-panel";
 import { LinesPanel } from "./lines-panel";
 import { PriceChart } from "./price-chart";
 
@@ -112,7 +113,7 @@ function SymbolChart({ code }: { code: string }) {
         <p>계산: {basisText(toggles)}. 요청 기간 앞 250봉 이상을 더 받아 계산한 뒤 자른다.</p>
       )}
       {error ? (
-        <p role="alert">{errorMessage(error)}</p>
+        <p role="alert">{errorMessage(error, "차트를 불러오지 못했습니다")}</p>
       ) : isPending ? (
         <p>불러오는 중…</p>
       ) : data.candles.length === 0 ? (
@@ -139,15 +140,12 @@ function SymbolChart({ code }: { code: string }) {
               ))}
         </>
       )}
+      {/* 차트를 다시 받다 실패해도 백테스트 결과는 남긴다. 없는 종목에서만 숨긴다 */}
+      {!isNotFound(error) && (
+        <BacktestPanel key={code} code={code} precision={pricePrecision(code)} />
+      )}
     </section>
   );
-}
-
-function errorMessage(error: Error): string {
-  if (error instanceof ApiError && error.status === 404) return "종목을 찾지 못했습니다";
-  if (error instanceof ApiError && error.status === 502)
-    return "시세를 받지 못했습니다. 잠시 뒤 다시 시도하세요";
-  return error instanceof ApiError ? error.message : "차트를 불러오지 못했습니다";
 }
 
 /** 국내 주식(원)은 소수점이 없다 */
