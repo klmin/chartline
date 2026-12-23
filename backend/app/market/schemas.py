@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, datetime
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
@@ -28,3 +28,14 @@ class Candle(BaseModel):
     l: float  # noqa: E741 — API 필드 이름(OHLCV 약자)
     c: float
     v: float | None
+
+
+class Quote(BaseModel):
+    """현재값(장이 닫혔으면 마지막 값). change_rate 는 전 거래일 종가 대비 비율(0.01 = 1%), at 은 그 값의 시각(UTC)"""
+
+    model_config = ConfigDict(frozen=True)
+
+    code: str
+    price: float
+    change_rate: float | None
+    at: datetime

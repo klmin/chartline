@@ -14,10 +14,13 @@ from app.market.http import ResilientHttp, RetryPolicy
 from app.market.krx_listing import KrxListingSource
 from app.market.router import router as market_router
 from app.market.search import SymbolSearch
+from app.market.yahoo_quotes import YahooQuotes
 from app.market.yahoo_search import YahooSearchSource
 from app.market.yfinance_candles import YFinanceCandles
 from app.services.chart import ChartService
 from app.services.formula_router import router as formula_router
+from app.services.overview import OverviewService
+from app.services.overview_router import router as overview_router
 
 # HTTP 클라이언트의 요청 로그(INFO)에는 쿼리 문자열의 인증키가 그대로 남는다
 logging.getLogger("httpx2").setLevel(logging.WARNING)
@@ -56,7 +59,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         async with httpx2.AsyncClient(
             timeout=settings.http_timeout_seconds, headers={"User-Agent": USER_AGENT}
         ) as client:
-            krx, candles = None, None
+            krx, candles, quotes = None, None, None
             if not hasattr(app.state, "symbol_search"):  # 테스트는 미리 넣어 둔다
                 app.state.symbol_search, krx = build_symbol_search(client, settings)
                 krx.refresh_in_background()  # 첫 목록을 미리 받는다(검색은 기다리지 않는다)
@@ -67,6 +70,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     app.state.symbol_search,
                     TtlCache(ttl_seconds=3600, max_entries=256),
                 )
+            if not hasattr(app.state, "overview_service"):
+                # 사용자 요청 안에서 도는 호출이라 재시도를 줄인다
+                quotes = YahooQuotes(
+                    timeout_seconds=settings.http_timeout_seconds, retry=RetryPolicy(attempts=2)
+                )
+                app.state.overview_service = OverviewService(quotes, TtlCache(ttl_seconds=60))
             try:
                 yield
             finally:
@@ -74,6 +83,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     await krx.aclose()
                 if candles is not None:
                     candles.close()
+                if quotes is not None:
+                    quotes.close()
 
     app = FastAPI(title="chartline", version="0.1.0", lifespan=lifespan)
     app.add_middleware(
@@ -84,6 +95,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     app.include_router(market_router)
     app.include_router(formula_router)
+    app.include_router(overview_router)
 
     @app.get("/health", response_model=Health)
     def health() -> Health:

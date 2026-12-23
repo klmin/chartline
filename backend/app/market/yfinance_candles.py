@@ -1,10 +1,7 @@
 """yfinance 일봉 어댑터(ADR 0003). yfinance 는 동기 라이브러리라 스레드에서 돌리고, 동시 수·타임아웃·재시도를 여기서 건다."""
 
-import asyncio
-import logging
 import math
 from collections.abc import Callable
-from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
 from typing import Any
 
@@ -14,8 +11,7 @@ import yfinance as yf
 from app.market.http import DEFAULT_RETRY, ProviderError, RetryPolicy
 from app.market.port import CandlesNotFoundError
 from app.market.schemas import Candle
-
-log = logging.getLogger(__name__)
+from app.market.threaded import ThreadedCaller
 
 # yfinance 는 기본으로 오류를 로그만 남기고 빈 표를 돌려준다. 예외로 받아야 재시도·404 를 가를 수 있다
 yf.config.debug.hide_exceptions = False
@@ -73,39 +69,28 @@ class YFinanceCandles:
         fetch: Fetch = fetch_history,
     ) -> None:
         self._timeout = timeout_seconds
-        # 기다림을 끊어도 스레드는 끝까지 돈다. 전용 풀로 실제로 도는 호출 수를 묶는다(세마포어만으로는 타임아웃 뒤 스레드가 쌓인다)
-        self._pool = ThreadPoolExecutor(max_workers=max_concurrency, thread_name_prefix="yfinance")
-        self._retry = retry
+        self._caller = ThreadedCaller(
+            name=self.name,
+            timeout_seconds=timeout_seconds * 2,
+            max_concurrency=max_concurrency,
+            retry=retry,
+            retryable=lambda error: classify(error) == "retry",
+        )
         self._fetch = fetch
 
     async def daily(self, code: str, start: date, end: date) -> list[Candle]:
-        last = "unknown"
-        for attempt in range(self._retry.attempts):
-            try:
-                # 스레드는 취소되지 않으므로 기다림만 끊는다. 풀이 차 있으면 기다리는 시간도 시한에 든다
-                loop = asyncio.get_running_loop()
-                frame = await asyncio.wait_for(
-                    loop.run_in_executor(self._pool, self._fetch, code, start, end, self._timeout),
-                    self._timeout * 2,
-                )
-            except TimeoutError:
-                last = "timeout"
-            except Exception as error:  # yfinance 는 제공처 오류를 여러 예외 타입으로 던진다
-                verdict = classify(error)
-                if verdict == "not-found":
-                    raise CandlesNotFoundError(code) from None
-                if verdict == "empty":
-                    return []
-                last = type(error).__name__
-            else:
-                return to_candles(frame)
-            if attempt + 1 < self._retry.attempts:
-                await asyncio.sleep(self._retry.delay(attempt))
-        log.warning("yfinance 일봉 실패(%s, %d회 시도)", last, self._retry.attempts)
-        raise ProviderError(f"yfinance: {last}")
+        try:
+            frame = await self._caller.run(self._fetch, code, start, end, self._timeout)
+        except ProviderError:
+            raise
+        except Exception as error:  # 재시도하지 않는 예외: 종목이 없거나 그 기간에 봉이 없다
+            if classify(error) == "not-found":
+                raise CandlesNotFoundError(code) from None
+            return []
+        return to_candles(frame)
 
     def close(self) -> None:
-        self._pool.shutdown(wait=False, cancel_futures=True)
+        self._caller.close()
 
 
 def classify(error: Exception) -> str:

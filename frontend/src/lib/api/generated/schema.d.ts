@@ -21,6 +21,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/market/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Overview
+         * @description 글로벌 시황판. 등락은 제공처가 준 전 거래일 대비 등락률이다(ADR 0012)
+         */
+        get: operations["get_overview_api_market_overview_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/symbols": {
         parameters: {
             query?: never;
@@ -241,6 +261,53 @@ export interface components {
             /** Slow */
             slow: number;
         };
+        /** MarketOverview */
+        MarketOverview: {
+            /** Groups */
+            groups: components["schemas"]["OverviewGroup"][];
+            /** Source */
+            source: string;
+        };
+        /** OverviewGroup */
+        OverviewGroup: {
+            /** Items */
+            items: components["schemas"]["OverviewItem"][];
+            /** Name */
+            name: string;
+        };
+        /**
+         * OverviewItem
+         * @description quote 가 null 이면 제공처가 이 항목을 주지 않았다
+         */
+        OverviewItem: {
+            /** Code */
+            code: string;
+            /** Name */
+            name: string;
+            quote: components["schemas"]["OverviewQuote"] | null;
+            /**
+             * Unit
+             * @enum {string}
+             */
+            unit: "price" | "percent";
+        };
+        /**
+         * OverviewQuote
+         * @description change 는 전 거래일 종가 대비 등락폭(등락률에서 계산), change_rate 는 비율(0.01 = 1%). 등락을 모르면 둘 다 null
+         */
+        OverviewQuote: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Change */
+            change: number | null;
+            /** Change Rate */
+            change_rate: number | null;
+            /** Price */
+            price: number;
+        };
         /**
          * PriceLineOut
          * @description 금액선 하나(수평선). 날짜는 거래소 현지 날짜다. 종류에 해당하지 않는 값은 null 이다.
@@ -342,6 +409,33 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["FormulaOut"][];
                 };
+            };
+        };
+    };
+    get_overview_api_market_overview_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarketOverview"];
+                };
+            };
+            /** @description 시세 제공처 장애 */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

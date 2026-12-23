@@ -479,6 +479,131 @@
         "title": "MacdLines",
         "type": "object"
       },
+      "MarketOverview": {
+        "properties": {
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/OverviewGroup"
+            },
+            "title": "Groups",
+            "type": "array"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "groups"
+        ],
+        "title": "MarketOverview",
+        "type": "object"
+      },
+      "OverviewGroup": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/OverviewItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "items"
+        ],
+        "title": "OverviewGroup",
+        "type": "object"
+      },
+      "OverviewItem": {
+        "description": "quote 가 null 이면 제공처가 이 항목을 주지 않았다",
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "quote": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OverviewQuote"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "unit": {
+            "enum": [
+              "price",
+              "percent"
+            ],
+            "title": "Unit",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "name",
+          "unit",
+          "quote"
+        ],
+        "title": "OverviewItem",
+        "type": "object"
+      },
+      "OverviewQuote": {
+        "description": "change 는 전 거래일 종가 대비 등락폭(등락률에서 계산), change_rate 는 비율(0.01 = 1%). 등락을 모르면 둘 다 null",
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "change": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Change"
+          },
+          "change_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Change Rate"
+          },
+          "price": {
+            "title": "Price",
+            "type": "number"
+          }
+        },
+        "required": [
+          "price",
+          "change",
+          "change_rate",
+          "at"
+        ],
+        "title": "OverviewQuote",
+        "type": "object"
+      },
       "PriceLineOut": {
         "description": "금액선 하나(수평선). 날짜는 거래소 현지 날짜다. 종류에 해당하지 않는 값은 null 이다.\n\nas_of 는 계산 기준 봉(장중인 오늘 봉은 빼고 확정된 마지막 봉), valid_from 은 반응이 min_touches 번 쌓인 것이 확정된 봉이다.\n가격은 as_of 까지 묶인 반응 전체의 평균이라 valid_from 날의 선 가격과 다를 수 있다(ADR 0009).\n매수(buy)·손절(stop)선 중 지지선에서 오지 않은 것은 반응 정보가 null 이고 valid_from 이 as_of 와 같다(ADR 0011).\nloss_rate 는 손절선에만 있는, 모두 산 평균단가 대비 손실률(0.08 = 8%)이다",
         "properties": {
@@ -714,6 +839,31 @@
         "summary": "List Formulas",
         "tags": [
           "formulas"
+        ]
+      }
+    },
+    "/api/market/overview": {
+      "get": {
+        "description": "글로벌 시황판. 등락은 제공처가 준 전 거래일 대비 등락률이다(ADR 0012)",
+        "operationId": "get_overview_api_market_overview_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MarketOverview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "502": {
+            "description": "시세 제공처 장애"
+          }
+        },
+        "summary": "Get Overview",
+        "tags": [
+          "market"
         ]
       }
     },
