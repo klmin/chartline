@@ -74,6 +74,29 @@ def macd(xs: list[float], fast: int, slow: int, signal: int) -> tuple[Values, Va
     return line, sig, hist
 
 
+def stochastic(
+    high: list[float], low: list[float], close: list[float], n: int, smooth: int, signal: int
+) -> tuple[Values, Values]:
+    """Slow %K·%D(Lane). 창의 최고·최저가 같으면 정의 없음(None)이고, 그 봉이 든 평균도 None.
+    %K 도 %D 창이 차는 봉부터만 준다(TA-Lib 과 같은 표시 규칙)"""
+
+    def mean(xs: Values, m: int, i: int) -> float | None:
+        window = xs[i + 1 - m : i + 1] if i + 1 >= m else []
+        known = [x for x in window if x is not None]
+        return sum(known) / m if len(known) == m else None
+
+    size = len(close)
+    fast: Values = [None] * size
+    for i in range(n - 1, size):
+        top, bottom = max(high[i + 1 - n : i + 1]), min(low[i + 1 - n : i + 1])
+        if top != bottom:
+            fast[i] = 100 * (close[i] - bottom) / (top - bottom)
+    k = [mean(fast, smooth, i) for i in range(size)]
+    d = [mean(k, signal, i) for i in range(size)]
+    first = n + smooth + signal - 3
+    return [v if i >= first else None for i, v in enumerate(k)], d
+
+
 def atr(high: list[float], low: list[float], close: list[float], n: int) -> Values:
     """Wilder ATR: TR 은 둘째 봉부터, 첫 ATR 은 TR n 개의 평균, 이후 (avg·(n-1) + TR) / n"""
     out: Values = [None] * len(close)

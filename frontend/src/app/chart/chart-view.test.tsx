@@ -15,14 +15,19 @@ const setData = vi.fn();
 const drawn: { price: number; title: string }[] = [];
 /** 차트를 새로 만든 횟수 */
 let created = 0;
+/** 지금 차트의 제목 있는 선 → 창 번호(0 은 메인 창) */
+const panes = new Map<string, number>();
 const createPriceLine = vi.fn((options: { price: number; title: string }) => drawn.push(options));
 vi.mock("lightweight-charts", () => {
-  const series = () => ({
-    setData,
-    applyOptions: vi.fn(),
-    createPriceLine,
-    priceScale: () => ({ applyOptions: vi.fn() }),
-  });
+  const series = (_type: string, options?: { title?: string }, pane = 0) => {
+    if (options?.title) panes.set(options.title, pane);
+    return {
+      setData,
+      applyOptions: vi.fn(),
+      createPriceLine,
+      priceScale: () => ({ applyOptions: vi.fn() }),
+    };
+  };
   return {
     CandlestickSeries: "Candlestick",
     HistogramSeries: "Histogram",
@@ -31,6 +36,7 @@ vi.mock("lightweight-charts", () => {
     createChart: () => {
       created += 1;
       drawn.length = 0;
+      panes.clear();
       return {
         addSeries: series,
         panes: () => [],
@@ -55,6 +61,7 @@ const CHART = {
     volume_ma: {},
     rsi: { period: 14, values: [55.5] },
     macd: null,
+    stoch: null,
   },
   lines: [],
 };
@@ -254,6 +261,28 @@ describe("ChartView", () => {
     await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3));
     const second = (fetchMock.mock.calls[2]?.[0] as URL).searchParams;
     expect([second.get("bb"), second.get("macd")]).toEqual(["20,2", null]);
+  });
+
+  it("아래 창 지표는 서로 다른 창에 그린다", async () => {
+    const macd = { fast: 12, slow: 26, signal: 9, macd: [1], signal_line: [1], histogram: [0] };
+    const stoch = { period: 14, smooth: 3, signal: 3, k: [81.5], d: [70] };
+    const chart = { ...CHART, indicators: { ...CHART.indicators, macd, stoch } };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockImplementation(() => Promise.resolve(Response.json(chart))),
+    );
+    renderView();
+    await screen.findByRole("img", { name: "가격 차트" });
+
+    expect(Object.fromEntries(panes)).toEqual({
+      MA5: 0,
+      RSI14: 1,
+      "MACD 12,26": 2,
+      "시그널 9": 2,
+      "%K 14,3": 3,
+      "%D 3": 3,
+    });
+    expect(setData).toHaveBeenCalledWith([{ time: "2026-12-14", value: 81.5 }]);
   });
 
   it("지지·저항을 켜면 sr=true 로 받아 수평선과 근거 목록을 보여 준다", async () => {

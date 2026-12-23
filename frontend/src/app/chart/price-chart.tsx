@@ -23,7 +23,7 @@ const BAND_COLOR = "#868e96";
 
 /**
  * 메인 창: 캔들 + 금액선(수평선) + 이동평균·볼린저밴드 + 거래량(아래 20% 겹침, 거래량 이평).
- * RSI·MACD 는 아래 창(pane)으로 — 같은 차트라 시간축이 함께 움직인다.
+ * RSI·MACD·스토캐스틱은 아래 창(pane)으로 — 같은 차트라 시간축이 함께 움직인다.
  * 데이터가 바뀌면 차트를 다시 만든다(지표 조합이 바뀌면 창 구성도 바뀐다).
  */
 export function PriceChart({
@@ -123,29 +123,16 @@ function draw(api: IChartApi, chart: Chart, lines: readonly PriceLine[], precisi
     s.setData(toLineData(candles, v));
   }
 
-  let pane = 1;
+  let lastPane = 0;
+  const newPane = () => (lastPane += 1); // 0 은 메인 창
   if (indicators.rsi) {
+    const pane = newPane();
     const rsi = line(pane, indicators.rsi.values, "#7048e8", `RSI${indicators.rsi.period}`);
-    rsi.createPriceLine({
-      price: 70,
-      color: "#fa5252",
-      lineWidth: 1,
-      lineStyle: 2,
-      axisLabelVisible: false,
-      title: "",
-    });
-    rsi.createPriceLine({
-      price: 30,
-      color: "#228be6",
-      lineWidth: 1,
-      lineStyle: 2,
-      axisLabelVisible: false,
-      title: "",
-    });
-    pane += 1;
+    drawGuides(rsi, 70, 30);
   }
   if (indicators.macd) {
     const m = indicators.macd;
+    const pane = newPane();
     const hist = api.addSeries(
       HistogramSeries,
       { priceLineVisible: false, lastValueVisible: false },
@@ -162,6 +149,29 @@ function draw(api: IChartApi, chart: Chart, lines: readonly PriceLine[], precisi
     line(pane, m.macd, "#1c7ed6", `MACD ${m.fast},${m.slow}`);
     line(pane, m.signal_line, "#f08c00", `시그널 ${m.signal}`);
   }
+  if (indicators.stoch) {
+    const s = indicators.stoch;
+    const pane = newPane();
+    drawGuides(line(pane, s.k, "#1c7ed6", `%K ${s.period},${s.smooth}`), 80, 20);
+    line(pane, s.d, "#f08c00", `%D ${s.signal}`);
+  }
   const panes = api.panes();
   panes.slice(1).forEach((p) => p.setStretchFactor(0.35));
+}
+
+/** 과매수·과매도 기준선(점선, 축 라벨 없음) */
+function drawGuides(series: ISeriesApi<SeriesType>, upper: number, lower: number) {
+  for (const [price, color] of [
+    [upper, "#fa5252"],
+    [lower, "#228be6"],
+  ] as const) {
+    series.createPriceLine({
+      price,
+      color,
+      lineWidth: 1,
+      lineStyle: LineStyle.Dashed,
+      axisLabelVisible: false,
+      title: "",
+    });
+  }
 }

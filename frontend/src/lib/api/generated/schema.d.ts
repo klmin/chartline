@@ -335,6 +335,7 @@ export interface components {
             };
             macd: components["schemas"]["MacdLines"] | null;
             rsi: components["schemas"]["Rsi"] | null;
+            stoch: components["schemas"]["StochasticLines"] | null;
             /** Volume Ma */
             volume_ma: {
                 [key: string]: (number | null)[];
@@ -467,6 +468,22 @@ export interface components {
             take: number;
             /** Version */
             version: number;
+        };
+        /**
+         * StochasticLines
+         * @description Slow 스토캐스틱. period 는 %K 창, smooth 는 %K 평활, signal 은 %D 기간
+         */
+        StochasticLines: {
+            /** D */
+            d: (number | null)[];
+            /** K */
+            k: (number | null)[];
+            /** Period */
+            period: number;
+            /** Signal */
+            signal: number;
+            /** Smooth */
+            smooth: number;
         };
         /**
          * Symbol
@@ -688,6 +705,8 @@ export interface operations {
                 macd?: string | null;
                 /** @description 거래량 이동평균 기간(20) */
                 volume_ma?: number | null;
+                /** @description Slow 스토캐스틱 %K 기간,%K 평활,%D 기간(14,3,3) */
+                stoch?: string | null;
                 /** @description 지지선·저항선(계산식 support_resistance) 켜기 */
                 sr?: boolean;
                 /** @description 지지·저항 파라미터 '이름:값' 쉼표 목록(left:5,right:5,tol:0.5). 이름·범위는 /api/formulas */

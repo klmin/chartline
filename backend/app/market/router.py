@@ -89,6 +89,10 @@ async def get_chart(
         str | None, Query(max_length=20, description="MACD 빠른,느린,시그널(12,26,9)")
     ] = None,
     volume_ma: Annotated[int | None, Query(description="거래량 이동평균 기간(20)")] = None,
+    stoch: Annotated[
+        str | None,
+        Query(max_length=20, description="Slow 스토캐스틱 %K 기간,%K 평활,%D 기간(14,3,3)"),
+    ] = None,
     sr: Annotated[bool, Query(description="지지선·저항선(계산식 support_resistance) 켜기")] = False,
     sr_params: Annotated[
         str | None,
@@ -110,7 +114,7 @@ async def get_chart(
     금액선(sr·buy)은 끝일 기준, 장중인 오늘 봉을 뺀 확정된 마지막 봉 시점이다(ADR 0009·0011)"""
     try:
         indicators = parse_indicators(
-            ma=ma, ema=ema, bb=bb, rsi=rsi, macd=macd, volume_ma=volume_ma
+            ma=ma, ema=ema, bb=bb, rsi=rsi, macd=macd, volume_ma=volume_ma, stoch=stoch
         )
         lines = [
             line

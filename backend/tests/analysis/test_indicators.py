@@ -85,6 +85,37 @@ def test_macd_histogram_is_line_minus_signal_and_warmup() -> None:
     np.testing.assert_allclose(m.histogram[first:], m.macd[first:] - m.signal[first:], atol=1e-12)
 
 
+def test_stochastic_hand() -> None:
+    # 기간 3·평활 2·%D 2. 창의 (최저, 최고) = (8,12) (9,13) (9,13) (8,13)
+    # 원시 %K = 100·3/4=75, 100·1/4=25, 100·3/4=75, 100·1/5=20
+    # 평활 %K = -, 50, 50, 47.5 / %D = -, -, 50, 48.75. %K 도 %D 가 나오는 5번째 봉부터 준다
+    high = [10, 11, 12, 13, 12, 11]
+    low = [8, 9, 10, 9, 10, 8]
+    close = [9, 10, 11, 10, 12, 9]
+    s = ind.stochastic(high, low, close, 3, 2, 2)
+    approx_series(s.k, [None] * 4 + [50, 47.5])
+    approx_series(s.d, [None] * 4 + [50, 48.75])
+
+
+def test_stochastic_flat_window_is_undefined_in_every_average_it_enters() -> None:
+    """5~7번째 봉만 고가=저가=종가=10 이라 7번째 봉의 창(3)만 최고=최저다.
+    %K 는 그 봉이 드는 2봉, %D 는 3봉 동안 값이 없다"""
+    high = [12.0, 13, 12, 13, 10, 10, 10, 12, 13, 12, 13]
+    low = [8.0, 9, 8, 9, 10, 10, 10, 9, 9, 8, 9]
+    close = [10.0, 11, 9, 12, 10, 10, 10, 11, 12, 9, 10]
+    s = ind.stochastic(high, low, close, 3, 2, 2)
+    assert np.flatnonzero(np.isnan(s.k)).tolist() == [0, 1, 2, 3, 6, 7]
+    assert np.flatnonzero(np.isnan(s.d)).tolist() == [0, 1, 2, 3, 6, 7, 8]
+
+
+def test_installed_talib_flat_stochastic_is_0() -> None:
+    """설치한 TA-Lib(0.8.4)은 완전 횡보에 0(과매도)을 준다 — 위 null 처리가 필요한 이유"""
+    flat = np.full(20, 10.0)
+    k, _ = talib.STOCH(flat, flat, flat, 14, 3, 0, 3, 0)
+    assert k[-1] == 0.0
+    assert np.isnan(ind.stochastic(flat, flat, flat, 14, 3, 3).k).all()
+
+
 def test_volume_ma_with_missing_volume() -> None:
     approx_series(ind.volume_ma([10, 20, NAN, 40, 50, 60], 2), [None, 15, None, None, 45, 55])
 
@@ -143,8 +174,21 @@ def test_macd_matches_reference_after_warmup(walk: list[float]) -> None:
     approx_series(m.histogram[warm:], hist[warm:], 1e-8)
 
 
+@pytest.mark.parametrize("params", [(14, 3, 3), (5, 2, 4), (60, 10, 5)])
+def test_stochastic_matches_reference(walk: list[float], params: tuple[int, int, int]) -> None:
+    rng = np.random.default_rng(7)
+    high = [c + float(x) for c, x in zip(walk, rng.uniform(0, 2, len(walk)), strict=True)]
+    low = [c - float(x) for c, x in zip(walk, rng.uniform(0, 2, len(walk)), strict=True)]
+    close = list(walk)
+    high[300:380] = low[300:380] = close[300:380] = [close[300]] * 80  # 거래정지처럼 멈춘 구간
+    s, (k, d) = ind.stochastic(high, low, close, *params), ref.stochastic(high, low, close, *params)
+    approx_series(s.k, k, 1e-8)
+    approx_series(s.d, d, 1e-8)
+
+
 def test_empty_input_gives_empty_series() -> None:
     empty = np.array([], dtype=float)
     assert len(ind.rsi(empty, 14)) == 0
     assert len(ind.sma(empty, 5)) == len(ind.ema(empty, 5)) == len(ind.volume_ma(empty, 5)) == 0
+    assert len(ind.stochastic(empty, empty, empty, 14, 3, 3).k) == 0
     assert len(ind.macd(empty, 12, 26, 9).macd) == len(ind.bbands(empty, 20, 2.0).upper) == 0

@@ -584,6 +584,16 @@
               }
             ]
           },
+          "stoch": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StochasticLines"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "volume_ma": {
             "additionalProperties": {
               "items": {
@@ -608,7 +618,8 @@
           "bb",
           "volume_ma",
           "rsi",
-          "macd"
+          "macd",
+          "stoch"
         ],
         "title": "Indicators",
         "type": "object"
@@ -981,6 +992,60 @@
           "cost"
         ],
         "title": "RulesOut",
+        "type": "object"
+      },
+      "StochasticLines": {
+        "description": "Slow 스토캐스틱. period 는 %K 창, smooth 는 %K 평활, signal 은 %D 기간",
+        "properties": {
+          "d": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "D",
+            "type": "array"
+          },
+          "k": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "K",
+            "type": "array"
+          },
+          "period": {
+            "title": "Period",
+            "type": "integer"
+          },
+          "signal": {
+            "title": "Signal",
+            "type": "integer"
+          },
+          "smooth": {
+            "title": "Smooth",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "period",
+          "smooth",
+          "signal",
+          "k",
+          "d"
+        ],
+        "title": "StochasticLines",
         "type": "object"
       },
       "Symbol": {
@@ -1550,6 +1615,25 @@
               ],
               "description": "거래량 이동평균 기간(20)",
               "title": "Volume Ma"
+            }
+          },
+          {
+            "description": "Slow 스토캐스틱 %K 기간,%K 평활,%D 기간(14,3,3)",
+            "in": "query",
+            "name": "stoch",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 20,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Slow 스토캐스틱 %K 기간,%K 평활,%D 기간(14,3,3)",
+              "title": "Stoch"
             }
           },
           {
