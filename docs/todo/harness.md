@@ -3,21 +3,22 @@
 AI 도구(Claude Code, Codex)가 이 저장소에서 안전하고 일관되게 작업하도록 하는 장치 목록.
 klmin/drive(`.claude/hooks`, `.githooks`, `ci.yml`)와 klmin/commerce-saga(`codex-review-on-push.yml`)의 구성을 이 저장소에 맞게 가져온다.
 
-## 지금 있는 것 (2026-12-15)
+## 지금 있는 것 (2026-12-23)
 
 | 장치 | 위치 | 하는 일 |
 |---|---|---|
 | 지침 | `AGENTS.md`(`CLAUDE.md` 는 `@AGENTS.md`) | 맥락, 규칙, Review guidelines(분석 정확성 체크리스트, P0~P2) |
-| ADR | `docs/adr/` | 결정 기록 0001~0005, 템플릿 |
+| ADR | `docs/adr/` | 결정 기록, 템플릿 |
 | 리뷰어 | `.claude/agents/reviewer.md` | 커밋 전 리뷰 서브에이전트 |
 | 권한 | `.claude/settings.json` `permissions.deny` | `.env`·키 파일 Read, force push 앞부분 일치 차단(변형은 아래 훅이 잡는다) |
 | 훅 | `.claude/hooks/` | `.env` 읽기·force push·lock 파일·생성 API 타입 수정 차단, 편집 파일 포맷, 판정 테스트 `test-hooks.sh` (#3) |
+| pre-push | `.githooks/pre-push` | push 직전에 바뀐 쪽만 검사 (#4) |
+| CI | `.github/workflows/ci.yml`, `codeql.yml`, `.github/dependabot.yml` | 바뀐 쪽 검사, 생성 API 타입 비교, 필수 체크 `ci-passed` (#6, #7) |
+| PR 진행 | `.claude/skills/steward/` | 올리기 → 지켜보기 → 머지 순서, 상태 확인 스크립트 `pr-status.sh` (#30) |
 | Codex | `.github/workflows/codex-review-on-push.yml` | push 마다 `@codex review`. **사람이 할 일:** ① 이 저장소용 `CODEX_TRIGGER_PAT` 발급·등록(다른 저장소 토큰은 그 저장소에만 권한이 있다. 없으면 non-draft PR push 마다 잡 실패) ② Codex 설정에서 이 저장소 Code review 켜기 |
 | PR 템플릿 | `.github/PULL_REQUEST_TEMPLATE.md` | Summary / Notes |
 | 뼈대 | `backend/`, `frontend/`, `compose.yml` | uv + FastAPI, Next.js 16 정적 내보내기(ADR 0006), 로컬 postgres. 명령은 `AGENTS.md` "명령어" (#2) |
 | 비밀값 | `.gitignore`, `.env.example` | `.env*` 커밋 방지 |
-
-아직 없는 것: pre-push·CI(H3·H4).
 
 ## 할 일
 
@@ -62,7 +63,7 @@ klmin/drive(`.claude/hooks`, `.githooks`, `ci.yml`)와 klmin/commerce-saga(`code
   - 끝: 드래프트가 아닌 PR 에서 CI 초록, 문서만 바꾼 PR 은 잡이 skip 되고 `ci-passed` 는 성공. 브랜치 보호 설정은 사람이(로드맵 "저장소 운영")
   - 명령: `docs/todo/harness.md 의 H4 를 진행해줘. klmin/drive 와 klmin/commerce-saga 의 ci.yml 구조(changes → 잡 → ci-passed)를 참고해.`
 
-- [ ] **H5. PR 진행 규칙 스킬(`steward`)**
+- [x] **H5. PR 진행 규칙 스킬(`steward`)** (#30)
   - 왜: Claude Code 원격 세션의 PR 구독은 `.claude/skills/steward/SKILL.md` 가 있으면 먼저 읽는다. 드래프트로 올리기, 지적은 재현 후 수정, Codex 라운드 3회 넘으면 후속 PR, 머지는 사람 승인 뒤
   - 끝: 새 세션에서 "PR 올리고 지켜봐줘"만으로 같은 절차. klmin/drive 에 먼저 만들면(그쪽 harness A1) 그대로 가져온다(squash merge 로만 바꿈)
   - 명령: `docs/todo/harness.md 의 H5 를 진행해줘. klmin/drive 에 .claude/skills/steward 가 있으면 가져오고 merge 방식은 squash 로.`

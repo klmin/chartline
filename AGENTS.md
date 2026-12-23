@@ -57,6 +57,8 @@ chartline/
 - lock 파일(`backend/uv.lock`, `frontend/pnpm-lock.yaml`)은 손으로 고치지 않는다. `uv add/remove`, `pnpm add/remove` 로 바꾼다
 - 커밋·push 전 리뷰: Claude Code 는 `reviewer` 서브에이전트(`.claude/agents/reviewer.md`)로 변경분을 리뷰받는다
 - PR 은 draft 로 올린다. 머지는 사람이 확인한 뒤에 한다. `main` 에 직접 push 하지 않고, force push·`--no-verify` 로 검사를 우회하지 않는다
+- 커밋 작성자는 저장소 소유자(`git log --author=klmin -1` 과 같은 이름·메일)로 하고, 커밋 메시지와 PR 본문에 도구 서명(`Co-Authored-By`, 세션 링크 등)을 넣지 않는다
+- PR 을 올리고 지켜보고 머지하는 순서는 `.claude/skills/steward/SKILL.md` 를 따른다
 
 ## ADR
 - 위치: `docs/adr/NNNN-제목.md`, 번호는 이어서 붙인다. 목록은 `docs/adr/README.md`
