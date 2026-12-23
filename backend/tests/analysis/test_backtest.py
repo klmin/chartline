@@ -92,6 +92,25 @@ def test_open_beyond_a_price_makes_order_clear() -> None:
     assert (take.ambiguous_bars, stop.ambiguous_bars) == (0, 0)
 
 
+def test_gap_below_stop_fills_waiting_steps_first() -> None:
+    # 1차(98)만 산 채 손절가 92 아래 90 에 시작: 96·94 지정가도 90 에 체결되고 모두 90 에 판다
+    trade = only(run([(99, 99, 98, 98), (90, 91, 89, 90)], Rules(cost=0.02), steps=3))
+    assert [(f.step, f.price) for f in trade.fills] == [(1, 98), (2, 90), (3, 90)]
+    assert exit_of(trade) == (2, 90, "stop")
+    sold = (90 / 98 + 1 + 1) / 3 * 0.98 / 1.02
+    assert trade.return_rate == pytest.approx(sold - 1)
+
+
+@pytest.mark.parametrize(
+    ("bar", "expected"),
+    [((99, 100, 98.5, 99), (99, "time")), ((104, 105, 100, 101), (104, "take"))],
+)
+def test_expiry_on_a_skipped_bar_moves_to_the_next(bar: Bar, expected: tuple[float, str]) -> None:
+    still: Bar = (99, 99, 98, 98.5)
+    trade = only(run([still] * 4 + [(1, 1, -1, 1), bar], Rules(max_hold=5, cost=0)))
+    assert exit_of(trade) == (6, *expected)
+
+
 def test_no_take_on_a_bar_that_bought() -> None:
     # 첫 봉은 98 에 사고 고가가 102 를 넘지만 사기 전이었을 수 있다
     result = run([(99, 103, 98, 101), (101, 101.5, 100, 101)])

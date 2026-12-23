@@ -175,6 +175,7 @@ def _step(
     before = position.target(rules.take) if position.fills else None
     if before is not None and open_ >= before:
         return close_at(open_, "take"), False
+    # 시가가 손절가 아래로 갭 하락해도 남은 지정가가 시가에 함께 체결되므로 매수가 먼저다
     bought = position.fill(t, open_, low)
     if not position.fills:
         return None, False
@@ -183,7 +184,7 @@ def _step(
     stopped = position.stop is not None and low <= position.stop
     unclear = took and (bought or stopped)
     if stopped and position.stop is not None:
-        # 시가가 이미 손절가 아래면 손절이 먼저인 것이 분명하다
+        # 시가가 이미 손절가 아래면 손절이 익절보다 먼저인 것이 분명하다
         return close_at(min(open_, position.stop), "stop"), unclear and open_ > position.stop
     if took and not bought and before is not None:
         return close_at(before, "take"), False
