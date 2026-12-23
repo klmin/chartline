@@ -280,3 +280,28 @@ def backtest(
         trades.append((fills, day, sold[0], sold[1], wealth / budget - 1))
         day += 1
     return trades, wealth / 1000
+
+
+# ── 피보나치 되돌림(ADR 0015) ──
+
+
+def fibonacci(
+    high: list[float], low: list[float], close: list[float], end: int, lookback: int
+) -> list[tuple[float, float, int, int, bool]]:
+    """end 봉까지만 보고 뒤에서부터 훑는다. (비율, 가격, 시작 봉, 도착 봉, 잘린 구간)"""
+    if end + 1 < lookback:
+        return []
+    first = end - lookback + 1
+    top = bottom = end
+    for i in range(end - 1, first - 1, -1):  # 더 높을(낮을) 때만 바꾸므로 같은 값이면 최근 봉이다
+        if high[i] > high[top]:
+            top = i
+        if low[i] < low[bottom]:
+            bottom = i
+    width = high[top] - low[bottom]
+    if top == bottom or low[bottom] <= 0 or width < close[end] / 100:
+        return []
+    ratios = (0, 0.236, 0.382, 0.5, 0.618, 0.786, 1)
+    if bottom < top:  # 상승: 고점에서 내려온다
+        return [(r, high[top] - width * r, bottom, top, bottom == first) for r in ratios]
+    return [(r, low[bottom] + width * r, top, bottom, top == first) for r in ratios]

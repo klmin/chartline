@@ -28,6 +28,7 @@ from app.services.schemas import (
     PriceLineOut,
     Rsi,
     StochasticLines,
+    SwingOut,
 )
 
 PAST_TTL_SECONDS = 24 * 3600  # 지난 날짜만 든 구간은 바뀌지 않는다
@@ -95,6 +96,15 @@ def compute_lines(candles: list[Candle], request: LineRequest) -> list[PriceLine
                 source=line.buy.source,
             ),
             loss_rate=None if line.loss_rate is None else round(line.loss_rate, 6),
+            swing=line.swing
+            and SwingOut(
+                ratio=line.swing.ratio,
+                start_date=candles[line.swing.start].t,
+                start_price=round(line.swing.start_price, 6),
+                end_date=candles[line.swing.end].t,
+                end_price=round(line.swing.end_price, 6),
+                truncated=line.swing.truncated,
+            ),
             formula=ref,
         )
         for line in formula.compute(to_ohlcv(candles), request.params)

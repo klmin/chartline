@@ -134,6 +134,27 @@ const BUY_LINES = [
   },
 ];
 
+const fibLine = (ratio: number, price: number, truncated = false) => ({
+  price,
+  kind: "fibonacci",
+  touches: null,
+  first_touch: null,
+  last_touch: null,
+  valid_from: "2026-11-20",
+  as_of: "2026-12-14",
+  buy: null,
+  loss_rate: null,
+  swing: {
+    ratio,
+    start_date: "2026-08-03",
+    start_price: 50000,
+    end_date: "2026-11-20",
+    end_price: 75000,
+    truncated,
+  },
+  formula: { name: "fibonacci", version: 1, params: { lookback: 120 } },
+});
+
 function renderView() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const view = () => (
@@ -161,13 +182,20 @@ const FORMULAS = [
     title: "분할매수 가격",
     params: [{ name: "steps", default: 3, min: 1, max: 5, description: "", integer: true }],
   },
+  {
+    name: "fibonacci",
+    version: 1,
+    title: "피보나치 되돌림",
+    params: [{ name: "lookback", default: 120, min: 20, max: 500, description: "", integer: true }],
+  },
 ];
 
-/** sr 을 켠 요청에는 lines 를, buy 를 켠 요청에는 buyLines 를, /api/formulas 에는 계산식 목록을 준다. hold 가 약속을 주면 그 요청은 풀릴 때까지 기다린다 */
+/** sr 을 켠 요청에는 lines 를, buy 를 켠 요청에는 buyLines 를, fib 를 켠 요청에는 fibLines 를, /api/formulas 에는 계산식 목록을 준다. hold 가 약속을 주면 그 요청은 풀릴 때까지 기다린다 */
 function serve(
   lines: unknown[] = LINES,
   hold?: () => Promise<void> | undefined,
   buyLines: unknown[] = BUY_LINES,
+  fibLines: unknown[] = [fibLine(0, 75000), fibLine(0.5, 62500), fibLine(1, 50000)],
 ) {
   return vi.fn().mockImplementation(async (url: URL) => {
     await hold?.();
@@ -181,7 +209,11 @@ function serve(
         { t: "2026-12-14", o: 62000, h: 63000, l: 61500, c: 62500, v: 10 },
         { t: "2026-12-15", o: 70000, h: 71000, l: 69000, c: 70000, v: 10 },
       ],
-      lines: [...(on("sr") ? lines : []), ...(on("buy") ? buyLines : [])],
+      lines: [
+        ...(on("sr") ? lines : []),
+        ...(on("buy") ? buyLines : []),
+        ...(on("fib") ? fibLines : []),
+      ],
     });
   });
 }
@@ -471,6 +503,54 @@ describe("ChartView", () => {
     expect(within(buy).getAllByRole("row")).toHaveLength(1 + BUY_LINES.length);
     expect(srLines()).toHaveLength(LINES.length);
     expect(buyTitles()).toHaveLength(BUY_LINES.length);
+  });
+
+  it("피보나치를 켜면 fib=true 로 받아 이은 두 점과 비율별 가격을 보여 준다", async () => {
+    const fetchMock = serve();
+    vi.stubGlobal("fetch", fetchMock);
+    renderView();
+    await screen.findByRole("img", { name: "가격 차트" });
+    fireEvent.click(screen.getByRole("checkbox", { name: "피보나치" }));
+
+    const panel = await screen.findByRole("region", { name: "피보나치 되돌림" });
+    expect((fetchMock.mock.calls[1]?.[0] as URL).searchParams.get("fib")).toBe("true");
+    expect(createPriceLine).toHaveBeenCalledWith(
+      expect.objectContaining({ price: 62500, color: "#a0703c", title: "되돌림 50%" }),
+    );
+    expect(
+      within(panel).getByText("상승 구간: 2026-08-03 50,000 → 2026-11-20 75,000"),
+    ).toBeTruthy();
+    expect(within(panel).queryByText(/실제 시작은 더 과거/)).toBeNull();
+    const rows = within(panel).getAllByRole("row").slice(1);
+    expect(rows.map((r) => [...r.children].map((c) => c.textContent))).toEqual([
+      ["되돌림 0%", "75,000", "20.0%"],
+      ["되돌림 50%", "62,500", "0.0%"],
+      ["되돌림 100%", "50,000", "-20.0%"],
+    ]);
+    expect(within(panel).getByText(/fibonacci v1 · lookback 120/)).toBeTruthy();
+    expect(within(panel).getByText(/닿았다는 것만으로 의미를 두지 .*돌파했는지는/)).toBeTruthy();
+  });
+
+  it("되돌림 구간이 잘렸으면 알리고, 하락 구간은 하락으로 적는다", async () => {
+    const falling = fibLine(0, 50000, true);
+    falling.swing = { ...falling.swing, start_price: 75000, end_price: 50000 };
+    vi.stubGlobal("fetch", serve(LINES, undefined, BUY_LINES, [falling]));
+    renderView();
+    await screen.findByRole("img", { name: "가격 차트" });
+    fireEvent.click(screen.getByRole("checkbox", { name: "피보나치" }));
+
+    expect(await screen.findByText(/실제 시작은 더 과거/)).toBeTruthy();
+    expect(screen.getByText(/^하락 구간: 2026-08-03 75,000/)).toBeTruthy();
+  });
+
+  it("되돌림을 낼 수 없으면 이유와 기본 파라미터를 보여 준다", async () => {
+    vi.stubGlobal("fetch", serve(LINES, undefined, BUY_LINES, []));
+    renderView();
+    await screen.findByRole("img", { name: "가격 차트" });
+    fireEvent.click(screen.getByRole("checkbox", { name: "피보나치" }));
+
+    expect(await screen.findByText(/되돌림을 낼 수 없습니다/)).toBeTruthy();
+    expect(await screen.findByText(/계산 fibonacci v1 · lookback 120/)).toBeTruthy();
   });
 
   it("매수 가격이 없으면 이유와 기본 파라미터를 보여 준다", async () => {

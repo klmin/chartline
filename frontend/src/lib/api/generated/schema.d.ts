@@ -89,7 +89,7 @@ export interface paths {
         /**
          * Get Chart
          * @description 일봉(수정주가)과 요청한 지표·금액선. 지표 배열은 candles 와 같은 길이·인덱스이고 앞부분(워밍업 전)은 null.
-         *     금액선(sr·buy)은 끝일 기준, 장중인 오늘 봉을 뺀 확정된 마지막 봉 시점이다(ADR 0009·0011)
+         *     금액선(sr·buy·fib)은 끝일 기준, 장중인 오늘 봉을 뺀 확정된 마지막 봉 시점이다(ADR 0009·0011·0015)
          */
         get: operations["get_chart_api_symbols__code__chart_get"];
         put?: never;
@@ -420,6 +420,7 @@ export interface components {
          *     as_of 는 계산 기준 봉(장중인 오늘 봉은 빼고 확정된 마지막 봉), valid_from 은 반응이 min_touches 번 쌓인 것이 확정된 봉이다.
          *     가격은 as_of 까지 묶인 반응 전체의 평균이라 valid_from 날의 선 가격과 다를 수 있다(ADR 0009).
          *     매수(buy)·손절(stop)선 중 지지선에서 오지 않은 것은 반응 정보가 null 이고 valid_from 이 as_of 와 같다(ADR 0011).
+         *     되돌림(fibonacci)선은 반응 정보가 null 이고 valid_from 이 구간의 도착점 날짜다. 새 고점·저점이 나오면 다시 그린다(ADR 0015).
          *     loss_rate 는 손절선에만 있는, 모두 산 평균단가 대비 손실률(0.08 = 8%)이다
          */
         PriceLineOut: {
@@ -436,13 +437,14 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "support" | "resistance" | "buy" | "stop";
+            kind: "support" | "resistance" | "buy" | "stop" | "fibonacci";
             /** Last Touch */
             last_touch: string | null;
             /** Loss Rate */
             loss_rate: number | null;
             /** Price */
             price: number;
+            swing: components["schemas"]["SwingOut"] | null;
             /** Touches */
             touches: number | null;
             /**
@@ -484,6 +486,32 @@ export interface components {
             signal: number;
             /** Smooth */
             smooth: number;
+        };
+        /**
+         * SwingOut
+         * @description 되돌림 선이 나누는 구간(ADR 0015). 시작점이 도착점보다 앞선 날이고, ratio 0 이 도착점, 1 이 시작점이다.
+         *
+         *     truncated 면 시작점이 계산 창의 첫 봉이다. 실제 시작은 더 과거일 수 있고 선이 날마다 움직일 수 있다
+         */
+        SwingOut: {
+            /**
+             * End Date
+             * Format: date
+             */
+            end_date: string;
+            /** End Price */
+            end_price: number;
+            /** Ratio */
+            ratio: number;
+            /**
+             * Start Date
+             * Format: date
+             */
+            start_date: string;
+            /** Start Price */
+            start_price: number;
+            /** Truncated */
+            truncated: boolean;
         };
         /**
          * Symbol
@@ -715,6 +743,10 @@ export interface operations {
                 buy?: boolean;
                 /** @description 분할매수 파라미터 '이름:값' 쉼표 목록(steps:3,gap:1,ramp:0). 이름·범위는 /api/formulas */
                 buy_params?: string | null;
+                /** @description 피보나치 되돌림(계산식 fibonacci) 켜기 */
+                fib?: boolean;
+                /** @description 되돌림 파라미터 '이름:값' 쉼표 목록(lookback:120). 이름·범위는 /api/formulas */
+                fib_params?: string | null;
             };
             header?: never;
             path: {

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   byPriceDesc,
+  DEFAULT_LINE_TOGGLES,
   defaultRef,
   formatPercent,
   formatPrice,
@@ -22,6 +23,7 @@ const line = (price: number, kind: PriceLine["kind"], touches = 2): PriceLine =>
   as_of: "2026-12-14",
   buy: null,
   loss_rate: null,
+  swing: null,
   formula: { name: "support_resistance", version: 1, params: { left: 5, tol: 0.5 } },
 });
 
@@ -37,10 +39,34 @@ describe("price-lines", () => {
     expect(lineTitle({ ...line(1, "stop"), touches: null, loss_rate: 0.1 })).toBe("손절");
   });
 
+  it("되돌림은 비율", () => {
+    const title = (ratio: number) => {
+      const swing = {
+        ratio,
+        start_date: "2026-01-02",
+        start_price: 1,
+        end_date: "2026-02-02",
+        end_price: 2,
+        truncated: false,
+      };
+      return lineTitle({ ...line(1, "fibonacci"), touches: null, swing });
+    };
+    expect([0, 0.236, 0.5, 1].map(title)).toEqual([
+      "되돌림 0%",
+      "되돌림 23.6%",
+      "되돌림 50%",
+      "되돌림 100%",
+    ]);
+  });
+
   it("켠 묶음만 쿼리로", () => {
-    expect(lineQuery({ sr: false, buy: false })).toEqual({});
-    expect(lineQuery({ sr: false, buy: true })).toEqual({ buy: "true" });
-    expect(Object.keys(lineQuery({ buy: true, sr: true }))).toEqual(["sr", "buy"]);
+    expect(lineQuery(DEFAULT_LINE_TOGGLES)).toEqual({});
+    expect(lineQuery({ ...DEFAULT_LINE_TOGGLES, buy: true })).toEqual({ buy: "true" });
+    expect(Object.keys(lineQuery({ fib: true, buy: true, sr: true }))).toEqual([
+      "sr",
+      "buy",
+      "fib",
+    ]);
   });
 
   it("비율", () => {

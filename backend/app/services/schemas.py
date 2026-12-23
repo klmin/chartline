@@ -138,12 +138,26 @@ class BuyStepOut(BaseModel):
     source: BuySource
 
 
+class SwingOut(BaseModel):
+    """되돌림 선이 나누는 구간(ADR 0015). 시작점이 도착점보다 앞선 날이고, ratio 0 이 도착점, 1 이 시작점이다.
+
+    truncated 면 시작점이 계산 창의 첫 봉이다. 실제 시작은 더 과거일 수 있고 선이 날마다 움직일 수 있다"""
+
+    ratio: float
+    start_date: date
+    start_price: float
+    end_date: date
+    end_price: float
+    truncated: bool
+
+
 class PriceLineOut(BaseModel):
     """금액선 하나(수평선). 날짜는 거래소 현지 날짜다. 종류에 해당하지 않는 값은 null 이다.
 
     as_of 는 계산 기준 봉(장중인 오늘 봉은 빼고 확정된 마지막 봉), valid_from 은 반응이 min_touches 번 쌓인 것이 확정된 봉이다.
     가격은 as_of 까지 묶인 반응 전체의 평균이라 valid_from 날의 선 가격과 다를 수 있다(ADR 0009).
     매수(buy)·손절(stop)선 중 지지선에서 오지 않은 것은 반응 정보가 null 이고 valid_from 이 as_of 와 같다(ADR 0011).
+    되돌림(fibonacci)선은 반응 정보가 null 이고 valid_from 이 구간의 도착점 날짜다. 새 고점·저점이 나오면 다시 그린다(ADR 0015).
     loss_rate 는 손절선에만 있는, 모두 산 평균단가 대비 손실률(0.08 = 8%)이다"""
 
     model_config = ConfigDict(json_schema_serialization_defaults_required=True)
@@ -157,6 +171,7 @@ class PriceLineOut(BaseModel):
     as_of: date
     buy: BuyStepOut | None = None
     loss_rate: float | None = None
+    swing: SwingOut | None = None
     formula: FormulaRef
 
 
