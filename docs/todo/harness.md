@@ -15,7 +15,7 @@ klmin/drive(`.claude/hooks`, `.githooks`, `ci.yml`)와 klmin/commerce-saga(`code
 | pre-push | `.githooks/pre-push` | push 직전에 바뀐 쪽만 검사 (#4) |
 | CI | `.github/workflows/ci.yml`, `codeql.yml`, `.github/dependabot.yml` | 바뀐 쪽 검사, 생성 API 타입 비교, 필수 체크 `ci-passed` (#6, #7) |
 | PR 진행 | `.claude/skills/steward/` | 올리기 → 지켜보기 → 머지 순서, 상태 확인 스크립트 `pr-status.sh` (#30) |
-| 작업 스킬 | `.claude/skills/add-indicator`, `add-formula`, `add-data-source` | 지표·금액선 계산식·시세 제공처를 추가하는 순서, 필요한 테스트, 놓치기 쉬운 점 |
+| 작업 스킬 | `.claude/skills/add-indicator`, `add-formula`, `add-data-source` | 지표·금액선 계산식·시세 제공처를 추가하는 순서, 필요한 테스트, 놓치기 쉬운 점 (#32) |
 | 클라우드 환경 | Claude Code 환경 `chartline`(저장소 밖 설정, 아래 H9) | 새 세션이 의존성이 설치된 상태로 시작. 패키지 저장소, MCP 서버, 시세 호스트만 허용 |
 | Codex | `.github/workflows/codex-review-on-push.yml` | push 마다 `@codex review`. **사람이 할 일:** ① 이 저장소용 `CODEX_TRIGGER_PAT` 발급·등록(다른 저장소 토큰은 그 저장소에만 권한이 있다. 없으면 non-draft PR push 마다 잡 실패) ② Codex 설정에서 이 저장소 Code review 켜기 |
 | PR 템플릿 | `.github/PULL_REQUEST_TEMPLATE.md` | Summary / Notes |
@@ -70,7 +70,7 @@ klmin/drive(`.claude/hooks`, `.githooks`, `ci.yml`)와 klmin/commerce-saga(`code
   - 끝: 새 세션에서 "PR 올리고 지켜봐줘"만으로 같은 절차. klmin/drive 에 먼저 만들면(그쪽 harness A1) 그대로 가져온다(squash merge 로만 바꿈)
   - 명령: `docs/todo/harness.md 의 H5 를 진행해줘. klmin/drive 에 .claude/skills/steward 가 있으면 가져오고 merge 방식은 squash 로.`
 
-- [ ] **H6. 반복 작업 스킬**
+- [x] **H6. 반복 작업 스킬** (#32)
   - `add-formula`: 금액선 계산식 추가(순수 함수 → 레지스트리 등록 → 골든 테스트 → 미래 데이터 검사 → 화면 토글, ADR 0005)
   - `add-indicator`: 지표 추가(TA-Lib 래퍼 → 골든 테스트 → 응답 스키마 → 프론트 창)
   - `add-data-source`: 제공처 어댑터(포트 구현 → 변환 규칙 → 타임아웃·재시도·제한 → Fake 계약 테스트, ADR 0003)
