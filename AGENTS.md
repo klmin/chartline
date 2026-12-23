@@ -58,6 +58,7 @@ chartline/
 - 커밋·push 전 리뷰: Claude Code 는 `reviewer` 서브에이전트(`.claude/agents/reviewer.md`)로 변경분을 리뷰받는다
 - PR 은 draft 로 올린다. 머지는 사람이 확인한 뒤에 한다. `main` 에 직접 push 하지 않고, force push·`--no-verify` 로 검사를 우회하지 않는다
 - 커밋 작성자는 저장소 소유자(`git log --author=klmin -1` 과 같은 이름·메일)로 하고, 커밋 메시지와 PR 본문에 도구 서명(`Co-Authored-By`, 세션 링크 등)을 넣지 않는다
+- 지표, 금액선 계산식, 시세 제공처를 추가할 때는 `.claude/skills/` 의 `add-indicator`, `add-formula`, `add-data-source` 를 따른다. 스킬이 코드와 어긋나면 같은 PR 에서 고친다
 - PR 을 올리고 지켜보고 머지하는 순서는 `.claude/skills/steward/SKILL.md` 를 따른다
 
 ## ADR
