@@ -16,6 +16,10 @@ updates:
     groups:
       npm-minor:
         update-types: [minor, patch]
+    ignore:
+      # 실행하는 Node(22)와 메이저를 맞춘다. Node 를 올릴 때 함께 올린다
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: github-actions
     directory: /
