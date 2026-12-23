@@ -171,6 +171,11 @@ export interface components {
              * @description 금액선. 끄면 빈 목록
              */
             lines: components["schemas"]["PriceLineOut"][];
+            /**
+             * Missing
+             * @description 요청 기간의 지난 평일 중 제공처가 값 없이 보낸 날(휴장일일 수도 있다). 봉·지표·금액선 계산에서 빠졌다
+             */
+            missing: string[];
             /** Source */
             source: string;
             symbol: components["schemas"]["Symbol"];
@@ -364,7 +369,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "stock" | "etf" | "index" | "future";
+            kind: "stock" | "etf" | "index" | "future" | "currency";
             /** Market */
             market: string;
             /** Name */

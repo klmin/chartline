@@ -173,6 +173,15 @@
             "title": "Lines",
             "type": "array"
           },
+          "missing": {
+            "description": "요청 기간의 지난 평일 중 제공처가 값 없이 보낸 날(휴장일일 수도 있다). 봉·지표·금액선 계산에서 빠졌다",
+            "items": {
+              "format": "date",
+              "type": "string"
+            },
+            "title": "Missing",
+            "type": "array"
+          },
           "source": {
             "title": "Source",
             "type": "string"
@@ -187,6 +196,7 @@
           "adjusted",
           "source",
           "candles",
+          "missing",
           "indicators",
           "lines"
         ],
@@ -746,7 +756,8 @@
               "stock",
               "etf",
               "index",
-              "future"
+              "future",
+              "currency"
             ],
             "title": "Kind",
             "type": "string"

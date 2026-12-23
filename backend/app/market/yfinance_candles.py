@@ -10,23 +10,27 @@ import yfinance as yf
 
 from app.market.http import DEFAULT_RETRY, ProviderError, RetryPolicy
 from app.market.port import CandlesNotFoundError
-from app.market.schemas import Candle
+from app.market.schemas import Candle, DailyCandles
 from app.market.threaded import ThreadedCaller
 
 # yfinance 는 기본으로 오류를 로그만 남기고 빈 표를 돌려준다. 예외로 받아야 재시도·404 를 가를 수 있다
 yf.config.debug.hide_exceptions = False
 
+SATURDAY = 5
+
 Fetch = Callable[[str, date, date, float], pd.DataFrame]
 
 
 def fetch_history(code: str, start: date, end: date, timeout: float) -> pd.DataFrame:
-    """end 는 yfinance 에서 제외라 하루 더한다. auto_adjust: 분할·배당을 반영한 수정주가"""
+    """end 는 yfinance 에서 제외라 하루 더한다. auto_adjust: 분할·배당을 반영한 수정주가.
+    keepna: 기본값이면 거래량까지 0 인 빈 봉(지수)을 yfinance 가 미리 버려 빠진 날을 알 수 없다"""
     frame: pd.DataFrame = yf.Ticker(code).history(
         start=start.isoformat(),
         end=(end + timedelta(days=1)).isoformat(),
         interval="1d",
         auto_adjust=True,
         actions=False,
+        keepna=True,
         timeout=timeout,
     )
     return frame
@@ -37,24 +41,30 @@ def _number(value: Any) -> float | None:
     return number if math.isfinite(number) else None
 
 
-def to_candles(frame: pd.DataFrame) -> list[Candle]:
-    """인덱스는 거래소 시간대의 자정이라 .date 가 곧 현지 거래일이다. OHLC 가 비거나 무한대인 행은 버린다(NaN 을 응답에 넣지 않는다).
-    날짜 오름차순으로 돌려주고, 같은 날짜가 겹치면(yfinance 가 장중 마지막 봉을 한 번 더 붙이는 경우) 마지막 행만 남긴다"""
+def to_daily(frame: pd.DataFrame) -> DailyCandles:
+    """인덱스는 거래소 시간대의 자정이라 .date 가 곧 현지 거래일이다. OHLC 가 비거나 무한대이거나 모두 0 인 행은
+    봉으로 쓰지 않고(NaN 을 응답에 넣지 않는다) missing 에 날짜만 남긴다. 주말의 빈 행은 거래일이 아니라 뺀다(달러인덱스는 일요일마다 온다).
+    같은 날짜가 겹치면(yfinance 가 장중 마지막 봉을 한 번 더 붙이는 경우) 값이 있는 마지막 행만 남긴다"""
     if frame.empty:
-        return []
+        return DailyCandles()
     days = pd.DatetimeIndex(frame.index).date
     volumes = frame["Volume"] if "Volume" in frame else pd.Series([None] * len(frame))
     candles: dict[date, Candle] = {}
+    empty: set[date] = set()
     for day, *ohlc, volume in zip(
         days, frame["Open"], frame["High"], frame["Low"], frame["Close"], volumes, strict=True
     ):
         o, h, l, c = (_number(x) for x in ohlc)  # noqa: E741
-        if o is None or h is None or l is None or c is None:
+        if o is None or h is None or l is None or c is None or not (o or h or l or c):
+            empty.add(day)
             continue
         candles[day] = Candle(
             t=day, o=o, h=h, l=l, c=c, v=None if volume is None else _number(volume)
         )
-    return [candles[day] for day in sorted(candles)]
+    return DailyCandles(
+        candles=[candles[day] for day in sorted(candles)],
+        missing=sorted(day for day in empty - candles.keys() if day.weekday() < SATURDAY),
+    )
 
 
 class YFinanceCandles:
@@ -78,7 +88,7 @@ class YFinanceCandles:
         )
         self._fetch = fetch
 
-    async def daily(self, code: str, start: date, end: date) -> list[Candle]:
+    async def daily(self, code: str, start: date, end: date) -> DailyCandles:
         try:
             frame = await self._caller.run(self._fetch, code, start, end, self._timeout)
         except ProviderError:
@@ -86,8 +96,8 @@ class YFinanceCandles:
         except Exception as error:  # 재시도하지 않는 예외: 종목이 없거나 그 기간에 봉이 없다
             if classify(error) == "not-found":
                 raise CandlesNotFoundError(code) from None
-            return []
-        return to_candles(frame)
+            return DailyCandles()
+        return to_daily(frame)
 
     def close(self) -> None:
         self._caller.close()

@@ -7,7 +7,7 @@ import { useState } from "react";
 
 import { ApiError } from "@/lib/api/client";
 import { chartQueries } from "@/lib/api/chart";
-import { RANGES, rangeFor, type RangeKey } from "@/lib/chart-data";
+import { missingText, RANGES, rangeFor, type RangeKey } from "@/lib/chart-data";
 import {
   basisText,
   DEFAULT_TOGGLES,
@@ -67,6 +67,7 @@ function SymbolChart({ code }: { code: string }) {
             .join(" · ")}
         </p>
       )}
+      {data && data.missing.length > 0 && <p role="status">{missingText(data.missing)}</p>}
       <div role="group" aria-label="기간">
         {RANGES.map((r) => (
           <button

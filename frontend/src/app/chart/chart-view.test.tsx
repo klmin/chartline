@@ -47,6 +47,7 @@ const CHART = {
   adjusted: true,
   source: "yfinance",
   candles: [{ t: "2026-12-14", o: 1, h: 2, l: 0.5, c: 1.5, v: 10 }],
+  missing: [] as string[],
   indicators: {
     ma: { "5": [null] },
     ema: {},
@@ -204,6 +205,24 @@ describe("ChartView", () => {
     const url = fetchMock.mock.calls[0]?.[0] as URL;
     expect(url.pathname).toBe("/api/symbols/005930.KS/chart");
     expect(url.searchParams.get("from")).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  });
+
+  it("제공처가 값 없이 보낸 날이 있으면 알린다", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(Response.json({ ...CHART, missing: ["2026-12-11"] })),
+    );
+    renderView();
+
+    expect((await screen.findByRole("status")).textContent).toContain("2026-12-11");
+  });
+
+  it("빠진 날이 없으면 알리지 않는다", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json(CHART)));
+    renderView();
+    await screen.findByRole("img", { name: "가격 차트" });
+
+    expect(screen.queryByRole("status")).toBeNull();
   });
 
   it("켠 지표만 요청하고 계산 근거를 보여 준다", async () => {

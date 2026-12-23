@@ -1,17 +1,19 @@
 import random
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 
 import pytest
 
 from app.core.cache import TtlCache
+from app.market.fixed import FixedSymbolSource
 from app.market.port import CandlesNotFoundError
-from app.market.schemas import Candle
+from app.market.schemas import Candle, DailyCandles
 from app.market.search import SymbolSearch
 from app.services.chart import ChartService, guess_kind, warmup_start
 from app.services.schemas import IndicatorRequest
 from tests.market.fakes import FakeSource, stock
 
 TODAY = date(2026, 12, 15)
+NOW = datetime(2026, 12, 15, 3, tzinfo=UTC)  # 서울 12-15 12:00, 뉴욕 12-14 22:00
 CANDLE = Candle(t=date(2026, 12, 14), o=1, h=2, l=0.5, c=1.5, v=10)
 
 
@@ -21,12 +23,13 @@ class FakeCandles:
     def __init__(self, error: Exception | None = None) -> None:
         self.calls: list[tuple[str, date, date]] = []
         self.error = error
+        self.missing: list[date] = []
 
-    async def daily(self, code: str, start: date, end: date) -> list[Candle]:
+    async def daily(self, code: str, start: date, end: date) -> DailyCandles:
         self.calls.append((code, start, end))
         if self.error:
             raise self.error
-        return [CANDLE]
+        return DailyCandles(candles=[CANDLE], missing=self.missing)
 
 
 class Clock:
@@ -40,8 +43,8 @@ def service(candles: FakeCandles, clock: Clock | None = None) -> ChartService:
     search = SymbolSearch(
         [FakeSource([stock("005930.KS", "삼성전자"), stock("005935.KS", "삼성전자우")])]
     )
-    cache = TtlCache[str, list[Candle]](ttl_seconds=3600, clock=clock or Clock())
-    return ChartService(candles, search, cache, today=lambda: TODAY)
+    cache = TtlCache[str, DailyCandles](ttl_seconds=3600, clock=clock or Clock())
+    return ChartService(candles, search, cache, today=lambda: TODAY, now=lambda: NOW)
 
 
 async def test_chart_has_symbol_and_candles() -> None:
@@ -53,7 +56,56 @@ async def test_chart_has_symbol_and_candles() -> None:
 
 
 @pytest.mark.parametrize(
-    ("code", "kind"), [("CL=F", "future"), ("^GSPC", "index"), ("AAPL", "stock")]
+    ("code", "expected"),
+    [
+        ("005930.KS", [date(2026, 12, 1), date(2026, 12, 14)]),
+        ("AAPL", [date(2026, 12, 1)]),  # 뉴욕은 아직 12-14 다
+    ],
+)
+async def test_missing_is_cut_to_range_and_before_exchange_today(
+    code: str, expected: list[date]
+) -> None:
+    """워밍업으로 더 받은 기간과 아직 열리지 않았을 수 있는 오늘은 빼고 알린다"""
+    candles = FakeCandles()
+    candles.missing = [date(2026, 11, 30), date(2026, 12, 1), date(2026, 12, 14), TODAY]
+
+    chart = await service(candles).daily(code, date(2026, 12, 1), TODAY, IndicatorRequest(ma=(5,)))
+
+    assert chart.missing == expected
+
+
+async def test_missing_survives_cache() -> None:
+    candles = FakeCandles()
+    candles.missing = [date(2026, 12, 11)]
+    chart = service(candles)
+
+    results = [await chart.daily("AAPL", date(2026, 12, 1), TODAY) for _ in range(2)]
+
+    assert [r.missing for r in results] == [[date(2026, 12, 11)]] * 2
+    assert len(candles.calls) == 1
+
+
+async def test_fixed_symbol_names_chart() -> None:
+    chart = ChartService(FakeCandles(), SymbolSearch([FixedSymbolSource()]), TtlCache(60))
+
+    symbol = await chart.symbol("KRW=X")
+
+    assert (symbol.name, symbol.kind) == ("원/달러", "currency")
+
+
+async def test_missing_only_range_is_reported() -> None:
+    class OnlyMissing(FakeCandles):
+        async def daily(self, code: str, start: date, end: date) -> DailyCandles:
+            return DailyCandles(missing=[date(2026, 12, 11)])
+
+    chart = await service(OnlyMissing()).daily("AAPL", date(2026, 12, 11), TODAY)
+
+    assert (chart.candles, chart.missing) == ([], [date(2026, 12, 11)])
+
+
+@pytest.mark.parametrize(
+    ("code", "kind"),
+    [("CL=F", "future"), ("EURUSD=X", "currency"), ("^GSPC", "index"), ("AAPL", "stock")],
 )
 async def test_unknown_symbol_falls_back_to_code(code: str, kind: str) -> None:
     symbol = await service(FakeCandles()).symbol(code)
@@ -100,13 +152,16 @@ async def test_not_found_is_not_cached() -> None:
 class SeriesCandles(FakeCandles):
     """평일만 하루 한 봉, 종가는 1, 2, 3, … 으로 오른다"""
 
-    async def daily(self, code: str, start: date, end: date) -> list[Candle]:
+    async def daily(self, code: str, start: date, end: date) -> DailyCandles:
         self.calls.append((code, start, end))
         days = [start + timedelta(days=i) for i in range((end - start).days + 1)]
         trading = [d for d in days if d.weekday() < 5]
-        return [
-            Candle(t=d, o=i + 1, h=i + 1, l=i + 1, c=i + 1, v=100) for i, d in enumerate(trading)
-        ]
+        return DailyCandles(
+            candles=[
+                Candle(t=d, o=i + 1, h=i + 1, l=i + 1, c=i + 1, v=100)
+                for i, d in enumerate(trading)
+            ]
+        )
 
 
 async def test_indicators_are_computed_with_warmup_and_cut_to_range() -> None:
@@ -170,9 +225,9 @@ class WalkCandles(FakeCandles):
                 )
             day += timedelta(days=1)
 
-    async def daily(self, code: str, start: date, end: date) -> list[Candle]:
+    async def daily(self, code: str, start: date, end: date) -> DailyCandles:
         self.calls.append((code, start, end))
-        return [b for b in self.bars if start <= b.t <= end]
+        return DailyCandles(candles=[b for b in self.bars if start <= b.t <= end])
 
 
 LONG = IndicatorRequest(
@@ -217,9 +272,9 @@ async def test_empty_result_is_not_cached() -> None:
     """yfinance 는 빈 기간과 제공처 오류 응답을 같은 예외로 준다 — 빈 결과를 하루 동안 고정하지 않는다"""
 
     class Empty(FakeCandles):
-        async def daily(self, code: str, start: date, end: date) -> list[Candle]:
+        async def daily(self, code: str, start: date, end: date) -> DailyCandles:
             self.calls.append((code, start, end))
-            return []
+            return DailyCandles()
 
     candles = Empty()
     chart = service(candles)
@@ -232,8 +287,8 @@ async def test_empty_candles_with_all_indicators() -> None:
     """상장 전 기간처럼 워밍업까지 봉이 없어도 500 이 아니라 빈 차트다"""
 
     class Empty(FakeCandles):
-        async def daily(self, code: str, start: date, end: date) -> list[Candle]:
-            return []
+        async def daily(self, code: str, start: date, end: date) -> DailyCandles:
+            return DailyCandles()
 
     request = IndicatorRequest(
         ma=(5,), ema=(20,), bb=(20, 2.0), rsi=14, macd=(12, 26, 9), volume_ma=20

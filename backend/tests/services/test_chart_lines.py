@@ -11,7 +11,7 @@ from app.analysis.formulas.split_buy import SPLIT_BUY
 from app.analysis.formulas.support_resistance import SUPPORT_RESISTANCE
 from app.core.cache import TtlCache
 from app.market.calendar import exchange_today, exchange_zone
-from app.market.schemas import Candle
+from app.market.schemas import Candle, DailyCandles
 from app.market.search import SymbolSearch
 from app.services.chart import ChartService, compute_lines, lines_start, to_ohlcv, warmup_start
 from app.services.indicator_params import InvalidIndicatorParam, parse_line_params
@@ -32,11 +32,13 @@ def wave(day: date, i: int) -> Candle:
 
 
 class WaveCandles(FakeCandles):
-    async def daily(self, code: str, start: date, end: date) -> list[Candle]:
+    async def daily(self, code: str, start: date, end: date) -> DailyCandles:
         self.calls.append((code, start, end))
         days = [start + timedelta(days=k) for k in range((end - start).days + 1)]
         # 봉 번호는 고정 기준일부터 세어, 받는 구간이 달라도 같은 날은 같은 봉이다
-        return [wave(d, (d - date(2020, 1, 1)).days) for d in days if d.weekday() < 5]
+        return DailyCandles(
+            candles=[wave(d, (d - date(2020, 1, 1)).days) for d in days if d.weekday() < 5]
+        )
 
 
 def service(candles: FakeCandles, clock: Clock | None = None) -> ChartService:
@@ -44,7 +46,7 @@ def service(candles: FakeCandles, clock: Clock | None = None) -> ChartService:
     return ChartService(
         candles,
         SymbolSearch([FakeSource([stock("005930.KS", "삼성전자")])]),
-        TtlCache[str, list[Candle]](ttl_seconds=3600, clock=clock),
+        TtlCache[str, DailyCandles](ttl_seconds=3600, clock=clock),
         today=lambda: END,
         now=lambda: NOW,
         lines_cache=TtlCache[str, list[PriceLineOut]](ttl_seconds=3600, clock=clock),
@@ -121,12 +123,15 @@ class AdjustedWave(WaveCandles):
 
     scale = 1.0
 
-    async def daily(self, code: str, start: date, end: date) -> list[Candle]:
+    async def daily(self, code: str, start: date, end: date) -> DailyCandles:
         s = self.scale
-        return [
-            c.model_copy(update={"o": c.o * s, "h": c.h * s, "l": c.l * s, "c": c.c * s})
-            for c in await super().daily(code, start, end)
-        ]
+        daily = await super().daily(code, start, end)
+        return DailyCandles(
+            candles=[
+                c.model_copy(update={"o": c.o * s, "h": c.h * s, "l": c.l * s, "c": c.c * s})
+                for c in daily.candles
+            ]
+        )
 
 
 async def test_readjusted_prices_do_not_reuse_old_lines() -> None:

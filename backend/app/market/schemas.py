@@ -3,7 +3,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
-SymbolKind = Literal["stock", "etf", "index", "future"]
+SymbolKind = Literal["stock", "etf", "index", "future", "currency"]
 
 
 class Symbol(BaseModel):
@@ -28,6 +28,15 @@ class Candle(BaseModel):
     l: float  # noqa: E741 — API 필드 이름(OHLCV 약자)
     c: float
     v: float | None
+
+
+class DailyCandles(BaseModel):
+    """일봉과, 제공처가 값 없이 준 평일(휴장일일 수도 있다. 둘 다 날짜 오름차순). missing 인 날은 candles 에 없다"""
+
+    model_config = ConfigDict(frozen=True)
+
+    candles: list[Candle] = []
+    missing: list[date] = []
 
 
 class Quote(BaseModel):

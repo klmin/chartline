@@ -40,3 +40,11 @@ function isoDate(d: Date): string {
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
+
+const MISSING_SHOWN = 5;
+
+/** 제공처가 값 없이 보낸 날 안내(휴장일에도 빈 봉을 보내는 종목이 있어 누락이라고 단정하지 않는다). 많으면 최근 것만 적는다 */
+export function missingText(days: readonly string[]): string {
+  const more = days.length > MISSING_SHOWN ? ` 외 ${days.length - MISSING_SHOWN}일` : "";
+  return `시세 제공처가 값 없이 보낸 날이 있습니다: ${days.slice(-MISSING_SHOWN).join(", ")}${more}. 차트와 지표·금액선 계산에서 뺐습니다(휴장일일 수도 있습니다).`;
+}
