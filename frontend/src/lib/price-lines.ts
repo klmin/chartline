@@ -19,7 +19,7 @@ export const LINE_KINDS: Record<LineKind, { label: string; color: string }> = {
 export type LineSetKey = "sr" | "buy" | "fib" | "pivot_week" | "pivot_month" | "vp";
 export type LineToggles = Record<LineSetKey, boolean>;
 
-/** 켜고 끄는 금액선 묶음. key 는 차트 API 의 쿼리 이름, formula 는 응답 선의 계산식 이름이다. 서버 기본 파라미터로 받는다 */
+/** 켜고 끄는 금액선 묶음. key 는 차트 API 의 쿼리 이름, formula 는 응답 선의 계산식 이름이다. */
 export const LINE_SETS: readonly { key: LineSetKey; label: string; formula: string }[] = [
   { key: "sr", label: "지지·저항", formula: "support_resistance" },
   { key: "buy", label: "분할매수", formula: "split_buy" },
@@ -38,9 +38,43 @@ export const DEFAULT_LINE_TOGGLES: LineToggles = {
   vp: false,
 };
 
-/** 켠 묶음만 쿼리로(순서 고정 → 같은 조합이면 같은 캐시 키) */
-export function lineQuery(toggles: LineToggles): Record<string, string> {
-  return Object.fromEntries(LINE_SETS.filter((s) => toggles[s.key]).map((s) => [s.key, "true"]));
+/** 계산식 파라미터 중 기본값과 다른 값. 순서는 계산식 목록의 순서다 */
+export type LineParams = Readonly<Record<string, number>>;
+export type LineSetParams = Partial<Record<LineSetKey, LineParams>>;
+
+/** 입력한 값에서 기본값과 다른 것만 남긴다 */
+export function changedParams(
+  formula: Formula,
+  values: Readonly<Record<string, string | number>>,
+): LineParams {
+  return Object.fromEntries(
+    formula.params
+      .map((p) => [p.name, Number(values[p.name] ?? p.default), p.default] as const)
+      .filter(([, value, base]) => value !== base)
+      .map(([name, value]) => [name, value]),
+  );
+}
+
+/** API 의 *_params 형식: "steps:4,gap:1.5". 모두 기본값이면 보내지 않는다 */
+export function paramsQuery(params: LineParams = {}): string | undefined {
+  return (
+    Object.entries(params)
+      .map(([name, value]) => `${name}:${value}`)
+      .join(",") || undefined
+  );
+}
+
+/** 켠 묶음과 바꾼 파라미터만 쿼리로(순서 고정 → 같은 조합이면 같은 캐시 키) */
+export function lineQuery(
+  toggles: LineToggles,
+  params: LineSetParams = {},
+): Record<string, string> {
+  return Object.fromEntries(
+    LINE_SETS.filter((s) => toggles[s.key]).flatMap(({ key }) => {
+      const text = paramsQuery(params[key]);
+      return [[key, "true"], ...(text ? [[`${key}_params`, text]] : [])];
+    }),
+  );
 }
 
 export function linesOf(lines: readonly PriceLine[], formula: string): PriceLine[] {
@@ -50,12 +84,12 @@ export function linesOf(lines: readonly PriceLine[], formula: string): PriceLine
 /** 선을 그리지 않을 때 넘긴다(같은 참조라 차트를 다시 만들지 않는다) */
 export const NO_LINES: readonly PriceLine[] = [];
 
-/** 선이 없어 응답에 근거가 없을 때, 계산식 목록의 기본값으로 근거를 만든다 */
-export function defaultRef(formula: Formula): FormulaRef {
+/** 선이 없어 응답에 근거가 없을 때, 계산식 목록의 기본값과 바꾼 값으로 근거를 만든다 */
+export function requestedRef(formula: Formula, params: LineParams = {}): FormulaRef {
   return {
     name: formula.name,
     version: formula.version,
-    params: Object.fromEntries(formula.params.map((p) => [p.name, p.default])),
+    params: Object.fromEntries(formula.params.map((p) => [p.name, params[p.name] ?? p.default])),
   };
 }
 
@@ -99,11 +133,16 @@ export function byPriceDesc(lines: readonly PriceLine[]): PriceLine[] {
   return [...lines].sort((a, b) => b.price - a.price);
 }
 
+/** "left 5 · right 5" */
+export function paramsText(params: LineParams): string {
+  return Object.entries(params)
+    .map(([name, value]) => `${name} ${value}`)
+    .join(" · ");
+}
+
 /** 계산 근거: "support_resistance v1 · left 5 · right 5 · …"(서버가 준 순서) */
 export function formulaText({ name, version, params }: FormulaRef): string {
-  return [`${name} v${version}`, ...Object.entries(params).map(([k, v]) => `${k} ${v}`)].join(
-    " · ",
-  );
+  return [`${name} v${version}`, paramsText(params)].filter(Boolean).join(" · ");
 }
 
 export function formatPrice(price: number, precision: number): string {

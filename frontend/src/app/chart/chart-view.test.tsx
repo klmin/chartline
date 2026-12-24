@@ -260,6 +260,21 @@ function serve(
   });
 }
 
+/** 차트 API 의 n 번째 요청(계산식 목록 요청은 세지 않는다) */
+const chartQuery = (fetchMock: ReturnType<typeof serve>, n: number) => {
+  const urls = fetchMock.mock.calls.map(([url]) => url as URL);
+  return urls.filter((url) => url.pathname.endsWith("/chart"))[n]!.searchParams;
+};
+/** 설정 칸을 바꾸고 적용한다 */
+const applySetting = async (label: string, name: RegExp, value: string) => {
+  const form = await screen.findByRole("form", { name: `${label} 설정`, hidden: true });
+  fireEvent.change(within(form).getByRole("spinbutton", { name, hidden: true }), {
+    target: { value },
+  });
+  fireEvent.click(within(form).getByRole("button", { name: "적용", hidden: true }));
+  return form;
+};
+
 /** 지지·저항 제목으로 그린 수평선(RSI 70·30 기준선은 뺀다) */
 const srLines = () => drawn.filter((o) => /지지|저항/.test(o.title));
 const buyTitles = () => drawn.filter((o) => /매수|손절/.test(o.title)).map((o) => o.title);
@@ -376,7 +391,7 @@ describe("ChartView", () => {
     fireEvent.click(screen.getByRole("checkbox", { name: "지지·저항" }));
 
     const panel = await screen.findByRole("region", { name: "지지·저항선" });
-    expect((fetchMock.mock.calls[1]?.[0] as URL).searchParams.get("sr")).toBe("true");
+    expect(chartQuery(fetchMock, 1).get("sr")).toBe("true");
     expect(createPriceLine).toHaveBeenCalledWith(
       expect.objectContaining({ price: 61000, color: "#2f9e44", lineStyle: 2, title: "지지 3회" }),
     );
@@ -462,7 +477,7 @@ describe("ChartView", () => {
     fireEvent.click(screen.getByRole("checkbox", { name: "분할매수" }));
 
     const panel = await screen.findByRole("region", { name: "분할매수 가격" });
-    const query = (fetchMock.mock.calls[1]?.[0] as URL).searchParams;
+    const query = chartQuery(fetchMock, 1);
     expect([query.get("buy"), query.get("sr")]).toEqual(["true", null]);
     expect(createPriceLine).toHaveBeenCalledWith(
       expect.objectContaining({ price: 61000, color: "#0c8599", title: "1차 매수" }),
@@ -489,6 +504,17 @@ describe("ChartView", () => {
     expect(within(panel).getByText(/2026-12-14 종가까지 .* split_buy v1 · steps 2/)).toBeTruthy();
     expect(within(panel).getByText(/투자 권유가 아닙니다/)).toBeTruthy();
     expect(screen.queryByRole("region", { name: "지지·저항선" })).toBeNull();
+  });
+
+  it("최소 간격이 최대 간격보다 크면 지지선을 쓰지 않은 이유를 적는다", async () => {
+    const formula = { ...BUY_FORMULA, params: { steps: 2, gap: 4, max_gap: 3 } };
+    vi.stubGlobal("fetch", serve(LINES, undefined, [{ ...BUY_LINES[1], formula }]));
+    renderView();
+    await screen.findByRole("img", { name: "가격 차트" });
+    fireEvent.click(screen.getByRole("checkbox", { name: "분할매수" }));
+
+    expect(await screen.findByText(/gap 이 최대 간격 max_gap 보다 커/)).toBeTruthy();
+    expect(screen.queryByText(/가까운 지지선 없음/)).toBeNull();
   });
 
   it("해외 종목, 응답 순서가 섞임, 기준 봉이 표시 봉에 없음", async () => {
@@ -555,7 +581,7 @@ describe("ChartView", () => {
     fireEvent.click(screen.getByRole("checkbox", { name: "피보나치" }));
 
     const panel = await screen.findByRole("region", { name: "피보나치 되돌림" });
-    expect((fetchMock.mock.calls[1]?.[0] as URL).searchParams.get("fib")).toBe("true");
+    expect(chartQuery(fetchMock, 1).get("fib")).toBe("true");
     expect(createPriceLine).toHaveBeenCalledWith(
       expect.objectContaining({ price: 62500, color: "#a0703c", title: "되돌림 50%" }),
     );
@@ -603,7 +629,7 @@ describe("ChartView", () => {
     fireEvent.click(screen.getByRole("checkbox", { name: "피벗(주)" }));
 
     const panel = await screen.findByRole("region", { name: "피벗 포인트(주)" });
-    expect((fetchMock.mock.calls[1]?.[0] as URL).searchParams.get("pivot_week")).toBe("true");
+    expect(chartQuery(fetchMock, 1).get("pivot_week")).toBe("true");
     expect(createPriceLine).toHaveBeenCalledWith(
       expect.objectContaining({ price: 65000, color: "#9c36b5", title: "주 R1" }),
     );
@@ -638,7 +664,7 @@ describe("ChartView", () => {
     fireEvent.click(screen.getByRole("checkbox", { name: "매물대" }));
 
     const panel = await screen.findByRole("region", { name: "매물대" });
-    expect((fetchMock.mock.calls[1]?.[0] as URL).searchParams.get("vp")).toBe("true");
+    expect(chartQuery(fetchMock, 1).get("vp")).toBe("true");
     expect(createPriceLine).toHaveBeenCalledWith(
       expect.objectContaining({ price: 62500, color: "#827717", title: "최다 거래" }),
     );
@@ -664,6 +690,85 @@ describe("ChartView", () => {
 
     expect(await screen.findByText(/거래량이 며칠에 몰려 있는/)).toBeTruthy();
     expect(await screen.findByText(/계산 volume_profile v1 · lookback 120/)).toBeTruthy();
+  });
+
+  it("설정을 적용하면 바꾼 값만 보내고, 기본값으로 되돌린다", async () => {
+    const fetchMock = serve(LINES, undefined, undefined, undefined, undefined, []);
+    vi.stubGlobal("fetch", fetchMock);
+    renderView();
+    await screen.findByRole("img", { name: "가격 차트" });
+    fireEvent.click(screen.getByRole("checkbox", { name: "매물대" }));
+    expect(await screen.findByText("매물대 설정(기본값)")).toBeTruthy();
+
+    // 선이 없어도 바꾼 값을 근거로 보여 준다
+    const form = await applySetting("매물대", /lookback/, "60");
+    expect(await screen.findByText(/계산 volume_profile v1 · lookback 60/)).toBeTruthy();
+    expect(chartQuery(fetchMock, 2).get("vp_params")).toBe("lookback:60");
+    expect(screen.getByText("매물대 설정(lookback 60)")).toBeTruthy();
+    expect(screen.getByRole("form", { name: "매물대 설정", hidden: true })).toBe(form);
+
+    // 끄면 보내지 않고, 다시 켜면 바꾼 값이 남아 있다
+    fireEvent.click(screen.getByRole("checkbox", { name: "매물대" }));
+    await vi.waitFor(() => expect(screen.queryByText(/^매물대 설정/)).toBeNull());
+    fireEvent.click(screen.getByRole("checkbox", { name: "매물대" }));
+    expect(await screen.findByText("매물대 설정(lookback 60)")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "기본값으로", hidden: true }));
+    expect(await screen.findByText(/계산 volume_profile v1 · lookback 120/)).toBeTruthy();
+    const input = screen.getByRole<HTMLInputElement>("spinbutton", {
+      name: /lookback/,
+      hidden: true,
+    });
+    expect(input.value).toBe("120");
+  });
+
+  it.each(["", "19", "501", "60.5"])("범위를 벗어난 설정(%s)은 적용하지 않는다", async (value) => {
+    const fetchMock = serve();
+    vi.stubGlobal("fetch", fetchMock);
+    renderView();
+    await screen.findByRole("img", { name: "가격 차트" });
+    fireEvent.click(screen.getByRole("checkbox", { name: "매물대" }));
+    await applySetting("매물대", /lookback/, value);
+    expect(screen.getByText("매물대 설정(기본값)")).toBeTruthy();
+    // 이어서 올바른 값을 넣으면 그 요청만 나간다
+    await applySetting("매물대", /lookback/, "500");
+    await screen.findByText("매물대 설정(lookback 500)");
+    expect(chartQuery(fetchMock, 2).get("vp_params")).toBe("lookback:500");
+  });
+
+  it("파라미터가 없는 계산식에는 설정이 없다", async () => {
+    vi.stubGlobal("fetch", serve());
+    renderView();
+    await screen.findByRole("img", { name: "가격 차트" });
+    fireEvent.click(screen.getByRole("checkbox", { name: "피벗(월)" }));
+    await screen.findByText(/계산 pivot_month v1/);
+    expect(screen.queryByText(/설정/)).toBeNull();
+  });
+
+  it("다시 계산하다 실패해도 설정은 남아 되돌릴 수 있다", async () => {
+    const ok = serve();
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn()
+        .mockImplementation((url: URL) =>
+          url.searchParams.has("vp_params") ? new Response("", { status: 502 }) : ok(url),
+        ),
+    );
+    renderView();
+    await screen.findByRole("img", { name: "가격 차트" });
+    fireEvent.click(screen.getByRole("checkbox", { name: "매물대" }));
+    await applySetting("매물대", /lookback/, "60");
+    await screen.findByRole("alert");
+
+    fireEvent.click(screen.getByRole("button", { name: "기본값으로", hidden: true }));
+    expect(await screen.findByRole("region", { name: "매물대" })).toBeTruthy();
+    // 입력 칸도 함께 되돌아온다
+    const input = screen.getByRole<HTMLInputElement>("spinbutton", {
+      name: /lookback/,
+      hidden: true,
+    });
+    expect(input.value).toBe("120");
   });
 
   it("매수 가격이 없으면 이유와 기본 파라미터를 보여 준다", async () => {
@@ -770,6 +875,42 @@ describe("ChartView", () => {
     it("국내 주식 가격은 소수점 없이 보여 준다", async () => {
       await calculate();
       expect(screen.getByText("2026-12-10 1차 60,000")).toBeTruthy();
+    });
+
+    it("바꾼 분할매수 설정으로 계산하고, 그 뒤 설정이 바뀌면 알린다", async () => {
+      const chart = serve();
+      const fetchMock = vi
+        .fn()
+        .mockImplementation(async (url: URL) =>
+          url.pathname.endsWith("/backtest") ? Response.json(BACKTEST) : chart(url),
+        );
+      vi.stubGlobal("fetch", fetchMock);
+      renderView();
+      await screen.findByRole("img", { name: "가격 차트" });
+      fireEvent.click(screen.getByRole("checkbox", { name: "분할매수" }));
+      await applySetting("분할매수", /steps/, "4");
+      expect(await screen.findByText(/바꾼 분할매수 설정\(steps 4\)으로 계산/)).toBeTruthy();
+
+      fireEvent.click(screen.getByRole("button", { name: "계산" }));
+      await screen.findByText(/^2021-12-23 ~/);
+      const url = fetchMock.mock.calls
+        .map(([u]) => u as URL)
+        .find((u) => /backtest/.test(u.pathname));
+      expect(url!.searchParams.get("buy_params")).toBe("steps:4");
+      expect(screen.queryByText(/설정이 바뀌었습니다/)).toBeNull();
+
+      await applySetting("분할매수", /steps/, "5");
+      expect(await screen.findByText(/설정이 바뀌었습니다/)).toBeTruthy();
+
+      // 끄면 설정이 보이지 않으므로 기본값으로 계산한다
+      fireEvent.click(screen.getByRole("checkbox", { name: "분할매수" }));
+      await vi.waitFor(() => expect(screen.queryByText(/바꾼 분할매수 설정/)).toBeNull());
+      fireEvent.click(screen.getByRole("button", { name: "계산" }));
+      await vi.waitFor(() => expect(screen.queryByText(/설정이 바뀌었습니다/)).toBeNull());
+      const last = fetchMock.mock.calls
+        .map(([u]) => u as URL)
+        .findLast((u) => /backtest/.test(u.pathname));
+      expect(last!.searchParams.has("buy_params")).toBe(false);
     });
 
     it("차트를 다시 받다 실패해도 결과가 남는다", async () => {

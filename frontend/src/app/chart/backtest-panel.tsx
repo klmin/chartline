@@ -14,26 +14,50 @@ import {
   type Trade,
 } from "@/lib/backtest";
 import { missingText, RANGES, rangeFor, type RangeKey } from "@/lib/chart-data";
-import { formatPercent, formatPrice, formulaText } from "@/lib/price-lines";
+import {
+  formatPercent,
+  formatPrice,
+  formulaText,
+  type LineParams,
+  paramsQuery,
+  paramsText,
+} from "@/lib/price-lines";
 
-/** 분할매수 백테스트(ADR 0013). 눌러야 계산한다 */
-export function BacktestPanel({ code, precision }: { code: string; precision: number }) {
+const NO_PARAMS: LineParams = {};
+
+/** 분할매수 백테스트(ADR 0013). 눌러야 계산한다. buyParams 는 화면에 켜 둔 분할매수에서 바꾼 설정이다 */
+export function BacktestPanel({
+  code,
+  precision,
+  buyParams = NO_PARAMS,
+}: {
+  code: string;
+  precision: number;
+  buyParams?: LineParams;
+}) {
   const [rangeKey, setRangeKey] = useState<RangeKey>("5y");
   const [cost, setCost] = useState("0.15"); // %. 서버 기본값과 같다
-  const { mutate, data, error, isPending } = useMutation({
-    mutationFn: () => getBacktest(code, { ...rangeFor(rangeKey), cost: Number(cost) / 100 }),
+  const { mutate, variables, data, error, isPending } = useMutation({
+    mutationFn: (buy_params: string | undefined) =>
+      getBacktest(code, { ...rangeFor(rangeKey), cost: Number(cost) / 100, buy_params }),
     networkMode: "always", // 오프라인이면 조용히 멈추지 않고 실패로 알린다
   });
 
   const run = (event: FormEvent) => {
     event.preventDefault();
-    mutate();
+    mutate(paramsQuery(buyParams));
   };
 
   return (
     <section aria-label="백테스트" className="backtest">
       <h2>분할매수 백테스트</h2>
       <p>분할매수 가격대로 사고팔았다면 어땠을지 과거 시세로 계산해 단순 보유와 비교합니다.</p>
+      {paramsText(buyParams) && (
+        <p>
+          위에서 바꾼 분할매수 설정({paramsText(buyParams)})으로 계산합니다. 과거 성적이 가장 좋은
+          값을 골라도 앞으로 좋다는 뜻은 아닙니다.
+        </p>
+      )}
       <form onSubmit={run}>
         <label>
           기간{" "}
@@ -63,6 +87,9 @@ export function BacktestPanel({ code, precision }: { code: string; precision: nu
         <span aria-live="polite">{isPending ? "계산하는 중…" : data && "계산을 마쳤습니다"}</span>
       </form>
       {error && <p role="alert">{errorMessage(error, "백테스트를 계산하지 못했습니다")}</p>}
+      {data && variables !== paramsQuery(buyParams) && (
+        <p>분할매수 설정이 바뀌었습니다. 아래는 바꾸기 전 설정의 결과이니 다시 계산하세요.</p>
+      )}
       {data && <Result result={data} precision={precision} />}
     </section>
   );

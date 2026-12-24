@@ -2,15 +2,17 @@ import { describe, expect, it } from "vitest";
 
 import {
   byPriceDesc,
+  changedParams,
   DEFAULT_LINE_TOGGLES,
-  defaultRef,
   formatPercent,
   formatPrice,
   formulaText,
   lineQuery,
   lineTitle,
+  paramsText,
   priceRangeWith,
   type PriceLine,
+  requestedRef,
 } from "./price-lines";
 
 const line = (price: number, kind: PriceLine["kind"], touches = 2): PriceLine => ({
@@ -142,13 +144,44 @@ describe("price-lines", () => {
     expect(priceRangeWith(range, [])).toEqual(range);
   });
 
-  it("계산식 기본값으로 근거를 만든다", () => {
+  it("계산식 기본값과 바꾼 값으로 근거를 만든다", () => {
     const formula = {
       name: "support_resistance",
       version: 1,
       title: "지지선·저항선",
       params: [{ name: "left", default: 5, min: 2, max: 20, description: "", integer: true }],
     };
-    expect(formulaText(defaultRef(formula))).toBe("support_resistance v1 · left 5");
+    expect(formulaText(requestedRef(formula))).toBe("support_resistance v1 · left 5");
+    expect(formulaText(requestedRef(formula, { left: 7 }))).toBe("support_resistance v1 · left 7");
+  });
+
+  it("기본값과 다른 값만 계산식 순서로 남긴다", () => {
+    const spec = { min: 0, max: 9, description: "", integer: false };
+    const formula = {
+      name: "split_buy",
+      version: 1,
+      title: "",
+      params: [
+        { ...spec, name: "steps", default: 3 },
+        { ...spec, name: "gap", default: 1 },
+        { ...spec, name: "ramp", default: 0 },
+      ],
+    };
+    const changed = changedParams(formula, { ramp: "0.50", gap: "1.0", steps: 4 });
+    expect(Object.entries(changed)).toEqual([
+      ["steps", 4],
+      ["ramp", 0.5],
+    ]);
+    expect(changedParams(formula, { steps: "3" })).toEqual({});
+    expect(paramsText(changed)).toBe("steps 4 · ramp 0.5");
+  });
+
+  it("바꾼 파라미터는 켠 묶음만 보낸다", () => {
+    const params = { buy: { steps: 4, gap: 1.5 }, fib: { lookback: 60 }, sr: {} };
+    expect(lineQuery({ ...DEFAULT_LINE_TOGGLES, sr: true, buy: true }, params)).toEqual({
+      sr: "true",
+      buy: "true",
+      buy_params: "steps:4,gap:1.5",
+    });
   });
 });

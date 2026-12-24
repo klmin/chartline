@@ -1,19 +1,19 @@
-import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 
 import type { Candle } from "@/lib/api/chart";
-import { formulaQueries } from "@/lib/api/formulas";
+import { useFormula } from "@/lib/hooks/use-formula";
 import {
   byPriceDesc,
-  defaultRef,
   formatPercent,
   formatPrice,
   formulaText,
+  type LineParams,
   LINE_KINDS,
   linesOf,
   lineTitle,
   type LineSetKey,
   type PriceLine,
+  requestedRef,
 } from "@/lib/price-lines";
 
 type TableProps = {
@@ -68,9 +68,10 @@ function pivotTexts(unit: "주" | "달") {
 export function LinesPanel({
   set,
   formula,
+  params,
   lines,
   ...rest
-}: { set: LineSetKey; formula: string } & TableProps) {
+}: { set: LineSetKey; formula: string; params?: LineParams } & TableProps) {
   const { title, empty, note, Table } = PANELS[set];
   const own = linesOf(lines, formula);
   const basis = own[0];
@@ -87,7 +88,7 @@ export function LinesPanel({
         </>
       ) : (
         <p>
-          {empty} <DefaultBasis formula={formula} />
+          {empty} <RequestedBasis formula={formula} params={params} />
         </p>
       )}
       <p>
@@ -243,14 +244,16 @@ function versusClose(line: PriceLine, candles: readonly Candle[]): string {
 
 function buyBasis(line: PriceLine): string {
   if (line.loss_rate != null) return `모두 샀을 때 손실 ${formatPercent(line.loss_rate)}`;
-  return line.buy?.source === "support"
-    ? `지지선 반응 ${line.touches}회(${line.first_touch} ~ ${line.last_touch})`
+  if (line.buy?.source === "support")
+    return `지지선 반응 ${line.touches}회(${line.first_touch} ~ ${line.last_touch})`;
+  const { gap = 0, max_gap = Infinity } = line.formula.params;
+  return gap > max_gap
+    ? "ATR 간격(최소 간격 gap 이 최대 간격 max_gap 보다 커 지지선을 쓰지 않음)"
     : "ATR 간격(가까운 지지선 없음)";
 }
 
-/** 선이 없어도 어떤 조건으로 계산했는지 보여 준다(응답에 근거가 없어 계산식 목록의 기본값을 쓴다) */
-function DefaultBasis({ formula: name }: { formula: string }) {
-  const { data } = useQuery({ ...formulaQueries.all() });
-  const formula = data?.find((f) => f.name === name);
-  return formula && <>계산 {formulaText(defaultRef(formula))}</>;
+/** 선이 없어도 어떤 조건으로 계산했는지 보여 준다(응답에 근거가 없어 계산식 목록과 요청한 값으로 만든다) */
+function RequestedBasis({ formula: name, params }: { formula: string; params?: LineParams }) {
+  const { formula } = useFormula(name);
+  return formula && <>계산 {formulaText(requestedRef(formula, params))}</>;
 }

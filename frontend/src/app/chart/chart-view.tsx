@@ -15,9 +15,16 @@ import {
   indicatorQuery,
   type Toggles,
 } from "@/lib/indicators";
-import { DEFAULT_LINE_TOGGLES, LINE_SETS, lineQuery, NO_LINES } from "@/lib/price-lines";
+import {
+  DEFAULT_LINE_TOGGLES,
+  LINE_SETS,
+  lineQuery,
+  type LineSetParams,
+  NO_LINES,
+} from "@/lib/price-lines";
 
 import { BacktestPanel } from "./backtest-panel";
+import { LineSettings } from "./line-settings";
 import { LinesPanel } from "./lines-panel";
 import { PriceChart } from "./price-chart";
 
@@ -40,9 +47,13 @@ function SymbolChart({ code }: { code: string }) {
   const [range, setRange] = useState(() => rangeFor("1y"));
   const [toggles, setToggles] = useState<Toggles>(DEFAULT_TOGGLES);
   const [lineToggles, setLineToggles] = useState(DEFAULT_LINE_TOGGLES);
+  const [lineParams, setLineParams] = useState<LineSetParams>({});
   const lineSets = LINE_SETS.filter((s) => lineToggles[s.key]);
   const { data, error, isPending, isFetching, isPlaceholderData } = useQuery({
-    ...chartQueries.daily(code, range, { ...indicatorQuery(toggles), ...lineQuery(lineToggles) }),
+    ...chartQueries.daily(code, range, {
+      ...indicatorQuery(toggles),
+      ...lineQuery(lineToggles, lineParams),
+    }),
     placeholderData: (previous) => previous, // 기간을 바꾸는 동안 이전 차트를 그대로 둔다
   });
 
@@ -108,6 +119,15 @@ function SymbolChart({ code }: { code: string }) {
           </label>
         ))}
       </fieldset>
+      {lineSets.map((s) => (
+        <LineSettings
+          key={s.key}
+          label={s.label}
+          formula={s.formula}
+          params={lineParams[s.key] ?? {}}
+          onApply={(params) => setLineParams((all) => ({ ...all, [s.key]: params }))}
+        />
+      ))}
       {/* 금액선·지표는 참고값이다 — 계산 근거를 함께 보여 준다(AGENTS.md) */}
       {basisText(toggles) && (
         <p>계산: {basisText(toggles)}. 요청 기간 앞 250봉 이상을 더 받아 계산한 뒤 자른다.</p>
@@ -133,6 +153,7 @@ function SymbolChart({ code }: { code: string }) {
                   key={s.key}
                   set={s.key}
                   formula={s.formula}
+                  params={lineParams[s.key]}
                   lines={data.lines}
                   candles={data.candles}
                   precision={pricePrecision(code)}
@@ -142,7 +163,12 @@ function SymbolChart({ code }: { code: string }) {
       )}
       {/* 차트를 다시 받다 실패해도 백테스트 결과는 남긴다. 없는 종목에서만 숨긴다 */}
       {!isNotFound(error) && (
-        <BacktestPanel key={code} code={code} precision={pricePrecision(code)} />
+        <BacktestPanel
+          key={code}
+          code={code}
+          precision={pricePrecision(code)}
+          buyParams={lineToggles.buy ? lineParams.buy : undefined}
+        />
       )}
     </section>
   );
