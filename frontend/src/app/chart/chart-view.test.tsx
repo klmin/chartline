@@ -286,6 +286,7 @@ afterEach(() => {
   createPriceLine.mockClear();
   drawn.length = 0;
   params.code = "005930.KS";
+  localStorage.clear();
 });
 
 describe("ChartView", () => {
@@ -743,6 +744,50 @@ describe("ChartView", () => {
     fireEvent.click(screen.getByRole("checkbox", { name: "피벗(월)" }));
     await screen.findByText(/계산 pivot_month v1/);
     expect(screen.queryByText(/설정/)).toBeNull();
+  });
+
+  it("켜 둔 지표·금액선과 바꾼 설정을 다른 종목에서도 처음부터 쓴다", async () => {
+    vi.stubGlobal("fetch", serve());
+    renderView();
+    await screen.findByRole("img", { name: "가격 차트" });
+    fireEvent.click(screen.getByRole("checkbox", { name: "RSI" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "매물대" }));
+    await applySetting("매물대", /lookback/, "60");
+    await screen.findByText("매물대 설정(lookback 60)");
+    cleanup();
+
+    params.code = "AAPL";
+    const fetchMock = serve();
+    vi.stubGlobal("fetch", fetchMock);
+    renderView();
+    expect(await screen.findByText("매물대 설정(lookback 60)")).toBeTruthy();
+    await screen.findByRole("region", { name: "매물대" });
+    const first = chartQuery(fetchMock, 0);
+    expect([first.get("vp"), first.get("vp_params"), first.get("rsi"), first.get("macd")]).toEqual([
+      "true",
+      "lookback:60",
+      null,
+      "12,26,9",
+    ]);
+  });
+
+  it("기억한 값을 서버가 받지 않으면 되돌리는 방법을 알린다", async () => {
+    const stored = { lineToggles: { vp: true }, lineParams: { vp: { old_name: 1 } } };
+    localStorage.setItem("chartline.chart-settings", JSON.stringify(stored));
+    const ok = serve();
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn()
+        .mockImplementation((url: URL) =>
+          url.searchParams.has("vp_params") ? new Response("", { status: 422 }) : ok(url),
+        ),
+    );
+    renderView();
+    expect((await screen.findByRole("alert")).textContent).toMatch(/기본값으로 되돌려/);
+
+    fireEvent.click(await screen.findByRole("button", { name: "기본값으로", hidden: true }));
+    expect(await screen.findByRole("region", { name: "매물대" })).toBeTruthy();
   });
 
   it("다시 계산하다 실패해도 설정은 남아 되돌릴 수 있다", async () => {

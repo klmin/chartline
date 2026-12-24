@@ -8,20 +8,9 @@ import { useState } from "react";
 import { chartQueries } from "@/lib/api/chart";
 import { errorMessage, isNotFound } from "@/lib/api/error-message";
 import { missingText, RANGES, rangeFor, type RangeKey } from "@/lib/chart-data";
-import {
-  basisText,
-  DEFAULT_TOGGLES,
-  INDICATORS,
-  indicatorQuery,
-  type Toggles,
-} from "@/lib/indicators";
-import {
-  DEFAULT_LINE_TOGGLES,
-  LINE_SETS,
-  lineQuery,
-  type LineSetParams,
-  NO_LINES,
-} from "@/lib/price-lines";
+import { useChartSettings } from "@/lib/hooks/use-chart-settings";
+import { basisText, INDICATORS, indicatorQuery } from "@/lib/indicators";
+import { LINE_SETS, lineQuery, NO_LINES } from "@/lib/price-lines";
 
 import { BacktestPanel } from "./backtest-panel";
 import { LineSettings } from "./line-settings";
@@ -45,9 +34,7 @@ function SymbolChart({ code }: { code: string }) {
   const [rangeKey, setRangeKey] = useState<RangeKey>("1y");
   // 범위는 고른 순간의 날짜로 고정한다(렌더마다 오늘을 다시 계산하면 쿼리 키가 바뀐다)
   const [range, setRange] = useState(() => rangeFor("1y"));
-  const [toggles, setToggles] = useState<Toggles>(DEFAULT_TOGGLES);
-  const [lineToggles, setLineToggles] = useState(DEFAULT_LINE_TOGGLES);
-  const [lineParams, setLineParams] = useState<LineSetParams>({});
+  const [{ toggles, lineToggles, lineParams }, setSettings] = useChartSettings();
   const lineSets = LINE_SETS.filter((s) => lineToggles[s.key]);
   const { data, error, isPending, isFetching, isPlaceholderData } = useQuery({
     ...chartQueries.daily(code, range, {
@@ -100,7 +87,12 @@ function SymbolChart({ code }: { code: string }) {
             <input
               type="checkbox"
               checked={toggles[i.key]}
-              onChange={(e) => setToggles((t) => ({ ...t, [i.key]: e.target.checked }))}
+              onChange={(e) =>
+                setSettings((s) => ({
+                  ...s,
+                  toggles: { ...s.toggles, [i.key]: e.target.checked },
+                }))
+              }
             />
             {i.label}
           </label>
@@ -108,24 +100,31 @@ function SymbolChart({ code }: { code: string }) {
       </fieldset>
       <fieldset>
         <legend>금액선</legend>
-        {LINE_SETS.map((s) => (
-          <label key={s.key}>
+        {LINE_SETS.map(({ key, label }) => (
+          <label key={key}>
             <input
               type="checkbox"
-              checked={lineToggles[s.key]}
-              onChange={(e) => setLineToggles((t) => ({ ...t, [s.key]: e.target.checked }))}
+              checked={lineToggles[key]}
+              onChange={(e) =>
+                setSettings((s) => ({
+                  ...s,
+                  lineToggles: { ...s.lineToggles, [key]: e.target.checked },
+                }))
+              }
             />
-            {s.label}
+            {label}
           </label>
         ))}
       </fieldset>
-      {lineSets.map((s) => (
+      {lineSets.map(({ key, label, formula }) => (
         <LineSettings
-          key={s.key}
-          label={s.label}
-          formula={s.formula}
-          params={lineParams[s.key] ?? {}}
-          onApply={(params) => setLineParams((all) => ({ ...all, [s.key]: params }))}
+          key={key}
+          label={label}
+          formula={formula}
+          params={lineParams[key] ?? {}}
+          onApply={(params) =>
+            setSettings((s) => ({ ...s, lineParams: { ...s.lineParams, [key]: params } }))
+          }
         />
       ))}
       {/* 금액선·지표는 참고값이다 — 계산 근거를 함께 보여 준다(AGENTS.md) */}
