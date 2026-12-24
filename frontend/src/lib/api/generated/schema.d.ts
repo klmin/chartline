@@ -89,7 +89,7 @@ export interface paths {
         /**
          * Get Chart
          * @description 일봉(수정주가)과 요청한 지표·금액선. 지표 배열은 candles 와 같은 길이·인덱스이고 앞부분(워밍업 전)은 null.
-         *     금액선(sr·buy·fib·pivot_week·pivot_month)은 끝일 기준, 장중인 오늘 봉을 뺀 확정된 마지막 봉 시점이다(ADR 0009·0011·0015·0016)
+         *     금액선(sr·buy·fib·pivot_week·pivot_month·vp)은 끝일 기준, 장중인 오늘 봉을 뺀 확정된 마지막 봉 시점이다(ADR 0009·0011·0015·0016·0017)
          */
         get: operations["get_chart_api_symbols__code__chart_get"];
         put?: never;
@@ -453,6 +453,7 @@ export interface components {
          *     매수(buy)·손절(stop)선 중 지지선에서 오지 않은 것은 반응 정보가 null 이고 valid_from 이 as_of 와 같다(ADR 0011).
          *     되돌림(fibonacci)선은 반응 정보가 null 이고 valid_from 이 구간의 도착점 날짜다. 새 고점·저점이 나오면 다시 그린다(ADR 0015).
          *     피벗 포인트(pivot_point)도 반응 정보가 null 이고, valid_from 은 그 주·달이 끝난 것을 알게 된 날이다(ADR 0016).
+         *     매물대(volume_profile)도 반응 정보가 null 이고, 날마다 다시 계산해 valid_from 이 as_of 와 같다(ADR 0017).
          *     loss_rate 는 손절선에만 있는, 모두 산 평균단가 대비 손실률(0.08 = 8%)이다
          */
         PriceLineOut: {
@@ -469,7 +470,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "support" | "resistance" | "buy" | "stop" | "fibonacci" | "pivot_point";
+            kind: "support" | "resistance" | "buy" | "stop" | "fibonacci" | "pivot_point" | "volume_profile";
             /** Last Touch */
             last_touch: string | null;
             /** Loss Rate */
@@ -477,6 +478,7 @@ export interface components {
             pivot: components["schemas"]["PivotPeriodOut"] | null;
             /** Price */
             price: number;
+            profile: components["schemas"]["VolumeProfileOut"] | null;
             swing: components["schemas"]["SwingOut"] | null;
             /** Touches */
             touches: number | null;
@@ -598,6 +600,27 @@ export interface components {
             msg: string;
             /** Error Type */
             type: string;
+        };
+        /**
+         * VolumeProfileOut
+         * @description 매물대(ADR 0017). start_date 부터 as_of 까지의 하루 거래량을 그날의 저가~고가에 고르게 나눠 어림한 값이다.
+         *
+         *     POC 는 거래가 가장 많았던 가격, VAH·VAL 은 거래의 70% 가 모인 구간의 위·아래 끝,
+         *     value_area_share 는 그 구간에 실제로 든 비율이다
+         */
+        VolumeProfileOut: {
+            /**
+             * Level
+             * @enum {string}
+             */
+            level: "VAH" | "POC" | "VAL";
+            /**
+             * Start Date
+             * Format: date
+             */
+            start_date: string;
+            /** Value Area Share */
+            value_area_share: number;
         };
     };
     responses: never;
@@ -784,6 +807,10 @@ export interface operations {
                 pivot_week?: boolean;
                 /** @description 지난달 피벗 포인트(계산식 pivot_month, 파라미터 없음) 켜기 */
                 pivot_month?: boolean;
+                /** @description 매물대(계산식 volume_profile) 켜기 */
+                vp?: boolean;
+                /** @description 매물대 파라미터 '이름:값' 쉼표 목록(lookback:120). 이름·범위는 /api/formulas */
+                vp_params?: string | null;
             };
             header?: never;
             path: {

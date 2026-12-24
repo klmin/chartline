@@ -7,6 +7,7 @@
 import math
 from collections.abc import Callable
 from datetime import date, timedelta
+from fractions import Fraction
 
 Values = list[float | None]
 
@@ -346,3 +347,44 @@ def pivot_points(
     p = (h + lo + close[last]) / 3
     prices = [p + h - lo, p + (p - lo), p, p - (h - p), p - h + lo]
     return prices, start, last, last if finished_on(last) else last + 1
+
+
+# ── 매물대(ADR 0017) ──
+
+
+def volume_profile(
+    high: list[float],
+    low: list[float],
+    volume: list[float],
+    end: int,
+    lookback: int,
+) -> tuple[float, float, float, float] | None:
+    """end 봉까지만 보고 적힌 소수(10.1)를 그대로 분수로 바꿔 정확히 계산한다. (VAH, POC, VAL, 구간 비율)"""
+    first = end - lookback + 1
+    if first < 0:
+        return None
+    h, lo, v = (
+        [Fraction(str(float(x))) for x in xs[first : end + 1]] for xs in (high, low, volume)
+    )
+    bottom, width = min(lo), (max(h) - min(lo)) / 50
+    bins = [Fraction(0)] * 50
+    for bar_high, bar_low, bar_volume in zip(h, lo, v, strict=True):
+        for k in range(50):
+            edge = bottom + k * width
+            if bar_high == bar_low:
+                inside = edge <= bar_low < edge + width or (k == 49 and bar_low == edge + width)
+                bins[k] += bar_volume if inside else 0
+            else:
+                covered = min(bar_high, edge + width) - max(bar_low, edge)
+                bins[k] += max(covered, Fraction(0)) / (bar_high - bar_low) * bar_volume
+    poc = bins.index(max(bins))
+    chosen = [poc]
+    while sum(bins[k] for k in chosen) < Fraction(7, 10) * sum(bins):
+        neighbors = [k for k in (chosen[0] - 1, chosen[-1] + 1) if 0 <= k < 50]
+        chosen = sorted([*chosen, max(neighbors, key=lambda k: bins[k])])  # 같으면 앞(아래)
+    return (
+        float(bottom + (chosen[-1] + 1) * width),
+        float(bottom + (poc + Fraction(1, 2)) * width),
+        float(bottom + chosen[0] * width),
+        float(sum(bins[k] for k in chosen) / sum(bins)),
+    )

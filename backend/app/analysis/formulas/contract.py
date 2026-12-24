@@ -7,8 +7,9 @@ from typing import Literal
 import numpy as np
 import numpy.typing as npt
 
-Kind = Literal["support", "resistance", "buy", "stop", "fibonacci", "pivot_point"]
+Kind = Literal["support", "resistance", "buy", "stop", "fibonacci", "pivot_point", "volume_profile"]
 PivotLevel = Literal["R2", "R1", "P", "S1", "S2"]
+ProfileLevel = Literal["VAH", "POC", "VAL"]
 Dates = npt.NDArray[np.datetime64]
 BuySource = Literal["support", "atr"]
 Params = Mapping[str, float]
@@ -80,6 +81,15 @@ class PivotPeriod:
 
 
 @dataclass(frozen=True)
+class VolumeProfile:
+    """매물대를 계산한 구간(ADR 0017). 구간의 끝은 기준 봉이다"""
+
+    level: ProfileLevel  # POC 최다 거래 가격, VAH·VAL 70% 구간의 위·아래 끝
+    start: int  # 구간의 첫 봉(입력 Ohlcv 의 번호)
+    value_area_share: float  # VAL~VAH 에 실제로 든 거래량 비율(0.7 이상)
+
+
+@dataclass(frozen=True)
 class PriceLine:
     """금액선 하나. 봉 위치는 입력 Ohlcv 의 번호다. 종류에 해당하지 않는 값은 None"""
 
@@ -89,13 +99,14 @@ class PriceLine:
     first_touch: int | None
     last_touch: int | None
     # min_touches 번째 반응이 확정된 봉. 가격은 기준 시점까지 묶인 피벗 전체의 평균이라 그날의 선 가격과 다를 수 있다
-    # (봉별 선 이력은 봉마다 다시 계산한다 — ADR 0009 5항). 지지선에서 오지 않은 매수·손절선은 기준 봉,
+    # (봉별 선 이력은 봉마다 다시 계산한다 — ADR 0009 5항). 지지선에서 오지 않은 매수·손절선과 매물대는 기준 봉,
     # 되돌림 선은 구간의 도착점(ADR 0015 6항), 피벗 포인트는 기간이 끝난 것을 알게 된 봉(ADR 0016 7항)
     valid_from: int
     buy: BuyStep | None = None  # kind="buy"
     loss_rate: float | None = None  # kind="stop": 모두 산 평균단가 대비 손실률(0.08 = 8%)
     swing: Swing | None = None  # kind="fibonacci"
     pivot: PivotPeriod | None = None  # kind="pivot_point"
+    profile: VolumeProfile | None = None  # kind="volume_profile"
 
 
 @dataclass(frozen=True)

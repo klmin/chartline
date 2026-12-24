@@ -195,8 +195,10 @@ def test_chart_with_support_resistance(wave_client: TestClient) -> None:
         "loss_rate",
         "swing",
         "pivot",
+        "profile",
     }
-    assert first["buy"] is first["loss_rate"] is first["swing"] is first["pivot"] is None
+    extras = ("buy", "loss_rate", "swing", "pivot", "profile")
+    assert [first[k] for k in extras] == [None] * 5
     assert first["formula"]["name"] == "support_resistance"
     assert first["formula"]["params"]["tol"] == 0.4
 
@@ -215,6 +217,8 @@ def test_chart_with_support_resistance(wave_client: TestClient) -> None:
         {"sr": "true", "sr_params": "a" * 201},  # 길이 상한
         {"fib": "true", "fib_params": "lookback:501"},  # 범위 밖
         {"fib_params": "lookback:60"},  # fib 없이 파라미터만
+        {"vp": "true", "vp_params": "lookback:19"},  # 범위 밖
+        {"vp_params": "lookback:60"},  # vp 없이 파라미터만
     ],
 )
 def test_rejects_invalid_line_params(wave_client: TestClient, params: dict[str, str]) -> None:
@@ -283,11 +287,22 @@ def test_chart_with_pivot_points(wave_client: TestClient) -> None:
     }
 
 
+def test_chart_with_volume_profile(wave_client: TestClient) -> None:
+    query = {"from": "2026-12-01", "to": "2026-12-14", "vp": "true", "vp_params": "lookback:60"}
+    lines = wave_client.get("/api/symbols/005930.KS/chart", params=query).json()["lines"]
+    assert [x["profile"]["level"] for x in lines] == ["VAH", "POC", "VAL"]
+    first = lines[0]
+    assert (first["kind"], first["touches"], first["pivot"]) == ("volume_profile", None, None)
+    assert first["formula"] == {"name": "volume_profile", "version": 1, "params": {"lookback": 60}}
+    assert set(first["profile"]) == {"level", "start_date", "value_area_share"}
+
+
 def test_list_formulas(client: TestClient) -> None:
     response = client.get("/api/formulas")
 
     assert response.status_code == 200
-    formula, split_buy, fibonacci, *pivots = response.json()
+    formula, split_buy, fibonacci, *pivots, profile = response.json()
+    assert (profile["name"], profile["title"]) == ("volume_profile", "매물대")
     assert [(p["name"], p["title"], p["params"]) for p in pivots] == [
         ("pivot_week", "피벗 포인트(주)", []),
         ("pivot_month", "피벗 포인트(월)", []),

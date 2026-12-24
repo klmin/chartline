@@ -282,6 +282,7 @@ def test_registry_lists_support_resistance() -> None:
         "fibonacci",
         "pivot_week",
         "pivot_month",
+        "volume_profile",
     ]
     with pytest.raises(KeyError):
         formulas.get("nope")

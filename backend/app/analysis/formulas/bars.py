@@ -27,6 +27,7 @@ def on_complete_bars(ohlcv: Ohlcv, compute: Callable[[Ohlcv], list[PriceLine]]) 
             valid_from=at[x.valid_from],
             swing=x.swing and replace(x.swing, start=at[x.swing.start], end=at[x.swing.end]),
             pivot=x.pivot and replace(x.pivot, start=at[x.pivot.start], end=at[x.pivot.end]),
+            profile=x.profile and replace(x.profile, start=at[x.profile.start]),
         )
         for x in compute(ohlcv.take(kept))
     ]

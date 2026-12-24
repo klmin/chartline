@@ -14,15 +14,19 @@ from .contract import (
     PivotLevel,
     PivotPeriod,
     PriceLine,
+    ProfileLevel,
     Swing,
+    VolumeProfile,
 )
 from .fibonacci import FIBONACCI
 from .pivot_points import PIVOT_MONTH, PIVOT_WEEK
 from .split_buy import SPLIT_BUY
 from .support_resistance import SUPPORT_RESISTANCE
+from .volume_profile import VOLUME_PROFILE
 
 _REGISTRY: dict[str, Formula] = {
-    f.name: f for f in (SUPPORT_RESISTANCE, SPLIT_BUY, FIBONACCI, PIVOT_WEEK, PIVOT_MONTH)
+    f.name: f
+    for f in (SUPPORT_RESISTANCE, SPLIT_BUY, FIBONACCI, PIVOT_WEEK, PIVOT_MONTH, VOLUME_PROFILE)
 }
 
 
@@ -46,7 +50,9 @@ __all__ = [
     "PivotLevel",
     "PivotPeriod",
     "PriceLine",
+    "ProfileLevel",
     "Swing",
+    "VolumeProfile",
     "all_formulas",
     "get",
 ]

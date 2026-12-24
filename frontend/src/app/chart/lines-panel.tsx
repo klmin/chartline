@@ -47,6 +47,13 @@ const PANELS: Record<
   },
   pivot_week: { title: "피벗 포인트(주)", ...pivotTexts("주") },
   pivot_month: { title: "피벗 포인트(월)", ...pivotTexts("달") },
+  vp: {
+    title: "매물대",
+    empty:
+      "매물대를 낼 수 없습니다(봉이나 거래량이 없거나 부족하거나, 구간에 0 이하 가격이 있거나, 가격 변동이 거의 없거나, 거래량이 며칠에 몰려 있는 종목입니다).",
+    note: "하루 거래량을 그날의 저가와 고가 사이에 고르게 나눠 어림한 참고값이며 매매 신호가 아닙니다. 과거 시세로 재 보았을 때 근처의 다른 가격보다 지지·저항으로 더 잘 맞는다는 근거는 찾지 못했습니다. 최근 봉으로 날마다 다시 계산하므로 선이 움직입니다.",
+    Table: VolumeProfileTable,
+  },
 };
 
 function pivotTexts(unit: "주" | "달") {
@@ -181,6 +188,21 @@ function PivotTable({ lines, candles, precision }: TableProps) {
           계산 기간: {pivot.start_date} ~ {pivot.end_date} ({pivot.bars}봉) · 고가{" "}
           {formatPrice(pivot.high, precision)} · 저가 {formatPrice(pivot.low, precision)} · 종가{" "}
           {formatPrice(pivot.close, precision)}
+        </p>
+      )}
+      <VersusCloseTable lines={lines} candles={candles} precision={precision} />
+    </>
+  );
+}
+
+function VolumeProfileTable({ lines, candles, precision }: TableProps) {
+  const [line] = lines;
+  return (
+    <>
+      {line?.profile && (
+        <p>
+          계산 기간: {line.profile.start_date} ~ {line.as_of} · 매물대 하단~상단에 거래의{" "}
+          {formatPercent(line.profile.value_area_share)}
         </p>
       )}
       <VersusCloseTable lines={lines} candles={candles} precision={precision} />

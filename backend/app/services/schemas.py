@@ -7,7 +7,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.analysis.formulas import BuySource, Formula, Kind, PivotLevel
+from app.analysis.formulas import BuySource, Formula, Kind, PivotLevel, ProfileLevel
 from app.analysis.indicators import SEED_DECAY
 from app.market.schemas import Candle, Symbol
 
@@ -165,6 +165,17 @@ class PivotPeriodOut(BaseModel):
     close: float
 
 
+class VolumeProfileOut(BaseModel):
+    """매물대(ADR 0017). start_date 부터 as_of 까지의 하루 거래량을 그날의 저가~고가에 고르게 나눠 어림한 값이다.
+
+    POC 는 거래가 가장 많았던 가격, VAH·VAL 은 거래의 70% 가 모인 구간의 위·아래 끝,
+    value_area_share 는 그 구간에 실제로 든 비율이다"""
+
+    level: ProfileLevel
+    start_date: date
+    value_area_share: float
+
+
 class PriceLineOut(BaseModel):
     """금액선 하나(수평선). 날짜는 거래소 현지 날짜다. 종류에 해당하지 않는 값은 null 이다.
 
@@ -173,6 +184,7 @@ class PriceLineOut(BaseModel):
     매수(buy)·손절(stop)선 중 지지선에서 오지 않은 것은 반응 정보가 null 이고 valid_from 이 as_of 와 같다(ADR 0011).
     되돌림(fibonacci)선은 반응 정보가 null 이고 valid_from 이 구간의 도착점 날짜다. 새 고점·저점이 나오면 다시 그린다(ADR 0015).
     피벗 포인트(pivot_point)도 반응 정보가 null 이고, valid_from 은 그 주·달이 끝난 것을 알게 된 날이다(ADR 0016).
+    매물대(volume_profile)도 반응 정보가 null 이고, 날마다 다시 계산해 valid_from 이 as_of 와 같다(ADR 0017).
     loss_rate 는 손절선에만 있는, 모두 산 평균단가 대비 손실률(0.08 = 8%)이다"""
 
     model_config = ConfigDict(json_schema_serialization_defaults_required=True)
@@ -188,6 +200,7 @@ class PriceLineOut(BaseModel):
     loss_rate: float | None = None
     swing: SwingOut | None = None
     pivot: PivotPeriodOut | None = None
+    profile: VolumeProfileOut | None = None
     formula: FormulaRef
 
 
