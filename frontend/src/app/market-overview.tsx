@@ -1,16 +1,10 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import Link from "next/link";
 
 import { overviewQueries } from "@/lib/api/overview";
-import {
-  changeText,
-  type OverviewItem,
-  priceText,
-  timeText,
-  TREND_COLORS,
-} from "@/lib/market-overview";
+
+import { QuoteCard } from "./quote-card";
 
 export function MarketOverview() {
   const { data, error, errorUpdateCount } = useQuery(overviewQueries.market());
@@ -32,7 +26,7 @@ export function MarketOverview() {
           <ul aria-label={group.name}>
             {group.items.map((item) => (
               <li key={item.code}>
-                <Item item={item} />
+                <QuoteCard {...item} />
               </li>
             ))}
           </ul>
@@ -45,23 +39,5 @@ export function MarketOverview() {
         </small>
       </p>
     </section>
-  );
-}
-
-function Item({ item: { code, name, unit, quote } }: { item: OverviewItem }) {
-  const change = quote && changeText(unit, quote);
-  return (
-    <Link href={{ pathname: "/chart", query: { code } }}>
-      <span>{name}</span>
-      <strong>{quote ? priceText(unit, quote) : "–"}</strong>
-      <span style={{ color: change ? TREND_COLORS[change.trend] : undefined }}>
-        {change?.text ?? "–"}
-      </span>
-      {quote && (
-        <small>
-          <time dateTime={quote.at}>{timeText(quote.at)}</time>
-        </small>
-      )}
-    </Link>
   );
 }

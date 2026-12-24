@@ -18,6 +18,7 @@ def quote(code: str, price: float = 110.0, rate: float | None = 0.1) -> Quote:
 
 class FakeQuotes:
     name = "fake"
+    max_codes = 20
 
     def __init__(self, *quotes: Quote, error: Exception | None = None) -> None:
         self.result = {q.code: q for q in quotes}

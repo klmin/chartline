@@ -151,3 +151,8 @@ export function formatPrice(price: number, precision: number): string {
     maximumFractionDigits: precision,
   });
 }
+
+/** 국내 주식(원)은 소수점이 없다 */
+export function pricePrecision(code: string): number {
+  return /\.(KS|KQ)$/i.test(code) ? 0 : 2;
+}

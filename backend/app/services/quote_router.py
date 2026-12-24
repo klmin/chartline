@@ -1,0 +1,39 @@
+import re
+from typing import Annotated
+
+from fastapi import APIRouter, HTTPException, Query, Request
+
+from app.market.http import ProviderError
+from app.market.router import CODE_PATTERN
+from app.services.quotes import MAX_CODES, QuoteService, SymbolQuotes
+
+router = APIRouter(prefix="/api/market", tags=["market"])
+
+
+def parse_codes(text: str) -> list[str]:
+    """대문자로 바꾸고 중복을 뺀다. 빈 조각·틀린 형식·개수 초과는 422"""
+    codes = list(dict.fromkeys(text.upper().split(",")))
+    if not all(re.fullmatch(CODE_PATTERN, code) for code in codes):
+        raise HTTPException(422, "codes 는 시세 코드를 쉼표로 이어 쓴다(005930.KS,AAPL)")
+    if len(codes) > MAX_CODES:
+        raise HTTPException(422, f"종목은 {MAX_CODES}개까지다")
+    return codes
+
+
+@router.get(
+    "/quotes",
+    response_model=SymbolQuotes,
+    responses={502: {"description": "시세 제공처 장애"}},
+)
+async def get_quotes(
+    request: Request,
+    codes: Annotated[
+        str, Query(max_length=2000, description=f"시세 코드를 쉼표로. {MAX_CODES}개까지")
+    ],
+) -> SymbolQuotes:
+    """고른 종목들의 현재값과 전 거래일 대비 등락(관심종목, ADR 0018). 응답은 요청한 순서다"""
+    service: QuoteService = request.app.state.quote_service
+    try:
+        return await service.quotes(parse_codes(codes))
+    except ProviderError:
+        raise HTTPException(502, "시세 제공처에서 받지 못했다. 잠시 뒤 다시 시도한다") from None

@@ -23,6 +23,8 @@ from app.services.chart import ChartService
 from app.services.formula_router import router as formula_router
 from app.services.overview import OverviewService
 from app.services.overview_router import router as overview_router
+from app.services.quote_router import router as quote_router
+from app.services.quotes import QuoteService
 
 # HTTP 클라이언트의 요청 로그(INFO)에는 쿼리 문자열의 인증키가 그대로 남는다
 logging.getLogger("httpx2").setLevel(logging.WARNING)
@@ -77,11 +79,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     app.state.chart_service, TtlCache(ttl_seconds=3600, max_entries=128)
                 )
             if not hasattr(app.state, "overview_service"):
-                # 사용자 요청 안에서 도는 호출이라 재시도를 줄인다
+                # 사용자 요청 안에서 도는 호출이라 재시도를 줄인다. 시황판과 관심종목이 동시 호출 제한을 함께 쓴다
                 quotes = YahooQuotes(
                     timeout_seconds=settings.http_timeout_seconds, retry=RetryPolicy(attempts=2)
                 )
                 app.state.overview_service = OverviewService(quotes, TtlCache(ttl_seconds=60))
+                app.state.quote_service = QuoteService(quotes, TtlCache(ttl_seconds=60))
             try:
                 yield
             finally:
@@ -102,6 +105,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(market_router)
     app.include_router(formula_router)
     app.include_router(overview_router)
+    app.include_router(quote_router)
     app.include_router(backtest_router)
 
     @app.get("/health", response_model=Health)

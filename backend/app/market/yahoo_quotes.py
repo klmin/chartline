@@ -14,6 +14,8 @@ from app.market.schemas import Quote
 from app.market.threaded import ThreadedCaller
 
 SPARK_URL = "https://query1.finance.yahoo.com/v7/finance/spark"
+MAX_CODES = 20  # 21개부터 400 으로 거절한다(ADR 0018)
+NOT_FOUND = "No data found for spark symbols"
 
 Fetch = Callable[[tuple[str, ...], float], Any]
 
@@ -25,6 +27,10 @@ class QuoteResponseError(Exception):
 def fetch_quotes(codes: tuple[str, ...], timeout: float) -> Any:
     params = {"symbols": ",".join(codes), "range": "1d", "interval": "1d"}
     response = YfData().get(SPARK_URL, params=params, timeout=timeout)
+    if response.status_code == 404 and NOT_FOUND in response.text:
+        # 모두 없는 종목이다. 장애가 아니라 재시도하지 않는다. YfData 는 오류 응답이면 쿠키를 바꿔 스스로 한 번
+        # 더 부르지만, crumb 없이도 되는 주소(spark·일봉)만 써서 다른 호출은 막히지 않는다
+        return {"spark": {"result": []}}
     if response.status_code != 200:  # YfData 는 429 말고는 오류 응답을 그대로 돌려준다
         raise QuoteResponseError(f"HTTP {response.status_code}")
     return response.json()
@@ -67,6 +73,7 @@ def to_quotes(body: Any) -> dict[str, Quote]:
 
 class YahooQuotes:
     name = "yahoo-quote"
+    max_codes = MAX_CODES
 
     def __init__(
         self,

@@ -79,6 +79,7 @@ def test_app_wires_and_closes_yahoo_quotes(monkeypatch: pytest.MonkeyPatch) -> N
     app.state.chart_service = None
     with TestClient(app) as client:
         assert client.get("/api/market/overview").status_code == 200
+        assert client.get("/api/market/quotes?codes=^GSPC").json()["items"][0]["quote"]
         timeout = get_settings().http_timeout_seconds
         assert made == [("open", {"timeout_seconds": timeout, "retry": RetryPolicy(attempts=2)})]
     assert made[-1] == ("close", None)

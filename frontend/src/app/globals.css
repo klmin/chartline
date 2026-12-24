@@ -81,6 +81,25 @@ td {
   list-style: none;
 }
 
+.overview li {
+  position: relative;
+}
+
+.overview li button {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  padding: 2px 6px;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.overview li:has(button) a {
+  padding-right: 28px;
+}
+
 .overview li a {
   display: grid;
   gap: 2px;
