@@ -21,6 +21,29 @@ fieldset label {
   margin-right: 12px;
 }
 
+.line-settings {
+  margin-top: 8px;
+}
+
+.line-settings form {
+  display: grid;
+  gap: 8px;
+  max-width: 560px;
+  padding: 8px 0 8px 16px;
+}
+
+.line-settings label {
+  display: flex;
+  gap: 16px;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.line-settings input {
+  flex: none;
+  width: 6em;
+}
+
 button[aria-pressed="true"] {
   font-weight: bold;
 }
