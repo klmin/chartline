@@ -79,7 +79,7 @@ GET /api/symbols/005930.KS/chart?from=2025-01-01&to=2026-12-15&interval=1d
 ## 캐시
 - 키: `candles:{source}:{code}:{interval}:{adjusted}` + 날짜 구간. 지난 날짜 일봉은 길게(하루), 오늘 봉은 짧게(장중 1분). 서버 날짜와 거래소 날짜가 하루 어긋날 수 있어 어제로 끝나는 구간도 짧게 둔다
 - 제공처 호출은 전용 스레드 풀로 동시 수 제한, 429·5xx 는 지수 백오프. 빈 결과는 캐시하지 않는다(yfinance 가 빈 기간과 오류 응답을 구별하지 못한다). 장애 때 만료된 캐시라도 돌려주기(stale-on-error)·같은 키 동시 요청 합치기는 나중에(제공처가 늘어날 때)
-- 처음에는 메모리 TTL 캐시. 분석 결과 저장(ADR 0005)은 4단계는 메모리 캐시, PostgreSQL 은 다시 계산할 수 없는 데이터가 생길 때(ADR 0010, 0013)
+- 처음에는 메모리 TTL 캐시. 분석 결과 저장(ADR 0005)은 4단계는 메모리 캐시, PostgreSQL 은 다시 계산할 수 없는 데이터가 생길 때(ADR 0010, 0013). 관심종목은 로그인 전까지 브라우저에 둔다(ADR 0018)
 
 ## 프론트
 - Next.js(App Router 또는 Pages Router — 0단계에서 정하고 Electron·정적 내보내기 제약을 ADR 로), TypeScript strict
