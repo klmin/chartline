@@ -25,6 +25,7 @@ const line = (price: number, kind: PriceLine["kind"], touches = 2): PriceLine =>
   loss_rate: null,
   swing: null,
   pivot: null,
+  profile: null,
   formula: { name: "support_resistance", version: 1, params: { left: 5, tol: 0.5 } },
 });
 
@@ -79,14 +80,35 @@ describe("price-lines", () => {
     expect(["pivot_week", "pivot_month"].map(title)).toEqual(["주 R1", "월 R1"]);
   });
 
+  it("매물대는 단계별 이름", () => {
+    const title = (level: "VAH" | "POC" | "VAL") =>
+      lineTitle({
+        ...line(1, "volume_profile"),
+        touches: null,
+        profile: { level, start_date: "2026-06-30", value_area_share: 0.71 },
+      });
+    expect((["VAH", "POC", "VAL"] as const).map(title)).toEqual([
+      "매물대 상단",
+      "최다 거래",
+      "매물대 하단",
+    ]);
+  });
+
   it("켠 묶음만 쿼리로", () => {
     expect(lineQuery(DEFAULT_LINE_TOGGLES)).toEqual({});
     expect(lineQuery({ ...DEFAULT_LINE_TOGGLES, buy: true })).toEqual({ buy: "true" });
     expect(
       Object.keys(
-        lineQuery({ pivot_month: true, pivot_week: true, fib: true, buy: true, sr: true }),
+        lineQuery({
+          vp: true,
+          pivot_month: true,
+          pivot_week: true,
+          fib: true,
+          buy: true,
+          sr: true,
+        }),
       ),
-    ).toEqual(["sr", "buy", "fib", "pivot_week", "pivot_month"]);
+    ).toEqual(["sr", "buy", "fib", "pivot_week", "pivot_month", "vp"]);
   });
 
   it("비율", () => {

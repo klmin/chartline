@@ -171,6 +171,14 @@ const pivotLine = (name: string, level: string, price: number) => ({
   formula: { name, version: 1, params: {} },
 });
 
+const profileLine = (level: string, price: number) => ({
+  ...fibLine(0, price),
+  kind: "volume_profile",
+  swing: null,
+  profile: { level, start_date: "2026-06-30", value_area_share: 0.712 },
+  formula: { name: "volume_profile", version: 1, params: { lookback: 120 } },
+});
+
 function renderView() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const view = () => (
@@ -205,6 +213,12 @@ const FORMULAS = [
     params: [{ name: "lookback", default: 120, min: 20, max: 500, description: "", integer: true }],
   },
   { name: "pivot_month", version: 1, title: "피벗 포인트(월)", params: [] },
+  {
+    name: "volume_profile",
+    version: 1,
+    title: "매물대",
+    params: [{ name: "lookback", default: 120, min: 20, max: 500, description: "", integer: true }],
+  },
 ];
 
 /** sr 을 켠 요청에는 lines 를, buy 를 켠 요청에는 buyLines 를, fib 를 켠 요청에는 fibLines 를, pivot_week 를 켠 요청에는 pivotLines 를(pivot_month 는 늘 빈 목록), /api/formulas 에는 계산식 목록을 준다. hold 가 약속을 주면 그 요청은 풀릴 때까지 기다린다 */
@@ -216,6 +230,11 @@ function serve(
   pivotLines: unknown[] = [
     pivotLine("pivot_week", "R1", 65000),
     pivotLine("pivot_week", "P", 62500),
+  ],
+  profileLines: unknown[] = [
+    profileLine("VAH", 65000),
+    profileLine("POC", 62500),
+    profileLine("VAL", 60000),
   ],
 ) {
   return vi.fn().mockImplementation(async (url: URL) => {
@@ -235,6 +254,7 @@ function serve(
         ...(on("buy") ? buyLines : []),
         ...(on("fib") ? fibLines : []),
         ...(on("pivot_week") ? pivotLines : []),
+        ...(on("vp") ? profileLines : []),
       ],
     });
   });
@@ -608,6 +628,42 @@ describe("ChartView", () => {
 
     expect(await screen.findByText(/끝난 달의 봉이 부족하거나, 거래가 오래 멈췄거나/)).toBeTruthy();
     expect(await screen.findByText(/계산 pivot_month v1/)).toBeTruthy();
+  });
+
+  it("매물대를 켜면 계산 기간과 선 셋을 보여 준다", async () => {
+    const fetchMock = serve();
+    vi.stubGlobal("fetch", fetchMock);
+    renderView();
+    await screen.findByRole("img", { name: "가격 차트" });
+    fireEvent.click(screen.getByRole("checkbox", { name: "매물대" }));
+
+    const panel = await screen.findByRole("region", { name: "매물대" });
+    expect((fetchMock.mock.calls[1]?.[0] as URL).searchParams.get("vp")).toBe("true");
+    expect(createPriceLine).toHaveBeenCalledWith(
+      expect.objectContaining({ price: 62500, color: "#827717", title: "최다 거래" }),
+    );
+    expect(
+      within(panel).getByText(
+        "계산 기간: 2026-06-30 ~ 2026-12-14 · 매물대 하단~상단에 거래의 71.2%",
+      ),
+    ).toBeTruthy();
+    const rows = within(panel).getAllByRole("row").slice(1);
+    expect(rows.map((r) => [...r.children].map((c) => c.textContent))).toEqual([
+      ["매물대 상단", "65,000", "4.0%"],
+      ["최다 거래", "62,500", "0.0%"],
+      ["매물대 하단", "60,000", "-4.0%"],
+    ]);
+    expect(within(panel).getByText(/어림한 참고값.*근거는 찾지 못했습니다/)).toBeTruthy();
+  });
+
+  it("매물대를 낼 수 없으면 이유와 기본 파라미터를 보여 준다", async () => {
+    vi.stubGlobal("fetch", serve(LINES, undefined, undefined, undefined, undefined, []));
+    renderView();
+    await screen.findByRole("img", { name: "가격 차트" });
+    fireEvent.click(screen.getByRole("checkbox", { name: "매물대" }));
+
+    expect(await screen.findByText(/거래량이 며칠에 몰려 있는/)).toBeTruthy();
+    expect(await screen.findByText(/계산 volume_profile v1 · lookback 120/)).toBeTruthy();
   });
 
   it("매수 가격이 없으면 이유와 기본 파라미터를 보여 준다", async () => {

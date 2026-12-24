@@ -6,6 +6,7 @@ EMA·Wilder 평활처럼 시작점 영향이 남는 지표가 기준 도구와 �
 import asyncio
 from collections.abc import Callable, Sequence
 from datetime import UTC, date, datetime, timedelta
+from hashlib import blake2b
 
 import numpy as np
 
@@ -30,6 +31,7 @@ from app.services.schemas import (
     Rsi,
     StochasticLines,
     SwingOut,
+    VolumeProfileOut,
 )
 
 PAST_TTL_SECONDS = 24 * 3600  # 지난 날짜만 든 구간은 바뀌지 않는다
@@ -116,6 +118,12 @@ def compute_lines(candles: list[Candle], request: LineRequest) -> list[PriceLine
                 high=round(line.pivot.high, 6),
                 low=round(line.pivot.low, 6),
                 close=round(line.pivot.close, 6),
+            ),
+            profile=line.profile
+            and VolumeProfileOut(
+                level=line.profile.level,
+                start_date=candles[line.profile.start].t,
+                value_area_share=round(line.profile.value_area_share, 6),
             ),
             formula=ref,
         )
@@ -243,7 +251,8 @@ class ChartService:
     ) -> list[PriceLineOut]:
         """확정된 봉만으로 계산한다: 거래소 현지 날짜로 오늘인 봉은 장중이라 아직 바뀐다(ADR 0009 6항).
         계산 구간은 끝일로만 정해(lines_start) 같은 끝일·같은 파라미터면 결과가 같다 → ADR 0005 키로 캐시(ADR 0010).
-        키에는 첫 봉의 수정 종가를 넣는다: 분할·배당으로 과거 가격이 다시 계산되면 첫 봉 값도 바뀌어 옛 선을 쓰지 않는다"""
+        키에는 첫 봉의 수정 종가를 넣는다: 분할·배당으로 과거 가격이 다시 계산되면 첫 봉 값도 바뀌어 옛 선을 쓰지 않는다.
+        거래량은 가격과 따로 정정될 수 있어 해시를 넣는다(ADR 0017 6항)"""
         today = exchange_today(code, self._now())
         first = lines_start(end, request)
         settled = [c for c in candles if first <= c.t < today]
@@ -251,9 +260,10 @@ class ChartService:
             return []
         formula = request.formula
         params = ",".join(f"{k}={v!r}" for k, v in sorted(request.params.items()))
+        volumes = blake2b(repr([c.v for c in settled]).encode(), digest_size=8).hexdigest()
         key = (
             f"lines:{self._candles.name}:{code}:1d:adjusted:{formula.name}:{formula.version}:"
-            f"{params}:{settled[0].t}:{settled[0].c!r}:{settled[-1].t}"
+            f"{params}:{settled[0].t}:{settled[0].c!r}:{settled[-1].t}:{volumes}"
         )
         cached = self._lines_cache.get(key)
         if cached is not None:

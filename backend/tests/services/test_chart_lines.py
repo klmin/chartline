@@ -11,6 +11,7 @@ from app.analysis.formulas.fibonacci import FIBONACCI
 from app.analysis.formulas.pivot_points import PIVOT_MONTH, PIVOT_WEEK
 from app.analysis.formulas.split_buy import SPLIT_BUY
 from app.analysis.formulas.support_resistance import SUPPORT_RESISTANCE
+from app.analysis.formulas.volume_profile import VOLUME_PROFILE
 from app.core.cache import TtlCache
 from app.market.calendar import exchange_today, exchange_zone
 from app.market.schemas import Candle, DailyCandles
@@ -148,6 +149,48 @@ async def test_readjusted_prices_do_not_reuse_old_lines() -> None:
     assert [x.price for x in after.lines] == pytest.approx([x.price / 2 for x in before.lines])
 
 
+class CorrectedVolume(WaveCandles):
+    """제공처가 과거 거래량만 고친 경우: 가격은 그대로다"""
+
+    corrected = False
+
+    async def daily(self, code: str, start: date, end: date) -> DailyCandles:
+        daily = await super().daily(code, start, end)
+        if not self.corrected:
+            return daily
+        return DailyCandles(
+            candles=[c.model_copy(update={"v": 5000 if c.c > 105 else 1000}) for c in daily.candles]
+        )
+
+
+async def test_corrected_volume_does_not_reuse_old_lines() -> None:
+    candles = CorrectedVolume()
+    chart = service(candles)
+    request = LineRequest(VOLUME_PROFILE, VOLUME_PROFILE.resolve())
+    before = await chart.daily("005930.KS", date(2026, 12, 1), END, lines=[request])
+    candles.corrected = True
+    # 받는 구간이 달라져 캔들은 새로 받는다. 선 계산 구간과 가격은 같다
+    after = await chart.daily(
+        "005930.KS", date(2026, 12, 1), END, IndicatorRequest(ema=(200,)), lines=[request]
+    )
+    val = [next(x.price for x in c.lines if x.profile.level == "VAL") for c in (before, after)]
+    assert val[0] < val[1]  # 높은 가격의 거래가 늘어 구간이 위로 옮겨 간다
+
+
+async def test_volume_profile_dates() -> None:
+    candles = WaveCandles()
+    request = LineRequest(VOLUME_PROFILE, VOLUME_PROFILE.resolve({"lookback": 500}))
+    chart = await service(candles).daily("005930.KS", date(2026, 12, 1), END, lines=[request])
+    as_of = date(2026, 12, 14)
+    settled = (await candles.daily("005930.KS", date(2024, 1, 1), as_of)).candles
+    assert [x.profile.level for x in chart.lines if x.profile] == ["VAH", "POC", "VAL"]
+    for line in chart.lines:
+        assert line.valid_from == line.as_of == as_of
+        assert line.profile
+        assert line.profile.start_date == settled[-500].t
+        assert 0.7 <= line.profile.value_area_share < 0.75
+
+
 async def test_future_end_uses_today_range() -> None:
     chart = service(WaveCandles())
     today = await chart.daily("005930.KS", date(2026, 12, 1), END, lines=[DEFAULT])
@@ -185,6 +228,7 @@ async def test_formulas_together_equal_each_alone(reverse: bool) -> None:
     long_buy = LineRequest(SPLIT_BUY, SPLIT_BUY.resolve({"lookback": 1000}))
     fib = LineRequest(FIBONACCI, FIBONACCI.resolve())
     requests = [DEFAULT, long_buy, fib, LineRequest(PIVOT_WEEK), LineRequest(PIVOT_MONTH)]
+    requests.append(LineRequest(VOLUME_PROFILE, VOLUME_PROFILE.resolve()))
     if reverse:
         requests.reverse()
     start = date(2026, 12, 1)
