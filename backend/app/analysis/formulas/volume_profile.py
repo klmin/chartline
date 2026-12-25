@@ -1,4 +1,7 @@
-"""매물대(ADR 0017): 최근 lookback 봉의 하루 거래량을 저가~고가에 고르게 나눠, 최다 거래 가격과 70% 구간을 낸다."""
+"""매물대(ADR 0017): 최근 lookback 봉의 하루 거래량을 저가~고가에 고르게 나눠, 최다 거래 가격과 70% 구간을 낸다.
+칸별 거래량은 가로 막대로 그린다(ADR 0019)."""
+
+from functools import partial
 
 import numpy as np
 import numpy.typing as npt
@@ -37,7 +40,15 @@ def _lines(bars: Ohlcv, lookback: int) -> list[PriceLine]:
     volumes /= volumes.max()
     poc = int(np.argmax(np.round(volumes, DIGITS)))  # 같으면 낮은 칸
     bottom, top = _value_area(volumes, poc)
-    share = float(volumes[bottom : top + 1].sum() / volumes.sum())
+    shares = volumes / volumes.sum()
+    profile = partial(
+        VolumeProfile,
+        start=first,
+        value_area_share=float(shares[bottom : top + 1].sum()),
+        low=lowest,
+        high=highest,
+        shares=tuple(shares.tolist()),
+    )
     levels: tuple[tuple[ProfileLevel, float], ...] = (
         ("VAH", float(edges[top + 1])),
         ("POC", float(edges[poc] + edges[poc + 1]) / 2),
@@ -51,7 +62,7 @@ def _lines(bars: Ohlcv, lookback: int) -> list[PriceLine]:
             first_touch=None,
             last_touch=None,
             valid_from=len(bars) - 1,
-            profile=VolumeProfile(level=level, start=first, value_area_share=share),
+            profile=profile(level=level),
         )
         for level, price in levels
     ]

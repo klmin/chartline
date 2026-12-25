@@ -358,8 +358,8 @@ def volume_profile(
     volume: list[float],
     end: int,
     lookback: int,
-) -> tuple[float, float, float, float] | None:
-    """end 봉까지만 보고 적힌 소수(10.1)를 그대로 분수로 바꿔 정확히 계산한다. (VAH, POC, VAL, 구간 비율)"""
+) -> tuple[float, float, float, float, list[float]] | None:
+    """end 봉까지만 보고 적힌 소수(10.1)를 그대로 분수로 바꿔 정확히 계산한다. (VAH, POC, VAL, 구간 비율, 칸별 비율)"""
     first = end - lookback + 1
     if first < 0:
         return None
@@ -387,4 +387,5 @@ def volume_profile(
         float(bottom + (poc + Fraction(1, 2)) * width),
         float(bottom + chosen[0] * width),
         float(sum(bins[k] for k in chosen) / sum(bins)),
+        [float(x / sum(bins)) for x in bins],
     )

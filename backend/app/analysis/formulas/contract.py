@@ -82,11 +82,14 @@ class PivotPeriod:
 
 @dataclass(frozen=True)
 class VolumeProfile:
-    """매물대를 계산한 구간(ADR 0017). 구간의 끝은 기준 봉이다"""
+    """매물대를 계산한 구간(ADR 0017)과 가격대별 거래량(ADR 0019). 구간의 끝은 기준 봉이다"""
 
     level: ProfileLevel  # POC 최다 거래 가격, VAH·VAL 70% 구간의 위·아래 끝
     start: int  # 구간의 첫 봉(입력 Ohlcv 의 번호)
     value_area_share: float  # VAL~VAH 에 실제로 든 거래량 비율(0.7 이상)
+    low: float  # 구간의 최저가. low~high 를 같은 폭으로 나눈 칸이 shares 다
+    high: float
+    shares: tuple[float, ...]  # 낮은 가격의 칸부터, 전체 거래량에서 차지하는 비율(합 1)
 
 
 @dataclass(frozen=True)

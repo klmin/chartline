@@ -18,6 +18,9 @@ let created = 0;
 /** 지금 차트의 제목 있는 선 → 창 번호(0 은 메인 창) */
 const panes = new Map<string, number>();
 const createPriceLine = vi.fn((options: { price: number; title: string }) => drawn.push(options));
+/** 지금 차트에 붙은 매물대 막대 */
+let primitives = 0;
+const attachPrimitive = () => (primitives += 1);
 vi.mock("lightweight-charts", () => {
   const series = (_type: string, options?: { title?: string }, pane = 0) => {
     if (options?.title) panes.set(options.title, pane);
@@ -25,6 +28,7 @@ vi.mock("lightweight-charts", () => {
       setData,
       applyOptions: vi.fn(),
       createPriceLine,
+      attachPrimitive,
       priceScale: () => ({ applyOptions: vi.fn() }),
     };
   };
@@ -36,6 +40,7 @@ vi.mock("lightweight-charts", () => {
     createChart: () => {
       created += 1;
       drawn.length = 0;
+      primitives = 0;
       panes.clear();
       return {
         addSeries: series,
@@ -175,7 +180,14 @@ const profileLine = (level: string, price: number) => ({
   ...fibLine(0, price),
   kind: "volume_profile",
   swing: null,
-  profile: { level, start_date: "2026-06-30", value_area_share: 0.712 },
+  profile: {
+    level,
+    start_date: "2026-06-30",
+    value_area_share: 0.712,
+    low: 57500,
+    high: 67500,
+    shares: [0.1, 0.4, 0.312, 0.188],
+  },
   formula: { name: "volume_profile", version: 1, params: { lookback: 120 } },
 });
 
@@ -671,7 +683,7 @@ describe("ChartView", () => {
     );
     expect(
       within(panel).getByText(
-        "계산 기간: 2026-06-30 ~ 2026-12-14 · 매물대 하단~상단에 거래의 71.2%",
+        "계산 기간: 2026-06-30 ~ 2026-12-14 · 매물대 하단~상단에 거래의 71.2% · 가장 긴 막대는 전체 거래의 40.0%",
       ),
     ).toBeTruthy();
     const rows = within(panel).getAllByRole("row").slice(1);
@@ -681,6 +693,12 @@ describe("ChartView", () => {
       ["매물대 하단", "60,000", "-4.0%"],
     ]);
     expect(within(panel).getByText(/어림한 참고값.*근거는 찾지 못했습니다/)).toBeTruthy();
+    expect(within(panel).getByText(/막대 하나하나의 길이는 실제와 크게 다를 수/)).toBeTruthy();
+    expect(primitives).toBe(1);
+
+    fireEvent.click(screen.getByRole("checkbox", { name: "매물대" }));
+    await vi.waitFor(() => expect(screen.queryByRole("region", { name: "매물대" })).toBeNull());
+    expect(primitives).toBe(0);
   });
 
   it("매물대를 낼 수 없으면 이유와 기본 파라미터를 보여 준다", async () => {

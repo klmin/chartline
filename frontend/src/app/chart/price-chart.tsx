@@ -17,12 +17,16 @@ import type { Chart } from "@/lib/api/chart";
 import { DOWN_COLOR, toCandleData, toVolumeData, UP_COLOR } from "@/lib/chart-data";
 import { toLineData } from "@/lib/indicators";
 import { LINE_KINDS, lineTitle, NO_LINES, priceRangeWith, type PriceLine } from "@/lib/price-lines";
+import { volumeBars } from "@/lib/volume-bars";
+
+import { VolumeBarsPrimitive } from "./volume-bars-primitive";
 
 const LINE_COLORS = ["#f08c00", "#2f9e44", "#7048e8", "#495057", "#e64980", "#1098ad"];
 const BAND_COLOR = "#868e96";
+const VOLUME_TOP = 0.8; // 가격 창에서 거래량 막대가 시작하는 높이
 
 /**
- * 메인 창: 캔들 + 금액선(수평선) + 이동평균·볼린저밴드 + 거래량(아래 20% 겹침, 거래량 이평).
+ * 메인 창: 캔들 + 금액선(수평선, 매물대는 가로 막대도) + 이동평균·볼린저밴드 + 거래량(아래 20% 겹침, 거래량 이평).
  * RSI·MACD·스토캐스틱은 아래 창(pane)으로 — 같은 차트라 시간축이 함께 움직인다.
  * 데이터가 바뀌면 차트를 다시 만든다(지표 조합이 바뀌면 창 구성도 바뀐다).
  */
@@ -92,6 +96,8 @@ function draw(api: IChartApi, chart: Chart, lines: readonly PriceLine[], precisi
       title: lineTitle(line),
     });
   }
+  const bars = volumeBars(lines);
+  if (bars.length > 0) price.attachPrimitive(new VolumeBarsPrimitive(bars, VOLUME_TOP));
 
   Object.entries(indicators.ma).forEach(([n, v], i) => line(0, v, LINE_COLORS[i % 6]!, `MA${n}`));
   Object.entries(indicators.ema).forEach(([n, v], i) =>
@@ -109,7 +115,7 @@ function draw(api: IChartApi, chart: Chart, lines: readonly PriceLine[], precisi
     lastValueVisible: false,
     priceLineVisible: false,
   });
-  volume.priceScale().applyOptions({ scaleMargins: { top: 0.8, bottom: 0 } });
+  volume.priceScale().applyOptions({ scaleMargins: { top: VOLUME_TOP, bottom: 0 } });
   volume.setData(toVolumeData(candles));
   for (const [n, v] of Object.entries(indicators.volume_ma)) {
     const s = api.addSeries(LineSeries, {
