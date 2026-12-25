@@ -33,7 +33,7 @@ chartline/
 - 계산식은 하나씩 독립된 함수로, 같은 형태(OHLCV → 금액선)로 맞춘다(ADR 0005)
 
 ## 명령어
-- PC 앱(윈도우, ADR 0020): `cd frontend && pnpm build:desktop`(결과는 `out-desktop/`) 뒤에 `cd backend && uv run --group desktop python -m app.desktop`
+- PC 앱(윈도우, ADR 0020): `cd frontend && pnpm build:desktop`(결과는 `out-desktop/`) 뒤에 `cd backend && uv run --group desktop python -m app.desktop`. 실행 파일은 Actions 의 Desktop 워크플로가 만든다(`docs/plan/phase9-desktop.md`)
 - 백엔드(`backend/`, Python 3.13 + uv)
   - 설치: `cd backend && uv sync`
   - 실행: `uv run uvicorn --factory app.main:create_app --reload` (http://localhost:8000/health, `/docs`)

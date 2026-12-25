@@ -1,7 +1,10 @@
-"""PC 앱 진입점: uv run --group desktop python -m app.desktop"""
+"""PC 앱 진입점: uv run --group desktop python -m app.desktop
+
+--check 는 창을 열지 않고 계산과 시세 라이브러리가 도는지만 보고 끝낸다(결과는 로그와 종료 코드)."""
 
 import logging
 import os
+import sys
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
@@ -9,11 +12,18 @@ from pydantic import ValidationError
 
 from app.core.config import Settings
 from app.desktop import DesktopError
+from app.desktop.check import run_check
 from app.desktop.server import BackgroundServer, bind
 from app.desktop.site import HOST, ORIGIN, PORT, create_desktop_app
 from app.desktop.window import open_window, show_error
 
-SITE = Path(__file__).resolve().parents[3] / "frontend" / "out-desktop"
+# 묶은 실행 파일(desktop/chartline.spec)은 화면을 자기 폴더의 site 에 넣어 둔다
+BUNDLE: str | None = getattr(sys, "_MEIPASS", None)
+SITE = (
+    Path(BUNDLE) / "site"
+    if BUNDLE
+    else Path(__file__).resolve().parents[3] / "frontend" / "out-desktop"
+)
 
 logger = logging.getLogger("app.desktop")
 
@@ -55,12 +65,15 @@ def run(directory: Path, site: Path) -> None:
         server.stop()
 
 
-def main(site: Path = SITE) -> int:
+def main(site: Path = SITE, *, check: bool = False) -> int:
     directory = data_dir()
     try:
         directory.mkdir(parents=True, exist_ok=True)
         configure_logging(directory)
-        run(directory, site)
+        if check:
+            run_check()
+        else:
+            run(directory, site)
     except DesktopError as error:
         logger.error("%s", error)
         show_error(str(error))
@@ -73,6 +86,6 @@ def main(site: Path = SITE) -> int:
 
 
 if __name__ == "__main__":
-    code = main()
+    code = main(check="--check" in sys.argv[1:])
     logging.shutdown()
     os._exit(code)  # 시세 조회 스레드가 남아 있어도 바로 끝낸다
