@@ -6,7 +6,8 @@ from typing import Any, ClassVar
 import pytest
 
 from app.market.http import ProviderError
-from app.market.yahoo_quotes import QuoteResponseError, YahooQuotes, fetch_quotes, to_quotes
+from app.market.yahoo_quotes import YahooQuotes, fetch_quotes, to_quotes
+from app.market.yahoo_session import YahooResponseError
 from app.services.overview import CODES
 
 from .fakes import NO_WAIT
@@ -50,7 +51,7 @@ def test_unknown_change_is_none(percent: float | None) -> None:
 
 @pytest.mark.parametrize("bad", [None, [], {}, {"spark": None}, {"spark": {"result": None}}])
 def test_unexpected_shape(bad: Any) -> None:
-    with pytest.raises(QuoteResponseError):
+    with pytest.raises(YahooResponseError):
         to_quotes(bad)
 
 
@@ -74,7 +75,7 @@ def test_broken_row_does_not_drop_others(broken: Any) -> None:
 
 
 async def test_retries_bad_responses_then_succeeds() -> None:
-    queue: list[Any] = [QuoteResponseError("HTTP 503"), {"finance": {}}, body(row())]
+    queue: list[Any] = [YahooResponseError("HTTP 503"), {"finance": {}}, body(row())]
     calls: list[tuple[str, ...]] = []
 
     def fetch(codes: tuple[str, ...], timeout: float) -> Any:
@@ -93,15 +94,13 @@ async def test_retries_bad_responses_then_succeeds() -> None:
 
 async def test_gives_up_with_provider_error() -> None:
     def fetch(codes: tuple[str, ...], timeout: float) -> Any:
-        raise QuoteResponseError("HTTP 503")
+        raise YahooResponseError("HTTP 503")
 
-    with pytest.raises(ProviderError, match="yahoo-quote: QuoteResponseError"):
+    with pytest.raises(ProviderError, match="yahoo-quote: YahooResponseError"):
         await YahooQuotes(timeout_seconds=1, retry=NO_WAIT, fetch=fetch).quotes(["^GSPC"])
 
 
-class FakeYfData:
-    """YfData 는 429 말고는 오류 응답을 그대로 돌려준다"""
-
+class FakeSession:
     status = 200
     text = ""
     seen: ClassVar[list[Any]] = []
@@ -111,14 +110,18 @@ class FakeYfData:
         return SimpleNamespace(status_code=self.status, text=self.text, json=lambda: body(row()))
 
 
+class FakeYfData:
+    _session = FakeSession()
+
+
 def test_fetch_requests_all_codes_at_once(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr("app.market.yahoo_quotes.YfData", FakeYfData)
-    monkeypatch.setattr(FakeYfData, "seen", [])
+    monkeypatch.setattr("app.market.yahoo_session.YfData", FakeYfData)
+    monkeypatch.setattr(FakeSession, "seen", [])
 
     assert list(to_quotes(fetch_quotes(("^GSPC", "KRW=X"), 7.0))) == ["^GSPC"]
     params = {"symbols": "^GSPC,KRW=X", "range": "1d", "interval": "1d"}
     # quote 주소는 인증값(crumb)이 필요해 자주 실패한다(ADR 0012)
-    assert FakeYfData.seen == [
+    assert FakeSession.seen == [
         (
             "https://query1.finance.yahoo.com/v7/finance/spark",
             {"params": params, "timeout": 7.0},
@@ -127,23 +130,35 @@ def test_fetch_requests_all_codes_at_once(monkeypatch: pytest.MonkeyPatch) -> No
 
 
 def test_fetch_rejects_error_status(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr("app.market.yahoo_quotes.YfData", FakeYfData)
-    monkeypatch.setattr(FakeYfData, "status", 503)
+    monkeypatch.setattr("app.market.yahoo_session.YfData", FakeYfData)
+    monkeypatch.setattr(FakeSession, "status", 503)
 
-    with pytest.raises(QuoteResponseError, match="503"):
+    with pytest.raises(YahooResponseError, match="503"):
         fetch_quotes(("^GSPC",), 7.0)
 
 
 def test_only_unknown_codes_is_empty_not_error(monkeypatch: pytest.MonkeyPatch) -> None:
     """2026-12-24 실제 응답: 없는 종목만 보내면 404 다(ADR 0018)"""
-    monkeypatch.setattr("app.market.yahoo_quotes.YfData", FakeYfData)
-    monkeypatch.setattr(FakeYfData, "status", 404)
-    with pytest.raises(QuoteResponseError, match="404"):  # 주소가 없어진 404 는 장애다
+    monkeypatch.setattr("app.market.yahoo_session.YfData", FakeYfData)
+    monkeypatch.setattr(FakeSession, "status", 404)
+    with pytest.raises(ProviderError, match="404"):  # 주소가 없어진 404 는 장애다
         fetch_quotes(("NOPE",), 7.0)
 
     error = '{"code":"Not Found","description":"No data found for spark symbols"}'
-    monkeypatch.setattr(FakeYfData, "text", f'{{"spark":{{"result":null,"error":{error}}}}}')
+    monkeypatch.setattr(FakeSession, "text", f'{{"spark":{{"result":null,"error":{error}}}}}')
     assert to_quotes(fetch_quotes(("NOPE",), 7.0)) == {}
+
+
+async def test_permanent_error_is_not_retried() -> None:
+    calls: list[tuple[str, ...]] = []
+
+    def fetch(codes: tuple[str, ...], timeout: float) -> Any:
+        calls.append(codes)
+        raise ProviderError("yahoo: HTTP 404")
+
+    with pytest.raises(ProviderError, match="404"):
+        await YahooQuotes(timeout_seconds=1, retry=NO_WAIT, fetch=fetch).quotes(["AAPL"])
+    assert len(calls) == 1
 
 
 @pytest.mark.live
