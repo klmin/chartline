@@ -187,6 +187,7 @@ def main(exe: Path, shots: Path) -> None:
                 page.reload()
                 page.get_by_role("region", name="관심종목").get_by_text(NAME).wait_for()
                 page.screenshot(path=shots / "home.png")
+                capture_desktop(shots / "desktop.png")
 
             print("4. 실제 시세(참고): 제공처가 막아도 실패로 보지 않는다")
             real_quotes()
@@ -218,7 +219,7 @@ def main(exe: Path, shots: Path) -> None:
                 assert len(results) == len(threads)
                 assert "200" not in results
         except BaseException:
-            describe_screen(shots)
+            capture_desktop(shots / "failure.png")
             raise
         finally:
             if app and app.process.poll() is None:
@@ -227,15 +228,14 @@ def main(exe: Path, shots: Path) -> None:
             print(log.read_text("utf-8") if log.exists() else "(없음)")
 
 
-def describe_screen(shots: Path) -> None:
-    """실패했을 때의 바탕 화면과 WebView2 프로세스를 남긴다."""
+def capture_desktop(path: Path) -> None:
+    """바탕 화면을 그림으로 남긴다. 창 제목과 작업 표시줄은 page.screenshot 에 나오지 않는다."""
     script = f"""
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 $area = [System.Windows.Forms.SystemInformation]::VirtualScreen
 $image = New-Object System.Drawing.Bitmap $area.Width, $area.Height
 [System.Drawing.Graphics]::FromImage($image).CopyFromScreen($area.Location, [System.Drawing.Point]::Empty, $area.Size)
-$image.Save('{(shots / "failure.png").resolve()}')
-Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'" | Select-Object -First 2 -ExpandProperty CommandLine
+$image.Save('{path.resolve()}')
 """
     subprocess.run(["powershell", "-NoProfile", "-Command", script], check=False, timeout=60)
 

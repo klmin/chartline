@@ -13,6 +13,7 @@ on:
       - backend/pyproject.toml
       - backend/uv.lock
       - frontend/scripts/build-desktop.mjs
+      - frontend/src/app/favicon.ico
       - .github/workflows/desktop.yml
 
 permissions:
