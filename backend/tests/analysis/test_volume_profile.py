@@ -53,6 +53,18 @@ def test_overlap_and_value_area_hand() -> None:
         assert (x.profile.start, x.profile.value_area_share) == (0, pytest.approx(0.7))
 
 
+def test_shares_hand() -> None:
+    # 위와 같은 봉. 20번 칸 11/80, 21번 21/80, 나머지 1/80. 선 3개가 같은 칸을 가진다
+    lines = VOLUME_PROFILE(bars([*EVEN, (120, 122, 20), (121, 122, 10)]), LOOKBACK)
+    expected = [1 / 80] * 50
+    expected[20:22] = [11 / 80, 21 / 80]
+    for x in lines:
+        assert x.profile
+        assert (x.profile.low, x.profile.high) == (100, 150)
+        assert x.profile.shares == pytest.approx(expected)
+        assert sum(x.profile.shares) == pytest.approx(1)
+
+
 def test_value_area_goes_to_larger_neighbor() -> None:
     # 21번 40+1, 22번 30+1, 20번 20+1. 합 140, 70% = 98: 41 + 위 31 + 아래 21 = 93 → 아래(같으면) 5칸
     lines = VOLUME_PROFILE(bars([*EVEN, (121, 122, 40), (122, 123, 30), (120, 121, 20)]), LOOKBACK)
@@ -157,6 +169,10 @@ def test_missing_bars_are_not_counted_and_indices_restored() -> None:
     lines = VOLUME_PROFILE(data, LOOKBACK)
     assert prices(lines)["POC"] == 149.5
     assert {(x.valid_from, x.profile.start) for x in lines if x.profile} == {(21, 1)}
+    full = VOLUME_PROFILE(bars([*EVEN, (150, 150, 20)]), LOOKBACK)
+    assert [x.profile and x.profile.shares for x in lines] == [
+        x.profile and x.profile.shares for x in full
+    ]
     assert VOLUME_PROFILE(data.take(slice(0, 21)), LOOKBACK) == []  # 남는 봉이 19개
 
 
@@ -181,6 +197,7 @@ def test_no_lookahead_and_matches_reference(lookback: int, step: int, tick: bool
             assert x.profile
             assert (x.valid_from, x.profile.start) == (t, t - lookback + 1)
             assert x.profile.value_area_share == pytest.approx(expected[3], abs=1e-6)
+            assert x.profile.shares == pytest.approx(expected[4], abs=1e-9)
 
 
 def test_matches_reference_when_prices_sit_on_cell_edges() -> None:

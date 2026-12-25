@@ -169,11 +169,16 @@ class VolumeProfileOut(BaseModel):
     """매물대(ADR 0017). start_date 부터 as_of 까지의 하루 거래량을 그날의 저가~고가에 고르게 나눠 어림한 값이다.
 
     POC 는 거래가 가장 많았던 가격, VAH·VAL 은 거래의 70% 가 모인 구간의 위·아래 끝,
-    value_area_share 는 그 구간에 실제로 든 비율이다"""
+    value_area_share 는 그 구간에 실제로 든 비율이다.
+    shares 는 구간의 최저가 low 부터 최고가 high 까지를 같은 폭으로 나눈 칸마다의 거래량 비율이다(낮은 가격부터, ADR 0019).
+    계산이 같은 선 3개에는 level 말고 모두 같은 값이 온다"""
 
     level: ProfileLevel
     start_date: date
     value_area_share: float
+    low: float
+    high: float
+    shares: list[float]
 
 
 class PriceLineOut(BaseModel):

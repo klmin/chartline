@@ -289,12 +289,25 @@ def test_chart_with_pivot_points(wave_client: TestClient) -> None:
 
 def test_chart_with_volume_profile(wave_client: TestClient) -> None:
     query = {"from": "2026-12-01", "to": "2026-12-14", "vp": "true", "vp_params": "lookback:60"}
-    lines = wave_client.get("/api/symbols/005930.KS/chart", params=query).json()["lines"]
+    lines, cached = (
+        wave_client.get("/api/symbols/005930.KS/chart", params=query).json()["lines"]
+        for _ in range(2)
+    )
+    assert lines == cached
     assert [x["profile"]["level"] for x in lines] == ["VAH", "POC", "VAL"]
     first = lines[0]
     assert (first["kind"], first["touches"], first["pivot"]) == ("volume_profile", None, None)
     assert first["formula"] == {"name": "volume_profile", "version": 1, "params": {"lookback": 60}}
-    assert set(first["profile"]) == {"level", "start_date", "value_area_share"}
+    levels = {x["profile"].pop("level"): x["price"] for x in lines}
+    profile = first["profile"]
+    assert all(x["profile"] == profile for x in lines)  # 단계 말고는 같은 값이다
+    assert set(profile) == {"start_date", "value_area_share", "low", "high", "shares"}
+    # 90~110 을 오가는 시계열의 저가 89, 고가 111. 낮은 가격부터 50칸
+    assert (profile["low"], profile["high"]) == (89, 111)
+    assert len(profile["shares"]) == 50
+    assert sum(profile["shares"]) == pytest.approx(1, abs=5e-5)
+    longest = profile["shares"].index(max(profile["shares"]))
+    assert levels["POC"] == pytest.approx(89 + (longest + 0.5) * 22 / 50)
 
 
 def test_list_formulas(client: TestClient) -> None:

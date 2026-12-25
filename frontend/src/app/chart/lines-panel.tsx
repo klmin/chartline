@@ -15,6 +15,7 @@ import {
   type PriceLine,
   requestedRef,
 } from "@/lib/price-lines";
+import { longestShare } from "@/lib/volume-bars";
 
 type TableProps = {
   lines: readonly PriceLine[];
@@ -51,7 +52,7 @@ const PANELS: Record<
     title: "매물대",
     empty:
       "매물대를 낼 수 없습니다(봉이나 거래량이 없거나 부족하거나, 구간에 0 이하 가격이 있거나, 가격 변동이 거의 없거나, 거래량이 며칠에 몰려 있는 종목입니다).",
-    note: "하루 거래량을 그날의 저가와 고가 사이에 고르게 나눠 어림한 참고값이며 매매 신호가 아닙니다. 과거 시세로 재 보았을 때 근처의 다른 가격보다 지지·저항으로 더 잘 맞는다는 근거는 찾지 못했습니다. 최근 봉으로 날마다 다시 계산하므로 선이 움직입니다.",
+    note: "하루 거래량을 그날의 저가와 고가 사이에 고르게 나눠 어림한 참고값이며 매매 신호가 아닙니다. 과거 시세로 재 보았을 때 근처의 다른 가격보다 지지·저항으로 더 잘 맞는다는 근거는 찾지 못했습니다. 막대는 화면에 보이는 기간이 아니라 위에 적힌 계산 기간의 거래입니다. 전체 모양을 보는 용도이고, 막대 하나하나의 길이는 실제와 크게 다를 수 있습니다. 최근 봉으로 날마다 다시 계산하므로 선과 막대가 움직입니다.",
     Table: VolumeProfileTable,
   },
 };
@@ -198,12 +199,14 @@ function PivotTable({ lines, candles, precision }: TableProps) {
 
 function VolumeProfileTable({ lines, candles, precision }: TableProps) {
   const [line] = lines;
+  const longest = longestShare(line);
   return (
     <>
       {line?.profile && (
         <p>
           계산 기간: {line.profile.start_date} ~ {line.as_of} · 매물대 하단~상단에 거래의{" "}
           {formatPercent(line.profile.value_area_share)}
+          {longest !== null && ` · 가장 긴 막대는 전체 거래의 ${formatPercent(longest)}`}
         </p>
       )}
       <VersusCloseTable lines={lines} candles={candles} precision={precision} />

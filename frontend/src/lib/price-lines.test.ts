@@ -87,7 +87,14 @@ describe("price-lines", () => {
       lineTitle({
         ...line(1, "volume_profile"),
         touches: null,
-        profile: { level, start_date: "2026-06-30", value_area_share: 0.71 },
+        profile: {
+          level,
+          start_date: "2026-06-30",
+          value_area_share: 0.71,
+          low: 0,
+          high: 2,
+          shares: [1],
+        },
       });
     expect((["VAH", "POC", "VAL"] as const).map(title)).toEqual([
       "매물대 상단",

@@ -124,6 +124,9 @@ def compute_lines(candles: list[Candle], request: LineRequest) -> list[PriceLine
                 level=line.profile.level,
                 start_date=candles[line.profile.start].t,
                 value_area_share=round(line.profile.value_area_share, 6),
+                low=round(line.profile.low, 6),
+                high=round(line.profile.high, 6),
+                shares=[round(share, 6) for share in line.profile.shares],
             ),
             formula=ref,
         )
