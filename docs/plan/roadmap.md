@@ -34,8 +34,9 @@
 | 6 | 글로벌 시황판 | `phase6-market-overview.md` |
 | 7 | 백테스트 | `phase7-backtest.md` |
 | 8 | 국내 종목 일봉을 한국투자증권 API 로(실측이 통과하면) | `phase8-kis.md` |
+| 9 | 윈도우 PC 앱 | ADR 0020 |
 
-실시간 시세, 로그인, Electron 은 그 이후에 한다.
+실시간 시세와 로그인은 그 이후에 한다.
 
 ## 저장소 운영
 - `main` + 작업 브랜치. `develop` 은 두지 않는다
