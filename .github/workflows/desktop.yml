@@ -52,6 +52,9 @@ jobs:
       - name: Build app
         working-directory: backend
         run: uv run --locked --group desktop-build pyinstaller --noconfirm desktop/chartline.spec
+      # 확인 스크립트가 창 안을 조작하는 통로. 관리자 권한으로 도는 앱에는 환경변수가 듣지 않아 정책으로 켠다
+      - name: Allow window automation
+        run: reg add 'HKLM\SOFTWARE\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments' /v chartline.exe /d '--remote-debugging-port=9222' /f
       - name: Smoke test
         working-directory: backend
         run: uv run --locked --group desktop-build python -m desktop.smoke dist/chartline/chartline.exe build/screens

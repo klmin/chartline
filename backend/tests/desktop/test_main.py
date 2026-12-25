@@ -124,6 +124,7 @@ class FakeWebview:
 
     def __init__(self, renderer: str) -> None:
         self.renderer = renderer
+        self.settings = {"ALLOW_FILE_URLS": True}
         self.options: dict[str, Any] | None = None
         self._handler: Callable[[str], bool] = lambda _: True
 
@@ -149,6 +150,7 @@ def test_window_keeps_storage(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -
     open_window("http://127.0.0.1:18765", tmp_path)
 
     assert fake.options == {"private_mode": False, "storage_path": str(tmp_path)}
+    assert fake.settings == {"ALLOW_FILE_URLS": False}
 
 
 def test_window_needs_webview2(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

@@ -30,7 +30,7 @@ from app.services.chart import ChartService
 from tests.market.fakes import FakeSource, stock
 from tests.services.test_chart_lines import WaveCandles
 
-DEBUG_PORT = 9222
+DEBUG_PORT = 9222  # desktop.yml 이 이 포트로 창을 조작할 수 있게 켜 둔다
 CODE = "005930.KS"
 NAME = "삼성전자"
 WM_CLOSE = 0x0010
@@ -59,7 +59,6 @@ class App:
             **os.environ,
             "LOCALAPPDATA": str(data),
             **extra,
-            "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS": f"--remote-debugging-port={DEBUG_PORT}",
         }
         self.started = time.monotonic()
         self.process = subprocess.Popen([exe], env=env)
