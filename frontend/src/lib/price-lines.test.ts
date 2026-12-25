@@ -24,7 +24,9 @@ const line = (price: number, kind: PriceLine["kind"], touches = 2): PriceLine =>
   valid_from: "2026-01-09",
   as_of: "2026-12-14",
   buy: null,
+  entry: null,
   loss_rate: null,
+  gain_rate: null,
   swing: null,
   pivot: null,
   profile: null,
@@ -103,12 +105,24 @@ describe("price-lines", () => {
     ]);
   });
 
+  it("눌림목은 이름을 앞에 붙여 분할매수와 구분한다", () => {
+    const formula = { name: "pullback", version: 1, params: {} };
+    const title = (kind: PriceLine["kind"]) =>
+      lineTitle({ ...line(1, kind), touches: null, formula });
+    expect((["buy", "stop", "target"] as const).map(title)).toEqual([
+      "눌림목 매수",
+      "눌림목 손절",
+      "눌림목 목표",
+    ]);
+  });
+
   it("켠 묶음만 쿼리로", () => {
     expect(lineQuery(DEFAULT_LINE_TOGGLES)).toEqual({});
     expect(lineQuery({ ...DEFAULT_LINE_TOGGLES, buy: true })).toEqual({ buy: "true" });
     expect(
       Object.keys(
         lineQuery({
+          pullback: true,
           vp: true,
           pivot_month: true,
           pivot_week: true,
@@ -117,7 +131,7 @@ describe("price-lines", () => {
           sr: true,
         }),
       ),
-    ).toEqual(["sr", "buy", "fib", "pivot_week", "pivot_month", "vp"]);
+    ).toEqual(["sr", "buy", "fib", "pivot_week", "pivot_month", "vp", "pullback"]);
   });
 
   it("비율", () => {

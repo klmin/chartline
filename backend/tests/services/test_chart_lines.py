@@ -9,6 +9,7 @@ import pytest
 from app.analysis.formulas import Formula, Ohlcv, Params, PriceLine
 from app.analysis.formulas.fibonacci import FIBONACCI
 from app.analysis.formulas.pivot_points import PIVOT_MONTH, PIVOT_WEEK
+from app.analysis.formulas.pullback import PULLBACK
 from app.analysis.formulas.split_buy import SPLIT_BUY
 from app.analysis.formulas.support_resistance import SUPPORT_RESISTANCE
 from app.analysis.formulas.volume_profile import VOLUME_PROFILE
@@ -241,6 +242,36 @@ async def test_formulas_together_equal_each_alone(reverse: bool) -> None:
     ]
     assert all(alone)
     assert together.lines == [line for lines in alone for line in lines]
+
+
+class RisingCandles(WaveCandles):
+    """하루 1 씩 오르는 시계열"""
+
+    async def daily(self, code: str, start: date, end: date) -> DailyCandles:
+        daily = await super().daily(code, start, end)
+        prices = [100 + (c.t - date(2020, 1, 1)).days for c in daily.candles]
+        return DailyCandles(
+            candles=[
+                Candle(t=c.t, o=p, h=p + 1, l=p - 1, c=p, v=1000)
+                for c, p in zip(daily.candles, prices, strict=True)
+            ]
+        )
+
+
+async def test_pullback_uses_settled_bars_whatever_else_is_on() -> None:
+    pullback = LineRequest(PULLBACK, PULLBACK.resolve())
+    long_buy = LineRequest(SPLIT_BUY, SPLIT_BUY.resolve({"lookback": 1000}))
+    start = date(2026, 12, 1)
+    alone, together = [
+        (await service(RisingCandles()).daily("005930.KS", start, END, lines=lines)).lines
+        for lines in ([pullback], [pullback, long_buy])
+    ]
+    assert [x.kind for x in alone] == ["buy", "stop", "target"]
+    assert {x.as_of for x in alone} == {date(2026, 12, 14)}
+    # 마지막 종가는 2639(2020-01-01 부터 2539일). 최근 평일 20봉은 12-14 에서 0, 3~7, 10~14, 17~21, 24~27일 앞이라
+    # 평균 (0 + 25 + 60 + 95 + 102) / 20 = 14.1 만큼 낮다
+    assert alone[0].price == pytest.approx(2639 - 14.1)
+    assert together[:3] == alone
 
 
 async def test_swing_dates_and_longest_lookback() -> None:

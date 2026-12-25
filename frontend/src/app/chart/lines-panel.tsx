@@ -25,7 +25,14 @@ type TableProps = {
 
 const PANELS: Record<
   LineSetKey,
-  { title: string; empty: string; note: string; Table: (props: TableProps) => ReactNode }
+  {
+    title: string;
+    empty: string;
+    /** 선이 없는 까닭이 잘못된 설정이면 empty 대신 보인다 */
+    misset?: (params: LineParams) => string | false;
+    note: string;
+    Table: (props: TableProps) => ReactNode;
+  }
 > = {
   sr: {
     title: "지지·저항선",
@@ -55,6 +62,16 @@ const PANELS: Record<
     note: "하루 거래량을 그날의 저가와 고가 사이에 고르게 나눠 어림한 참고값이며 매매 신호가 아닙니다. 과거 시세로 재 보았을 때 근처의 다른 가격보다 지지·저항으로 더 잘 맞는다는 근거는 찾지 못했습니다. 막대는 화면에 보이는 기간이 아니라 위에 적힌 계산 기간의 거래입니다. 전체 모양을 보는 용도이고, 막대 하나하나의 길이는 실제와 크게 다를 수 있습니다. 최근 봉으로 날마다 다시 계산하므로 선과 막대가 움직입니다.",
     Table: VolumeProfileTable,
   },
+  pullback: {
+    title: "눌림목 매수",
+    empty:
+      "매수가를 내지 않습니다. 상승 추세가 아니거나, 봉이 모자라거나, 구간에 0 이하 가격이 있거나, 가격이 거의 움직이지 않았습니다. 상승 추세는 종가와 짧은 이동평균이 모두 긴 이동평균보다 높고, 긴 이동평균이 오르고 있을 때입니다.",
+    misset: ({ fast = 0, slow = Infinity }) =>
+      fast >= slow &&
+      `짧은 이동평균(fast ${fast})이 긴 이동평균(slow ${slow})보다 짧아야 합니다. 설정을 바꿔 주세요.`,
+    note: "규칙으로 계산한 참고값이며 투자 권유가 아닙니다. 과거 시세로 재 보았을 때 아무 날이나 사는 것보다 낫다는 근거는 찾지 못했습니다. 이동평균이 움직이므로 가격이 날마다 바뀝니다. 수수료·세금·호가 단위는 반영하지 않았습니다.",
+    Table: TradeTable,
+  },
 };
 
 function pivotTexts(unit: "주" | "달") {
@@ -73,7 +90,7 @@ export function LinesPanel({
   lines,
   ...rest
 }: { set: LineSetKey; formula: string; params?: LineParams } & TableProps) {
-  const { title, empty, note, Table } = PANELS[set];
+  const { title, note, Table } = PANELS[set];
   const own = linesOf(lines, formula);
   const basis = own[0];
   return (
@@ -89,7 +106,7 @@ export function LinesPanel({
         </>
       ) : (
         <p>
-          {empty} <RequestedBasis formula={formula} params={params} />
+          <NoLines set={set} formula={formula} params={params} />
         </p>
       )}
       <p>
@@ -214,7 +231,12 @@ function VolumeProfileTable({ lines, candles, precision }: TableProps) {
   );
 }
 
-function VersusCloseTable({ lines, candles, precision }: TableProps) {
+function VersusCloseTable({
+  lines,
+  candles,
+  precision,
+  basis,
+}: TableProps & { basis?: (line: PriceLine) => string }) {
   return (
     <table>
       <thead>
@@ -222,6 +244,7 @@ function VersusCloseTable({ lines, candles, precision }: TableProps) {
           <th scope="col">구분</th>
           <th scope="col">가격</th>
           <th scope="col">종가 대비</th>
+          {basis && <th scope="col">근거</th>}
         </tr>
       </thead>
       <tbody>
@@ -232,11 +255,24 @@ function VersusCloseTable({ lines, candles, precision }: TableProps) {
             </th>
             <td>{formatPrice(line.price, precision)}</td>
             <td>{versusClose(line, candles)}</td>
+            {basis && <td>{basis(line)}</td>}
           </tr>
         ))}
       </tbody>
     </table>
   );
+}
+
+function TradeTable({ lines, candles, precision }: TableProps) {
+  return (
+    <VersusCloseTable lines={lines} candles={candles} precision={precision} basis={tradeBasis} />
+  );
+}
+
+function tradeBasis({ entry, loss_rate, gain_rate }: PriceLine): string {
+  if (loss_rate != null) return `매수가 대비 손실 ${formatPercent(loss_rate)}`;
+  if (gain_rate != null) return `매수가 대비 수익 ${formatPercent(gain_rate)}`;
+  return entry ? `${entry.period}일 이동평균` : "–";
 }
 
 /** 기준 봉 종가 대비. 기준 봉이 화면 기간에 없으면 "–" */
@@ -255,8 +291,22 @@ function buyBasis(line: PriceLine): string {
     : "ATR 간격(가까운 지지선 없음)";
 }
 
-/** 선이 없어도 어떤 조건으로 계산했는지 보여 준다(응답에 근거가 없어 계산식 목록과 요청한 값으로 만든다) */
-function RequestedBasis({ formula: name, params }: { formula: string; params?: LineParams }) {
+/** 선이 없어도 이유와 어떤 조건으로 계산했는지 보여 준다(응답에 근거가 없어 계산식 목록과 요청한 값으로 만든다) */
+function NoLines({
+  set,
+  formula: name,
+  params,
+}: {
+  set: LineSetKey;
+  formula: string;
+  params?: LineParams;
+}) {
   const { formula } = useFormula(name);
-  return formula && <>계산 {formulaText(requestedRef(formula, params))}</>;
+  const { empty, misset } = PANELS[set];
+  const ref = formula && requestedRef(formula, params);
+  return (
+    <>
+      {(ref && misset?.(ref.params)) || empty} {ref && <>계산 {formulaText(ref)}</>}
+    </>
+  );
 }

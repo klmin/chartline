@@ -6,6 +6,8 @@
 from .contract import (
     BuySource,
     BuyStep,
+    Entry,
+    EntryBasis,
     Formula,
     Kind,
     Ohlcv,
@@ -20,13 +22,22 @@ from .contract import (
 )
 from .fibonacci import FIBONACCI
 from .pivot_points import PIVOT_MONTH, PIVOT_WEEK
+from .pullback import PULLBACK
 from .split_buy import SPLIT_BUY
 from .support_resistance import SUPPORT_RESISTANCE
 from .volume_profile import VOLUME_PROFILE
 
 _REGISTRY: dict[str, Formula] = {
     f.name: f
-    for f in (SUPPORT_RESISTANCE, SPLIT_BUY, FIBONACCI, PIVOT_WEEK, PIVOT_MONTH, VOLUME_PROFILE)
+    for f in (
+        SUPPORT_RESISTANCE,
+        SPLIT_BUY,
+        FIBONACCI,
+        PIVOT_WEEK,
+        PIVOT_MONTH,
+        VOLUME_PROFILE,
+        PULLBACK,
+    )
 }
 
 
@@ -42,6 +53,8 @@ def all_formulas() -> list[Formula]:
 __all__ = [
     "BuySource",
     "BuyStep",
+    "Entry",
+    "EntryBasis",
     "Formula",
     "Kind",
     "Ohlcv",

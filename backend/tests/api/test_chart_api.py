@@ -192,13 +192,15 @@ def test_chart_with_support_resistance(wave_client: TestClient) -> None:
         "as_of",
         "formula",
         "buy",
+        "entry",
         "loss_rate",
+        "gain_rate",
         "swing",
         "pivot",
         "profile",
     }
-    extras = ("buy", "loss_rate", "swing", "pivot", "profile")
-    assert [first[k] for k in extras] == [None] * 5
+    extras = ("buy", "entry", "loss_rate", "gain_rate", "swing", "pivot", "profile")
+    assert [first[k] for k in extras] == [None] * 7
     assert first["formula"]["name"] == "support_resistance"
     assert first["formula"]["params"]["tol"] == 0.4
 
@@ -219,6 +221,8 @@ def test_chart_with_support_resistance(wave_client: TestClient) -> None:
         {"fib_params": "lookback:60"},  # fib 없이 파라미터만
         {"vp": "true", "vp_params": "lookback:19"},  # 범위 밖
         {"vp_params": "lookback:60"},  # vp 없이 파라미터만
+        {"pullback": "true", "pullback_params": "slow:241"},  # 범위 밖
+        {"pullback_params": "fast:10"},  # pullback 없이 파라미터만
     ],
 )
 def test_rejects_invalid_line_params(wave_client: TestClient, params: dict[str, str]) -> None:
@@ -310,11 +314,36 @@ def test_chart_with_volume_profile(wave_client: TestClient) -> None:
     assert levels["POC"] == pytest.approx(89 + (longest + 0.5) * 22 / 50)
 
 
+def test_chart_with_pullback(wave_client: TestClient) -> None:
+    # 20봉 주기로 90~110 을 오가는 시계열이라, 짧은 이동평균이면 오르는 구간에서 상승 추세가 된다
+    query = {
+        "from": "2026-12-01",
+        "to": "2026-12-14",
+        "pullback": "true",
+        "pullback_params": "fast:5,slow:20,slope:1",
+    }
+    found = []
+    for day in range(1, 15):
+        params = query | {"to": f"2026-12-{day:02}"}
+        found += wave_client.get("/api/symbols/005930.KS/chart", params=params).json()["lines"]
+    buy, stop, target = found[:3]
+    assert [x["kind"] for x in (buy, stop, target)] == ["buy", "stop", "target"]
+    assert buy["entry"]["basis"] == "ma"
+    assert buy["entry"]["period"] in (5, 20)
+    assert buy["buy"] is buy["touches"] is stop["entry"] is None
+    assert stop["loss_rate"] == pytest.approx(1 - stop["price"] / buy["price"], abs=1e-5)
+    assert target["gain_rate"] == pytest.approx(target["price"] / buy["price"] - 1, abs=1e-5)
+    assert target["gain_rate"] == pytest.approx(2 * stop["loss_rate"], abs=1e-5)
+    assert buy["valid_from"] == buy["as_of"]
+    assert buy["formula"]["name"] == "pullback"
+
+
 def test_list_formulas(client: TestClient) -> None:
     response = client.get("/api/formulas")
 
     assert response.status_code == 200
-    formula, split_buy, fibonacci, *pivots, profile = response.json()
+    formula, split_buy, fibonacci, *pivots, profile, pullback = response.json()
+    assert (pullback["name"], pullback["title"]) == ("pullback", "눌림목 매수")
     assert (profile["name"], profile["title"]) == ("volume_profile", "매물대")
     assert [(p["name"], p["title"], p["params"]) for p in pivots] == [
         ("pivot_week", "피벗 포인트(주)", []),

@@ -11,12 +11,13 @@ export const LINE_KINDS: Record<LineKind, { label: string; color: string }> = {
   resistance: { label: "저항", color: "#e03131" },
   buy: { label: "매수", color: "#0c8599" }, // 파랑은 하락 봉·현재가 선과 겹친다
   stop: { label: "손절", color: "#868e96" },
+  target: { label: "목표", color: "#364fc7" },
   fibonacci: { label: "되돌림", color: "#a0703c" },
   pivot_point: { label: "피벗", color: "#9c36b5" },
   volume_profile: { label: "매물대", color: "#827717" },
 };
 
-export type LineSetKey = "sr" | "buy" | "fib" | "pivot_week" | "pivot_month" | "vp";
+export type LineSetKey = "sr" | "buy" | "fib" | "pivot_week" | "pivot_month" | "vp" | "pullback";
 export type LineToggles = Record<LineSetKey, boolean>;
 
 /** 켜고 끄는 금액선 묶음. key 는 차트 API 의 쿼리 이름, formula 는 응답 선의 계산식 이름이다. */
@@ -27,6 +28,7 @@ export const LINE_SETS: readonly { key: LineSetKey; label: string; formula: stri
   { key: "pivot_week", label: "피벗(주)", formula: "pivot_week" },
   { key: "pivot_month", label: "피벗(월)", formula: "pivot_month" },
   { key: "vp", label: "매물대", formula: "volume_profile" },
+  { key: "pullback", label: "눌림목", formula: "pullback" },
 ];
 
 export const DEFAULT_LINE_TOGGLES: LineToggles = {
@@ -36,6 +38,7 @@ export const DEFAULT_LINE_TOGGLES: LineToggles = {
   pivot_week: false,
   pivot_month: false,
   vp: false,
+  pullback: false,
 };
 
 /** 계산식 파라미터 중 기본값과 다른 값. 순서는 계산식 목록의 순서다 */
@@ -113,9 +116,14 @@ const PROFILE_TITLES: Record<NonNullable<PriceLine["profile"]>["level"], string>
   VAL: "매물대 하단",
 };
 
-/** 차트 축 라벨 옆 제목: "지지 3회", "1차 매수", "손절", "되돌림 38.2%", "주 R1", "최다 거래" */
+/** 매매 방식 계산식(매수·손절·목표)의 선 이름 앞에 붙인다 — 분할매수의 손절선과 구분된다 */
+const TRADE_TITLES: Partial<Record<string, string>> = { pullback: "눌림목" };
+
+/** 차트 축 라벨 옆 제목: "지지 3회", "1차 매수", "손절", "눌림목 목표", "되돌림 38.2%", "주 R1", "최다 거래" */
 export function lineTitle(line: PriceLine): string {
   const { label } = LINE_KINDS[line.kind];
+  const trade = TRADE_TITLES[line.formula.name];
+  if (trade) return `${trade} ${label}`;
   if (line.buy) return `${line.buy.step}차 ${label}`;
   if (line.swing) return `${label} ${Number((line.swing.ratio * 100).toFixed(1))}%`;
   if (line.pivot) return `${line.formula.name === "pivot_month" ? "월" : "주"} ${line.pivot.level}`;

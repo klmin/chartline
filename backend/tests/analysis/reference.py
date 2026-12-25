@@ -389,3 +389,39 @@ def volume_profile(
         float(sum(bins[k] for k in chosen) / sum(bins)),
         [float(x / sum(bins)) for x in bins],
     )
+
+
+# ── 눌림목 매수(ADR 0021) ──
+
+
+def pullback(
+    high: list[float],
+    low: list[float],
+    close: list[float],
+    end: int,
+    *,
+    fast: int = 20,
+    slow: int = 60,
+    slope: int = 20,
+    stop: float = 1.5,
+    reward: float = 2.0,
+) -> tuple[int, list[float]] | None:
+    """end 봉까지만 본다. (근거 이동평균의 기간, [매수가, 손절가, 목표가]). 상승 추세가 아니면 None"""
+    if fast >= slow or end + 1 < slow + slope:
+        return None
+    if any(low[i] <= 0 for i in range(end - slow - slope + 1, end + 1)):
+        return None
+
+    def mean(last: int, n: int) -> float:
+        return sum(close[last - n + 1 : last + 1]) / n
+
+    now, short, long, before = close[end], mean(end, fast), mean(end, slow), mean(end - slope, slow)
+    same = now / 1_000_000
+    if now - long <= same or short - long <= same or long - before <= same:
+        return None
+    vol = atr(high[: end + 1], low[: end + 1], close[: end + 1], 14)[end]
+    if vol is None or vol < now * 0.0005:
+        return None
+    period, price = (slow, long) if short > now + same else (fast, short)
+    cut = price - stop * vol
+    return period, [price, cut, price + reward * (price - cut)] if cut > now / 1e6 else [price]

@@ -191,6 +191,20 @@ const profileLine = (level: string, price: number) => ({
   formula: { name: "volume_profile", version: 1, params: { lookback: 120 } },
 });
 
+const tradeLine = (kind: string, price: number, extra: object) => ({
+  ...fibLine(0, price),
+  kind,
+  swing: null,
+  valid_from: "2026-12-14",
+  ...extra,
+  formula: { name: "pullback", version: 1, params: { fast: 20, slow: 60 } },
+});
+const PULLBACK_LINES = [
+  tradeLine("buy", 60000, { entry: { basis: "ma", period: 20 } }),
+  tradeLine("stop", 57000, { loss_rate: 0.05 }),
+  tradeLine("target", 66000, { gain_rate: 0.1 }),
+];
+
 function renderView() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const view = () => (
@@ -231,6 +245,15 @@ const FORMULAS = [
     title: "매물대",
     params: [{ name: "lookback", default: 120, min: 20, max: 500, description: "", integer: true }],
   },
+  {
+    name: "pullback",
+    version: 1,
+    title: "눌림목 매수",
+    params: [
+      { name: "fast", default: 20, min: 5, max: 60, description: "", integer: true },
+      { name: "slow", default: 60, min: 20, max: 240, description: "", integer: true },
+    ],
+  },
 ];
 
 /** sr 을 켠 요청에는 lines 를, buy 를 켠 요청에는 buyLines 를, fib 를 켠 요청에는 fibLines 를, pivot_week 를 켠 요청에는 pivotLines 를(pivot_month 는 늘 빈 목록), /api/formulas 에는 계산식 목록을 준다. hold 가 약속을 주면 그 요청은 풀릴 때까지 기다린다 */
@@ -248,6 +271,7 @@ function serve(
     profileLine("POC", 62500),
     profileLine("VAL", 60000),
   ],
+  pullbackLines: unknown[] = PULLBACK_LINES,
 ) {
   return vi.fn().mockImplementation(async (url: URL) => {
     await hold?.();
@@ -267,6 +291,7 @@ function serve(
         ...(on("fib") ? fibLines : []),
         ...(on("pivot_week") ? pivotLines : []),
         ...(on("vp") ? profileLines : []),
+        ...(on("pullback") ? pullbackLines : []),
       ],
     });
   });
@@ -709,6 +734,39 @@ describe("ChartView", () => {
 
     expect(await screen.findByText(/거래량이 며칠에 몰려 있는/)).toBeTruthy();
     expect(await screen.findByText(/계산 volume_profile v1 · lookback 120/)).toBeTruthy();
+  });
+
+  it("눌림목을 켜면 매수·손절·목표와 근거를 보여 준다", async () => {
+    const fetchMock = serve();
+    vi.stubGlobal("fetch", fetchMock);
+    renderView();
+    await screen.findByRole("img", { name: "가격 차트" });
+    fireEvent.click(screen.getByRole("checkbox", { name: "눌림목" }));
+
+    const panel = await screen.findByRole("region", { name: "눌림목 매수" });
+    expect(chartQuery(fetchMock, 1).get("pullback")).toBe("true");
+    expect(createPriceLine).toHaveBeenCalledWith(
+      expect.objectContaining({ price: 66000, color: "#364fc7", title: "눌림목 목표" }),
+    );
+    const rows = within(panel).getAllByRole("row").slice(1);
+    expect(rows.map((r) => [...r.children].map((c) => c.textContent))).toEqual([
+      ["눌림목 목표", "66,000", "5.6%", "매수가 대비 수익 10.0%"],
+      ["눌림목 매수", "60,000", "-4.0%", "20일 이동평균"],
+      ["눌림목 손절", "57,000", "-8.8%", "매수가 대비 손실 5.0%"],
+    ]);
+    expect(within(panel).getByText(/투자 권유가 아닙니다.*근거는 찾지 못했습니다/)).toBeTruthy();
+  });
+
+  it("눌림목이 없으면 추세 조건을, 이동평균 설정이 거꾸로면 설정을 알린다", async () => {
+    vi.stubGlobal("fetch", serve(LINES, undefined, [], [], [], [], []));
+    renderView();
+    await screen.findByRole("img", { name: "가격 차트" });
+    fireEvent.click(screen.getByRole("checkbox", { name: "눌림목" }));
+    expect(await screen.findByText(/상승 추세가 아니거나.*pullback v1/)).toBeTruthy();
+
+    await applySetting("눌림목", /slow/, "20");
+    expect(await screen.findByText(/fast 20\)이 긴 이동평균\(slow 20\)보다 짧아야/)).toBeTruthy();
+    expect(screen.queryByText(/상승 추세가 아니거나/)).toBeNull();
   });
 
   it("설정을 적용하면 바꾼 값만 보내고, 기본값으로 되돌린다", async () => {

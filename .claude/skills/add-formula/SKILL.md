@@ -5,7 +5,7 @@ description: 금액선 계산식(지지·저항, 매수가, 목표가처럼 가�
 
 # 금액선 계산식 추가
 
-`formulas/split_buy.py`(ADR 0011)와 `formulas/support_resistance.py`(ADR 0009)가 본보기다. 피벗·ATR 을 쓰지 않는 짧은 식은 `formulas/fibonacci.py`(ADR 0015)를 본다.
+`formulas/split_buy.py`(ADR 0011)와 `formulas/support_resistance.py`(ADR 0009)가 본보기다. 피벗·ATR 을 쓰지 않는 짧은 식은 `formulas/fibonacci.py`(ADR 0015)를 본다. 매수가 하나에 손절가·목표가를 붙이는 매매 방식은 `formulas/pullback.py`(ADR 0021)를 본다.
 
 ## 0. ADR 먼저
 ADR(`docs/adr/README.md` 목록에도 추가)에 아래를 정하고 **사용자 확인을 받은 뒤** 구현한다. 기존 계산식의 규칙을 바꿀 때도 새 ADR 이다.
@@ -21,6 +21,8 @@ ADR(`docs/adr/README.md` 목록에도 추가)에 아래를 정하고 **사용자
 - `ParamSpec` 마다 최솟값·최댓값을 둔다. 계산량과 받을 봉 수의 상한이 된다. `PriceLine` 에 봉 번호가 든 필드를 더하면 `on_complete_bars` 도 그 번호를 되돌리게 고친다(`swing`·`pivot`·`profile` 처럼). 주·월 경계가 필요하면 `Ohlcv.dates` 를 쓴다(ADR 0016, 테스트 입력에도 날짜를 넣는다).
 - 파라미터 이름은 소문자와 `_` 만 쓴다(`n1` 은 API 에서 늘 422). 설명은 화면의 설정 칸 이름으로 그대로 보인다. 소수 파라미터의 최솟값·기본값은 0.01 단위로 둔다(화면이 0.01 단위로 받는다).
 - `history_bars` 는 창과 지표 워밍업을 더한 봉 수다. 모자라면 선이 비거나 전체 이력으로 계산한 값과 달라진다. 화면 기간을 바꿔 봐도 같은 봉으로 계산하므로 드러나지 않는다 → 2절의 테스트로 잡는다.
+- 매수·손절·목표를 내는 식은 `trade.trade_lines` 와 `TRADE_PARAMS` 를 쓰고, 매수가의 근거는 `Entry` 로 낸다(새 근거는 `EntryBasis` 에 더한다).
+- 이동평균끼리나 종가와 견줄 때는 여유를 둔다. 거래정지로 값이 멈추면 TA-Lib 의 부동소수 오차가 추세로 보인다(ADR 0021 1항).
 - 값을 낼 수 없으면(봉 부족, ATR 0, 0 이하 가격) 예외 대신 빈 목록이거나 그 선만 뺀다.
 - 평균처럼 계산한 값을 원래 가격과 비교할 때는 같은 값이 부동소수 오차로 갈리지 않는지 본다.
 - 새 종류의 선이면 `contract.py` 의 `Kind` 를 더한다. 새 종류이거나 `touches`·`valid_from` 의 뜻이 기존과 다르면 `PriceLine` 주석과 `services/schemas.py` 의 `PriceLineOut` 설명도 고친다.
@@ -40,7 +42,7 @@ ADR(`docs/adr/README.md` 목록에도 추가)에 아래를 정하고 **사용자
 - `tests/services/test_chart_lines.py`: `test_formulas_together_equal_each_alone` 에 더한다.
 
 ## 4. 화면
-1. `src/lib/price-lines.ts`: `LineSetKey`, `LINE_SETS`(`key` 는 API 쿼리 이름, `formula` 는 등록 이름), `DEFAULT_LINE_TOGGLES`(꺼 둔다). 새 종류면 `LINE_KINDS` 의 이름과 색. 색은 종류로 정해지므로 같은 종류를 내는 계산식이 이미 있으면 제목으로 구분되게 한다. **`touches` 가 null 이면 `buy`·`swing`·`pivot`·`profile` 정보가 있는 선과 손절선 말고는 새 종류도 `lineTitle` 에서 "null회"로 나온다**(`SupportResistanceTable` 도 같다. 타입 검사가 잡지 못한다).
+1. `src/lib/price-lines.ts`: `LineSetKey`, `LINE_SETS`(`key` 는 API 쿼리 이름, `formula` 는 등록 이름), `DEFAULT_LINE_TOGGLES`(꺼 둔다). 새 종류면 `LINE_KINDS` 의 이름과 색. 색은 종류로 정해지므로 같은 종류를 내는 계산식이 이미 있으면 제목으로 구분되게 한다. **`touches` 가 null 이면 `buy`·`swing`·`pivot`·`profile` 정보가 있는 선과 손절선 말고는 새 종류도 `lineTitle` 에서 "null회"로 나온다**(`SupportResistanceTable` 도 같다. 타입 검사가 잡지 못한다). 매매 방식이면 `TRADE_TITLES` 에 이름을 더한다.
 2. `src/app/chart/lines-panel.tsx` `PANELS`: 제목, 선이 없을 때 문구, "참고값" 안내, 표.
 3. `price-lines.test.ts`, `chart-view.test.tsx` 에 켜기·표시·선 없음 사례. `chart-view.test.tsx` 의 가짜 응답(`serve`, `FORMULAS`)도 늘린다.
 

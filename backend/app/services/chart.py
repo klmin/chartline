@@ -21,6 +21,7 @@ from app.services.schemas import (
     BollingerBands,
     BuyStepOut,
     Chart,
+    EntryOut,
     FormulaRef,
     IndicatorRequest,
     Indicators,
@@ -99,7 +100,9 @@ def compute_lines(candles: list[Candle], request: LineRequest) -> list[PriceLine
                 average_price=round(line.buy.average_price, 6),
                 source=line.buy.source,
             ),
+            entry=line.entry and EntryOut(basis=line.entry.basis, period=line.entry.period),
             loss_rate=None if line.loss_rate is None else round(line.loss_rate, 6),
+            gain_rate=None if line.gain_rate is None else round(line.gain_rate, 6),
             swing=line.swing
             and SwingOut(
                 ratio=line.swing.ratio,

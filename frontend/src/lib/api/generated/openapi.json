@@ -366,6 +366,26 @@
         "title": "Chart",
         "type": "object"
       },
+      "EntryOut": {
+        "description": "매매 방식 계산식의 매수가 근거(ADR 0021). basis 가 ma 면 period 봉 이동평균이다",
+        "properties": {
+          "basis": {
+            "const": "ma",
+            "title": "Basis",
+            "type": "string"
+          },
+          "period": {
+            "title": "Period",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "basis",
+          "period"
+        ],
+        "title": "EntryOut",
+        "type": "object"
+      },
       "FillOut": {
         "properties": {
           "price": {
@@ -896,7 +916,7 @@
         "type": "object"
       },
       "PriceLineOut": {
-        "description": "금액선 하나(수평선). 날짜는 거래소 현지 날짜다. 종류에 해당하지 않는 값은 null 이다.\n\nas_of 는 계산 기준 봉(장중인 오늘 봉은 빼고 확정된 마지막 봉), valid_from 은 반응이 min_touches 번 쌓인 것이 확정된 봉이다.\n가격은 as_of 까지 묶인 반응 전체의 평균이라 valid_from 날의 선 가격과 다를 수 있다(ADR 0009).\n매수(buy)·손절(stop)선 중 지지선에서 오지 않은 것은 반응 정보가 null 이고 valid_from 이 as_of 와 같다(ADR 0011).\n되돌림(fibonacci)선은 반응 정보가 null 이고 valid_from 이 구간의 도착점 날짜다. 새 고점·저점이 나오면 다시 그린다(ADR 0015).\n피벗 포인트(pivot_point)도 반응 정보가 null 이고, valid_from 은 그 주·달이 끝난 것을 알게 된 날이다(ADR 0016).\n매물대(volume_profile)도 반응 정보가 null 이고, 날마다 다시 계산해 valid_from 이 as_of 와 같다(ADR 0017).\nloss_rate 는 손절선에만 있는, 모두 산 평균단가 대비 손실률(0.08 = 8%)이다",
+        "description": "금액선 하나(수평선). 날짜는 거래소 현지 날짜다. 종류에 해당하지 않는 값은 null 이다.\n\nas_of 는 계산 기준 봉(장중인 오늘 봉은 빼고 확정된 마지막 봉), valid_from 은 반응이 min_touches 번 쌓인 것이 확정된 봉이다.\n가격은 as_of 까지 묶인 반응 전체의 평균이라 valid_from 날의 선 가격과 다를 수 있다(ADR 0009).\n매수(buy)·손절(stop)선 중 지지선에서 오지 않은 것은 반응 정보가 null 이고 valid_from 이 as_of 와 같다(ADR 0011).\n되돌림(fibonacci)선은 반응 정보가 null 이고 valid_from 이 구간의 도착점 날짜다. 새 고점·저점이 나오면 다시 그린다(ADR 0015).\n피벗 포인트(pivot_point)도 반응 정보가 null 이고, valid_from 은 그 주·달이 끝난 것을 알게 된 날이다(ADR 0016).\n매물대(volume_profile)도 반응 정보가 null 이고, 날마다 다시 계산해 valid_from 이 as_of 와 같다(ADR 0017).\n눌림목(pullback)의 매수·손절·목표(target)선도 반응 정보가 null 이고 valid_from 이 as_of 와 같다(ADR 0021).\nloss_rate 는 손절선의 산 가격(분할매수는 모두 산 평균단가) 대비 손실률(0.08 = 8%), gain_rate 는 목표선의 수익률이다",
         "properties": {
           "as_of": {
             "format": "date",
@@ -907,6 +927,16 @@
             "anyOf": [
               {
                 "$ref": "#/components/schemas/BuyStepOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "entry": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EntryOut"
               },
               {
                 "type": "null"
@@ -928,12 +958,24 @@
           "formula": {
             "$ref": "#/components/schemas/FormulaRef"
           },
+          "gain_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gain Rate"
+          },
           "kind": {
             "enum": [
               "support",
               "resistance",
               "buy",
               "stop",
+              "target",
               "fibonacci",
               "pivot_point",
               "volume_profile"
@@ -1024,7 +1066,9 @@
           "valid_from",
           "as_of",
           "buy",
+          "entry",
           "loss_rate",
+          "gain_rate",
           "swing",
           "pivot",
           "profile",
@@ -1740,7 +1784,7 @@
     },
     "/api/symbols/{code}/chart": {
       "get": {
-        "description": "일봉(수정주가)과 요청한 지표·금액선. 지표 배열은 candles 와 같은 길이·인덱스이고 앞부분(워밍업 전)은 null.\n금액선(sr·buy·fib·pivot_week·pivot_month·vp)은 끝일 기준, 장중인 오늘 봉을 뺀 확정된 마지막 봉 시점이다(ADR 0009·0011·0015·0016·0017)",
+        "description": "일봉(수정주가)과 요청한 지표·금액선. 지표 배열은 candles 와 같은 길이·인덱스이고 앞부분(워밍업 전)은 null.\n금액선(sr·buy·fib·pivot_week·pivot_month·vp·pullback)은 끝일 기준, 장중인 오늘 봉을 뺀 확정된 마지막 봉 시점이다(ADR 0009·0011·0015·0016·0017·0021)",
         "operationId": "get_chart_api_symbols__code__chart_get",
         "parameters": [
           {
@@ -2070,6 +2114,37 @@
               ],
               "description": "매물대 파라미터 '이름:값' 쉼표 목록(lookback:120). 이름·범위는 /api/formulas",
               "title": "Vp Params"
+            }
+          },
+          {
+            "description": "눌림목 매수(계산식 pullback) 켜기",
+            "in": "query",
+            "name": "pullback",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "눌림목 매수(계산식 pullback) 켜기",
+              "title": "Pullback",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "눌림목 파라미터 '이름:값' 쉼표 목록(fast:20,stop:1.5). 이름·범위는 /api/formulas",
+            "in": "query",
+            "name": "pullback_params",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "눌림목 파라미터 '이름:값' 쉼표 목록(fast:20,stop:1.5). 이름·범위는 /api/formulas",
+              "title": "Pullback Params"
             }
           }
         ],

@@ -36,6 +36,6 @@ def run_check() -> None:
 
 
 def _candle(k: int, day: date) -> Candle:
-    """100 을 오르내리는 가짜 봉"""
-    price = 100 + 10 * math.sin(k / 8)
+    """오르내리며 상승하는 가짜 봉(눌림목은 상승 추세에서만 값이 나온다)"""
+    price = 100 + k / 10 + 10 * math.sin(k / 8 + 3)
     return Candle(t=day, o=price, h=price + 1, l=price - 1, c=price, v=1000)
