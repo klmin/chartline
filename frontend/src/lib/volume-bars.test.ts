@@ -17,7 +17,9 @@ const profileLines = (
     valid_from: "2026-12-14",
     as_of: "2026-12-14",
     buy: null,
+    entry: null,
     loss_rate: null,
+    gain_rate: null,
     swing: null,
     pivot: null,
     profile: {

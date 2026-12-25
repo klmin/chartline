@@ -131,9 +131,17 @@ async def get_chart(
             description="매물대 파라미터 '이름:값' 쉼표 목록(lookback:120). 이름·범위는 /api/formulas",
         ),
     ] = None,
+    pullback: Annotated[bool, Query(description="눌림목 매수(계산식 pullback) 켜기")] = False,
+    pullback_params: Annotated[
+        str | None,
+        Query(
+            max_length=MAX_LINE_PARAMS_TEXT,
+            description="눌림목 파라미터 '이름:값' 쉼표 목록(fast:20,stop:1.5). 이름·범위는 /api/formulas",
+        ),
+    ] = None,
 ) -> Chart:
     """일봉(수정주가)과 요청한 지표·금액선. 지표 배열은 candles 와 같은 길이·인덱스이고 앞부분(워밍업 전)은 null.
-    금액선(sr·buy·fib·pivot_week·pivot_month·vp)은 끝일 기준, 장중인 오늘 봉을 뺀 확정된 마지막 봉 시점이다(ADR 0009·0011·0015·0016·0017)"""
+    금액선(sr·buy·fib·pivot_week·pivot_month·vp·pullback)은 끝일 기준, 장중인 오늘 봉을 뺀 확정된 마지막 봉 시점이다(ADR 0009·0011·0015·0016·0017·0021)"""
     try:
         indicators = parse_indicators(
             ma=ma, ema=ema, bb=bb, rsi=rsi, macd=macd, volume_ma=volume_ma, stoch=stoch
@@ -147,6 +155,7 @@ async def get_chart(
                 ("pivot_week", "pivot_week", pivot_week, None),
                 ("pivot_month", "pivot_month", pivot_month, None),
                 ("vp", "volume_profile", vp, vp_params),
+                ("pullback", "pullback", pullback, pullback_params),
             )
             if (line := parse_line_option(option, formula, on, params))
         ]
