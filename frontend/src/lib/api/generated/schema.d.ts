@@ -109,7 +109,7 @@ export interface paths {
         /**
          * Get Chart
          * @description 일봉(수정주가)과 요청한 지표·금액선. 지표 배열은 candles 와 같은 길이·인덱스이고 앞부분(워밍업 전)은 null.
-         *     금액선(sr·buy·fib·pivot_week·pivot_month·vp·pullback)은 끝일 기준, 장중인 오늘 봉을 뺀 확정된 마지막 봉 시점이다(ADR 0009·0011·0015·0016·0017·0021)
+         *     금액선(sr·buy·fib·pivot_week·pivot_month·vp·pullback·breakout)은 끝일 기준, 장중인 오늘 봉을 뺀 확정된 마지막 봉 시점이다(ADR 0009·0011·0015·0016·0017·0021·0022)
          */
         get: operations["get_chart_api_symbols__code__chart_get"];
         put?: never;
@@ -277,14 +277,14 @@ export interface components {
         };
         /**
          * EntryOut
-         * @description 매매 방식 계산식의 매수가 근거(ADR 0021). basis 가 ma 면 period 봉 이동평균이다
+         * @description 매매 방식 계산식의 매수가 근거(ADR 0021·0022). basis 가 ma 면 period 봉 이동평균, high 면 최근 period 봉의 최고가다
          */
         EntryOut: {
             /**
              * Basis
-             * @constant
+             * @enum {string}
              */
-            basis: "ma";
+            basis: "ma" | "high";
             /** Period */
             period: number;
         };
@@ -492,7 +492,7 @@ export interface components {
          *     되돌림(fibonacci)선은 반응 정보가 null 이고 valid_from 이 구간의 도착점 날짜다. 새 고점·저점이 나오면 다시 그린다(ADR 0015).
          *     피벗 포인트(pivot_point)도 반응 정보가 null 이고, valid_from 은 그 주·달이 끝난 것을 알게 된 날이다(ADR 0016).
          *     매물대(volume_profile)도 반응 정보가 null 이고, 날마다 다시 계산해 valid_from 이 as_of 와 같다(ADR 0017).
-         *     눌림목(pullback)의 매수·손절·목표(target)선도 반응 정보가 null 이고 valid_from 이 as_of 와 같다(ADR 0021).
+         *     눌림목(pullback)·돌파(breakout)의 매수·손절·목표(target)선도 반응 정보가 null 이고 valid_from 이 as_of 와 같다(ADR 0021·0022).
          *     loss_rate 는 손절선의 산 가격(분할매수는 모두 산 평균단가) 대비 손실률(0.08 = 8%), gain_rate 는 목표선의 수익률이다
          */
         PriceLineOut: {
@@ -925,6 +925,10 @@ export interface operations {
                 pullback?: boolean;
                 /** @description 눌림목 파라미터 '이름:값' 쉼표 목록(fast:20,stop:1.5). 이름·범위는 /api/formulas */
                 pullback_params?: string | null;
+                /** @description 돌파 매수(계산식 breakout) 켜기 */
+                breakout?: boolean;
+                /** @description 돌파 파라미터 '이름:값' 쉼표 목록(lookback:20,stop:1.5). 이름·범위는 /api/formulas */
+                breakout_params?: string | null;
             };
             header?: never;
             path: {

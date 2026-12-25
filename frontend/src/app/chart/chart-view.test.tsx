@@ -205,6 +205,16 @@ const PULLBACK_LINES = [
   tradeLine("target", 66000, { gain_rate: 0.1 }),
 ];
 
+const breakoutLine = (kind: string, price: number, extra: object) => ({
+  ...tradeLine(kind, price, extra),
+  formula: { name: "breakout", version: 1, params: { lookback: 20 } },
+});
+const BREAKOUT_LINES = [
+  breakoutLine("buy", 65000, { entry: { basis: "high", period: 20 } }),
+  breakoutLine("stop", 61750, { loss_rate: 0.05 }),
+  breakoutLine("target", 71500, { gain_rate: 0.1 }),
+];
+
 function renderView() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const view = () => (
@@ -246,6 +256,12 @@ const FORMULAS = [
     params: [{ name: "lookback", default: 120, min: 20, max: 500, description: "", integer: true }],
   },
   {
+    name: "breakout",
+    version: 1,
+    title: "돌파 매수",
+    params: [{ name: "lookback", default: 20, min: 5, max: 250, description: "", integer: true }],
+  },
+  {
     name: "pullback",
     version: 1,
     title: "눌림목 매수",
@@ -272,6 +288,7 @@ function serve(
     profileLine("VAL", 60000),
   ],
   pullbackLines: unknown[] = PULLBACK_LINES,
+  breakoutLines: unknown[] = BREAKOUT_LINES,
 ) {
   return vi.fn().mockImplementation(async (url: URL) => {
     await hold?.();
@@ -292,6 +309,7 @@ function serve(
         ...(on("pivot_week") ? pivotLines : []),
         ...(on("vp") ? profileLines : []),
         ...(on("pullback") ? pullbackLines : []),
+        ...(on("breakout") ? breakoutLines : []),
       ],
     });
   });
@@ -767,6 +785,35 @@ describe("ChartView", () => {
     await applySetting("눌림목", /slow/, "20");
     expect(await screen.findByText(/fast 20\)이 긴 이동평균\(slow 20\)보다 짧아야/)).toBeTruthy();
     expect(screen.queryByText(/상승 추세가 아니거나/)).toBeNull();
+  });
+
+  it("돌파를 눌림목과 함께 켜면 이름과 근거로 나눠 보여 준다", async () => {
+    vi.stubGlobal("fetch", serve());
+    renderView();
+    await screen.findByRole("img", { name: "가격 차트" });
+    fireEvent.click(screen.getByRole("checkbox", { name: "눌림목" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "돌파" }));
+
+    const panel = await screen.findByRole("region", { name: "돌파 매수" });
+    const rows = within(panel).getAllByRole("row").slice(1);
+    expect(rows.map((r) => [...r.children].map((c) => c.textContent))).toEqual([
+      ["돌파 목표", "71,500", "14.4%", "매수가 대비 수익 10.0%"],
+      ["돌파 매수", "65,000", "4.0%", "최근 20일 최고가"],
+      ["돌파 손절", "61,750", "-1.2%", "매수가 대비 손실 5.0%"],
+    ]);
+    const note = within(panel).getByText(/투자 권유가 아닙니다.*근거는 찾지 못했습니다/);
+    expect(note.textContent).toMatch(
+      /넘기 전에는 사지 않는.*되밀리는 일이 잦으니.*손실이 표보다 커질/,
+    );
+    expect(screen.getByRole("region", { name: "눌림목 매수" })).toBeTruthy();
+  });
+
+  it("돌파 선이 없으면 이유와 계산 조건을 알린다", async () => {
+    vi.stubGlobal("fetch", serve(LINES, undefined, [], [], [], [], [], []));
+    renderView();
+    await screen.findByRole("img", { name: "가격 차트" });
+    fireEvent.click(screen.getByRole("checkbox", { name: "돌파" }));
+    expect(await screen.findByText(/봉이 모자라거나.*breakout v1 · lookback 20/)).toBeTruthy();
   });
 
   it("설정을 적용하면 바꾼 값만 보내고, 기본값으로 되돌린다", async () => {

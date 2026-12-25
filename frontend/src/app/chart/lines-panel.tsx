@@ -69,10 +69,23 @@ const PANELS: Record<
     misset: ({ fast = 0, slow = Infinity }) =>
       fast >= slow &&
       `짧은 이동평균(fast ${fast})이 긴 이동평균(slow ${slow})보다 짧아야 합니다. 설정을 바꿔 주세요.`,
-    note: "규칙으로 계산한 참고값이며 투자 권유가 아닙니다. 과거 시세로 재 보았을 때 아무 날이나 사는 것보다 낫다는 근거는 찾지 못했습니다. 이동평균이 움직이므로 가격이 날마다 바뀝니다. 수수료·세금·호가 단위는 반영하지 않았습니다.",
+    note: tradeNote("이동평균이 움직이므로 가격이 날마다 바뀝니다."),
+    Table: TradeTable,
+  },
+  breakout: {
+    title: "돌파 매수",
+    empty:
+      "매수가를 내지 않습니다. 봉이 모자라거나, 구간에 0 이하 가격이 있거나, 가격이 거의 움직이지 않았습니다.",
+    note: tradeNote(
+      "가격이 매수가를 넘기 전에는 사지 않는 방식입니다. 넘었다가 바로 되밀리는 일이 잦으니 거래량을 함께 확인하세요. 시가부터 매수가를 훌쩍 넘어 시작한 날에 사면 손실이 표보다 커질 수 있습니다. 새 최고가가 나오거나 옛 최고가가 기간을 벗어나면 가격이 바뀝니다.",
+    ),
     Table: TradeTable,
   },
 };
+
+function tradeNote(detail: string) {
+  return `규칙으로 계산한 참고값이며 투자 권유가 아닙니다. 과거 시세로 재 보았을 때 아무 날이나 사는 것보다 낫다는 근거는 찾지 못했습니다. ${detail} 수수료·세금·호가 단위는 반영하지 않았습니다.`;
+}
 
 function pivotTexts(unit: "주" | "달") {
   return {
@@ -269,10 +282,15 @@ function TradeTable({ lines, candles, precision }: TableProps) {
   );
 }
 
+const ENTRY_BASIS: Record<NonNullable<PriceLine["entry"]>["basis"], (period: number) => string> = {
+  ma: (period) => `${period}일 이동평균`,
+  high: (period) => `최근 ${period}일 최고가`,
+};
+
 function tradeBasis({ entry, loss_rate, gain_rate }: PriceLine): string {
   if (loss_rate != null) return `매수가 대비 손실 ${formatPercent(loss_rate)}`;
   if (gain_rate != null) return `매수가 대비 수익 ${formatPercent(gain_rate)}`;
-  return entry ? `${entry.period}일 이동평균` : "–";
+  return entry ? ENTRY_BASIS[entry.basis](entry.period) : "–";
 }
 
 /** 기준 봉 종가 대비. 기준 봉이 화면 기간에 없으면 "–" */

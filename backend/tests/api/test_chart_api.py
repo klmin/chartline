@@ -222,6 +222,7 @@ def test_chart_with_support_resistance(wave_client: TestClient) -> None:
         {"vp": "true", "vp_params": "lookback:19"},  # 범위 밖
         {"vp_params": "lookback:60"},  # vp 없이 파라미터만
         {"pullback": "true", "pullback_params": "slow:241"},  # 범위 밖
+        {"breakout": "true", "breakout_params": "lookback:251"},  # 범위 밖
         {"pullback_params": "fast:10"},  # pullback 없이 파라미터만
     ],
 )
@@ -338,12 +339,29 @@ def test_chart_with_pullback(wave_client: TestClient) -> None:
     assert buy["formula"]["name"] == "pullback"
 
 
+def test_chart_with_breakout(wave_client: TestClient) -> None:
+    query = {
+        "from": "2026-12-01",
+        "to": "2026-12-14",
+        "breakout": "true",
+        "breakout_params": "lookback:10",
+    }
+    body = wave_client.get("/api/symbols/005930.KS/chart", params=query).json()
+    buy, stop, target = body["lines"]
+    assert [x["kind"] for x in (buy, stop, target)] == ["buy", "stop", "target"]
+    assert buy["entry"] == {"basis": "high", "period": 10}
+    assert buy["price"] == pytest.approx(max(c["h"] for c in body["candles"][-10:]), abs=1e-6)
+    assert stop["price"] < buy["price"] < target["price"]
+    assert buy["formula"]["name"] == "breakout"
+
+
 def test_list_formulas(client: TestClient) -> None:
     response = client.get("/api/formulas")
 
     assert response.status_code == 200
-    formula, split_buy, fibonacci, *pivots, profile, pullback = response.json()
+    formula, split_buy, fibonacci, *pivots, profile, pullback, breakout = response.json()
     assert (pullback["name"], pullback["title"]) == ("pullback", "눌림목 매수")
+    assert (breakout["name"], breakout["title"]) == ("breakout", "돌파 매수")
     assert (profile["name"], profile["title"]) == ("volume_profile", "매물대")
     assert [(p["name"], p["title"], p["params"]) for p in pivots] == [
         ("pivot_week", "피벗 포인트(주)", []),

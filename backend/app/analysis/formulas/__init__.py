@@ -3,6 +3,7 @@
 새 계산식: contract.Formula 를 만들고 아래 _REGISTRY 에 넣은 뒤 골든·미래 데이터 테스트를 더한다.
 """
 
+from .breakout import BREAKOUT
 from .contract import (
     BuySource,
     BuyStep,
@@ -37,6 +38,7 @@ _REGISTRY: dict[str, Formula] = {
         PIVOT_MONTH,
         VOLUME_PROFILE,
         PULLBACK,
+        BREAKOUT,
     )
 }
 

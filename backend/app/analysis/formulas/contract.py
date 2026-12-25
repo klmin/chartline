@@ -21,7 +21,7 @@ PivotLevel = Literal["R2", "R1", "P", "S1", "S2"]
 ProfileLevel = Literal["VAH", "POC", "VAL"]
 Dates = npt.NDArray[np.datetime64]
 BuySource = Literal["support", "atr"]
-EntryBasis = Literal["ma"]
+EntryBasis = Literal["ma", "high"]
 Params = Mapping[str, float]
 
 
@@ -67,9 +67,9 @@ class BuyStep:
 
 @dataclass(frozen=True)
 class Entry:
-    """매매 방식 계산식의 매수가 근거(ADR 0021)"""
+    """매매 방식 계산식의 매수가 근거(ADR 0021·0022)"""
 
-    basis: EntryBasis  # ma: 이동평균
+    basis: EntryBasis  # ma: 이동평균, high: 최고가
     period: int  # 봉 수
 
 

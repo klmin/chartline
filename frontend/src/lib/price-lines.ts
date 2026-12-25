@@ -17,7 +17,8 @@ export const LINE_KINDS: Record<LineKind, { label: string; color: string }> = {
   volume_profile: { label: "매물대", color: "#827717" },
 };
 
-export type LineSetKey = "sr" | "buy" | "fib" | "pivot_week" | "pivot_month" | "vp" | "pullback";
+export type LineSetKey =
+  "sr" | "buy" | "fib" | "pivot_week" | "pivot_month" | "vp" | "pullback" | "breakout";
 export type LineToggles = Record<LineSetKey, boolean>;
 
 /** 켜고 끄는 금액선 묶음. key 는 차트 API 의 쿼리 이름, formula 는 응답 선의 계산식 이름이다. */
@@ -29,6 +30,7 @@ export const LINE_SETS: readonly { key: LineSetKey; label: string; formula: stri
   { key: "pivot_month", label: "피벗(월)", formula: "pivot_month" },
   { key: "vp", label: "매물대", formula: "volume_profile" },
   { key: "pullback", label: "눌림목", formula: "pullback" },
+  { key: "breakout", label: "돌파", formula: "breakout" },
 ];
 
 export const DEFAULT_LINE_TOGGLES: LineToggles = {
@@ -39,6 +41,7 @@ export const DEFAULT_LINE_TOGGLES: LineToggles = {
   pivot_month: false,
   vp: false,
   pullback: false,
+  breakout: false,
 };
 
 /** 계산식 파라미터 중 기본값과 다른 값. 순서는 계산식 목록의 순서다 */
@@ -117,7 +120,7 @@ const PROFILE_TITLES: Record<NonNullable<PriceLine["profile"]>["level"], string>
 };
 
 /** 매매 방식 계산식(매수·손절·목표)의 선 이름 앞에 붙인다 — 분할매수의 손절선과 구분된다 */
-const TRADE_TITLES: Partial<Record<string, string>> = { pullback: "눌림목" };
+const TRADE_TITLES: Partial<Record<string, string>> = { pullback: "눌림목", breakout: "돌파" };
 
 /** 차트 축 라벨 옆 제목: "지지 3회", "1차 매수", "손절", "눌림목 목표", "되돌림 38.2%", "주 R1", "최다 거래" */
 export function lineTitle(line: PriceLine): string {
