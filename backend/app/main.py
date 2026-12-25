@@ -13,7 +13,7 @@ from app.market.fixed import FixedSymbolSource
 from app.market.http import ResilientHttp, RetryPolicy
 from app.market.krx_listing import KrxListingSource
 from app.market.router import router as market_router
-from app.market.search import SymbolSearch
+from app.market.search import SOURCE_TIMEOUT_SECONDS, SymbolSearch
 from app.market.yahoo_quotes import YahooQuotes
 from app.market.yahoo_search import YahooSearchSource
 from app.market.yfinance_candles import YFinanceCandles
@@ -39,20 +39,19 @@ class Health(BaseModel):
 
 def build_symbol_search(
     client: httpx2.AsyncClient, settings: Settings
-) -> tuple[SymbolSearch, KrxListingSource]:
+) -> tuple[SymbolSearch, KrxListingSource, YahooSearchSource]:
     key = settings.data_go_kr_service_key
     krx = KrxListingSource(
         ResilientHttp(client, name="data.go.kr", max_concurrency=2),
         key.get_secret_value() if key else None,
     )
     yahoo = YahooSearchSource(
-        # 사용자 요청 안에서 도는 호출이라 재시도를 줄인다(검색 소스 시한 안에 끝나게)
-        ResilientHttp(
-            client, name="yahoo-search", max_concurrency=4, retry=RetryPolicy(attempts=2)
-        ),
         TtlCache(ttl_seconds=600, max_entries=512),
+        # 사용자 요청 안에서 도는 호출이라 재시도를 줄이고, 검색이 기다리는 만큼만 스레드를 잡아 둔다
+        timeout_seconds=SOURCE_TIMEOUT_SECONDS,
+        retry=RetryPolicy(attempts=2),
     )
-    return SymbolSearch([FixedSymbolSource(), krx, yahoo]), krx
+    return SymbolSearch([FixedSymbolSource(), krx, yahoo]), krx, yahoo
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -63,9 +62,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         async with httpx2.AsyncClient(
             timeout=settings.http_timeout_seconds, headers={"User-Agent": USER_AGENT}
         ) as client:
-            krx, candles, quotes = None, None, None
+            krx, yahoo_search, candles, quotes = None, None, None, None
             if not hasattr(app.state, "symbol_search"):  # 테스트는 미리 넣어 둔다
-                app.state.symbol_search, krx = build_symbol_search(client, settings)
+                app.state.symbol_search, krx, yahoo_search = build_symbol_search(client, settings)
                 krx.refresh_in_background()  # 첫 목록을 미리 받는다(검색은 기다리지 않는다)
             if not hasattr(app.state, "chart_service"):
                 candles = YFinanceCandles(timeout_seconds=settings.http_timeout_seconds)
@@ -90,6 +89,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             finally:
                 if krx is not None:
                     await krx.aclose()
+                if yahoo_search is not None:
+                    yahoo_search.close()
                 if candles is not None:
                     candles.close()
                 if quotes is not None:

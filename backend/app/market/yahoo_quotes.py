@@ -1,17 +1,14 @@
-"""야후 현재값·등락률 어댑터(ADR 0012). 여러 종목을 한 번의 요청(spark)으로 받는다.
-
-야후는 일반 HTTP 클라이언트를 429 로 거절해 yfinance 의 세션(내부 클래스 YfData)으로 부른다 — 이 파일에서만 쓴다."""
+"""야후 현재값·등락률 어댑터(ADR 0012). 여러 종목을 한 번의 요청(spark)으로 받는다."""
 
 import math
 from collections.abc import Callable, Sequence
 from datetime import UTC, datetime
 from typing import Any
 
-from yfinance.data import YfData
-
 from app.market.http import DEFAULT_RETRY, RetryPolicy
 from app.market.schemas import Quote
 from app.market.threaded import ThreadedCaller
+from app.market.yahoo_session import YahooResponseError, get, read_json, retryable
 
 SPARK_URL = "https://query1.finance.yahoo.com/v7/finance/spark"
 MAX_CODES = 20  # 21개부터 400 으로 거절한다(ADR 0018)
@@ -20,20 +17,12 @@ NOT_FOUND = "No data found for spark symbols"
 Fetch = Callable[[tuple[str, ...], float], Any]
 
 
-class QuoteResponseError(Exception):
-    """응답이 오류이거나 모양이 다르다. 일시적일 수 있어 재시도한다"""
-
-
 def fetch_quotes(codes: tuple[str, ...], timeout: float) -> Any:
     params = {"symbols": ",".join(codes), "range": "1d", "interval": "1d"}
-    response = YfData().get(SPARK_URL, params=params, timeout=timeout)
+    response = get(SPARK_URL, params, timeout)
     if response.status_code == 404 and NOT_FOUND in response.text:
-        # 모두 없는 종목이다. 장애가 아니라 재시도하지 않는다. YfData 는 오류 응답이면 쿠키를 바꿔 스스로 한 번
-        # 더 부르지만, crumb 없이도 되는 주소(spark·일봉)만 써서 다른 호출은 막히지 않는다
-        return {"spark": {"result": []}}
-    if response.status_code != 200:  # YfData 는 429 말고는 오류 응답을 그대로 돌려준다
-        raise QuoteResponseError(f"HTTP {response.status_code}")
-    return response.json()
+        return {"spark": {"result": []}}  # 모두 없는 종목이다. 장애가 아니다
+    return read_json(response)
 
 
 def _number(value: Any) -> float | None:
@@ -67,7 +56,7 @@ def to_quotes(body: Any) -> dict[str, Quote]:
     rows = body.get("spark") if isinstance(body, dict) else None
     rows = rows.get("result") if isinstance(rows, dict) else None
     if not isinstance(rows, list):
-        raise QuoteResponseError("응답 모양이 다르다")
+        raise YahooResponseError("응답 모양이 다르다")
     return {quote.code: quote for row in rows if (quote := to_quote(row))}
 
 
@@ -86,9 +75,10 @@ class YahooQuotes:
         self._timeout = timeout_seconds
         self._caller = ThreadedCaller(
             name=self.name,
-            timeout_seconds=timeout_seconds * 2,  # 첫 호출은 yfinance 가 쿠키를 먼저 받는다
+            timeout_seconds=timeout_seconds * 2,  # 풀이 차서 기다리는 시간까지
             max_concurrency=max_concurrency,
             retry=retry,
+            retryable=retryable,
         )
         self._fetch = fetch
 
