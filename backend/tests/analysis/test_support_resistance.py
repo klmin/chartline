@@ -284,6 +284,7 @@ def test_registry_lists_support_resistance() -> None:
         "pivot_month",
         "volume_profile",
         "pullback",
+        "breakout",
     ]
     with pytest.raises(KeyError):
         formulas.get("nope")

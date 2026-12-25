@@ -122,6 +122,7 @@ describe("price-lines", () => {
     expect(
       Object.keys(
         lineQuery({
+          breakout: true,
           pullback: true,
           vp: true,
           pivot_month: true,
@@ -131,7 +132,7 @@ describe("price-lines", () => {
           sr: true,
         }),
       ),
-    ).toEqual(["sr", "buy", "fib", "pivot_week", "pivot_month", "vp", "pullback"]);
+    ).toEqual(["sr", "buy", "fib", "pivot_week", "pivot_month", "vp", "pullback", "breakout"]);
   });
 
   it("비율", () => {

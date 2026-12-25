@@ -425,3 +425,32 @@ def pullback(
     period, price = (slow, long) if short > now + same else (fast, short)
     cut = price - stop * vol
     return period, [price, cut, price + reward * (price - cut)] if cut > now / 1e6 else [price]
+
+
+# ── 돌파 매수(ADR 0022) ──
+
+
+def breakout(
+    high: list[float],
+    low: list[float],
+    close: list[float],
+    end: int,
+    *,
+    lookback: int = 20,
+    stop: float = 1.5,
+    reward: float = 2.0,
+) -> list[float]:
+    """end 봉까지만 본다. [매수가, 손절가, 목표가]. 값을 낼 수 없으면 빈 목록"""
+    if end + 1 < lookback:
+        return []
+    price = close[end]
+    for i in range(end, end - lookback, -1):
+        if low[i] <= 0:
+            return []
+        if high[i] > price:
+            price = high[i]
+    vol = atr(high[: end + 1], low[: end + 1], close[: end + 1], 14)[end]
+    if vol is None or vol < close[end] * 0.0005:
+        return []
+    cut = price - stop * vol
+    return [price, cut, price + reward * (price - cut)] if cut > close[end] / 1e6 else [price]

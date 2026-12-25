@@ -7,6 +7,7 @@ from datetime import UTC, date, datetime, timedelta
 import pytest
 
 from app.analysis.formulas import Formula, Ohlcv, Params, PriceLine
+from app.analysis.formulas.breakout import BREAKOUT
 from app.analysis.formulas.fibonacci import FIBONACCI
 from app.analysis.formulas.pivot_points import PIVOT_MONTH, PIVOT_WEEK
 from app.analysis.formulas.pullback import PULLBACK
@@ -230,6 +231,7 @@ async def test_formulas_together_equal_each_alone(reverse: bool) -> None:
     fib = LineRequest(FIBONACCI, FIBONACCI.resolve())
     requests = [DEFAULT, long_buy, fib, LineRequest(PIVOT_WEEK), LineRequest(PIVOT_MONTH)]
     requests.append(LineRequest(VOLUME_PROFILE, VOLUME_PROFILE.resolve()))
+    requests.append(LineRequest(BREAKOUT, BREAKOUT.resolve()))
     if reverse:
         requests.reverse()
     start = date(2026, 12, 1)
