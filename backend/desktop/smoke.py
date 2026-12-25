@@ -218,11 +218,27 @@ def main(exe: Path, shots: Path) -> None:
                 print(f"  {results}")
                 assert len(results) == len(threads)
                 assert "200" not in results
+        except BaseException:
+            describe_screen(shots)
+            raise
         finally:
             if app and app.process.poll() is None:
                 app.process.kill()
             print("--- 앱 로그 ---")
             print(log.read_text("utf-8") if log.exists() else "(없음)")
+
+
+def describe_screen(shots: Path) -> None:
+    """실패했을 때의 바탕 화면과 WebView2 프로세스를 남긴다."""
+    script = f"""
+Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+$area = [System.Windows.Forms.SystemInformation]::VirtualScreen
+$image = New-Object System.Drawing.Bitmap $area.Width, $area.Height
+[System.Drawing.Graphics]::FromImage($image).CopyFromScreen($area.Location, [System.Drawing.Point]::Empty, $area.Size)
+$image.Save('{(shots / "failure.png").resolve()}')
+Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'" | Select-Object -First 2 -ExpandProperty CommandLine
+"""
+    subprocess.run(["powershell", "-NoProfile", "-Command", script], check=False, timeout=60)
 
 
 def real_quotes() -> None:
