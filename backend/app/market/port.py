@@ -26,8 +26,10 @@ class CandleSource(Protocol):
 
 
 class QuoteSource(Protocol):
-    """여러 종목의 현재값·등락률(ADR 0012). 받지 못한 종목은 결과에서 빠진다. 제공처 장애면 ProviderError."""
+    """여러 종목의 현재값·등락률(ADR 0012). 받지 못한 종목은 결과에서 빠진다. 제공처 장애면 ProviderError.
+    한 번에 max_codes 개까지 받는다. 더 많으면 부르는 쪽이 나눈다."""
 
     name: str
+    max_codes: int
 
     async def quotes(self, codes: Sequence[str]) -> dict[str, Quote]: ...

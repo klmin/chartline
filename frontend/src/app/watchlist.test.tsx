@@ -1,0 +1,146 @@
+// @vitest-environment jsdom
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { timeText } from "@/lib/market-overview";
+
+import { Watchlist } from "./watchlist";
+
+const KEY = "chartline.watchlist";
+const AT = "2026-12-23T11:05:40Z";
+const quote = (price: number, change_rate: number | null, change: number | null = null) => ({
+  price,
+  change,
+  change_rate,
+  at: AT,
+});
+const QUOTES: Record<string, { unit: string; quote: ReturnType<typeof quote> | null }> = {
+  "005930.KS": { unit: "price", quote: quote(183700, 0.01604) },
+  AAPL: { unit: "price", quote: quote(342.43, -0.0026) },
+  "^TNX": { unit: "percent", quote: quote(5.011, -0.01, -0.052) },
+  NOPE: { unit: "price", quote: null },
+};
+const store = (...items: [string, string][]) =>
+  localStorage.setItem(KEY, JSON.stringify(items.map(([code, name]) => ({ code, name }))));
+
+const respond = async (url: URL) =>
+  Response.json({
+    source: "yahoo-quote",
+    items: url.searchParams
+      .get("codes")!
+      .split(",")
+      .map((code) => ({ code, ...QUOTES[code] })),
+  });
+
+function renderList(fetchMock = vi.fn().mockImplementation(respond)) {
+  vi.stubGlobal("fetch", fetchMock);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={client}>
+      <Watchlist />
+    </QueryClientProvider>,
+  );
+  return fetchMock;
+}
+const settle = async (ms = 0) => {
+  await act(() => vi.advanceTimersByTimeAsync(ms));
+  for (let i = 0; i < 3; i++) await act(() => vi.advanceTimersByTimeAsync(10));
+};
+const cards = () =>
+  screen.getAllByRole("link").map((a) => [...a.children].map((c) => c.textContent));
+const codes = (fetchMock: ReturnType<typeof vi.fn>) =>
+  fetchMock.mock.calls.map(([url]) => (url as URL).searchParams.get("codes"));
+
+beforeEach(() => vi.useFakeTimers());
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+  localStorage.clear();
+});
+
+describe("Watchlist", () => {
+  it("추가한 순서로 현재값·등락을 보여 주고 차트로 연결한다", async () => {
+    store(["005930.KS", "삼성전자"], ["AAPL", "Apple"], ["^TNX", "미 국채 10년"], ["NOPE", "없음"]);
+    const fetchMock = renderList();
+    expect(cards()[0]).toEqual(["삼성전자", "–", "–"]); // 받기 전에도 목록은 보인다
+    await settle();
+
+    expect((fetchMock.mock.calls[0]?.[0] as URL).pathname).toBe("/api/market/quotes");
+    expect(cards()).toEqual([
+      ["삼성전자", "183,700", "+1.60%", timeText(AT)],
+      ["Apple", "342.43", "-0.26%", timeText(AT)],
+      ["미 국채 10년", "5.011%", "-5.2bp", timeText(AT)],
+      ["없음", "–", "–"],
+    ]);
+    expect(screen.getAllByRole("link")[2]!.getAttribute("href")).toBe("/chart?code=%5ETNX");
+    expect(screen.getByText(/이 브라우저에만 저장됩니다/)).toBeTruthy();
+  });
+
+  it("비어 있으면 요청하지 않고 추가하는 방법을 알린다", async () => {
+    const fetchMock = renderList();
+    await settle(60_000);
+    expect(screen.getByText(/차트를 열고 "관심종목 추가"/)).toBeTruthy();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("빼는 동안에도 나머지 시세는 그대로다", async () => {
+    store(["005930.KS", "삼성전자"], ["AAPL", "Apple"]);
+    const fetchMock = renderList();
+    await settle();
+    fetchMock.mockImplementation(() => new Promise(() => {}));
+    fireEvent.click(screen.getByRole("button", { name: "삼성전자 빼기" }));
+    await settle();
+
+    expect(cards()).toEqual([["Apple", "342.43", "-0.26%", timeText(AT)]]);
+    expect(codes(fetchMock)).toEqual(["005930.KS,AAPL", "AAPL"]);
+    expect(JSON.parse(localStorage.getItem(KEY)!)).toEqual([{ code: "AAPL", name: "Apple" }]);
+
+    fireEvent.click(screen.getByRole("button", { name: "Apple 빼기" }));
+    expect(screen.getByText(/여기에 모입니다/)).toBeTruthy();
+  });
+
+  it("뺀 뒤의 요청이 실패해도 나머지는 마지막 값을 보여 준다", async () => {
+    store(["005930.KS", "삼성전자"], ["AAPL", "Apple"]);
+    const fetchMock = renderList();
+    await settle();
+    fetchMock.mockImplementation(async () => new Response("", { status: 502 }));
+    fireEvent.click(screen.getByRole("button", { name: "삼성전자 빼기" }));
+    await settle();
+    expect(screen.getByRole("alert").textContent).toMatch(/새로 받지 못했습니다/);
+    expect(cards()).toEqual([["Apple", "342.43", "-0.26%", timeText(AT)]]);
+  });
+
+  it("1분마다 받고, 실패하면 알리면서 목록과 마지막 값을 남긴다", async () => {
+    store(["AAPL", "Apple"]);
+    const fetchMock = renderList();
+    await settle();
+    fetchMock.mockImplementation(async () => new Response("", { status: 502 }));
+    await settle(60_000);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(screen.getByRole("alert").textContent).toMatch(/새로 받지 못했습니다.*마지막으로/);
+    expect(cards()[0]![1]).toBe("342.43");
+  });
+
+  it("처음부터 실패해도 목록과 링크는 쓸 수 있다", async () => {
+    store(["AAPL", "Apple"]);
+    renderList(vi.fn().mockImplementation(async () => new Response("", { status: 502 })));
+    await settle();
+    expect(screen.getByRole("alert").textContent).toBe(
+      "시세를 받지 못했습니다. 1분마다 다시 시도합니다.",
+    );
+    expect(cards()).toEqual([["Apple", "–", "–"]]);
+  });
+
+  it("다른 탭에서 추가하면 따라간다", async () => {
+    store(["AAPL", "Apple"]);
+    const fetchMock = renderList();
+    await settle();
+    store(["AAPL", "Apple"], ["005930.KS", "삼성전자"]);
+    act(() => void window.dispatchEvent(new StorageEvent("storage", { key: KEY })));
+    await settle();
+    expect(within(screen.getByRole("list")).getAllByRole("link")).toHaveLength(2);
+    expect(codes(fetchMock)[1]).toBe("AAPL,005930.KS");
+  });
+});

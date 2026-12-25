@@ -39,6 +39,7 @@ GROUPS: tuple[tuple[str, tuple[Entry, ...]], ...] = (
     ),
     ("원자재", (Entry("CL=F"), Entry("GC=F"), Entry("SI=F"))),
 )
+UNITS: dict[str, Unit] = {e.code: e.unit for _, entries in GROUPS for e in entries}
 CODES = tuple(e.code for _, entries in GROUPS for e in entries)
 
 

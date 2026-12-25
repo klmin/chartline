@@ -41,6 +41,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/market/quotes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Quotes
+         * @description 고른 종목들의 현재값과 전 거래일 대비 등락(관심종목, ADR 0018). 응답은 요청한 순서다
+         */
+        get: operations["get_quotes_api_market_quotes_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/symbols": {
         parameters: {
             query?: never;
@@ -566,6 +586,27 @@ export interface components {
             name: string;
         };
         /**
+         * SymbolQuote
+         * @description quote 가 null 이면 없는 종목이거나 이번에 받지 못했다
+         */
+        SymbolQuote: {
+            /** Code */
+            code: string;
+            quote: components["schemas"]["OverviewQuote"] | null;
+            /**
+             * Unit
+             * @enum {string}
+             */
+            unit: "price" | "percent";
+        };
+        /** SymbolQuotes */
+        SymbolQuotes: {
+            /** Items */
+            items: components["schemas"]["SymbolQuote"][];
+            /** Source */
+            source: string;
+        };
+        /**
          * TradeOut
          * @description 묶음 하나. reason: take 익절, stop 손절, time 기간 만료, null 보유 중(end_date 의 종가로 평가)
          *
@@ -667,6 +708,45 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MarketOverview"];
+                };
+            };
+            /** @description 시세 제공처 장애 */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_quotes_api_market_quotes_get: {
+        parameters: {
+            query: {
+                /** @description 시세 코드를 쉼표로. 40개까지 */
+                codes: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SymbolQuotes"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
             /** @description 시세 제공처 장애 */

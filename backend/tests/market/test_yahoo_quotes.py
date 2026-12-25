@@ -103,11 +103,12 @@ class FakeYfData:
     """YfData 는 429 말고는 오류 응답을 그대로 돌려준다"""
 
     status = 200
+    text = ""
     seen: ClassVar[list[Any]] = []
 
     def get(self, url: str, **kwargs: Any) -> Any:
         self.seen.append((url, kwargs))
-        return SimpleNamespace(status_code=self.status, json=lambda: body(row()))
+        return SimpleNamespace(status_code=self.status, text=self.text, json=lambda: body(row()))
 
 
 def test_fetch_requests_all_codes_at_once(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -131,6 +132,23 @@ def test_fetch_rejects_error_status(monkeypatch: pytest.MonkeyPatch) -> None:
 
     with pytest.raises(QuoteResponseError, match="503"):
         fetch_quotes(("^GSPC",), 7.0)
+
+
+def test_only_unknown_codes_is_empty_not_error(monkeypatch: pytest.MonkeyPatch) -> None:
+    """2026-12-24 실제 응답: 없는 종목만 보내면 404 다(ADR 0018)"""
+    monkeypatch.setattr("app.market.yahoo_quotes.YfData", FakeYfData)
+    monkeypatch.setattr(FakeYfData, "status", 404)
+    with pytest.raises(QuoteResponseError, match="404"):  # 주소가 없어진 404 는 장애다
+        fetch_quotes(("NOPE",), 7.0)
+
+    error = '{"code":"Not Found","description":"No data found for spark symbols"}'
+    monkeypatch.setattr(FakeYfData, "text", f'{{"spark":{{"result":null,"error":{error}}}}}')
+    assert to_quotes(fetch_quotes(("NOPE",), 7.0)) == {}
+
+
+@pytest.mark.live
+async def test_live_unknown_code_only() -> None:
+    assert await YahooQuotes(timeout_seconds=10).quotes(["NOPE123.KS"]) == {}
 
 
 @pytest.mark.live

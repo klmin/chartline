@@ -10,12 +10,13 @@ import { errorMessage, isNotFound } from "@/lib/api/error-message";
 import { missingText, RANGES, rangeFor, type RangeKey } from "@/lib/chart-data";
 import { useChartSettings } from "@/lib/hooks/use-chart-settings";
 import { basisText, INDICATORS, indicatorQuery } from "@/lib/indicators";
-import { LINE_SETS, lineQuery, NO_LINES } from "@/lib/price-lines";
+import { LINE_SETS, lineQuery, NO_LINES, pricePrecision } from "@/lib/price-lines";
 
 import { BacktestPanel } from "./backtest-panel";
 import { LineSettings } from "./line-settings";
 import { LinesPanel } from "./lines-panel";
 import { PriceChart } from "./price-chart";
+import { WatchButton } from "./watch-button";
 
 /** 정적 내보내기라 종목은 경로가 아니라 쿼리(?code=)로 받는다(ADR 0006) */
 export function ChartView() {
@@ -54,6 +55,7 @@ function SymbolChart({ code }: { code: string }) {
       <h1>
         {data?.symbol.name ?? code} {data && data.symbol.name !== code && <small>{code}</small>}
       </h1>
+      <WatchButton code={code} symbol={data?.symbol} />
       {data && (
         <p>
           {[
@@ -171,9 +173,4 @@ function SymbolChart({ code }: { code: string }) {
       )}
     </section>
   );
-}
-
-/** 국내 주식(원)은 소수점이 없다 */
-function pricePrecision(code: string): number {
-  return /\.(KS|KQ)$/i.test(code) ? 0 : 2;
 }

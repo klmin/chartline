@@ -4,7 +4,7 @@ import { apiGet } from "./client";
 
 export type MarketOverview = components["schemas"]["MarketOverview"];
 
-const REFRESH_MS = 60_000; // 서버 캐시와 같다(ADR 0012)
+export const REFRESH_MS = 60_000; // 서버 캐시와 같다(ADR 0012)
 
 export const overviewQueries = {
   market: () => ({

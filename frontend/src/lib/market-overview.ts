@@ -15,14 +15,14 @@ export const TREND_COLORS: Record<Trend, string | undefined> = {
 const UNITS: Record<
   OverviewItem["unit"],
   {
-    price: (value: number) => string;
+    price: (value: number, precision: number) => string;
     change: (quote: OverviewQuote) => number | null;
     suffix: string;
     digits: number;
   }
 > = {
   price: {
-    price: (value) => formatPrice(value, 2),
+    price: formatPrice,
     change: ({ change_rate }) => change_rate && change_rate * 100,
     suffix: "%",
     digits: 2,
@@ -36,8 +36,9 @@ const UNITS: Record<
   },
 };
 
-export function priceText(unit: OverviewItem["unit"], quote: OverviewQuote): string {
-  return UNITS[unit].price(quote.price);
+/** precision 은 가격 항목의 소수 자릿수다. 금리는 늘 셋째 자리까지 */
+export function priceText(unit: OverviewItem["unit"], quote: OverviewQuote, precision = 2): string {
+  return UNITS[unit].price(quote.price, precision);
 }
 
 /** 부호를 붙인 등락. 방향은 반올림한 값으로 정한다(0.00% 는 보합). 등락을 모르면 null */
