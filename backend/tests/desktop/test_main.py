@@ -78,6 +78,19 @@ def test_unexpected_error_points_to_log(
     assert "뜻밖의 오류" in log.read_text("utf-8")
 
 
+def test_check_runs_without_window(
+    tmp_path: Path, errors: list[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    log = tmp_path / "chartline" / "chartline.log"
+    assert desktop.main(tmp_path, check=True) == 0
+    assert "자가 점검 통과" in log.read_text("utf-8")
+
+    monkeypatch.setattr("app.desktop.check.compute_lines", lambda *_: [])
+    assert desktop.main(tmp_path, check=True) == 1
+    assert "volume_profile" in log.read_text("utf-8")
+    assert len(errors) == 1
+
+
 def test_window_opens_after_server_and_server_stops(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -111,6 +124,7 @@ class FakeWebview:
 
     def __init__(self, renderer: str) -> None:
         self.renderer = renderer
+        self.settings = {"ALLOW_FILE_URLS": True}
         self.options: dict[str, Any] | None = None
         self._handler: Callable[[str], bool] = lambda _: True
 
@@ -136,6 +150,7 @@ def test_window_keeps_storage(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -
     open_window("http://127.0.0.1:18765", tmp_path)
 
     assert fake.options == {"private_mode": False, "storage_path": str(tmp_path)}
+    assert fake.settings == {"ALLOW_FILE_URLS": False}
 
 
 def test_window_needs_webview2(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

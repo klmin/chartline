@@ -31,6 +31,8 @@ __pycache__/
 .ruff_cache/
 .coverage
 htmlcov/
+backend/build/
+backend/dist/
 
 # Node (frontend)
 node_modules/

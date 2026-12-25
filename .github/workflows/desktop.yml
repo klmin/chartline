@@ -1,0 +1,77 @@
+# 윈도우 PC 앱 묶기(ADR 0020). 실행 파일을 만들고 실제로 켜서 확인한다(backend/desktop/smoke.py).
+# - 받아서 쓰려면: Actions > Desktop > Run workflow. 끝나면 실행 결과 아래의 chartline-windows 를 받는다
+# - PR 에서는 앱을 묶는 코드가 바뀔 때만 돌고 결과를 올리지 않는다. 필수 체크(ci-passed)에는 넣지 않는다
+name: Desktop
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - backend/app/desktop/**
+      - backend/desktop/**
+      - backend/pyproject.toml
+      - backend/uv.lock
+      - frontend/scripts/build-desktop.mjs
+      - .github/workflows/desktop.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: frontend/package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+
+      - name: Build site
+        working-directory: frontend
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm build:desktop
+      - name: Build app
+        working-directory: backend
+        run: uv run --locked --group desktop-build pyinstaller --noconfirm desktop/chartline.spec
+      # 확인 스크립트가 창 안을 조작하는 통로. 관리자 권한으로 도는 앱에는 환경변수가 듣지 않아 정책으로 켠다
+      - name: Allow window automation
+        run: reg add 'HKLM\SOFTWARE\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments' /v chartline.exe /d '--remote-debugging-port=9222' /f
+      - name: Smoke test
+        working-directory: backend
+        run: uv run --locked --group desktop-build python -m desktop.smoke dist/chartline/chartline.exe build/screens
+
+      - name: Upload screens
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: screens
+          path: backend/build/screens
+          retention-days: 7
+          if-no-files-found: ignore
+      - name: Upload app
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v7
+        with:
+          name: chartline-windows
+          path: backend/dist
+          retention-days: 7
+          if-no-files-found: error

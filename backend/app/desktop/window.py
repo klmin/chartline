@@ -23,6 +23,7 @@ def open_window(url: str, storage: Path) -> None:
             renderer != "mshtml"
         )  # WebView2 가 없으면 옛 IE 엔진으로 넘어간다. 화면이 돌지 않는다
 
+    webview.settings["ALLOW_FILE_URLS"] = False  # 화면은 서버에서만 받는다
     window = webview.create_window(
         "chartline", url, width=1280, height=900, min_size=(800, 600), text_select=True
     )
