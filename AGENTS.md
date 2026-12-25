@@ -33,9 +33,10 @@ chartline/
 - 계산식은 하나씩 독립된 함수로, 같은 형태(OHLCV → 금액선)로 맞춘다(ADR 0005)
 
 ## 명령어
+- PC 앱(윈도우, ADR 0020): `cd frontend && pnpm build:desktop`(결과는 `out-desktop/`) 뒤에 `cd backend && uv run --group desktop python -m app.desktop`
 - 백엔드(`backend/`, Python 3.13 + uv)
   - 설치: `cd backend && uv sync`
-  - 실행: `uv run uvicorn app.main:app --reload` (http://localhost:8000/health, `/docs`)
+  - 실행: `uv run uvicorn --factory app.main:create_app --reload` (http://localhost:8000/health, `/docs`)
   - 검사: `uv run ruff check --fix && uv run ruff format`, `uv run mypy`, `uv run pytest`
 - 프론트(`frontend/`, Node 22 + pnpm, Next.js App Router + 정적 내보내기, ADR 0006)
   - 설치: `cd frontend && pnpm install`

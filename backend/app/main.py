@@ -1,6 +1,7 @@
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from typing import Literal
 
 import httpx2
 from fastapi import FastAPI
@@ -35,6 +36,7 @@ USER_AGENT = "chartline/0.1"
 
 class Health(BaseModel):
     status: str
+    app: Literal["chartline"]  # PC 앱이 같은 포트의 다른 프로그램과 구별한다(ADR 0020)
 
 
 def build_symbol_search(
@@ -111,9 +113,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.get("/health", response_model=Health)
     def health() -> Health:
-        return Health(status="ok")
+        return Health(status="ok", app="chartline")
 
     return app
-
-
-app = create_app()

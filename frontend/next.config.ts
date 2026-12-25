@@ -4,6 +4,8 @@ import type { NextConfig } from "next";
 // Cache Components·Partial Prefetching 은 정적 내보내기와 함께 쓸 수 없어 끈다.
 const nextConfig: NextConfig = {
   output: "export",
+  // PC 앱용 빌드(scripts/build-desktop.mjs)는 결과를 다른 폴더에 둔다
+  distDir: process.env.CHARTLINE_DIST_DIR,
   images: { unoptimized: true },
   cacheComponents: false,
   partialPrefetching: false,
