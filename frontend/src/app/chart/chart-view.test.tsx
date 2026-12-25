@@ -215,6 +215,16 @@ const BREAKOUT_LINES = [
   breakoutLine("target", 71500, { gain_rate: 0.1 }),
 ];
 
+const oversoldLine = (kind: string, price: number, extra: object) => ({
+  ...tradeLine(kind, price, extra),
+  formula: { name: "oversold", version: 1, params: { period: 14, level: 25 } },
+});
+const OVERSOLD_LINES = [
+  oversoldLine("buy", 63000, { entry: { basis: "rsi", period: 14 } }),
+  oversoldLine("stop", 59850, { loss_rate: 0.05 }),
+  oversoldLine("target", 69300, { gain_rate: 0.1 }),
+];
+
 function renderView() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const view = () => (
@@ -256,6 +266,12 @@ const FORMULAS = [
     params: [{ name: "lookback", default: 120, min: 20, max: 500, description: "", integer: true }],
   },
   {
+    name: "oversold",
+    version: 1,
+    title: "과매도 반등 매수",
+    params: [{ name: "period", default: 14, min: 5, max: 30, description: "", integer: true }],
+  },
+  {
     name: "breakout",
     version: 1,
     title: "돌파 매수",
@@ -289,6 +305,7 @@ function serve(
   ],
   pullbackLines: unknown[] = PULLBACK_LINES,
   breakoutLines: unknown[] = BREAKOUT_LINES,
+  oversoldLines: unknown[] = OVERSOLD_LINES,
 ) {
   return vi.fn().mockImplementation(async (url: URL) => {
     await hold?.();
@@ -310,6 +327,7 @@ function serve(
         ...(on("vp") ? profileLines : []),
         ...(on("pullback") ? pullbackLines : []),
         ...(on("breakout") ? breakoutLines : []),
+        ...(on("oversold") ? oversoldLines : []),
       ],
     });
   });
@@ -814,6 +832,31 @@ describe("ChartView", () => {
     await screen.findByRole("img", { name: "가격 차트" });
     fireEvent.click(screen.getByRole("checkbox", { name: "돌파" }));
     expect(await screen.findByText(/봉이 모자라거나.*breakout v1 · lookback 20/)).toBeTruthy();
+  });
+
+  it("과매도 반등을 켜면 근거와 산 뒤의 주의를 보여 준다", async () => {
+    vi.stubGlobal("fetch", serve());
+    renderView();
+    await screen.findByRole("img", { name: "가격 차트" });
+    fireEvent.click(screen.getByRole("checkbox", { name: "과매도 반등" }));
+
+    const panel = await screen.findByRole("region", { name: "과매도 반등 매수" });
+    const rows = within(panel).getAllByRole("row").slice(1);
+    expect(rows.map((r) => [...r.children].map((c) => c.textContent))).toEqual([
+      ["반등 목표", "69,300", "10.9%", "매수가 대비 수익 10.0%"],
+      ["반등 매수", "63,000", "0.8%", "RSI(14)가 기준(25)을 다시 넘는 가격"],
+      ["반등 손절", "59,850", "-4.2%", "매수가 대비 손실 5.0%"],
+    ]);
+    const note = within(panel).getByText(/투자 권유가 아닙니다.*근거는 찾지 못했습니다/);
+    expect(note.textContent).toMatch(/더 떨어질.*종가가 다시 내려오면.*따로 적어 두세요.*오늘 봉/);
+  });
+
+  it("과매도가 아니면 드문 일임을 알린다", async () => {
+    vi.stubGlobal("fetch", serve(LINES, undefined, [], [], [], [], [], [], []));
+    renderView();
+    await screen.findByRole("img", { name: "가격 차트" });
+    fireEvent.click(screen.getByRole("checkbox", { name: "과매도 반등" }));
+    expect(await screen.findByText(/과매도가 아닙니다.*oversold v1 · period 14/)).toBeTruthy();
   });
 
   it("설정을 적용하면 바꾼 값만 보내고, 기본값으로 되돌린다", async () => {

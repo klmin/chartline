@@ -139,7 +139,8 @@ class BuyStepOut(BaseModel):
 
 
 class EntryOut(BaseModel):
-    """매매 방식 계산식의 매수가 근거(ADR 0021·0022). basis 가 ma 면 period 봉 이동평균, high 면 최근 period 봉의 최고가다"""
+    """매매 방식 계산식의 매수가 근거(ADR 0021~0023). basis 가 ma 면 period 봉 이동평균, high 면 최근 period 봉의 최고가,
+    rsi 면 RSI(period)가 과매도 기준(formula.params 의 level)을 다시 넘는 가격이다"""
 
     basis: EntryBasis
     period: int
@@ -197,7 +198,7 @@ class PriceLineOut(BaseModel):
     되돌림(fibonacci)선은 반응 정보가 null 이고 valid_from 이 구간의 도착점 날짜다. 새 고점·저점이 나오면 다시 그린다(ADR 0015).
     피벗 포인트(pivot_point)도 반응 정보가 null 이고, valid_from 은 그 주·달이 끝난 것을 알게 된 날이다(ADR 0016).
     매물대(volume_profile)도 반응 정보가 null 이고, 날마다 다시 계산해 valid_from 이 as_of 와 같다(ADR 0017).
-    눌림목(pullback)·돌파(breakout)의 매수·손절·목표(target)선도 반응 정보가 null 이고 valid_from 이 as_of 와 같다(ADR 0021·0022).
+    눌림목(pullback)·돌파(breakout)·과매도 반등(oversold)의 매수·손절·목표(target)선도 반응 정보가 null 이고 valid_from 이 as_of 와 같다(ADR 0021~0023).
     loss_rate 는 손절선의 산 가격(분할매수는 모두 산 평균단가) 대비 손실률(0.08 = 8%), gain_rate 는 목표선의 수익률이다"""
 
     model_config = ConfigDict(json_schema_serialization_defaults_required=True)

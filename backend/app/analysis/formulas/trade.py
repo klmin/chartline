@@ -10,6 +10,9 @@ from .support_resistance import ATR_PERIOD
 
 ATR_BARS = ATR_PERIOD * (SEED_DECAY + 1)  # ATR 워밍업(첫 평균 + 시작점 영향이 사라질 때까지)
 
+# 종가의 이 비율까지는 같은 값으로 본다. 거래정지로 종가가 멈추면 평균의 부동소수 오차가 신호로 보인다
+SAME_RATIO = 1e-6
+
 TRADE_PARAMS = (
     ParamSpec("stop", 1.5, 0.25, 5.0, f"손절: 매수가 아래(ATR{ATR_PERIOD} 배수)"),
     ParamSpec("reward", 2.0, 0.5, 10.0, "목표: 매수가 위(손절 폭의 배수)"),

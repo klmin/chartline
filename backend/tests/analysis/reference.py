@@ -454,3 +454,49 @@ def breakout(
         return []
     cut = price - stop * vol
     return [price, cut, price + reward * (price - cut)] if cut > close[end] / 1e6 else [price]
+
+
+# ── 과매도 반등 매수(ADR 0023) ──
+
+
+def oversold(
+    high: list[float],
+    low: list[float],
+    close: list[float],
+    end: int,
+    *,
+    period: int = 14,
+    level: float = 30,
+    stop: float = 1.5,
+    reward: float = 2.0,
+) -> list[float]:
+    """end 봉까지만 본다. [매수가, 손절가, 목표가]. 매수가는 식 대신 이분법으로 찾는다. 과매도가 아니면 빈 목록"""
+    if end < period or any(low[i] <= 0 for i in range(end - period, end + 1)):
+        return []
+    up = down = 0.0
+    for i in range(1, end + 1):
+        step = close[i] - close[i - 1]
+        if i <= period:
+            up += max(step, 0) / period
+            down += max(-step, 0) / period
+        else:
+            up = (up * (period - 1) + max(step, 0)) / period
+            down = (down * (period - 1) + max(-step, 0)) / period
+
+    def next_rsi(rise: float) -> float:
+        gained = up * (period - 1) + rise
+        return 100 * gained / (gained + down * (period - 1))
+
+    now = close[end]
+    if up + down == 0 or next_rsi(now / 1_000_000) >= level:
+        return []
+    small, large = 0.0, now * 10
+    for _ in range(100):
+        middle = (small + large) / 2
+        small, large = (middle, large) if next_rsi(middle) < level else (small, middle)
+    vol = atr(high[: end + 1], low[: end + 1], close[: end + 1], 14)[end]
+    if vol is None or vol < now * 0.0005:
+        return []
+    price = now + large
+    cut = price - stop * vol
+    return [price, cut, price + reward * (price - cut)] if cut > now / 1e6 else [price]

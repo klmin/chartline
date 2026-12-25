@@ -22,6 +22,7 @@ from .contract import (
     VolumeProfile,
 )
 from .fibonacci import FIBONACCI
+from .oversold import OVERSOLD
 from .pivot_points import PIVOT_MONTH, PIVOT_WEEK
 from .pullback import PULLBACK
 from .split_buy import SPLIT_BUY
@@ -39,6 +40,7 @@ _REGISTRY: dict[str, Formula] = {
         VOLUME_PROFILE,
         PULLBACK,
         BREAKOUT,
+        OVERSOLD,
     )
 }
 

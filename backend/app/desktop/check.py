@@ -24,18 +24,25 @@ def run_check() -> None:
     exchange_zone("AAPL")  # 윈도우에는 시간대 자료가 없어 tzdata 가 들어 있어야 한다
     first = date(2024, 1, 1)
     days = (first + timedelta(days=k) for k in range(800))
-    candles = [_candle(k, day) for k, day in enumerate(days) if day.weekday() < 5]
+    weekdays = [(k, day) for k, day in enumerate(days) if day.weekday() < 5]
+    candles = [_candle(day, _rising(k)) for k, day in weekdays]
+    # 과매도 반등은 급락한 뒤에만, 눌림목은 상승 추세에서만 값이 나온다
+    dropped = [_candle(day, _rising(k) - 2 * max(k - 780, 0)) for k, day in weekdays]
     indicators = compute_indicators(candles, ALL_INDICATORS, 0).model_dump()
     empty = [name for name, value in indicators.items() if not value]
     for formula in formulas.all_formulas():
-        if not compute_lines(candles, LineRequest(formula, formula.resolve())):
+        request = LineRequest(formula, formula.resolve())
+        if not any(compute_lines(x, request) for x in (candles, dropped)):
             empty.append(formula.name)
     if empty:
         raise RuntimeError(f"값이 나오지 않은 계산: {empty}")
     logger.info("자가 점검 통과")
 
 
-def _candle(k: int, day: date) -> Candle:
-    """오르내리며 상승하는 가짜 봉(눌림목은 상승 추세에서만 값이 나온다)"""
-    price = 100 + k / 10 + 10 * math.sin(k / 8 + 3)
+def _rising(k: int) -> float:
+    """오르내리며 상승하는 가짜 가격"""
+    return 100 + k / 10 + 10 * math.sin(k / 8 + 3)
+
+
+def _candle(day: date, price: float) -> Candle:
     return Candle(t=day, o=price, h=price + 1, l=price - 1, c=price, v=1000)

@@ -285,6 +285,7 @@ def test_registry_lists_support_resistance() -> None:
         "volume_profile",
         "pullback",
         "breakout",
+        "oversold",
     ]
     with pytest.raises(KeyError):
         formulas.get("nope")

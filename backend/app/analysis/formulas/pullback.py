@@ -5,10 +5,7 @@ from app.analysis.indicators import atr, sma
 from .bars import on_complete_bars
 from .contract import Entry, Formula, Ohlcv, Params, ParamSpec, PriceLine
 from .support_resistance import ATR_PERIOD
-from .trade import ATR_BARS, TRADE_PARAMS, trade_lines
-
-# 종가의 이 비율까지는 같은 값으로 본다. 거래정지로 종가가 멈추면 이동평균의 부동소수 오차가 추세로 보인다
-SAME_RATIO = 1e-6
+from .trade import ATR_BARS, SAME_RATIO, TRADE_PARAMS, trade_lines
 
 
 def pullback(ohlcv: Ohlcv, params: Params) -> list[PriceLine]:

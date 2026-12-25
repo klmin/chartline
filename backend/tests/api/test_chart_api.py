@@ -223,6 +223,7 @@ def test_chart_with_support_resistance(wave_client: TestClient) -> None:
         {"vp_params": "lookback:60"},  # vp 없이 파라미터만
         {"pullback": "true", "pullback_params": "slow:241"},  # 범위 밖
         {"breakout": "true", "breakout_params": "lookback:251"},  # 범위 밖
+        {"oversold": "true", "oversold_params": "level:41"},  # 범위 밖
         {"pullback_params": "fast:10"},  # pullback 없이 파라미터만
     ],
 )
@@ -355,13 +356,28 @@ def test_chart_with_breakout(wave_client: TestClient) -> None:
     assert buy["formula"]["name"] == "breakout"
 
 
+def test_chart_with_oversold(wave_client: TestClient) -> None:
+    # 20봉 주기로 90~110 을 오가는 시계열이라, 짧은 RSI 는 내리는 구간에서 과매도가 된다
+    query = {"from": "2026-11-01", "oversold": "true", "oversold_params": "period:5,level:30"}
+    found = []
+    for day in range(1, 15):
+        params = query | {"to": f"2026-12-{day:02}"}
+        found += wave_client.get("/api/symbols/005930.KS/chart", params=params).json()["lines"]
+    buy, stop, target = found[:3]
+    assert [x["kind"] for x in (buy, stop, target)] == ["buy", "stop", "target"]
+    assert buy["entry"] == {"basis": "rsi", "period": 5}
+    assert stop["price"] < buy["price"] < target["price"]
+    assert (buy["formula"]["name"], buy["formula"]["params"]["level"]) == ("oversold", 30)
+
+
 def test_list_formulas(client: TestClient) -> None:
     response = client.get("/api/formulas")
 
     assert response.status_code == 200
-    formula, split_buy, fibonacci, *pivots, profile, pullback, breakout = response.json()
+    formula, split_buy, fibonacci, *pivots, profile, pullback, breakout, oversold = response.json()
     assert (pullback["name"], pullback["title"]) == ("pullback", "눌림목 매수")
     assert (breakout["name"], breakout["title"]) == ("breakout", "돌파 매수")
+    assert (oversold["name"], oversold["title"]) == ("oversold", "과매도 반등 매수")
     assert (profile["name"], profile["title"]) == ("volume_profile", "매물대")
     assert [(p["name"], p["title"], p["params"]) for p in pivots] == [
         ("pivot_week", "피벗 포인트(주)", []),

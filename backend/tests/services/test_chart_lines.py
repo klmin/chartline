@@ -9,6 +9,7 @@ import pytest
 from app.analysis.formulas import Formula, Ohlcv, Params, PriceLine
 from app.analysis.formulas.breakout import BREAKOUT
 from app.analysis.formulas.fibonacci import FIBONACCI
+from app.analysis.formulas.oversold import OVERSOLD
 from app.analysis.formulas.pivot_points import PIVOT_MONTH, PIVOT_WEEK
 from app.analysis.formulas.pullback import PULLBACK
 from app.analysis.formulas.split_buy import SPLIT_BUY
@@ -246,12 +247,16 @@ async def test_formulas_together_equal_each_alone(reverse: bool) -> None:
     assert together.lines == [line for lines in alone for line in lines]
 
 
-class RisingCandles(WaveCandles):
-    """하루 1 씩 오르는 시계열"""
+class StraightCandles(WaveCandles):
+    """2020-01-01 의 start 에서 하루 step 씩 움직이는 시계열"""
+
+    def __init__(self, start: int, step: int) -> None:
+        super().__init__()
+        self.first, self.step = start, step
 
     async def daily(self, code: str, start: date, end: date) -> DailyCandles:
         daily = await super().daily(code, start, end)
-        prices = [100 + (c.t - date(2020, 1, 1)).days for c in daily.candles]
+        prices = [self.first + self.step * (c.t - date(2020, 1, 1)).days for c in daily.candles]
         return DailyCandles(
             candles=[
                 Candle(t=c.t, o=p, h=p + 1, l=p - 1, c=p, v=1000)
@@ -260,19 +265,33 @@ class RisingCandles(WaveCandles):
         )
 
 
-async def test_pullback_uses_settled_bars_whatever_else_is_on() -> None:
-    pullback = LineRequest(PULLBACK, PULLBACK.resolve())
+@pytest.mark.parametrize(
+    ("formula", "first", "step", "price"),
+    [
+        # 마지막 종가는 100 + 2539(일) = 2639. 최근 평일 20봉은 12-14 에서 0, 3~7, 10~14, 17~21, 24~27일 앞이라
+        # 평균 (0 + 25 + 60 + 95 + 102) / 20 = 14.1 만큼 낮다
+        (PULLBACK, 100, 1, 2639 - 14.1),
+        # 마지막 종가는 6000 - 2539 = 3461. 평균 하락은 평일마다 1, 월요일(주말 포함) 3 이다. 마지막 봉이 월요일이라
+        # Wilder 평균 = 1 + 2·(1/14) / (1 - (13/14)^5) 이고, 매수가는 13·(3/7)·평균 만큼 높다
+        (OVERSOLD, 6000, -1, 3461 + 13 * 3 / 7 * (1 + (1 / 7) / (1 - (13 / 14) ** 5))),
+    ],
+)
+async def test_trade_lines_use_settled_bars_whatever_else_is_on(
+    formula: Formula, first: int, step: int, price: float
+) -> None:
+    request = LineRequest(formula, formula.resolve())
     long_buy = LineRequest(SPLIT_BUY, SPLIT_BUY.resolve({"lookback": 1000}))
-    start = date(2026, 12, 1)
     alone, together = [
-        (await service(RisingCandles()).daily("005930.KS", start, END, lines=lines)).lines
-        for lines in ([pullback], [pullback, long_buy])
+        (
+            await service(StraightCandles(first, step)).daily(
+                "005930.KS", date(2026, 12, 1), END, lines=lines
+            )
+        ).lines
+        for lines in ([request], [request, long_buy])
     ]
     assert [x.kind for x in alone] == ["buy", "stop", "target"]
     assert {x.as_of for x in alone} == {date(2026, 12, 14)}
-    # 마지막 종가는 2639(2020-01-01 부터 2539일). 최근 평일 20봉은 12-14 에서 0, 3~7, 10~14, 17~21, 24~27일 앞이라
-    # 평균 (0 + 25 + 60 + 95 + 102) / 20 = 14.1 만큼 낮다
-    assert alone[0].price == pytest.approx(2639 - 14.1)
+    assert alone[0].price == pytest.approx(price)
     assert together[:3] == alone
 
 
