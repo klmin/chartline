@@ -246,11 +246,13 @@ def real_quotes() -> None:
     except httpx2.TimeoutException:
         print("::warning::실제 시세를 확인하지 못함(시간 초과)")
         return
-    if response.status_code == 502:
-        print("::warning::실제 시세를 확인하지 못함(제공처 오류)")
+    # 제공처가 막으면 yfinance 가 "종목 없음"이나 "봉 없음"으로 알리기도 한다
+    if (
+        response.status_code in (404, 502)
+        or not (chart := response.raise_for_status().json())["candles"]
+    ):
+        print(f"::warning::실제 시세를 확인하지 못함(HTTP {response.status_code})")
         return
-    assert response.status_code == 200, response.text
-    chart = response.json()
     assert len(chart["lines"]) == 3
     assert chart["indicators"]["rsi"]
     print(f"  봉 {len(chart['candles'])}개")

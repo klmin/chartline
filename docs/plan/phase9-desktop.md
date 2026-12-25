@@ -4,7 +4,7 @@
 
 ## 받아서 쓰기
 1. GitHub 저장소의 Actions > Desktop > Run workflow 를 누른다. 끝나면 실행 결과 아래 Artifacts 의 `chartline-windows` 를 받는다. 7일 뒤 지워지므로 그때는 다시 만든다
-2. 받은 zip 을 오른쪽 클릭 > 속성 > "차단 해제"를 켜고 확인한 뒤 압축을 푼다
+2. 압축을 푼다. zip 안에서 바로 켜지 않는다
 3. `chartline` 폴더의 `chartline.exe` 를 켠다. "Windows의 PC 보호"가 나오면 추가 정보 > 실행을 누른다
 
 새 버전은 앱을 끄고 `chartline` 폴더를 통째로 바꾼다. 관심종목과 설정은 폴더 밖에 있어 남는다.
