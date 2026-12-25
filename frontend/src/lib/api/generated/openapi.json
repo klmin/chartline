@@ -506,13 +506,19 @@
       },
       "Health": {
         "properties": {
+          "app": {
+            "const": "chartline",
+            "title": "App",
+            "type": "string"
+          },
           "status": {
             "title": "Status",
             "type": "string"
           }
         },
         "required": [
-          "status"
+          "status",
+          "app"
         ],
         "title": "Health",
         "type": "object"

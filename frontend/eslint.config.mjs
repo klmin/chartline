@@ -7,7 +7,14 @@ const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
   prettier,
-  globalIgnores([".next/**", "out/**", "build/**", "next-env.d.ts", "src/lib/api/generated/**"]),
+  globalIgnores([
+    ".next/**",
+    "out/**",
+    "out-desktop/**",
+    "build/**",
+    "next-env.d.ts",
+    "src/lib/api/generated/**",
+  ]),
 ]);
 
 export default eslintConfig;

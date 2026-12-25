@@ -36,5 +36,6 @@ htmlcov/
 node_modules/
 .next/
 out/
+out-desktop/
 *.tsbuildinfo
 next-env.d.ts

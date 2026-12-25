@@ -336,6 +336,11 @@ export interface components {
         };
         /** Health */
         Health: {
+            /**
+             * App
+             * @constant
+             */
+            app: "chartline";
             /** Status */
             status: string;
         };

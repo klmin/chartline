@@ -1,5 +1,6 @@
 .next/
 out/
+out-desktop/
 node_modules/
 pnpm-lock.yaml
 next-env.d.ts
