@@ -34,6 +34,15 @@ async def test_applies_limit_after_merge() -> None:
     assert len(await SymbolSearch([a, b]).search("가", 2)) == 2
 
 
+async def test_exact_code_comes_first_and_survives_limit() -> None:
+    popular = FakeSource([stock("AAPL", "애플"), stock("AMZN", "아마존")])
+    yahoo = FakeSource([stock("AA", "Alcoa"), stock("A", "Agilent")])
+
+    result = await SymbolSearch([popular, yahoo]).search("a", 2)
+
+    assert [s.code for s in result] == ["A", "AAPL"]
+
+
 class SlowSource(FakeSource):
     async def search(self, query: str, limit: int) -> list[Symbol]:
         await asyncio.sleep(10)
