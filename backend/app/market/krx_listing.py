@@ -83,7 +83,9 @@ class KrxListingSource:
         self._next_refresh = 0.0
         self._task: asyncio.Task[None] | None = None
         if not service_key:
-            log.warning("DATA_GO_KR_SERVICE_KEY 가 없어 국내 전체 종목 검색을 끈다. 자주 찾는 종목만 찾는다(ADR 0025)")
+            log.warning(
+                "DATA_GO_KR_SERVICE_KEY 가 없어 국내 전체 종목 검색을 끈다. 자주 찾는 종목만 찾는다(ADR 0025)"
+            )
 
     async def search(self, query: str, limit: int) -> list[Symbol]:
         if not self._key:
