@@ -209,6 +209,14 @@ button:disabled {
   font-weight: 600;
 }
 
+@media (forced-colors: active) {
+  .chips label:has(:checked) {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+}
+
 .chips label:has(:focus-visible) {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
@@ -265,6 +273,7 @@ button:disabled {
 }
 
 .price-chart i {
+  forced-color-adjust: none; /* 고대비 모드에서도 선 색을 보인다 */
   display: inline-block;
   width: 12px;
   height: 2px;

@@ -82,7 +82,7 @@ export function overlays(
     }));
   return [
     ...averages("MA", ma, 0),
-    ...averages("EMA", ema, 3),
+    ...averages("EMA", ema, 4),
     ...(bb
       ? [
           { label: "볼린저밴드", color: band, values: bb.upper },

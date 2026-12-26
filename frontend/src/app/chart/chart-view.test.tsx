@@ -13,6 +13,8 @@ vi.mock("next/navigation", () => ({
 }));
 // 캔버스를 쓰는 차트 라이브러리는 jsdom 에서 그릴 수 없다 — 받은 데이터만 확인한다
 const setData = vi.fn();
+/** 지금 차트의 선·막대: 창 번호, 옵션, 마지막 값 */
+let series: { pane: number; color?: string; priceScaleId?: string; value?: number }[] = [];
 // 지금 차트에 그려진 수평선. 차트를 새로 만들면 비운다(이전 차트는 remove 된다)
 const drawn: { price: number; title: string }[] = [];
 /** 차트를 새로 만든 횟수 */
@@ -26,10 +28,18 @@ const createPriceLine = vi.fn((options: { price: number; title: string }) => dra
 let primitives: object[] = [];
 const attachPrimitive = (primitive: object) => primitives.push(primitive);
 vi.mock("lightweight-charts", () => {
-  const series = (_type: string, options?: { title?: string }, pane = 0) => {
+  const addSeries = (
+    _type: string,
+    options?: { title?: string; color?: string; priceScaleId?: string },
+    pane = 0,
+  ) => {
     if (options?.title) panes.set(options.title, pane);
+    const { color, priceScaleId } = options ?? {};
     return {
-      setData,
+      setData: (data: { value?: number }[]) => {
+        setData(data);
+        series.push({ pane, color, priceScaleId, value: data.at(-1)?.value });
+      },
       applyOptions: vi.fn(),
       createPriceLine,
       attachPrimitive,
@@ -47,8 +57,9 @@ vi.mock("lightweight-charts", () => {
       drawn.length = 0;
       primitives = [];
       panes.clear();
+      series = [];
       return {
-        addSeries: series,
+        addSeries,
         panes: () => [],
         timeScale: () => ({ fitContent: vi.fn() }),
         remove: vi.fn(),
@@ -439,14 +450,25 @@ describe("ChartView", () => {
     vi.stubGlobal("fetch", serve());
     renderView();
     const price = await screen.findByText("70,000"); // 12-14 종가 62,500 → 12-15 종가 70,000
-    expect(price.parentElement?.textContent).toBe("70,000 +12.00% 2026-12-15 종가");
+    expect(price.parentElement?.textContent).toBe("70,000 +12.00% 2026-12-15 종가, 12-14 대비");
+  });
+
+  it("내리면 하락 색으로, 봉이 빠진 날이 있으면 실제로 비교한 날을 적는다", async () => {
+    const day = (t: string, c: number) => ({ t, o: c, h: c, l: c, c, v: 1 });
+    const candles = [day("2026-12-22", 4000), day("2026-12-24", 3948)];
+    const chart = { ...CHART, candles, missing: ["2026-12-23"] };
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json(chart)));
+    renderView();
+    const change = await screen.findByText("-1.30%");
+    expect(change.style.color).toContain("rgb(28, 126, 214)");
+    expect(change.parentElement?.textContent).toContain("2026-12-24 종가, 12-22 대비");
   });
 
   it("봉이 하나면 등락률 없이 종가만 보여 준다", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json(CHART)));
     renderView();
     const day = await screen.findByText("2026-12-14 종가");
-    expect(day.parentElement?.textContent).not.toMatch(/%/);
+    expect(day.parentElement?.textContent).not.toMatch(/%|대비/);
   });
 
   it("금액선을 가격대와 매매 방식으로 묶는다", () => {
@@ -469,8 +491,26 @@ describe("ChartView", () => {
     const legend = await screen.findByRole("list", { name: "차트 범례" });
     const items = within(legend).getAllByRole("listitem");
     expect(items.map((item) => item.textContent)).toEqual(["MA5", "볼린저밴드", "거래량 MA20"]);
-    for (const value of [3, 2, 1, 10])
-      expect(setData).toHaveBeenCalledWith([{ time: "2026-12-14", value }]);
+    // 모두 메인 창에, 범례와 같은 색으로. 거래량 이평만 거래량 축을 쓴다
+    const { lines, band, volumeAverage } = CHART_COLORS.light;
+    const colors = [lines[0]!, band, volumeAverage];
+    items.forEach((item, i) => {
+      const probe = document.createElement("i");
+      probe.style.background = colors[i]!;
+      expect(item.querySelector("i")?.style.background).toBe(probe.style.background);
+    });
+    expect(series.slice(1, 6).filter((s) => s.color)).toEqual([
+      { pane: 0, color: lines[0], priceScaleId: undefined, value: undefined },
+      { pane: 0, color: band, priceScaleId: undefined, value: 3 },
+      { pane: 0, color: band, priceScaleId: undefined, value: 2 },
+      { pane: 0, color: band, priceScaleId: undefined, value: 1 },
+    ]);
+    expect(series).toContainEqual({
+      pane: 0,
+      color: volumeAverage,
+      priceScaleId: "volume",
+      value: 10,
+    });
   });
 
   it("아래 창 지표는 서로 다른 창에 그린다", async () => {
@@ -857,6 +897,21 @@ describe("ChartView", () => {
     expect(within(panel).getByText(/투자 권유가 아닙니다.*근거는 찾지 못했습니다/)).toBeTruthy();
   });
 
+  it("참고값 안내와 계산 근거는 펼치지 않아도 보인다", async () => {
+    vi.stubGlobal("fetch", serve());
+    renderView();
+    await screen.findByRole("img", { name: "가격 차트" });
+    const sets = ["지지·저항", "분할매수", "피보나치", "피벗(주)", "매물대"];
+    for (const name of [...sets, "눌림목", "돌파", "과매도 반등"])
+      fireEvent.click(screen.getByRole("checkbox", { name }));
+    await screen.findByRole("region", { name: "과매도 반등 매수" });
+    const shown = (text: RegExp) =>
+      screen.getAllByText(text, { selector: "p" }).filter((p) => !p.closest("details"));
+    expect(shown(/참고값이며 (매매 신호가|투자 권유가) 아닙니다/)).toHaveLength(8);
+    expect(shown(/근거는 찾지 못했습니다/)).toHaveLength(5); // 피벗, 매물대, 매매 방식 셋
+    expect(shown(/종가까지 확정된 봉 기준.*계산 \w+ v1/)).toHaveLength(8);
+  });
+
   it("눌림목이 없으면 추세 조건을, 이동평균 설정이 거꾸로면 설정을 알린다", async () => {
     vi.stubGlobal("fetch", serve(LINES, undefined, [], [], [], [], []));
     renderView();
@@ -1082,10 +1137,18 @@ describe("ChartView", () => {
   });
 
   it("빈 기간은 안내만", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ ...CHART, candles: [] })));
+    const stored = { lineToggles: { vp: true } };
+    localStorage.setItem("chartline.chart-settings", JSON.stringify(stored));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockImplementation(async ({ pathname }: URL) => {
+        return Response.json(pathname === "/api/formulas" ? FORMULAS : { ...CHART, candles: [] });
+      }),
+    );
     renderView();
 
     expect(await screen.findByText("이 기간에는 시세가 없습니다")).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "매물대" })).toBeNull();
   });
 
   it("code 가 없으면 요청하지 않는다", () => {
