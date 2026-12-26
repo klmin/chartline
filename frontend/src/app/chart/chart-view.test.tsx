@@ -3,6 +3,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { CHART_COLORS } from "@/lib/chart-colors";
+
 import { ChartView } from "./chart-view";
 
 const params = { code: "005930.KS" as string | null };
@@ -15,12 +17,14 @@ const setData = vi.fn();
 const drawn: { price: number; title: string }[] = [];
 /** 차트를 새로 만든 횟수 */
 let created = 0;
+/** 지금 차트의 바탕색 */
+let background: string | undefined;
 /** 지금 차트의 제목 있는 선 → 창 번호(0 은 메인 창) */
 const panes = new Map<string, number>();
 const createPriceLine = vi.fn((options: { price: number; title: string }) => drawn.push(options));
 /** 지금 차트에 붙은 매물대 막대 */
-let primitives = 0;
-const attachPrimitive = () => (primitives += 1);
+let primitives: object[] = [];
+const attachPrimitive = (primitive: object) => primitives.push(primitive);
 vi.mock("lightweight-charts", () => {
   const series = (_type: string, options?: { title?: string }, pane = 0) => {
     if (options?.title) panes.set(options.title, pane);
@@ -37,10 +41,11 @@ vi.mock("lightweight-charts", () => {
     HistogramSeries: "Histogram",
     LineSeries: "Line",
     LineStyle: { Dashed: 2 },
-    createChart: () => {
+    createChart: (_el: unknown, options: { layout: { background: { color: string } } }) => {
       created += 1;
+      background = options.layout.background.color;
       drawn.length = 0;
-      primitives = 0;
+      primitives = [];
       panes.clear();
       return {
         addSeries: series,
@@ -448,6 +453,24 @@ describe("ChartView", () => {
     expect(setData).toHaveBeenCalledWith([{ time: "2026-12-14", value: 81.5 }]);
   });
 
+  it("어두운 화면으로 바꾸면 차트도 어두운 색으로 다시 그린다", async () => {
+    vi.stubGlobal("fetch", serve());
+    renderView();
+    await screen.findByRole("img", { name: "가격 차트" });
+    fireEvent.click(screen.getByRole("checkbox", { name: "지지·저항" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "매물대" }));
+    await screen.findByRole("region", { name: "매물대" });
+    expect(background).toBe(CHART_COLORS.light.background);
+
+    fireEvent.click(screen.getByRole("button", { name: /어둡게/ }));
+    expect(background).toBe(CHART_COLORS.dark.background);
+    expect(createPriceLine).toHaveBeenLastCalledWith(expect.objectContaining({ price: 30 }));
+    expect(createPriceLine).toHaveBeenCalledWith(
+      expect.objectContaining({ price: 61000, color: "#51cf66" }),
+    );
+    expect(primitives).toEqual([expect.objectContaining({ color: "#c0b13a" })]);
+  });
+
   it("지지·저항을 켜면 sr=true 로 받아 수평선과 근거 목록을 보여 준다", async () => {
     const fetchMock = serve();
     vi.stubGlobal("fetch", fetchMock);
@@ -557,7 +580,7 @@ describe("ChartView", () => {
       expect.objectContaining({ price: 61000, color: "#0c8599", title: "1차 매수" }),
     );
     expect(createPriceLine).toHaveBeenCalledWith(
-      expect.objectContaining({ price: 57000, color: "#868e96", title: "손절" }),
+      expect.objectContaining({ price: 57000, color: "#6b7480", title: "손절" }),
     );
     expect(buyTitles()).toEqual(["1차 매수", "2차 매수", "손절"]);
 
@@ -755,11 +778,11 @@ describe("ChartView", () => {
     ]);
     expect(within(panel).getByText(/어림한 참고값.*근거는 찾지 못했습니다/)).toBeTruthy();
     expect(within(panel).getByText(/막대 하나하나의 길이는 실제와 크게 다를 수/)).toBeTruthy();
-    expect(primitives).toBe(1);
+    expect(primitives).toHaveLength(1);
 
     fireEvent.click(screen.getByRole("checkbox", { name: "매물대" }));
     await vi.waitFor(() => expect(screen.queryByRole("region", { name: "매물대" })).toBeNull());
-    expect(primitives).toBe(0);
+    expect(primitives).toEqual([]);
   });
 
   it("매물대를 낼 수 없으면 이유와 기본 파라미터를 보여 준다", async () => {

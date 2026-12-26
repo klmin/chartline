@@ -1,10 +1,7 @@
 import type { CandlestickData, HistogramData } from "lightweight-charts";
 
 import type { Candle } from "@/lib/api/chart";
-
-/** 국내 관례: 오르면 빨강, 내리면 파랑 */
-export const UP_COLOR = "#d6336c";
-export const DOWN_COLOR = "#1c7ed6";
+import type { ChartColors } from "@/lib/chart-colors";
 
 /** 일봉 날짜(거래소 현지 YYYY-MM-DD)를 그대로 시간축에 쓴다 — 시간대를 바꾸면 하루씩 밀린다 */
 export function toCandleData(candles: readonly Candle[]): CandlestickData[] {
@@ -12,9 +9,12 @@ export function toCandleData(candles: readonly Candle[]): CandlestickData[] {
 }
 
 /** 거래량이 없는 봉(null)은 막대를 그리지 않는다. 색은 그날 캔들 방향을 따른다 */
-export function toVolumeData(candles: readonly Candle[]): HistogramData[] {
+export function toVolumeData(
+  candles: readonly Candle[],
+  { up, down }: Pick<ChartColors, "up" | "down">,
+): HistogramData[] {
   return candles.flatMap(({ t, o, c, v }) =>
-    v == null ? [] : [{ time: t, value: v, color: c >= o ? UP_COLOR : DOWN_COLOR }],
+    v == null ? [] : [{ time: t, value: v, color: c >= o ? up : down }],
   );
 }
 

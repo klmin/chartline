@@ -1,14 +1,15 @@
 import type { MarketOverview } from "@/lib/api/overview";
 import { formatPrice } from "@/lib/price-lines";
+import type { ThemeColor } from "@/lib/theme";
 
 export type OverviewItem = MarketOverview["groups"][number]["items"][number];
 export type OverviewQuote = NonNullable<OverviewItem["quote"]>;
 export type Trend = "up" | "down" | "flat";
 
 /** 국내 관례: 상승 빨강, 하락 파랑 */
-export const TREND_COLORS: Record<Trend, string | undefined> = {
-  up: "#e03131",
-  down: "#1c7ed6",
+export const TREND_COLORS: Record<Trend, ThemeColor | undefined> = {
+  up: { light: "#e03131", dark: "#ff8787" },
+  down: { light: "#1c7ed6", dark: "#4dabf7" },
   flat: undefined,
 };
 

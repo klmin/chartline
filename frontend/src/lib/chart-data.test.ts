@@ -1,14 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import {
-  DOWN_COLOR,
-  missingText,
-  rangeFor,
-  toCandleData,
-  toVolumeData,
-  UP_COLOR,
-} from "./chart-data";
+import { missingText, rangeFor, toCandleData, toVolumeData } from "./chart-data";
 
+const COLORS = { up: "#aa0000", down: "#0000aa" };
 const candles = [
   { t: "2026-12-11", o: 100, h: 110, l: 90, c: 105, v: 1000 },
   { t: "2026-12-14", o: 105, h: 106, l: 95, c: 96, v: null },
@@ -27,11 +21,11 @@ describe("chart-data", () => {
   });
 
   it("거래량 null 은 빼고, 색은 캔들 방향(보합은 상승색)", () => {
-    expect(toVolumeData(candles)).toEqual([
-      { time: "2026-12-11", value: 1000, color: UP_COLOR },
-      { time: "2026-12-15", value: 500, color: UP_COLOR },
+    expect(toVolumeData(candles, COLORS)).toEqual([
+      { time: "2026-12-11", value: 1000, color: COLORS.up },
+      { time: "2026-12-15", value: 500, color: COLORS.up },
     ]);
-    expect(toVolumeData([{ ...candles[0]!, c: 99 }])[0]?.color).toBe(DOWN_COLOR);
+    expect(toVolumeData([{ ...candles[0]!, c: 99 }], COLORS)[0]?.color).toBe(COLORS.down);
   });
 
   it("기간은 오늘에서 개월 수만큼 앞, 현지 날짜로", () => {

@@ -15,6 +15,7 @@ import {
   type PriceLine,
   requestedRef,
 } from "@/lib/price-lines";
+import { cssColor } from "@/lib/theme";
 import { longestShare } from "@/lib/volume-bars";
 
 type TableProps = {
@@ -155,7 +156,9 @@ function SupportResistanceTable({ lines, precision }: TableProps) {
         {byPriceDesc(lines).map((line) => (
           <tr key={`${line.kind}-${line.price}`}>
             <td>{formatPrice(line.price, precision)}</td>
-            <td style={{ color: LINE_KINDS[line.kind].color }}>{LINE_KINDS[line.kind].label}</td>
+            <td style={{ color: cssColor(LINE_KINDS[line.kind].color) }}>
+              {LINE_KINDS[line.kind].label}
+            </td>
             <td>{line.touches}회</td>
             <td>{line.first_touch}</td>
             <td>{line.last_touch}</td>
@@ -183,7 +186,7 @@ function SplitBuyTable({ lines, candles, precision }: TableProps) {
       <tbody>
         {byPriceDesc(lines).map((line) => (
           <tr key={lineTitle(line)}>
-            <th scope="row" style={{ color: LINE_KINDS[line.kind].color }}>
+            <th scope="row" style={{ color: cssColor(LINE_KINDS[line.kind].color) }}>
               {lineTitle(line)}
             </th>
             <td>{formatPrice(line.price, precision)}</td>
@@ -272,7 +275,7 @@ function VersusCloseTable({
       <tbody>
         {byPriceDesc(lines).map((line) => (
           <tr key={lineTitle(line)}>
-            <th scope="row" style={{ color: LINE_KINDS[line.kind].color }}>
+            <th scope="row" style={{ color: cssColor(LINE_KINDS[line.kind].color) }}>
               {lineTitle(line)}
             </th>
             <td>{formatPrice(line.price, precision)}</td>

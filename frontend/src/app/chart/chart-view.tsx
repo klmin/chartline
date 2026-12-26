@@ -12,6 +12,7 @@ import { useChartSettings } from "@/lib/hooks/use-chart-settings";
 import { basisText, INDICATORS, indicatorQuery } from "@/lib/indicators";
 import { LINE_SETS, lineQuery, NO_LINES, pricePrecision } from "@/lib/price-lines";
 
+import { ThemeButton } from "../theme-button";
 import { BacktestPanel } from "./backtest-panel";
 import { LineSettings } from "./line-settings";
 import { LinesPanel } from "./lines-panel";
@@ -23,9 +24,10 @@ export function ChartView() {
   const code = useSearchParams().get("code")?.trim();
   return (
     <>
-      <p>
+      <header>
         <Link href="/">← 검색</Link>
-      </p>
+        <ThemeButton />
+      </header>
       {code ? <SymbolChart code={code} /> : <h1>종목을 고르세요</h1>}
     </>
   );

@@ -31,6 +31,7 @@ describe("VolumeBarsPrimitive", () => {
       { low: 210, high: 211, length: 0.5, zone: "area" },
     ],
     0.8,
+    "#827717",
   );
 
   it("시리즈에 붙기 전에는 그리지 않는다", () => {
@@ -43,9 +44,9 @@ describe("VolumeBarsPrimitive", () => {
 
     expect(primitive.paneViews().map((v) => v.zOrder?.())).toEqual(["bottom"]);
     expect(draw(primitive)).toEqual([
-      ["rgba(130, 119, 23, 0.18)", 2100, 790, 300, 8], // 800 에서 잘리고 아래 2픽셀은 틈
-      ["rgba(130, 119, 23, 0.75)", 1800, 580, 600, 18],
-      ["rgba(130, 119, 23, 0.38)", 2100, 578, 300, 2], // 얇은 막대는 틈이 없다
+      ["#8277172e", 2100, 790, 300, 8], // 800 에서 잘리고 아래 2픽셀은 틈
+      ["#827717bf", 1800, 580, 600, 18],
+      ["#82771761", 2100, 578, 300, 2], // 얇은 막대는 틈이 없다
     ]);
 
     primitive.detached();

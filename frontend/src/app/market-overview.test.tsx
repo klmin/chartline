@@ -79,8 +79,8 @@ describe("MarketOverview", () => {
       "/chart?code=%5EKS11",
       "/chart?code=%5EKQ11",
     ]);
-    expect(screen.getByText("+0.97%").style.color).toBe("rgb(224, 49, 49)");
-    expect(screen.getByText("-5.2bp").style.color).toBe("rgb(28, 126, 214)");
+    expect(screen.getByText("+0.97%").style.color).toContain("rgb(224, 49, 49)");
+    expect(screen.getByText("-5.2bp").style.color).toContain("rgb(28, 126, 214)");
     expect(screen.getByText(/비공식 시세/)).toBeTruthy();
     expect(screen.queryByText("불러오는 중…")).toBeNull();
   });
