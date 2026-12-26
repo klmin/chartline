@@ -1,0 +1,60 @@
+import type { Theme } from "@/lib/theme";
+
+/** 캔버스에 그리는 색. 화면(CSS)의 색은 globals.css 에 있고, 바탕색은 그 --card 와 맞춘다 */
+export type ChartColors = {
+  background: string;
+  text: string;
+  grid: string;
+  separator: string;
+  crosshairLabel: string;
+  /** 국내 관례: 오르면 빨강, 내리면 파랑 */
+  up: string;
+  down: string;
+  /** 이동평균선. 차례로 쓴다 */
+  lines: readonly string[];
+  band: string;
+  volumeAverage: string;
+  rsi: string;
+  /** MACD·%K 와 시그널·%D */
+  fast: string;
+  slow: string;
+  overbought: string;
+  oversold: string;
+};
+
+export const CHART_COLORS: Record<Theme, ChartColors> = {
+  light: {
+    background: "#ffffff",
+    text: "#5c6675",
+    grid: "#f0f2f5",
+    separator: "#e3e6ea",
+    crosshairLabel: "#343a40",
+    up: "#d6336c",
+    down: "#1c7ed6",
+    lines: ["#f08c00", "#2f9e44", "#7048e8", "#495057", "#e64980", "#1098ad"],
+    band: "#868e96",
+    volumeAverage: "#fab005",
+    rsi: "#7048e8",
+    fast: "#1c7ed6",
+    slow: "#f08c00",
+    overbought: "#fa5252",
+    oversold: "#228be6",
+  },
+  dark: {
+    background: "#1b1f26",
+    text: "#98a2b1",
+    grid: "#242a33",
+    separator: "#2c323c",
+    crosshairLabel: "#495057",
+    up: "#f06595",
+    down: "#4dabf7",
+    lines: ["#ffa94d", "#51cf66", "#9775fa", "#ced4da", "#f783ac", "#3bc9db"],
+    band: "#868e96",
+    volumeAverage: "#ffd43b",
+    rsi: "#9775fa",
+    fast: "#4dabf7",
+    slow: "#ffa94d",
+    overbought: "#ff8787",
+    oversold: "#74c0fc",
+  },
+};
