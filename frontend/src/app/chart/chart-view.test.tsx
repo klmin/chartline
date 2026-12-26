@@ -6,6 +6,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { CHART_COLORS } from "@/lib/chart-colors";
 
 import { ChartView } from "./chart-view";
+import { LineLabelsPrimitive } from "./line-labels-primitive";
+import { VolumeBarsPrimitive } from "./volume-bars-primitive";
 
 const params = { code: "005930.KS" as string | null };
 vi.mock("next/navigation", () => ({
@@ -23,10 +25,21 @@ let created = 0;
 let background: string | undefined;
 /** 지금 차트의 제목 있는 선 → 창 번호(0 은 메인 창) */
 const panes = new Map<string, number>();
-const createPriceLine = vi.fn((options: { price: number; title: string }) => drawn.push(options));
-/** 지금 차트에 붙은 매물대 막대 */
+/** 지금 차트에서 이름표를 감춘 선의 제목 */
+const unlabeled = new Set<string>();
+const createPriceLine = vi.fn((options: { price: number; title: string }) => {
+  drawn.push(options);
+  return {
+    applyOptions: ({ axisLabelVisible }: { axisLabelVisible: boolean }) => {
+      if (axisLabelVisible) unlabeled.delete(options.title);
+      else unlabeled.add(options.title);
+    },
+  };
+});
+/** 지금 차트에 붙은 그림(매물대 막대, 이름표 정리) */
 let primitives: object[] = [];
-const attachPrimitive = (primitive: object) => primitives.push(primitive);
+const attached = <T extends object>(type: new (...args: never[]) => T) =>
+  primitives.filter((p): p is T => p instanceof type);
 vi.mock("lightweight-charts", () => {
   const addSeries = (
     _type: string,
@@ -35,16 +48,26 @@ vi.mock("lightweight-charts", () => {
   ) => {
     if (options?.title) panes.set(options.title, pane);
     const { color, priceScaleId } = options ?? {};
-    return {
-      setData: (data: { value?: number }[]) => {
+    let close = 0;
+    const api = {
+      setData: (data: { value?: number; close?: number }[]) => {
         setData(data);
+        close = data.at(-1)?.close ?? 0;
         series.push({ pane, color, priceScaleId, value: data.at(-1)?.value });
       },
       applyOptions: vi.fn(),
       createPriceLine,
-      attachPrimitive,
+      attachPrimitive: (primitive: { attached: (param: object) => void }) => {
+        primitives.push(primitive);
+        primitive.attached({ series: api });
+      },
       priceScale: () => ({ applyOptions: vi.fn() }),
+      // 높이 400 인 창, 200원이 1픽셀, 맨 위가 80,000원
+      lastValueData: () => ({ noData: false, price: close }),
+      priceToCoordinate: (price: number) => (80000 - price) / 200,
+      getPane: () => ({ getHeight: () => 400 }),
     };
+    return api;
   };
   return {
     CandlestickSeries: "Candlestick",
@@ -55,6 +78,7 @@ vi.mock("lightweight-charts", () => {
       created += 1;
       background = options.layout.background.color;
       drawn.length = 0;
+      unlabeled.clear();
       primitives = [];
       panes.clear();
       series = [];
@@ -549,7 +573,7 @@ describe("ChartView", () => {
     expect(createPriceLine).toHaveBeenCalledWith(
       expect.objectContaining({ price: 61000, color: "#51cf66" }),
     );
-    expect(primitives).toEqual([expect.objectContaining({ color: "#c0b13a" })]);
+    expect(attached(VolumeBarsPrimitive)).toEqual([expect.objectContaining({ color: "#c0b13a" })]);
   });
 
   it("지지·저항을 켜면 sr=true 로 받아 수평선과 근거 목록을 보여 준다", async () => {
@@ -859,11 +883,16 @@ describe("ChartView", () => {
     ]);
     expect(within(panel).getByText(/어림한 참고값.*근거는 찾지 못했습니다/)).toBeTruthy();
     expect(within(panel).getByText(/막대 하나하나의 길이는 실제와 크게 다를 수/)).toBeTruthy();
-    expect(primitives).toHaveLength(1);
+    expect(attached(VolumeBarsPrimitive)).toHaveLength(1);
+    // 셋이 12.5픽셀씩 떨어져 가운데 선만 이름표를 감춘다
+    for (const labels of attached(LineLabelsPrimitive)) labels.updateAllViews();
+    expect([...unlabeled]).toEqual(["최다 거래"]);
+    expect(screen.getByText(/이름표는 겹치면 일부만/)).toBeTruthy();
 
     fireEvent.click(screen.getByRole("checkbox", { name: "매물대" }));
     await vi.waitFor(() => expect(screen.queryByRole("region", { name: "매물대" })).toBeNull());
     expect(primitives).toEqual([]);
+    expect(screen.queryByText(/이름표는 겹치면 일부만/)).toBeNull();
   });
 
   it("매물대를 낼 수 없으면 이유와 기본 파라미터를 보여 준다", async () => {
@@ -873,6 +902,7 @@ describe("ChartView", () => {
     fireEvent.click(screen.getByRole("checkbox", { name: "매물대" }));
 
     expect(await screen.findByText(/거래량이 며칠에 몰려 있는/)).toBeTruthy();
+    expect(screen.queryByText(/이름표는 겹치면 일부만/)).toBeNull(); // 그린 선이 없다
     expect(await screen.findByText(/계산 volume_profile v1 · lookback 120/)).toBeTruthy();
   });
 

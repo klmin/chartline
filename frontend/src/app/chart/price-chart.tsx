@@ -22,6 +22,7 @@ import { LINE_KINDS, lineTitle, NO_LINES, priceRangeWith, type PriceLine } from 
 import type { Theme } from "@/lib/theme";
 import { volumeBars } from "@/lib/volume-bars";
 
+import { LineLabelsPrimitive } from "./line-labels-primitive";
 import { VolumeBarsPrimitive } from "./volume-bars-primitive";
 
 const VOLUME_TOP = 0.8; // 가격 창에서 거래량 막대가 시작하는 높이
@@ -124,16 +125,20 @@ function draw(
   });
   price.priceScale().applyOptions({ scaleMargins: { top: 0.05, bottom: 0.25 } });
   price.setData(toCandleData(candles));
-  for (const line of lines) {
-    price.createPriceLine({
-      price: line.price,
-      color: LINE_KINDS[line.kind].color[theme],
-      lineWidth: 1,
-      lineStyle: LineStyle.Dashed,
-      axisLabelVisible: true,
-      title: lineTitle(line),
-    });
-  }
+  const drawn = new Map(
+    lines.map((line) => [
+      line,
+      price.createPriceLine({
+        price: line.price,
+        color: LINE_KINDS[line.kind].color[theme],
+        lineWidth: 1,
+        lineStyle: LineStyle.Dashed,
+        axisLabelVisible: true,
+        title: lineTitle(line),
+      }),
+    ]),
+  );
+  if (drawn.size > 0) price.attachPrimitive(new LineLabelsPrimitive(drawn));
   const bars = volumeBars(lines);
   if (bars.length > 0) {
     const color = LINE_KINDS.volume_profile.color[theme];
