@@ -3,7 +3,7 @@
 백엔드와 화면을 `chartline.exe` 하나로 켠다. 결정과 이유는 ADR 0020.
 
 ## 받아서 쓰기
-1. GitHub 저장소의 Actions > Desktop > Run workflow 를 누른다. 끝나면 실행 결과 아래 Artifacts 의 `chartline-windows` 를 받는다. 7일 뒤 지워지므로 그때는 다시 만든다
+1. GitHub 저장소(쓰기 권한이 없으면 포크한 자기 저장소)의 Actions > Desktop > Run workflow 를 누른다. 끝나면 실행 결과 아래 Artifacts 의 `chartline-windows` 를 받는다. 7일 뒤 지워지므로 그때는 다시 만든다
 2. 압축을 푼다. zip 안에서 바로 켜지 않는다
 3. `chartline` 폴더의 `chartline.exe` 를 켠다. "Windows의 PC 보호"가 나오면 추가 정보 > 실행을 누른다
 
