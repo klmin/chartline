@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import type { ComponentProps } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { rangeFor } from "@/lib/chart-data";
@@ -52,17 +53,41 @@ const RESULT = {
   },
 };
 
-function renderPanel(response: () => Response | Promise<Response>) {
+/** 매매 방식의 결과: 한 번에 사고, 아무 날이나 샀을 때와의 비교가 있다 */
+const BREAKOUT = {
+  ...RESULT,
+  formula: { name: "breakout", version: 1, params: { lookback: 20, stop: 1.5, reward: 2 } },
+  rules: { ...RESULT.rules, take: null },
+  summary: {
+    ...RESULT.summary,
+    average_return: 0.0027,
+    any_day: { trade_count: 240, average_return: 0.0042 },
+  },
+  trades: [
+    { ...RESULT.trades[0]!, fills: [{ t: "2026-11-02", step: 1, price: 61000, weight: 1 }] },
+  ],
+  open_trade: null,
+};
+
+function renderPanel(
+  response: () => Response | Promise<Response>,
+  lineParams?: ComponentProps<typeof BacktestPanel>["lineParams"],
+) {
   const fetchMock = vi.fn().mockImplementation(async () => response());
   vi.stubGlobal("fetch", fetchMock);
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <BacktestPanel code="005930.KS" precision={0} />
+      <BacktestPanel code="005930.KS" precision={0} lineParams={lineParams} />
     </QueryClientProvider>,
   );
   return fetchMock;
 }
 const run = () => fireEvent.click(screen.getByRole("button", { name: "계산" }));
+const choose = (label: string) => {
+  const select = screen.getByRole<HTMLSelectElement>("combobox", { name: /^방식/ });
+  const option = within(select).getByRole<HTMLOptionElement>("option", { name: label });
+  fireEvent.change(select, { target: { value: option.value } });
+};
 const cells = (table: HTMLElement) =>
   within(table)
     .getAllByRole("row")
@@ -78,14 +103,18 @@ describe("BacktestPanel", () => {
     const fetchMock = renderPanel(() => Response.json(RESULT));
     expect(fetchMock).not.toHaveBeenCalled();
 
-    fireEvent.change(screen.getByRole("combobox"), { target: { value: "10y" } });
+    fireEvent.change(screen.getByRole("combobox", { name: /^기간/ }), { target: { value: "10y" } });
     fireEvent.change(screen.getByRole("spinbutton"), { target: { value: "0.2" } });
     run();
     await screen.findByText(/^2021-12-23 ~/);
 
     const url = fetchMock.mock.calls[0]![0] as URL;
     expect(url.pathname).toBe("/api/symbols/005930.KS/backtest");
-    expect(Object.fromEntries(url.searchParams)).toEqual({ ...rangeFor("10y"), cost: "0.002" });
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      ...rangeFor("10y"),
+      formula: "split_buy",
+      cost: "0.002",
+    });
   });
 
   it("기본은 5년·서버 기본 비용이고, 계산하는 동안 다시 누를 수 없다", async () => {
@@ -98,7 +127,11 @@ describe("BacktestPanel", () => {
     release(Response.json(RESULT));
     expect(await screen.findByText("계산을 마쳤습니다")).toBeTruthy();
     const url = fetchMock.mock.calls[0]![0] as URL;
-    expect(Object.fromEntries(url.searchParams)).toEqual({ ...rangeFor("5y"), cost: "0.0015" });
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      ...rangeFor("5y"),
+      formula: "split_buy",
+      cost: "0.0015",
+    });
   });
 
   it("단순 보유와의 비교를 먼저, 거래 통계를 그다음에 보여 준다", async () => {
@@ -134,6 +167,86 @@ describe("BacktestPanel", () => {
       screen.getByText(/수익을 보장하지 않습니다.*모두 체결된 것으로.*split_buy v1 · steps 3/),
     ).toBeTruthy();
     expect(screen.getByText(/끝난 거래가 1번뿐이라/)).toBeTruthy();
+  });
+
+  it("매매 방식을 고르면 그 설정으로 계산하고, 아무 날이나 샀을 때와 견준다", async () => {
+    const fetchMock = renderPanel(() => Response.json(BREAKOUT), {
+      buy: { steps: 4 },
+      breakout: { lookback: 60 },
+    });
+    choose("돌파");
+    expect(screen.getByText(/바꾼 돌파 설정\(lookback 60\)으로 계산/)).toBeTruthy();
+    run();
+    await screen.findByText(/^2021-12-23 ~.*손절 매수가 - 1.5 ATR · 익절 손절 폭의 2배/);
+
+    const query = (fetchMock.mock.calls[0]![0] as URL).searchParams;
+    expect([query.get("formula"), query.get("params")]).toEqual(["breakout", "lookback:60"]);
+    expect(cells(screen.getByRole("table", { name: "단순 보유와 비교" }))[0]).toEqual([
+      "구분",
+      "돌파",
+      "단순 보유",
+    ]);
+    expect(cells(screen.getByRole("table", { name: "아무 날이나 샀을 때와 비교" }))).toEqual([
+      ["구분", "돌파", "아무 날이나"],
+      ["거래당 평균 수익률", "+0.27%", "+0.42%"],
+      ["끝난 거래", "1번", "240번"],
+    ]);
+    expect(screen.getByText(/평균 수익률이 0.15%p 낮습니다.*우연일 수/)).toBeTruthy();
+    expect(screen.getByText("2026-11-02 61,000")).toBeTruthy(); // 한 번에 사므로 차수가 없다
+    expect(screen.getByText(/가진 돈 전부로.*breakout v1/)).toBeTruthy();
+    expect(screen.queryByText(/1차만 산/)).toBeNull();
+  });
+
+  it("끝난 거래가 없는 매매 방식은 평균을 비워 둔다", async () => {
+    const summary = { ...BREAKOUT.summary, trade_count: 0, average_return: null };
+    renderPanel(() => Response.json({ ...BREAKOUT, summary, trades: [] }));
+    choose("돌파");
+    run();
+    const table = await screen.findByRole("table", { name: "아무 날이나 샀을 때와 비교" });
+    expect(cells(table).slice(1)).toEqual([
+      ["거래당 평균 수익률", "–", "+0.42%"],
+      ["끝난 거래", "0번", "240번"],
+    ]);
+    expect(screen.queryByText(/샀을 때보다/)).toBeNull();
+    expect(screen.getByText(/끝난 거래가 없어/)).toBeTruthy();
+  });
+
+  it("계산한 뒤 매매 방식을 설정이 있는 다른 방식으로 바꾸면 방식만 알린다", async () => {
+    renderPanel(() => Response.json(BREAKOUT), { pullback: { fast: 10 } });
+    choose("돌파");
+    run();
+    await screen.findByText(/^2021-12-23 ~/);
+    choose("눌림목");
+    expect(screen.getAllByText(/다시 계산하세요/).map((e) => e.textContent)).toEqual([
+      "아래는 돌파의 결과입니다. 눌림목 결과를 보려면 다시 계산하세요.",
+    ]);
+  });
+
+  it("계산한 뒤 기간이나 비용을 바꾸면 이전 결과라고 알린다", async () => {
+    renderPanel(() => Response.json(RESULT));
+    run();
+    await screen.findByText(/^2021-12-23 ~/);
+    const range = screen.getByRole("combobox", { name: /^기간/ });
+    const stale = () => screen.queryByText(/바꾸기 전의 결과/) !== null;
+    expect(stale()).toBe(false);
+    fireEvent.change(range, { target: { value: "1y" } });
+    expect(stale()).toBe(true);
+    fireEvent.change(range, { target: { value: "5y" } });
+    expect(stale()).toBe(false);
+    fireEvent.change(screen.getByRole("spinbutton"), { target: { value: "0.3" } });
+    expect(stale()).toBe(true);
+  });
+
+  it("계산한 뒤 방식을 바꾸면 이전 방식의 결과라고 알린다", async () => {
+    renderPanel(() => Response.json(RESULT));
+    run();
+    await screen.findByText(/^2021-12-23 ~/);
+    expect(screen.queryByText(/다시 계산하세요/)).toBeNull();
+    expect(screen.queryByRole("table", { name: "아무 날이나 샀을 때와 비교" })).toBeNull();
+    choose("눌림목");
+    expect(screen.getByText(/분할매수의 결과입니다. 눌림목 결과를 보려면 다시/)).toBeTruthy();
+    choose("분할매수");
+    expect(screen.queryByText(/다시 계산하세요/)).toBeNull();
   });
 
   it.each(["", "-1", "2.1"])("비용이 범위를 벗어나면(%s) 보내지 않는다", async (value) => {

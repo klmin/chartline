@@ -160,7 +160,7 @@ function SymbolChart({ code }: { code: string }) {
             key={code}
             code={code}
             precision={precision}
-            buyParams={lineToggles.buy ? lineParams.buy : undefined}
+            lineParams={Object.fromEntries(lineSets.map(({ key }) => [key, lineParams[key]]))}
           />
         )}
       </div>
