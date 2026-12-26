@@ -30,6 +30,9 @@ import {
 
 const NO_PARAMS: LineSetParams = {};
 
+/** 누른 순간의 선택. 화면의 선택과 다르면 아래 결과는 이전 것이다 */
+type Request = { formula: string; params?: string; rangeKey: RangeKey; cost: string };
+
 /** 매매 방식 하나의 백테스트(ADR 0013, 0024). 눌러야 계산한다. lineParams 는 화면에 켜 둔 금액선에서 바꾼 설정이다.
  *  과거에 가장 좋았던 방식을 고르게 만들지 않으려고 여러 방식을 한 표에 늘어놓지 않는다(ADR 0024 7항) */
 export function BacktestPanel({
@@ -45,14 +48,19 @@ export function BacktestPanel({
   const [rangeKey, setRangeKey] = useState<RangeKey>("5y");
   const [cost, setCost] = useState("0.15"); // %. 서버 기본값과 같다
   const { mutate, variables, data, error, isPending } = useMutation({
-    mutationFn: (request: { formula: string; params?: string }) =>
-      getBacktest(code, { ...rangeFor(rangeKey), cost: Number(cost) / 100, ...request }),
+    mutationFn: ({ rangeKey, cost, ...method }: Request) =>
+      getBacktest(code, { ...rangeFor(rangeKey), cost: Number(cost) / 100, ...method }),
     networkMode: "always", // 오프라인이면 조용히 멈추지 않고 실패로 알린다
   });
 
   const method = METHODS.find((m) => m.key === methodKey)!;
   const params = lineParams[methodKey];
-  const request = { formula: method.formula, params: paramsQuery(params) };
+  const request: Request = {
+    formula: method.formula,
+    params: paramsQuery(params),
+    rangeKey,
+    cost,
+  };
   const changed = paramsText(params ?? {});
   const sameMethod = variables?.formula === request.formula;
 
@@ -118,8 +126,11 @@ export function BacktestPanel({
           계산하세요.
         </p>
       )}
-      {data && sameMethod && variables.params !== request.params && (
-        <p>{method.label} 설정이 바뀌었습니다. 아래는 바꾸기 전 설정의 결과이니 다시 계산하세요.</p>
+      {data && sameMethod && JSON.stringify(variables) !== JSON.stringify(request) && (
+        <p>
+          기간·비용이나 {method.label} 설정이 바뀌었습니다. 아래는 바꾸기 전의 결과이니 다시
+          계산하세요.
+        </p>
       )}
       {data && <Result result={data} precision={precision} />}
     </section>
@@ -158,7 +169,7 @@ function Result({ result, precision }: { result: Backtest; precision: number }) 
           과거 결과이며 앞으로의 수익을 보장하지 않습니다. 투자 권유가 아닙니다.{" "}
           {splits
             ? "가격이 지정가에 닿으면 모두 체결된 것으로 봅니다. 수익률은 준비한 돈 전체를 기준으로 합니다. 1차만 산 거래는 가격이 오른 폭보다 수익률이 작습니다."
-            : "전날 나온 매수가에 닿으면 가진 돈 전부로 그 가격에 산 것으로 봅니다(시가부터 매수가를 지났으면 시가). 산 뒤에는 그때의 손절가와 목표가를 바꾸지 않습니다."}{" "}
+            : "전날 나온 매수가에 닿으면 가진 돈 전부로 그 가격에 산 것으로 봅니다(시가부터 매수가를 지났으면 시가). 돌파와 과매도 반등은 시가가 이미 목표가 이상인 날에는 사지 않습니다. 산 뒤에는 그때의 손절가와 목표가를 바꾸지 않습니다."}{" "}
           매수 가격은 {formulaText(formula)} 로 계산했습니다.
         </small>
       </p>
@@ -223,9 +234,9 @@ function AnyDayComparison({ label, summary }: { label: string; summary: Summary 
         </tbody>
       </table>
       <p>
-        {text && `${text} `}&ldquo;아무 날이나&rdquo;는 매수 규칙 없이 보유하지 않은 날마다 시가에
-        사고, 손절·익절 폭과 비용은 같게 둔 결과입니다. 차이가 작거나 거래가 적으면 우연일 수
-        있습니다.
+        {text && `${text} `}&ldquo;아무 날이나&rdquo;는 고른 방식과 따로, 팔고 나면 다음 날 시가에
+        바로 다시 사는 것을 되풀이한 결과입니다. 손절·익절 폭과 비용은 같습니다. 차이가 작거나
+        거래가 적으면 우연일 수 있습니다.
       </p>
     </>
   );

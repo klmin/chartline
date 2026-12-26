@@ -197,6 +197,46 @@ describe("BacktestPanel", () => {
     expect(screen.queryByText(/1차만 산/)).toBeNull();
   });
 
+  it("끝난 거래가 없는 매매 방식은 평균을 비워 둔다", async () => {
+    const summary = { ...BREAKOUT.summary, trade_count: 0, average_return: null };
+    renderPanel(() => Response.json({ ...BREAKOUT, summary, trades: [] }));
+    choose("돌파");
+    run();
+    const table = await screen.findByRole("table", { name: "아무 날이나 샀을 때와 비교" });
+    expect(cells(table).slice(1)).toEqual([
+      ["거래당 평균 수익률", "–", "+0.42%"],
+      ["끝난 거래", "0번", "240번"],
+    ]);
+    expect(screen.queryByText(/샀을 때보다/)).toBeNull();
+    expect(screen.getByText(/끝난 거래가 없어/)).toBeTruthy();
+  });
+
+  it("계산한 뒤 매매 방식을 설정이 있는 다른 방식으로 바꾸면 방식만 알린다", async () => {
+    renderPanel(() => Response.json(BREAKOUT), { pullback: { fast: 10 } });
+    choose("돌파");
+    run();
+    await screen.findByText(/^2021-12-23 ~/);
+    choose("눌림목");
+    expect(screen.getAllByText(/다시 계산하세요/).map((e) => e.textContent)).toEqual([
+      "아래는 돌파의 결과입니다. 눌림목 결과를 보려면 다시 계산하세요.",
+    ]);
+  });
+
+  it("계산한 뒤 기간이나 비용을 바꾸면 이전 결과라고 알린다", async () => {
+    renderPanel(() => Response.json(RESULT));
+    run();
+    await screen.findByText(/^2021-12-23 ~/);
+    const range = screen.getByRole("combobox", { name: /^기간/ });
+    const stale = () => screen.queryByText(/바꾸기 전의 결과/) !== null;
+    expect(stale()).toBe(false);
+    fireEvent.change(range, { target: { value: "1y" } });
+    expect(stale()).toBe(true);
+    fireEvent.change(range, { target: { value: "5y" } });
+    expect(stale()).toBe(false);
+    fireEvent.change(screen.getByRole("spinbutton"), { target: { value: "0.3" } });
+    expect(stale()).toBe(true);
+  });
+
   it("계산한 뒤 방식을 바꾸면 이전 방식의 결과라고 알린다", async () => {
     renderPanel(() => Response.json(RESULT));
     run();

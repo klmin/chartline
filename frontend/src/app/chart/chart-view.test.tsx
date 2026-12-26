@@ -1253,6 +1253,37 @@ describe("ChartView", () => {
       expect(last!.searchParams.has("params")).toBe(false);
     });
 
+    it("매매 방식도 켜 두었을 때만 바꾼 설정으로 계산한다", async () => {
+      const chart = serve();
+      const fetchMock = vi
+        .fn()
+        .mockImplementation(async (url: URL) =>
+          url.pathname.endsWith("/backtest") ? Response.json(BACKTEST) : chart(url),
+        );
+      vi.stubGlobal("fetch", fetchMock);
+      const sent = () =>
+        fetchMock.mock.calls
+          .map(([u]) => u as URL)
+          .filter((u) => u.pathname.endsWith("/backtest"))
+          .map((u) => [u.searchParams.get("formula"), u.searchParams.get("params")]);
+      renderView();
+      await screen.findByRole("img", { name: "가격 차트" });
+      fireEvent.click(screen.getByRole("checkbox", { name: "돌파" }));
+      await applySetting("돌파", /lookback/, "60");
+      fireEvent.change(screen.getByRole("combobox", { name: /^방식/ }), {
+        target: { value: "breakout" },
+      });
+      expect(await screen.findByText(/바꾼 돌파 설정\(lookback 60\)/)).toBeTruthy();
+      fireEvent.click(screen.getByRole("button", { name: "계산" }));
+      await vi.waitFor(() => expect(sent()).toEqual([["breakout", "lookback:60"]]));
+      await screen.findByText("계산을 마쳤습니다");
+
+      fireEvent.click(screen.getByRole("checkbox", { name: "돌파" }));
+      await vi.waitFor(() => expect(screen.queryByText(/바꾼 돌파 설정/)).toBeNull());
+      fireEvent.click(screen.getByRole("button", { name: "계산" }));
+      await vi.waitFor(() => expect(sent()[1]).toEqual(["breakout", null]));
+    });
+
     it("차트를 다시 받다 실패해도 결과가 남는다", async () => {
       await calculate();
       chartFails = true;
