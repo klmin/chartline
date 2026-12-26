@@ -85,6 +85,7 @@ klmin/drive(`.claude/hooks`, `.githooks`, `ci.yml`)와 klmin/commerce-saga(`code
 - [ ] **H8. 사람이 부르는 오토픽스(`@claude` 멘션)**
   - 완전 자동은 하지 않는다(Codex ↔ 수정 봇 루프, 오탐 수정, 보안 지적 누락). `anthropics/claude-code-action` 을 `@claude` 멘션 + 쓰기 권한자만 트리거
   - 끝: 설계 문서 `docs/design/claude-action.md` 를 먼저 쓰고 사람 확인 후 워크플로
+  - 설계 문서를 썼다(제안). 지금은 만들지 않는 쪽을 권한다. 만들지는 사용자가 정한다
   - 명령: `docs/todo/harness.md 의 H8 설계 문서만 먼저 써줘(트리거 제한, 권한 최소화, fork 제외, 봇 push 후 CI 재실행, 비용 상한, Codex 와 루프 방지).`
 
 - [x] **H9. 클라우드 세션 환경 설정** (#31)
