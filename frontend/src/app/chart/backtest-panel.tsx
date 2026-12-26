@@ -38,8 +38,8 @@ export function BacktestPanel({
   const [rangeKey, setRangeKey] = useState<RangeKey>("5y");
   const [cost, setCost] = useState("0.15"); // %. 서버 기본값과 같다
   const { mutate, variables, data, error, isPending } = useMutation({
-    mutationFn: (buy_params: string | undefined) =>
-      getBacktest(code, { ...rangeFor(rangeKey), cost: Number(cost) / 100, buy_params }),
+    mutationFn: (params: string | undefined) =>
+      getBacktest(code, { ...rangeFor(rangeKey), cost: Number(cost) / 100, params }),
     networkMode: "always", // 오프라인이면 조용히 멈추지 않고 실패로 알린다
   });
 

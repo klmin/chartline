@@ -62,4 +62,5 @@ OVERSOLD = Formula(
     ),
     compute=oversold,
     history_bars=lambda params: max(int(params["period"]) * (SEED_DECAY + 1), ATR_BARS),
+    order="stop",
 )

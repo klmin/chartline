@@ -6,7 +6,11 @@ from datetime import date
 
 import pytest
 
-from app.analysis.backtest import BacktestResult, Fill, Performance, Rules, Trade
+from app.analysis.backtest import AnyDay, BacktestResult, Fill, Performance, Rules, Trade
+from app.analysis.formulas import Formula
+from app.analysis.formulas.breakout import BREAKOUT
+from app.analysis.formulas.oversold import OVERSOLD
+from app.analysis.formulas.pullback import PULLBACK
 from app.analysis.formulas.split_buy import SPLIT_BUY
 from app.core.cache import TtlCache
 from app.market.schemas import DailyCandles
@@ -49,6 +53,30 @@ async def test_runs_on_settled_bars_with_warmup() -> None:
     assert dates[-1] < END
 
 
+@pytest.mark.parametrize("formula", [PULLBACK, BREAKOUT, OVERSOLD])
+async def test_trade_formula_uses_its_own_history_and_compares_with_any_day(
+    formula: Formula,
+) -> None:
+    request = LineRequest(formula, formula.resolve())
+    candles = WaveCandles()
+    out = await backtests(candles).run(CODE, START, END, request, Rules(take=None))
+
+    assert candles.calls == [(CODE, lines_start(START, request), END)]
+    assert (out.formula.name, out.rules.take) == (formula.name, None)
+    assert out.summary
+    assert out.summary.first_date == START
+    assert out.summary.any_day
+    assert out.summary.any_day.trade_count > 0
+
+
+def test_any_day_without_finished_trades_is_null() -> None:
+    flat = Performance(0, 0)
+    result = BacktestResult(flat, flat, [], None, 1, 1, 1, 0, 0, AnyDay(0, None))
+    any_day = to_summary(result, [wave(date(2026, 12, d), d) for d in (1, 2)]).any_day
+    assert any_day
+    assert (any_day.trade_count, any_day.average_return) == (0, None)
+
+
 async def test_missing_days_are_cut_to_range() -> None:
     class Missing(WaveCandles):
         async def daily(self, code: str, start: date, end: date) -> DailyCandles:
@@ -74,7 +102,9 @@ async def test_result_is_cached_per_rules_params_and_start(
 ) -> None:
     calls: list[Rules] = []
 
-    def fake(ohlcv: object, params: object, rules: Rules, start: int) -> BacktestResult:
+    def fake(
+        ohlcv: object, formula: object, params: object, rules: Rules, start: int
+    ) -> BacktestResult:
         calls.append(rules)
         flat = Performance(0, 0)
         return BacktestResult(flat, flat, [], None, start, start, 1, 0, 0)
@@ -87,7 +117,8 @@ async def test_result_is_cached_per_rules_params_and_start(
         await svc.run(CODE, START, END, REQUEST, Rules(cost=0))
         await svc.run(CODE, START, END, other, Rules())
         await svc.run(CODE, date(2026, 7, 1), END, REQUEST, Rules())
-    assert len(calls) == 4
+        await svc.run(CODE, START, END, LineRequest(BREAKOUT, BREAKOUT.resolve()), Rules())
+    assert len(calls) == 5
 
 
 @pytest.mark.parametrize("change", ["fill", "drop", "adjust"])
@@ -144,7 +175,7 @@ async def test_calculation_runs_off_the_event_loop_with_a_limit(
     gate, full, lock = threading.Event(), threading.Event(), threading.Lock()
     running = peak = 0
 
-    def slow(ohlcv: object, params: object, rules: Rules, start: int) -> None:
+    def slow(ohlcv: object, formula: object, params: object, rules: Rules, start: int) -> None:
         nonlocal running, peak
         with lock:
             running += 1
@@ -187,6 +218,7 @@ def test_summary_counts_only_finished_trades() -> None:
     s = to_summary(result, candles)
 
     assert (s.trade_count, s.win_rate, s.average_win, s.average_loss) == (4, 0.5, 0.03, -0.015)
+    assert (s.average_return, s.any_day) == (0.0075, None)
     assert (s.average_bars_held, s.exposure, s.ambiguous_bars) == (5, 0.6, 1)
     assert (s.first_date, s.last_date) == (date(2026, 12, 2), date(2026, 12, 11))
 

@@ -43,6 +43,24 @@ def test_backtest() -> None:
     }
 
 
+def test_trade_formula() -> None:
+    query = {"from": "2026-06-01", "to": "2026-12-15", "formula": "breakout", "params": "reward:1"}
+    response = client(WaveCandles()).get(URL, params=query)
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["formula"]["name"] == "breakout"
+    assert body["formula"]["params"]["reward"] == 1
+    assert body["rules"]["take"] is None
+    assert body["summary"]["any_day"]["trade_count"] > 0
+
+
+def test_formulas_with_backtest_are_listed_in_openapi() -> None:
+    query = create_app().openapi()["paths"]["/api/symbols/{code}/backtest"]["get"]["parameters"]
+    formula = next(p for p in query if p["name"] == "formula")
+    assert formula["schema"]["enum"] == ["split_buy", "pullback", "breakout", "oversold"]
+
+
 def test_defaults(monkeypatch: pytest.MonkeyPatch) -> None:
     candles = WaveCandles()
     seen: list[tuple[date, date, Rules]] = []
@@ -70,7 +88,11 @@ def test_defaults(monkeypatch: pytest.MonkeyPatch) -> None:
         {"max_hold": "251"},
         {"cost": "-0.001"},
         {"cost": "0.03"},
-        {"buy_params": "steps:9"},
+        {"params": "steps:9"},
+        {"formula": "breakout", "params": "steps:3"},
+        {"formula": "breakout", "take": "2"},
+        {"formula": "fibonacci"},
+        {"formula": "nope"},
         {"from": "2026-12-02", "to": "2026-12-01"},
         {"from": "2010-01-01", "to": "2026-12-01"},
         {"from": "0001-01-01", "to": "0001-01-05"},

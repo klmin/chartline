@@ -38,7 +38,13 @@ export function costText(cost: number): string {
 }
 
 export function rulesText({ take, max_hold, cost }: Backtest["rules"]): string {
-  return `익절 평균단가 + ${take} ATR · 최대 ${max_hold}봉 보유 · 비용 살 때와 팔 때 각각 ${costText(cost)}`;
+  return [
+    take !== null && `익절 평균단가 + ${take} ATR`,
+    `최대 ${max_hold}봉 보유`,
+    `비용 살 때와 팔 때 각각 ${costText(cost)}`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 }
 
 /** 최근 거래부터. 보유 중인 묶음이 맨 위다 */

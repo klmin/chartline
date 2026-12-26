@@ -87,8 +87,9 @@ export interface paths {
         };
         /**
          * Get Backtest
-         * @description 분할매수 가격(split_buy)대로 사고팔았을 때의 과거 결과와 단순 보유 비교(ADR 0013).
-         *     전날 확정된 가격에 다음 날 지정가로 사고, 하루 안의 순서를 모르면 불리한 쪽으로 본다
+         * @description 계산식의 가격대로 사고팔았을 때의 과거 결과와 단순 보유 비교(ADR 0013, 0024).
+         *     전날 확정된 가격으로 다음 날 사고, 하루 안의 순서를 모르면 불리한 쪽으로 본다.
+         *     매매 방식 계산식은 아무 날이나 샀을 때(any_day)와도 견준다
          */
         get: operations["get_backtest_api_symbols__code__backtest_get"];
         put?: never;
@@ -142,6 +143,16 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         /**
+         * AnyDayOut
+         * @description 매수 규칙 없이 보유하지 않은 날마다 시가에 사고 같은 폭의 손절·목표에 팔았을 때(ADR 0024 5항)
+         */
+        AnyDayOut: {
+            /** Average Return */
+            average_return: number | null;
+            /** Trade Count */
+            trade_count: number;
+        };
+        /**
          * Backtest
          * @description summary 가 null 이면 그 기간에 계산할 봉이 없다
          */
@@ -168,10 +179,13 @@ export interface components {
         BacktestSummary: {
             /** Ambiguous Bars */
             ambiguous_bars: number;
+            any_day: components["schemas"]["AnyDayOut"] | null;
             /** Average Bars Held */
             average_bars_held: number | null;
             /** Average Loss */
             average_loss: number | null;
+            /** Average Return */
+            average_return: number | null;
             /** Average Win */
             average_win: number | null;
             /** Bars */
@@ -545,7 +559,7 @@ export interface components {
             /** Max Hold */
             max_hold: number;
             /** Take */
-            take: number;
+            take: number | null;
             /** Version */
             version: number;
         };
@@ -829,10 +843,12 @@ export interface operations {
                 from?: string | null;
                 /** @description 끝일(포함). 기본: 오늘 */
                 to?: string | null;
-                /** @description 분할매수 파라미터(차트 API 의 buy_params 와 같다) */
-                buy_params?: string | null;
-                /** @description 익절: 평균단가 위 ATR14 배수 */
-                take?: number;
+                /** @description split_buy 분할매수, 그 밖은 매매 방식 계산식 */
+                formula?: "split_buy" | "pullback" | "breakout" | "oversold";
+                /** @description formula 의 파라미터(이름:값 을 쉼표로 잇는다. 차트 API 와 같다) */
+                params?: string | null;
+                /** @description 분할매수의 익절: 평균단가 위 ATR14 배수(기본 2.0). 매매 방식 계산식은 params 의 reward 로 정하므로 함께 쓸 수 없다 */
+                take?: number | null;
                 /** @description 최대 보유 봉. 이 봉의 종가에 판다 */
                 max_hold?: number;
                 /** @description 살 때와 팔 때 각각의 비용 비율(0.0015 = 0.15%) */

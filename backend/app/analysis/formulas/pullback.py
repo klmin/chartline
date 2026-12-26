@@ -48,4 +48,5 @@ PULLBACK = Formula(
     ),
     compute=pullback,
     history_bars=lambda params: max(int(params["slow"] + params["slope"]), ATR_BARS),
+    order="limit",
 )

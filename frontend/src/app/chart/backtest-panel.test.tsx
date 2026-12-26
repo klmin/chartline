@@ -21,11 +21,13 @@ const RESULT = {
     hold: { total_return: 0.5, max_drawdown: 0.4 },
     trade_count: 1,
     win_rate: 1,
+    average_return: null,
     average_win: 0.0153,
     average_loss: null,
     average_bars_held: 5,
     exposure: 0.4,
     ambiguous_bars: 0,
+    any_day: null,
   },
   trades: [
     {
