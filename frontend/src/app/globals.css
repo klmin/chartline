@@ -24,17 +24,111 @@
 
 body {
   margin: 0;
-  padding: 24px;
+  padding: 16px 20px;
   background: var(--bg);
   color: var(--text);
   accent-color: var(--accent);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  max-width: 1600px;
+  margin: 0 auto;
+}
+
+main.home {
+  max-width: 800px;
 }
 
 header {
   display: flex;
-  gap: 16px;
+  flex-wrap: wrap;
+  gap: 8px 14px;
   align-items: center;
-  justify-content: space-between;
+}
+
+header p {
+  margin: 0;
+}
+
+header > button,
+header .tools {
+  margin-left: auto;
+}
+
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+}
+
+h1 {
+  margin: 0;
+  font-size: 20px;
+}
+
+h1 small {
+  font-size: 14px;
+  font-weight: normal;
+}
+
+h2 {
+  margin: 0 0 8px;
+  font-size: 15px;
+}
+
+h3 {
+  margin: 12px 0 6px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.card {
+  min-width: 0;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--card);
+}
+
+/* 설정이 없는 계산식은 계산하지 못하면 보일 것이 없다 */
+.card:empty {
+  display: none;
+}
+
+.card p {
+  margin: 8px 0;
+}
+
+.card > :first-child {
+  margin-top: 0;
+}
+
+.card > :last-child {
+  margin-bottom: 0;
+}
+
+.muted {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+summary {
+  cursor: pointer;
+}
+
+.scroll {
+  overflow-x: auto;
+}
+
+.last-price strong {
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
 }
 
 a {
@@ -65,18 +159,155 @@ button:disabled {
   cursor: default;
 }
 
-fieldset {
+.segments {
+  display: flex;
+  overflow: hidden;
   border: 1px solid var(--border);
   border-radius: 8px;
+  background: var(--card);
+}
+
+.segments button {
+  border: 0;
+  border-radius: 0;
+  color: var(--muted);
+}
+
+.segments button:focus-visible {
+  outline-offset: -2px;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 12px;
+  padding: 0;
+  border: 0;
+}
+
+.chips legend {
+  margin-bottom: 4px;
+  padding: 0;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.chips label {
+  position: relative;
+  padding: 2px 11px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--muted);
+}
+
+.chips label:has(:checked) {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+@media (forced-colors: active) {
+  .chips label:has(:checked) {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+}
+
+.chips label:has(:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+/* 보이지 않지만 누르고 읽을 수 있게 단추 전체를 덮는다 */
+.chips input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.chart-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+
+.chart-layout aside {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  align-content: start;
 }
 
 .price-chart {
-  width: 100%;
-  height: 640px;
+  position: relative;
+  height: clamp(420px, calc(100vh - 170px), 900px);
 }
 
-fieldset label {
-  margin-right: 12px;
+.price-chart > div {
+  height: 100%;
+}
+
+.price-chart ul {
+  position: absolute;
+  top: 4px;
+  left: 8px;
+  z-index: 3; /* 차트 캔버스 위 */
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  max-width: 70%;
+  margin: 0;
+  padding: 0;
+  color: var(--muted);
+  font-size: 12px;
+  list-style: none;
+  pointer-events: none;
+}
+
+.price-chart i {
+  forced-color-adjust: none; /* 고대비 모드에서도 선 색을 보인다 */
+  display: inline-block;
+  width: 12px;
+  height: 2px;
+  margin-right: 4px;
+  vertical-align: middle;
+}
+
+/* 옆 칸은 제자리에서 따로 넘긴다 — 표를 넘겨 보는 동안 차트가 보인다 */
+@media (min-width: 1100px) {
+  .chart-layout {
+    grid-template-columns: minmax(0, 1fr) 440px;
+    grid-template-rows: auto 1fr;
+    align-items: start;
+  }
+
+  .chart-layout aside {
+    position: sticky;
+    top: 12px;
+    grid-row: 1 / span 2;
+    grid-column: 2;
+    max-height: calc(100vh - 24px);
+    overflow-y: auto;
+  }
+}
+
+aside th,
+aside td {
+  padding-right: 8px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+aside td.basis {
+  white-space: normal;
 }
 
 .line-settings {
@@ -102,8 +333,7 @@ fieldset label {
   width: 6em;
 }
 
-button[aria-pressed="true"] {
-  border-color: transparent;
+.segments button[aria-pressed="true"] {
   background: var(--accent-soft);
   color: var(--accent);
   font-weight: bold;
@@ -128,7 +358,6 @@ td {
 }
 
 .backtest .scroll {
-  overflow-x: auto;
   white-space: nowrap;
 }
 
@@ -136,7 +365,6 @@ td {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
   gap: 8px;
-  max-width: 720px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -177,4 +405,29 @@ td {
 
 .overview li a:hover {
   border-color: var(--accent);
+}
+
+.home input[type="search"] {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 10px 14px;
+  font-size: 16px;
+}
+
+.home ul[aria-label="검색 결과"] {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.home ul[aria-label="검색 결과"] a {
+  display: block;
+  padding: 8px 14px;
+  border-radius: 8px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.home ul[aria-label="검색 결과"] a:hover {
+  background: var(--accent-soft);
 }

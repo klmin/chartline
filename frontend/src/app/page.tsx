@@ -5,7 +5,7 @@ import { Watchlist } from "./watchlist";
 
 export default function Home() {
   return (
-    <main>
+    <main className="home">
       <header>
         <h1>chartline</h1>
         <ThemeButton />

@@ -1,6 +1,7 @@
 import type { LineData, WhitespaceData } from "lightweight-charts";
 
 import type { Candle, Chart } from "@/lib/api/chart";
+import type { ChartColors } from "@/lib/chart-colors";
 
 export type IndicatorKey = "ma" | "ema" | "bb" | "volume_ma" | "rsi" | "macd" | "stoch";
 export type Toggles = Record<IndicatorKey, boolean>;
@@ -59,3 +60,41 @@ export function toLineData(
 }
 
 export type Indicators = Chart["indicators"];
+
+/** 메인 창에 겹쳐 그리는 지표 선. label 이 없는 선은 범례에 따로 적지 않는다(볼린저밴드의 중심·하단) */
+export type Overlay = {
+  label?: string;
+  color: string;
+  values: readonly (number | null)[];
+  /** 가격이 아닌 축에 그릴 때 */
+  scale?: "volume";
+};
+
+export function overlays(
+  { ma, ema, bb, volume_ma }: Indicators,
+  { lines, band, volumeAverage }: Pick<ChartColors, "lines" | "band" | "volumeAverage">,
+): Overlay[] {
+  const averages = (name: string, series: typeof ma, offset: number): Overlay[] =>
+    Object.entries(series).map(([n, values], i) => ({
+      label: `${name}${n}`,
+      color: lines[(i + offset) % lines.length]!,
+      values,
+    }));
+  return [
+    ...averages("MA", ma, 0),
+    ...averages("EMA", ema, 4),
+    ...(bb
+      ? [
+          { label: "볼린저밴드", color: band, values: bb.upper },
+          { color: band, values: bb.middle },
+          { color: band, values: bb.lower },
+        ]
+      : []),
+    ...Object.entries(volume_ma).map(([n, values]) => ({
+      label: `거래량 MA${n}`,
+      color: volumeAverage,
+      values,
+      scale: "volume" as const,
+    })),
+  ];
+}

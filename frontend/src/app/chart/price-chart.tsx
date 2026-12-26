@@ -17,7 +17,7 @@ import type { Chart } from "@/lib/api/chart";
 import { CHART_COLORS, type ChartColors } from "@/lib/chart-colors";
 import { toCandleData, toVolumeData } from "@/lib/chart-data";
 import { useTheme } from "@/lib/hooks/use-theme";
-import { toLineData } from "@/lib/indicators";
+import { overlays, toLineData } from "@/lib/indicators";
 import { LINE_KINDS, lineTitle, NO_LINES, priceRangeWith, type PriceLine } from "@/lib/price-lines";
 import type { Theme } from "@/lib/theme";
 import { volumeBars } from "@/lib/volume-bars";
@@ -28,6 +28,7 @@ const VOLUME_TOP = 0.8; // 가격 창에서 거래량 막대가 시작하는 높
 
 /**
  * 메인 창: 캔들 + 금액선(수평선, 매물대는 가로 막대도) + 이동평균·볼린저밴드 + 거래량(아래 20% 겹침, 거래량 이평).
+ * 메인 창 지표의 이름은 왼쪽 위 범례에 둔다 — 가격축에는 금액선 이름표만 남긴다.
  * RSI·MACD·스토캐스틱은 아래 창(pane)으로 — 같은 차트라 시간축이 함께 움직인다.
  * 데이터나 화면 색이 바뀌면 차트를 다시 만든다(지표 조합이 바뀌면 창 구성도 바뀐다).
  */
@@ -66,7 +67,20 @@ export function PriceChart({
     return () => api.remove();
   }, [chart, lines, precision, theme]);
 
-  return <div ref={container} className="price-chart" aria-label="가격 차트" role="img" />;
+  const legend = overlays(chart.indicators, CHART_COLORS[theme]).filter(({ label }) => label);
+  return (
+    <div className="price-chart">
+      <div ref={container} aria-label="가격 차트" role="img" />
+      <ul aria-label="차트 범례">
+        {legend.map(({ label, color }) => (
+          <li key={label}>
+            <i style={{ background: color }} />
+            {label}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
 }
 
 function draw(
@@ -78,10 +92,16 @@ function draw(
 ) {
   const colors = CHART_COLORS[theme];
   const { candles, indicators } = chart;
-  const line = (pane: number, values: readonly (number | null)[], color: string, title: string) => {
+  const line = (
+    pane: number,
+    values: readonly (number | null)[],
+    color: string,
+    title: string,
+    options?: { priceScaleId: string },
+  ) => {
     const s: ISeriesApi<SeriesType> = api.addSeries(
       LineSeries,
-      { color, lineWidth: 1, title, priceLineVisible: false, lastValueVisible: false },
+      { color, lineWidth: 1, title, priceLineVisible: false, lastValueVisible: false, ...options },
       pane,
     );
     s.setData(toLineData(candles, values));
@@ -120,16 +140,6 @@ function draw(
     price.attachPrimitive(new VolumeBarsPrimitive(bars, VOLUME_TOP, color));
   }
 
-  Object.entries(indicators.ma).forEach(([n, v], i) => line(0, v, colors.lines[i % 6]!, `MA${n}`));
-  Object.entries(indicators.ema).forEach(([n, v], i) =>
-    line(0, v, colors.lines[(i + 3) % 6]!, `EMA${n}`),
-  );
-  if (indicators.bb) {
-    line(0, indicators.bb.upper, colors.band, "BB 상단");
-    line(0, indicators.bb.middle, colors.band, "BB 중심");
-    line(0, indicators.bb.lower, colors.band, "BB 하단");
-  }
-
   const volume = api.addSeries(HistogramSeries, {
     priceScaleId: "volume",
     priceFormat: { type: "volume" },
@@ -138,17 +148,8 @@ function draw(
   });
   volume.priceScale().applyOptions({ scaleMargins: { top: VOLUME_TOP, bottom: 0 } });
   volume.setData(toVolumeData(candles, colors));
-  for (const [n, v] of Object.entries(indicators.volume_ma)) {
-    const s = api.addSeries(LineSeries, {
-      color: colors.volumeAverage,
-      lineWidth: 1,
-      priceScaleId: "volume",
-      title: `거래량 MA${n}`,
-      lastValueVisible: false,
-      priceLineVisible: false,
-    });
-    s.setData(toLineData(candles, v));
-  }
+  for (const { values, color, scale } of overlays(indicators, colors))
+    line(0, values, color, "", scale && { priceScaleId: scale });
 
   let lastPane = 0;
   const newPane = () => (lastPane += 1); // 0 은 메인 창

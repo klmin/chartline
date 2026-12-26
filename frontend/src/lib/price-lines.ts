@@ -22,17 +22,30 @@ export type LineSetKey =
   "sr" | "buy" | "fib" | "pivot_week" | "pivot_month" | "vp" | "pullback" | "breakout" | "oversold";
 export type LineToggles = Record<LineSetKey, boolean>;
 
+export type LineGroup = "zone" | "trade";
+
 /** 켜고 끄는 금액선 묶음. key 는 차트 API 의 쿼리 이름, formula 는 응답 선의 계산식 이름이다. */
-export const LINE_SETS: readonly { key: LineSetKey; label: string; formula: string }[] = [
-  { key: "sr", label: "지지·저항", formula: "support_resistance" },
-  { key: "buy", label: "분할매수", formula: "split_buy" },
-  { key: "fib", label: "피보나치", formula: "fibonacci" },
-  { key: "pivot_week", label: "피벗(주)", formula: "pivot_week" },
-  { key: "pivot_month", label: "피벗(월)", formula: "pivot_month" },
-  { key: "vp", label: "매물대", formula: "volume_profile" },
-  { key: "pullback", label: "눌림목", formula: "pullback" },
-  { key: "breakout", label: "돌파", formula: "breakout" },
-  { key: "oversold", label: "과매도 반등", formula: "oversold" },
+export const LINE_SETS: readonly {
+  key: LineSetKey;
+  label: string;
+  formula: string;
+  group: LineGroup;
+}[] = [
+  { key: "sr", label: "지지·저항", formula: "support_resistance", group: "zone" },
+  { key: "fib", label: "피보나치", formula: "fibonacci", group: "zone" },
+  { key: "pivot_week", label: "피벗(주)", formula: "pivot_week", group: "zone" },
+  { key: "pivot_month", label: "피벗(월)", formula: "pivot_month", group: "zone" },
+  { key: "vp", label: "매물대", formula: "volume_profile", group: "zone" },
+  { key: "buy", label: "분할매수", formula: "split_buy", group: "trade" },
+  { key: "pullback", label: "눌림목", formula: "pullback", group: "trade" },
+  { key: "breakout", label: "돌파", formula: "breakout", group: "trade" },
+  { key: "oversold", label: "과매도 반등", formula: "oversold", group: "trade" },
+];
+
+/** 화면에서 금액선을 묶는 이름. 가격대는 어디서 멈출 만한지, 매매 방식은 얼마에 사고팔지를 본다 */
+export const LINE_GROUPS: readonly { key: LineGroup; label: string }[] = [
+  { key: "zone", label: "가격대" },
+  { key: "trade", label: "매매 방식" },
 ];
 
 export const DEFAULT_LINE_TOGGLES: LineToggles = {

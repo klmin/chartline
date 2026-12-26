@@ -49,12 +49,12 @@ export function BacktestPanel({
   };
 
   return (
-    <section aria-label="백테스트" className="backtest">
+    <section aria-label="백테스트" className="card backtest">
       <h2>분할매수 백테스트</h2>
       <p>분할매수 가격대로 사고팔았다면 어땠을지 과거 시세로 계산해 단순 보유와 비교합니다.</p>
       {paramsText(buyParams) && (
         <p>
-          위에서 바꾼 분할매수 설정({paramsText(buyParams)})으로 계산합니다. 과거 성적이 가장 좋은
+          화면에서 바꾼 분할매수 설정({paramsText(buyParams)})으로 계산합니다. 과거 성적이 가장 좋은
           값을 골라도 앞으로 좋다는 뜻은 아닙니다.
         </p>
       )}

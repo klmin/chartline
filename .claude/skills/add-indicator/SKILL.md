@@ -43,7 +43,7 @@ description: 차트에 표준 지표(CCI, 윌리엄스 %R 등)를 추가하거�
 
 ## 4. 화면
 1. `src/lib/indicators.ts`: `IndicatorKey`, `INDICATORS`(`key` 는 API 쿼리 이름, `basis` 는 화면에 보일 계산 근거), `DEFAULT_TOGGLES`. 새 지표는 꺼 둔다.
-2. `src/app/chart/price-chart.tsx` `draw`: 가격 위에 겹쳐 읽는 값(이동평균, 밴드)이면 메인 창(0), 아니면 RSI 처럼 새 창. ATR·MACD 는 단위가 가격이어도 새 창이다(메인 창에 넣으면 가격축이 넓어져 캔들이 납작해진다). 새 창 번호는 `newPane()` 으로 받고, `chart-view.test.tsx` 의 창 번호 테스트에 새 지표를 더한다. 화면을 띄워 확인한다.
+2. `src/app/chart/price-chart.tsx` `draw`: 가격 위에 겹쳐 읽는 값(이동평균, 밴드)이면 메인 창(0)이고 `src/lib/indicators.ts` 의 `overlays` 에 더한다(범례도 여기서 나온다). 아니면 RSI 처럼 새 창. ATR·MACD 는 단위가 가격이어도 새 창이다(메인 창에 넣으면 가격축이 넓어져 캔들이 납작해진다). 새 창 번호는 `newPane()` 으로 받고, `chart-view.test.tsx` 의 창 번호 테스트에 새 지표를 더한다. 화면을 띄워 확인한다.
 3. `indicators.test.ts` 와, 지표 응답을 만드는 `chart-view.test.tsx` 의 가짜 데이터를 고친다.
 
 ## 끝내기
