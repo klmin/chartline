@@ -67,7 +67,7 @@ describe("SymbolSearch", () => {
     const input = renderSearch();
 
     await type(input, "없는종목");
-    expect(screen.getByText("찾는 종목이 없습니다")).toBeTruthy();
+    expect(screen.getByText(/찾는 종목이 없습니다.*6자리 코드/)).toBeTruthy();
 
     await type(input, "실패");
     expect(screen.getByRole("alert").textContent).toBe("요청이 실패했습니다(HTTP 503)");
