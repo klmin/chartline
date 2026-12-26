@@ -100,6 +100,11 @@ function SymbolChart({ code }: { code: string }) {
               precision={precision}
             />
           )}
+          {hasLines && (
+            <p className="muted">
+              가격축의 이름표는 겹치면 일부만 보입니다. 모든 가격은 금액선 표에 있습니다.
+            </p>
+          )}
           {/* 금액선·지표는 참고값이다 — 계산 근거를 함께 보여 준다(AGENTS.md) */}
           {basisText(toggles) && (
             <p className="muted">
