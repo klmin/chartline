@@ -81,6 +81,15 @@ const PANELS: Record<
     ),
     Table: TradeTable,
   },
+  oversold: {
+    title: "과매도 반등 매수",
+    empty:
+      "확정된 마지막 봉으로는 과매도가 아닙니다(또는 봉이 모자라거나, 최근 봉에 0 이하 가격이 있거나, 가격이 거의 움직이지 않았습니다). 과매도는 드물어 대부분의 날에는 매수가가 나오지 않습니다.",
+    note: tradeNote(
+      "떨어지는 종목을 사는 방식이라 더 떨어질 수 있습니다. 장중에 매수가를 넘어도 종가가 다시 내려오면 RSI는 기준 아래에 남습니다. RSI가 기준 위로 올라오면 선이 사라지므로, 샀다면 손절가와 목표가를 따로 적어 두세요. 장중인 오늘 봉은 빼고 계산하므로 차트의 RSI와 장중에는 다를 수 있습니다.",
+    ),
+    Table: TradeTable,
+  },
 };
 
 function tradeNote(detail: string) {
@@ -282,15 +291,19 @@ function TradeTable({ lines, candles, precision }: TableProps) {
   );
 }
 
-const ENTRY_BASIS: Record<NonNullable<PriceLine["entry"]>["basis"], (period: number) => string> = {
+const ENTRY_BASIS: Record<
+  NonNullable<PriceLine["entry"]>["basis"],
+  (period: number, params: LineParams) => string
+> = {
   ma: (period) => `${period}일 이동평균`,
   high: (period) => `최근 ${period}일 최고가`,
+  rsi: (period, { level }) => `RSI(${period})가 기준(${level})을 다시 넘는 가격`,
 };
 
-function tradeBasis({ entry, loss_rate, gain_rate }: PriceLine): string {
+function tradeBasis({ entry, loss_rate, gain_rate, formula }: PriceLine): string {
   if (loss_rate != null) return `매수가 대비 손실 ${formatPercent(loss_rate)}`;
   if (gain_rate != null) return `매수가 대비 수익 ${formatPercent(gain_rate)}`;
-  return entry ? ENTRY_BASIS[entry.basis](entry.period) : "–";
+  return entry ? ENTRY_BASIS[entry.basis](entry.period, formula.params) : "–";
 }
 
 /** 기준 봉 종가 대비. 기준 봉이 화면 기간에 없으면 "–" */

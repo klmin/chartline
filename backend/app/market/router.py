@@ -147,9 +147,17 @@ async def get_chart(
             description="돌파 파라미터 '이름:값' 쉼표 목록(lookback:20,stop:1.5). 이름·범위는 /api/formulas",
         ),
     ] = None,
+    oversold: Annotated[bool, Query(description="과매도 반등 매수(계산식 oversold) 켜기")] = False,
+    oversold_params: Annotated[
+        str | None,
+        Query(
+            max_length=MAX_LINE_PARAMS_TEXT,
+            description="과매도 반등 파라미터 '이름:값' 쉼표 목록(period:14,level:30). 이름·범위는 /api/formulas",
+        ),
+    ] = None,
 ) -> Chart:
     """일봉(수정주가)과 요청한 지표·금액선. 지표 배열은 candles 와 같은 길이·인덱스이고 앞부분(워밍업 전)은 null.
-    금액선(sr·buy·fib·pivot_week·pivot_month·vp·pullback·breakout)은 끝일 기준, 장중인 오늘 봉을 뺀 확정된 마지막 봉 시점이다(ADR 0009·0011·0015·0016·0017·0021·0022)"""
+    금액선(sr·buy·fib·pivot_week·pivot_month·vp·pullback·breakout·oversold)은 끝일 기준, 장중인 오늘 봉을 뺀 확정된 마지막 봉 시점이다(ADR 0009·0011·0015·0016·0017·0021~0023)"""
     try:
         indicators = parse_indicators(
             ma=ma, ema=ema, bb=bb, rsi=rsi, macd=macd, volume_ma=volume_ma, stoch=stoch
@@ -165,6 +173,7 @@ async def get_chart(
                 ("vp", "volume_profile", vp, vp_params),
                 ("pullback", "pullback", pullback, pullback_params),
                 ("breakout", "breakout", breakout, breakout_params),
+                ("oversold", "oversold", oversold, oversold_params),
             )
             if (line := parse_line_option(option, formula, on, params))
         ]
