@@ -190,7 +190,7 @@ def test_any_day_buys_at_every_open_while_out() -> None:
 
 
 def test_any_day_skips_when_price_does_not_move(monkeypatch: pytest.MonkeyPatch) -> None:
-    bars: list[Bar] = [(96, 200, 1, 100)] * 3
+    bars: list[Bar] = [(96, 1000, 1, 100)] * 3  # 사면 그날 손절이나 익절로 끝난다
     for vol, count in (
         (0.05, 3),
         (0.049, 0),
