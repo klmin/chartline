@@ -11,7 +11,7 @@ export function MarketOverview() {
   // 데이터 없이 다시 시도하는 동안에는 error 가 비워진다 — 안내가 깜빡이지 않게 실패한 적이 있으면 유지한다
   const failed = error !== null || (!data && errorUpdateCount > 0);
   return (
-    <section aria-label="글로벌 시황" className="overview">
+    <section aria-label="글로벌 시황" className="card overview">
       <h2>글로벌 시황</h2>
       {failed && (
         <p role="alert">

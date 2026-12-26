@@ -135,11 +135,11 @@ describe("price-lines", () => {
       ),
     ).toEqual([
       "sr",
-      "buy",
       "fib",
       "pivot_week",
       "pivot_month",
       "vp",
+      "buy",
       "pullback",
       "breakout",
       "oversold",

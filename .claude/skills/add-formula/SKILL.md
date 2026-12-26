@@ -42,8 +42,8 @@ ADR(`docs/adr/README.md` 목록에도 추가)에 아래를 정하고 **사용자
 - `tests/services/test_chart_lines.py`: `test_formulas_together_equal_each_alone` 에 더한다.
 
 ## 4. 화면
-1. `src/lib/price-lines.ts`: `LineSetKey`, `LINE_SETS`(`key` 는 API 쿼리 이름, `formula` 는 등록 이름), `DEFAULT_LINE_TOGGLES`(꺼 둔다). 새 종류면 `LINE_KINDS` 의 이름과 색. 색은 종류로 정해지므로 같은 종류를 내는 계산식이 이미 있으면 제목으로 구분되게 한다. **`touches` 가 null 이면 `buy`·`swing`·`pivot`·`profile` 정보가 있는 선과 손절선 말고는 새 종류도 `lineTitle` 에서 "null회"로 나온다**(`SupportResistanceTable` 도 같다. 타입 검사가 잡지 못한다). 매매 방식이면 `TRADE_TITLES` 에 이름을 더한다.
-2. `src/app/chart/lines-panel.tsx` `PANELS`: 제목, 선이 없을 때 문구, "참고값" 안내, 표.
+1. `src/lib/price-lines.ts`: `LineSetKey`, `LINE_SETS`(`key` 는 API 쿼리 이름, `formula` 는 등록 이름, `group` 은 가격대·매매 방식), `DEFAULT_LINE_TOGGLES`(꺼 둔다). 새 종류면 `LINE_KINDS` 의 이름과 색(밝은 화면, 어두운 화면). 색은 종류로 정해지므로 같은 종류를 내는 계산식이 이미 있으면 제목으로 구분되게 한다. **`touches` 가 null 이면 `buy`·`swing`·`pivot`·`profile` 정보가 있는 선과 손절선 말고는 새 종류도 `lineTitle` 에서 "null회"로 나온다**(`SupportResistanceTable` 도 같다. 타입 검사가 잡지 못한다). 매매 방식이면 `TRADE_TITLES` 에 이름을 더한다.
+2. `src/app/chart/lines-panel.tsx` `PANELS`: 제목, 선이 없을 때 문구, 늘 보이는 안내(`note`: "참고값"과 잰 결과), 펼쳐 보는 주의할 점(`caution`), 표. 옆 칸 폭(440px)에서 표가 잘리지 않는지 화면으로 본다.
 3. `price-lines.test.ts`, `chart-view.test.tsx` 에 켜기·표시·선 없음 사례. `chart-view.test.tsx` 의 가짜 응답(`serve`, `FORMULAS`)도 늘린다.
 
 ## 끝내기

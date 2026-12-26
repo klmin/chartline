@@ -13,7 +13,7 @@ import { QuoteCard } from "./quote-card";
 export function Watchlist() {
   const { items, saved } = useWatchlist();
   return (
-    <section aria-label="관심종목" className="overview">
+    <section aria-label="관심종목" className="card overview">
       <h2>관심종목</h2>
       {items?.length === 0 && (
         <p>종목을 검색해 차트를 열고 &quot;관심종목 추가&quot;를 누르면 여기에 모입니다.</p>

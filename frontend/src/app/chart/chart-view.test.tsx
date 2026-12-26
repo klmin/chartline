@@ -353,6 +353,10 @@ const applySetting = async (label: string, name: RegExp, value: string) => {
   return form;
 };
 
+/** "주의할 점"을 눌러야 보이는 안내 */
+const caution = (panel: HTMLElement) =>
+  within(panel).getByText("주의할 점").closest("details")?.textContent;
+
 /** 지지·저항 제목으로 그린 수평선(RSI 70·30 기준선은 뺀다) */
 const srLines = () => drawn.filter((o) => /지지|저항/.test(o.title));
 const buyTitles = () => drawn.filter((o) => /매수|손절/.test(o.title)).map((o) => o.title);
@@ -431,6 +435,44 @@ describe("ChartView", () => {
     expect([second.get("bb"), second.get("macd")]).toEqual(["20,2", null]);
   });
 
+  it("마지막 종가와 앞 봉 대비 등락률을 보여 준다", async () => {
+    vi.stubGlobal("fetch", serve());
+    renderView();
+    const price = await screen.findByText("70,000"); // 12-14 종가 62,500 → 12-15 종가 70,000
+    expect(price.parentElement?.textContent).toBe("70,000 +12.00% 2026-12-15 종가");
+  });
+
+  it("봉이 하나면 등락률 없이 종가만 보여 준다", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json(CHART)));
+    renderView();
+    const day = await screen.findByText("2026-12-14 종가");
+    expect(day.parentElement?.textContent).not.toMatch(/%/);
+  });
+
+  it("금액선을 가격대와 매매 방식으로 묶는다", () => {
+    vi.stubGlobal("fetch", serve());
+    renderView();
+    const labels = (name: string) =>
+      within(screen.getByRole("group", { name }))
+        .getAllByRole("checkbox")
+        .map((box) => box.closest("label")?.textContent);
+    expect(labels("가격대")).toEqual(["지지·저항", "피보나치", "피벗(주)", "피벗(월)", "매물대"]);
+    expect(labels("매매 방식")).toEqual(["분할매수", "눌림목", "돌파", "과매도 반등"]);
+  });
+
+  it("메인 창 지표의 이름은 범례에 둔다", async () => {
+    const bb = { period: 20, k: 2, upper: [3], middle: [2], lower: [1] };
+    const indicators = { ...CHART.indicators, bb, volume_ma: { "20": [10] } };
+    const chart = { ...CHART, indicators };
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json(chart)));
+    renderView();
+    const legend = await screen.findByRole("list", { name: "차트 범례" });
+    const items = within(legend).getAllByRole("listitem");
+    expect(items.map((item) => item.textContent)).toEqual(["MA5", "볼린저밴드", "거래량 MA20"]);
+    for (const value of [3, 2, 1, 10])
+      expect(setData).toHaveBeenCalledWith([{ time: "2026-12-14", value }]);
+  });
+
   it("아래 창 지표는 서로 다른 창에 그린다", async () => {
     const macd = { fast: 12, slow: 26, signal: 9, macd: [1], signal_line: [1], histogram: [0] };
     const stoch = { period: 14, smooth: 3, signal: 3, k: [81.5], d: [70] };
@@ -443,7 +485,6 @@ describe("ChartView", () => {
     await screen.findByRole("img", { name: "가격 차트" });
 
     expect(Object.fromEntries(panes)).toEqual({
-      MA5: 0,
       RSI14: 1,
       "MACD 12,26": 2,
       "시그널 9": 2,
@@ -842,8 +883,8 @@ describe("ChartView", () => {
       ["돌파 매수", "65,000", "4.0%", "최근 20일 최고가"],
       ["돌파 손절", "61,750", "-1.2%", "매수가 대비 손실 5.0%"],
     ]);
-    const note = within(panel).getByText(/투자 권유가 아닙니다.*근거는 찾지 못했습니다/);
-    expect(note.textContent).toMatch(
+    expect(within(panel).getByText(/투자 권유가 아닙니다.*근거는 찾지 못했습니다/)).toBeTruthy();
+    expect(caution(panel)).toMatch(
       /넘기 전에는 사지 않는.*되밀리는 일이 잦으니.*손실이 표보다 커질/,
     );
     expect(screen.getByRole("region", { name: "눌림목 매수" })).toBeTruthy();
@@ -870,8 +911,8 @@ describe("ChartView", () => {
       ["반등 매수", "63,000", "0.8%", "RSI(14)가 기준(25)을 다시 넘는 가격"],
       ["반등 손절", "59,850", "-4.2%", "매수가 대비 손실 5.0%"],
     ]);
-    const note = within(panel).getByText(/투자 권유가 아닙니다.*근거는 찾지 못했습니다/);
-    expect(note.textContent).toMatch(/더 떨어질.*종가가 다시 내려오면.*따로 적어 두세요.*오늘 봉/);
+    expect(within(panel).getByText(/투자 권유가 아닙니다.*근거는 찾지 못했습니다/)).toBeTruthy();
+    expect(caution(panel)).toMatch(/더 떨어질.*종가가 다시 내려오면.*따로 적어 두세요.*오늘 봉/);
   });
 
   it("과매도가 아니면 드문 일임을 알린다", async () => {

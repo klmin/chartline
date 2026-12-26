@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { basisText, DEFAULT_TOGGLES, indicatorQuery, toLineData } from "./indicators";
+import { basisText, DEFAULT_TOGGLES, indicatorQuery, overlays, toLineData } from "./indicators";
 
 describe("indicators", () => {
   it("켠 지표만 쿼리로", () => {
@@ -35,4 +35,16 @@ describe("indicators", () => {
       { time: "2026-12-14", value: 2.5 },
     ]);
   });
+});
+
+it("거래량 이평만 거래량 축에 그린다", () => {
+  const colors = { lines: ["a", "b", "c", "d"], band: "band", volumeAverage: "volume" };
+  const indicators = { ma: { "5": [1], "20": [2] }, ema: { "12": [3] }, volume_ma: { "20": [4] } };
+  const none = { bb: null, rsi: null, macd: null, stoch: null };
+  expect(overlays({ ...indicators, ...none }, colors)).toEqual([
+    { label: "MA5", color: "a", values: [1] },
+    { label: "MA20", color: "b", values: [2] },
+    { label: "EMA12", color: "d", values: [3] },
+    { label: "거래량 MA20", color: "volume", values: [4], scale: "volume" },
+  ]);
 });
