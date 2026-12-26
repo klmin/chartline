@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { Backtest } from "@/lib/api/backtest";
 
 import {
+  anyDayText,
   comparisonText,
   costText,
   latestFirst,
@@ -38,13 +39,34 @@ describe("backtest", () => {
     expect(text(0.1, 0.1002)).toBe("단순 보유와 누적 수익률이 같습니다.");
   });
 
+  it("아무 날이나 샀을 때보다 높은지 낮은지 말한다", () => {
+    const text = (ours: number | null, theirs: number | null) =>
+      anyDayText(
+        summary({ average_return: ours, any_day: { trade_count: 9, average_return: theirs } }),
+      );
+    expect(text(0.0027, 0.0042)).toBe(
+      "아무 날이나 샀을 때보다 거래당 평균 수익률이 0.15%p 낮습니다.",
+    );
+    expect(text(0.007, -0.001)).toBe(
+      "아무 날이나 샀을 때보다 거래당 평균 수익률이 0.80%p 높습니다.",
+    );
+    expect(text(0.00421, 0.00424)).toBe("아무 날이나 샀을 때와 거래당 평균 수익률이 같습니다.");
+    expect([text(null, 0.1), text(0.1, null)]).toEqual([null, null]);
+    expect(anyDayText(summary({ average_return: 0.1, any_day: null }))).toBeNull();
+  });
+
   it("비용은 2진 소수 오차 없이 적는다", () => {
     expect([0.0015, 0.0007, 0.00015, 0].map(costText)).toEqual(["0.15%", "0.07%", "0.015%", "0%"]);
   });
 
   it("쓴 규칙을 적는다", () => {
-    expect(rulesText({ version: 1, take: 2, max_hold: 60, cost: 0.0015 })).toBe(
+    const rules = { version: 1, take: 2, max_hold: 60, cost: 0.0015 };
+    const formula = { name: "pullback", version: 1, params: { stop: 1.5, reward: 2 } };
+    expect(rulesText({ rules, formula: { name: "split_buy", version: 1, params: {} } })).toBe(
       "익절 평균단가 + 2 ATR · 최대 60봉 보유 · 비용 살 때와 팔 때 각각 0.15%",
+    );
+    expect(rulesText({ rules: { ...rules, take: null }, formula })).toBe(
+      "손절 매수가 - 1.5 ATR · 익절 손절 폭의 2배 · 최대 60봉 보유 · 비용 살 때와 팔 때 각각 0.15%",
     );
   });
 
