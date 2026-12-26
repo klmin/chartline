@@ -1,0 +1,71 @@
+# chartline
+
+종목별 **금액선**(지지선, 저항선, 매수 가격 등)을 계산해 차트에 그려 주는 증권 분석 웹앱입니다. 선마다 어떤 식과 기간, 값으로 계산했는지 함께 보여 줍니다.
+
+> 금액선은 정해진 규칙으로 계산한 참고값이며 투자 권유가 아닙니다. 눌림목·돌파·과매도 반등 매수는 과거 시세로 재 보았지만, 아무 날이나 사는 것보다 낫다는 근거를 찾지 못했습니다.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/chart-dark.png">
+  <img alt="예시 종목의 일봉 차트 위에 지지·저항선, 매물대, 분할매수 가격이 표시된 화면" src="docs/images/chart-light.png">
+</picture>
+
+*화면의 시세는 만들어 낸 값입니다.*
+
+## 할 수 있는 것
+
+| 기능 | 내용 |
+|---|---|
+| 종목 검색 | 국내(KOSPI·KOSDAQ)와 해외 종목, 지수, 환율, WTI·금·은 |
+| 일봉 차트 | 3개월~10년, 수정주가 |
+| 지표 | 이동평균, 지수이평, 볼린저밴드, 거래량 이평, RSI, MACD, 스토캐스틱 |
+| 가격대 | 지지·저항, 피보나치 되돌림, 피벗(주·월), 매물대 |
+| 매매 방식 | 분할매수, 눌림목, 돌파, 과매도 반등의 매수가·손절가·목표가 |
+| 백테스트 | 고른 매매 방식을 과거 시세로 계산해 단순 보유와 비교. 분할매수가 아니면 아무 날이나 샀을 때와도 비교 |
+| 시황판·관심종목 | 주요 지수·환율·금리·원자재의 등락률. 관심종목은 브라우저에 저장 |
+
+매매 주문, 실시간 시세, 분봉은 없습니다.
+
+## 실행하기
+
+Python 3.13, [uv](https://docs.astral.sh/uv/), Node 22, [pnpm](https://pnpm.io/) 이 필요합니다. 터미널 두 개로 켭니다.
+
+```bash
+cd backend
+uv sync
+uv run uvicorn --factory app.main:create_app --reload
+```
+
+```bash
+cd frontend
+pnpm install
+pnpm dev
+```
+
+http://localhost:3000 을 엽니다. API 문서는 http://localhost:8000/docs 에 있습니다.
+
+키 없이도 켜지고, 자주 찾는 종목은 한글 이름으로 찾을 수 있습니다. 국내 전체 종목을 한글 이름으로 찾으려면 공공데이터포털에서 [금융위원회_KRX상장종목정보](https://www.data.go.kr/data/15094775/openapi.do) 활용신청을 하고, 받은 키를 저장소 루트의 `.env` 에 `DATA_GO_KR_SERVICE_KEY` 로 넣습니다. 전체 항목은 [`.env.example`](.env.example) 에 있습니다.
+
+윈도우에서는 `chartline.exe` 하나로 켤 수도 있습니다. 실행 파일은 이 저장소의 Actions 에서 만들며, 방법은 [윈도우 PC 앱](docs/plan/phase9-desktop.md) 문서에 있습니다.
+
+## 구조
+
+```
+frontend/   Next.js(정적 내보내기). 화면과 차트 그리기만 맡는다
+backend/    FastAPI
+  app/market/     시세·검색 제공처. 외부 호출은 여기서만 한다
+  app/analysis/   지표와 금액선 계산식. 네트워크를 모르는 순수 함수
+  app/services/   시세와 계산을 묶어 API 로 준다
+  app/desktop/    윈도우 PC 앱
+```
+
+계산에는 그 시점에 확정된 봉만 씁니다. 뒤늦게 확정되는 고점·저점은 확정된 날부터 쓰고, 장중인 오늘 봉은 금액선 계산에서 뺍니다.
+
+- [로드맵](docs/plan/roadmap.md): 단계별 진행과 계산 방법 요약
+- [결정 기록(ADR)](docs/adr/README.md): 기술과 계산식을 고른 이유
+- [AGENTS.md](AGENTS.md): 검사 명령과 개발 규칙
+
+## 데이터와 출처
+
+- 시세는 [yfinance](https://github.com/ranaroussi/yfinance) 로 Yahoo Finance 에서 받습니다. 비공식 경로라 값이 늦거나 빠질 수 있고, 받은 시세를 다시 배포할 권리는 없습니다. 개인 용도로만 쓰세요.
+- 국내 종목 목록은 금융위원회 KRX상장종목정보(공공데이터포털)를 씁니다.
+- 차트는 [TradingView Lightweight Charts™](https://github.com/tradingview/lightweight-charts) 로 그립니다. Copyright (c) TradingView, Inc. https://www.tradingview.com/
