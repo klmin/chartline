@@ -59,6 +59,15 @@ describe("ThemeButton", () => {
     change(null);
     expect(applied()).toBeUndefined();
   });
+
+  it("다른 탭에서 운영체제와 같은 화면을 골라도 고른 것으로 기억한다", () => {
+    const setSystem = stubSystem(true);
+    render(<ThemeButton />);
+    localStorage.setItem(KEY, '"dark"');
+    act(() => void window.dispatchEvent(new StorageEvent("storage", { key: KEY })));
+    setSystem(false);
+    expect([applied(), label()]).toEqual(["dark", "☀ 밝게"]);
+  });
 });
 
 describe("THEME_SCRIPT", () => {

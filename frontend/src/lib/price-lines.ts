@@ -9,12 +9,12 @@ export type FormulaRef = PriceLine["formula"];
 /** 색은 phase4-support-resistance.md·phase5-split-buy.md "화면". 어두운 화면에는 같은 계열의 밝은 색을 쓴다 */
 export const LINE_KINDS: Record<LineKind, { label: string; color: ThemeColor }> = {
   support: { label: "지지", color: { light: "#2f9e44", dark: "#51cf66" } },
-  resistance: { label: "저항", color: { light: "#e03131", dark: "#ff8787" } },
+  resistance: { label: "저항", color: { light: "#e03131", dark: "#ff9090" } },
   buy: { label: "매수", color: { light: "#0c8599", dark: "#3bc9db" } }, // 파랑은 하락 봉·현재가 선과 겹친다
   stop: { label: "손절", color: { light: "#6b7480", dark: "#adb5bd" } },
   target: { label: "목표", color: { light: "#364fc7", dark: "#91a7ff" } },
   fibonacci: { label: "되돌림", color: { light: "#a0703c", dark: "#d9a066" } },
-  pivot_point: { label: "피벗", color: { light: "#9c36b5", dark: "#da77f2" } },
+  pivot_point: { label: "피벗", color: { light: "#9c36b5", dark: "#e599f7" } },
   volume_profile: { label: "매물대", color: { light: "#827717", dark: "#c0b13a" } },
 };
 
