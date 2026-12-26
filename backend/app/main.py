@@ -13,6 +13,7 @@ from app.core.config import Settings, get_settings
 from app.market.fixed import FixedSymbolSource
 from app.market.http import ResilientHttp, RetryPolicy
 from app.market.krx_listing import KrxListingSource
+from app.market.popular import POPULAR_ENTRIES
 from app.market.router import router as market_router
 from app.market.search import SOURCE_TIMEOUT_SECONDS, SymbolSearch
 from app.market.yahoo_quotes import YahooQuotes
@@ -53,7 +54,9 @@ def build_symbol_search(
         timeout_seconds=SOURCE_TIMEOUT_SECONDS,
         retry=RetryPolicy(attempts=2),
     )
-    return SymbolSearch([FixedSymbolSource(), krx, yahoo]), krx, yahoo
+    # 국내 전체 목록이 있으면 그쪽 이름을 쓴다
+    popular = FixedSymbolSource(POPULAR_ENTRIES)
+    return SymbolSearch([FixedSymbolSource(), krx, popular, yahoo]), krx, yahoo
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:

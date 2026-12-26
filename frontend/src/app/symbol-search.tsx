@@ -29,7 +29,7 @@ export function SymbolSearch({ debounceMs = 250 }: { debounceMs?: number }) {
       <input
         type="search"
         aria-label="종목 검색"
-        placeholder="종목 이름 또는 코드 (삼성전자, AAPL, WTI)"
+        placeholder="종목 이름 또는 코드 (삼성전자, 엔비디아, AAPL, WTI)"
         value={input}
         maxLength={SYMBOL_QUERY_MAX}
         onChange={(event) => setInput(event.target.value)}
@@ -52,7 +52,13 @@ function SearchResult({
   if (error)
     return <p role="alert">{error instanceof ApiError ? error.message : "검색하지 못했습니다"}</p>;
   if (loading || !symbols) return <p>검색 중…</p>;
-  if (symbols.length === 0) return <p>찾는 종목이 없습니다</p>;
+  if (symbols.length === 0)
+    return (
+      <p>
+        찾는 종목이 없습니다. 영문 이름이나 티커(NVDA), 국내 종목은 6자리 코드(005930)로도 찾을 수
+        있습니다.
+      </p>
+    );
   return (
     <ul aria-label="검색 결과">
       {symbols.map((s) => (

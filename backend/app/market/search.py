@@ -1,8 +1,9 @@
-"""여러 검색 소스를 합친다: 고정 항목 → 국내 종목 마스터 → 해외 검색 순으로, 코드가 같으면 앞의 것을 쓴다."""
+"""여러 검색 소스를 합친다: 고정 항목 → 국내 종목 마스터 → 자주 찾는 종목 → 해외 검색 순으로, 코드가 같으면 앞의 것을 쓴다."""
 
 import asyncio
 import logging
 
+from app.market.matching import normalize
 from app.market.port import SymbolSource
 from app.market.schemas import Symbol
 
@@ -35,4 +36,13 @@ class SymbolSearch:
                 continue
             for symbol in result:
                 merged.setdefault(symbol.code, symbol)
-        return list(merged.values())[:limit]
+        return _rank(normalize(query), list(merged.values()), limit)
+
+
+def _rank(query: str, symbols: list[Symbol], limit: int) -> list[Symbol]:
+    """소스 순서를 지키되 이름이 똑같은 종목을 앞에 둔다("메타"에 메타바이오메드보다 메타). 코드가 똑같은 종목은
+    앞으로 옮기지 않고(WTI 는 원유보다 앞선 미국 회사의 코드이기도 하다) 잘릴 때만 끝자리에 남긴다 — 차트가 코드로 이름을 찾는다"""
+    ranked = sorted(symbols, key=lambda symbol: normalize(symbol.name) != query)
+    kept, cut = ranked[:limit], ranked[limit:]
+    exact = next((symbol for symbol in cut if normalize(symbol.code) == query), None)
+    return [*kept[:-1], exact] if exact else kept
