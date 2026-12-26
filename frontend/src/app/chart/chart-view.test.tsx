@@ -1177,11 +1177,13 @@ describe("ChartView", () => {
         hold: { total_return: 0.5, max_drawdown: 0.4 },
         trade_count: 0,
         win_rate: null,
+        average_return: null,
         average_win: null,
         average_loss: null,
         average_bars_held: null,
         exposure: 0,
         ambiguous_bars: 0,
+        any_day: null,
       },
       trades: [],
       open_trade: {
@@ -1234,7 +1236,7 @@ describe("ChartView", () => {
       const url = fetchMock.mock.calls
         .map(([u]) => u as URL)
         .find((u) => /backtest/.test(u.pathname));
-      expect(url!.searchParams.get("buy_params")).toBe("steps:4");
+      expect(url!.searchParams.get("params")).toBe("steps:4");
       expect(screen.queryByText(/설정이 바뀌었습니다/)).toBeNull();
 
       await applySetting("분할매수", /steps/, "5");
@@ -1248,7 +1250,7 @@ describe("ChartView", () => {
       const last = fetchMock.mock.calls
         .map(([u]) => u as URL)
         .findLast((u) => /backtest/.test(u.pathname));
-      expect(last!.searchParams.has("buy_params")).toBe(false);
+      expect(last!.searchParams.has("params")).toBe(false);
     });
 
     it("차트를 다시 받다 실패해도 결과가 남는다", async () => {

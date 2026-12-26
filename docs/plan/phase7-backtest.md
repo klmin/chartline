@@ -1,15 +1,17 @@
 # 7단계 상세: 백테스트
 
-로드맵(`roadmap.md`) 7단계의 계산·API·화면·테스트 설계. 체결·익절·비용 규칙은 ADR 0013, 분할매수 가격은 ADR 0011.
+로드맵(`roadmap.md`) 7단계의 계산·API·화면·테스트 설계. 체결·익절·비용 규칙은 ADR 0013, 분할매수 가격은 ADR 0011. 눌림목·돌파·과매도 반등은 ADR 0024.
 
 ## 범위
-- 분할매수 가격대로 한 종목을 사고팔았을 때의 과거 결과, 단순 보유와 비교
+- 분할매수 가격이나 매매 방식(눌림목·돌파·과매도 반등)의 선대로 한 종목을 사고팔았을 때의 과거 결과, 단순 보유와 비교
 
 하지 않음: 파라미터 자동 탐색(ADR 0013 7항), 여러 종목 한꺼번에, 공매도, 투자 금액·수량, DB 저장.
 
 ## 계산(`backend/app/analysis/backtest.py`)
-- `run_backtest(ohlcv, params, rules, start)`. 순수 함수다. 화면과 같은 `split_buy.ladder_at` 을 봉마다 부른다
-- 피벗은 한 번만 찾고, 봉마다 그 시점까지 확정된 것만 묶는다
+- `run_backtest(ohlcv, formula, params, rules, start)`. 순수 함수다. 하루씩 지나는 반복(`_simulate`)은 하나이고, 주문을 내는 함수와 체결 규칙만 다르다
+- 분할매수(`_Ladder`)는 화면과 같은 `split_buy.ladder_at` 을, 매매 방식(`_Single`)은 등록된 계산식을 봉마다 부른다. `Formula.order`(지정가·예약 매수)를 정한 계산식은 백테스트할 수 있다
+- 매매 방식은 "아무 날이나 샀다면"(`any_day`)도 같은 반복으로 계산한다
+- 분할매수의 피벗은 한 번만 찾고, 봉마다 그 시점까지 확정된 것만 묶는다
 - 시작일 앞의 봉은 `Formula.history_bars` 만큼 더 받아 가격 계산에만 쓴다
 
 틀리기 쉬운 곳
@@ -20,25 +22,27 @@
 | 고정 | 1차가 체결되면 나머지 차수·손절가·ATR 을 바꾸지 않는다 |
 | 수익률 | 준비한 돈 전체 대비다. 1차만 체결된 묶음은 가격이 3% 올라도 약 1% 다 |
 | 평가 금액 | 날마다 종가에 모두 판다고 보고 팔 때 비용까지 뺀다. 단순 보유도 같다 |
-| 새로 산 날 | 고가가 매수보다 먼저였을 수 있어 익절하지 않는다 |
+| 새로 산 날 | 내려와서 샀으면(분할매수, 눌림목) 고가가 매수보다 먼저였을 수 있어 익절하지 않는다. 넘어서 샀으면(돌파, 과매도 반등) 목표는 산 뒤에 닿은 것이라 익절하고, 저가가 손절가에 닿았으면 순서를 몰라도 손절한다 |
 
 ## API
 ```
-GET /api/symbols/005930.KS/backtest?from=…&to=…[&buy_params=steps:3,gap:1][&take=2][&max_hold=60][&cost=0.0015]
+GET /api/symbols/005930.KS/backtest?from=…&to=…[&formula=split_buy][&params=steps:3,gap:1][&take=2][&max_hold=60][&cost=0.0015]
 → { "symbol", "source", "formula", "rules", "missing",
     "summary": { "first_date", "last_date", "bars", "strategy": { "total_return", "max_drawdown" }, "hold": {…},
-                 "trade_count", "win_rate", "average_win", "average_loss", "average_bars_held", "exposure", "ambiguous_bars" },
+                 "trade_count", "win_rate", "average_return", "average_win", "average_loss", "average_bars_held", "exposure", "ambiguous_bars",
+                 "any_day": null | { "trade_count", "average_return" } },
     "trades": [ { "fills": [ { "t", "step", "price", "weight" } ], "end_date", "end_price", "reason", "return_rate", "bars_held" } ],
     "open_trade": null }
 ```
 - 기간 기본 5년, 최대 10년. 장중인 오늘 봉은 뺀다
+- `take` 는 분할매수에만 쓴다. 매매 방식에 주면 422 이고, 응답의 `rules.take` 는 null 이다. `any_day` 는 분할매수에서 null 이다
 - 형식·범위 오류는 422. 기간에 봉이 없으면 `summary` 가 null
 
 ## 화면(7-2)
 - 차트 화면에 "백테스트" 묶음. 눌러야 계산한다
 - 전략과 단순 보유의 누적 수익률·최대 낙폭을 나란히 먼저 보이고, 승률은 그다음에 둔다
 - 거래 목록, 보유 중인 묶음, 쓴 규칙과 파라미터. 비용은 바꿀 수 있게 한다
-- 차트에 분할매수를 켜 두었으면 거기서 바꾼 설정을 `buy_params` 로 함께 보낸다. 꺼 두었으면 기본값이다. 계산한 뒤 설정을 바꾸면 이전 설정의 결과라고 알린다
+- 차트에 분할매수를 켜 두었으면 거기서 바꾼 설정을 `params` 로 함께 보낸다. 꺼 두었으면 기본값이다. 계산한 뒤 설정을 바꾸면 이전 설정의 결과라고 알린다
 - 문구: 과거 결과이며 미래 수익을 보장하지 않음, 지정가에 닿으면 모두 체결로 봄, 거래가 30번보다 적으면 표본이 적음, 불리한 쪽으로 본 날의 수, 선물은 월물 교체 가격 차이가 섞임, 지수는 그대로 사고팔 수 없음
 
 ## 테스트
@@ -47,6 +51,7 @@ GET /api/symbols/005930.KS/backtest?from=…&to=…[&buy_params=steps:3,gap:1][&
 | 손계산 | 갭 매수·손절, 같은 날 매수와 손절, 같은 날 손절과 익절, 시가 익절, 기간 만료, 보유 중, 비용, 최대 낙폭, 0 이하 가격 |
 | 독립 구현 교차 | `reference.py` 가 봉마다 잘라 계산식을 다시 불러 만든 거래 목록과 랜덤워크 비교 |
 | 미래 데이터 없음 | 뒤에 다른 봉을 붙여도 그 전에 끝난 거래가 같다 |
+| 매매 방식(`test_trade_backtest.py`) | 매수 방식별 체결가, 산 날의 손절·목표 조합과 등호 경계, 산 뒤 고정, "아무 날이나"가 전날 ATR 만 쓰는지, 독립 구현 교차, 미래 데이터 없음 |
 | API·서비스 | 오늘 봉 제외, 날짜, 캐시, 422·404·502 |
 
 ## PR 순서
@@ -55,3 +60,5 @@ GET /api/symbols/005930.KS/backtest?from=…&to=…[&buy_params=steps:3,gap:1][&
 | 7-1 | ADR 0013 + 계산 + API + 생성 타입 |
 | 7-2 | 화면 |
 | 7-3 | 수정주가의 요청별 오차 없애기. 제공처가 같은 과거 봉을 요청마다 약 1e-6 다르게 줘서, 가격이 같은 봉이 많은 종목은 결과가 계산할 때마다 달라진다 → 배당락 사이의 수정 비율을 하나로 맞추고 float32 로 줄인다(평균·비교에서 동점 유지). 남은 한계: 배당락 앞뒤의 가격이 조정 뒤 우연히 같아지면 드물게 달라질 수 있다 |
+| 7-4 | ADR 0024 의 계산 + API + 생성 타입. 화면은 아직 분할매수만 고를 수 있다 |
+| 7-5 | 화면에서 계산식 고르기, "아무 날이나 샀다면" 비교, 매매 방식의 규칙·안내 문구 |

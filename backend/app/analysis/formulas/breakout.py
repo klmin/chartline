@@ -39,4 +39,5 @@ BREAKOUT = Formula(
     ),
     compute=breakout,
     history_bars=lambda params: max(int(params["lookback"]), ATR_BARS),
+    order="stop",
 )

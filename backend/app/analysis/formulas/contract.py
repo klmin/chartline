@@ -22,6 +22,9 @@ ProfileLevel = Literal["VAH", "POC", "VAL"]
 Dates = npt.NDArray[np.datetime64]
 BuySource = Literal["support", "atr"]
 EntryBasis = Literal["ma", "high", "rsi"]
+Order = Literal[
+    "limit", "stop"
+]  # limit: 내려와 닿으면 산다(지정가), stop: 올라서 넘으면 산다(예약 매수)
 Params = Mapping[str, float]
 
 
@@ -154,6 +157,9 @@ class Formula:
     compute: Callable[[Ohlcv, Params], list[PriceLine]] = field(repr=False)
     # 마지막 봉 시점 값을 내는 데 필요한 최근 봉 수(워밍업 포함). 서비스는 이만큼만 받아 계산한다
     history_bars: Callable[[dict[str, float]], int] = field(repr=False)
+    # 매수가 하나에 손절선·목표선을 내는 매매 방식의 매수 방식. 정하면 백테스트할 수 있다(ADR 0024).
+    # 파라미터에 trade.TRADE_PARAMS 가 있어야 한다
+    order: Order | None = None
 
     def resolve(self, overrides: Params | None = None) -> dict[str, float]:
         """기본값에 덮어쓸 값을 합친다. 모르는 이름·범위 밖·정수 자리의 소수는 ValueError"""

@@ -1,6 +1,32 @@
 {
   "components": {
     "schemas": {
+      "AnyDayOut": {
+        "description": "매수 규칙 없이 보유하지 않은 날마다 시가에 사고 같은 폭의 손절·목표에 팔았을 때(ADR 0024 5항)",
+        "properties": {
+          "average_return": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Average Return"
+          },
+          "trade_count": {
+            "title": "Trade Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "trade_count",
+          "average_return"
+        ],
+        "title": "AnyDayOut",
+        "type": "object"
+      },
       "Backtest": {
         "description": "summary 가 null 이면 그 기간에 계산할 봉이 없다",
         "properties": {
@@ -74,6 +100,16 @@
             "title": "Ambiguous Bars",
             "type": "integer"
           },
+          "any_day": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AnyDayOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "average_bars_held": {
             "anyOf": [
               {
@@ -95,6 +131,17 @@
               }
             ],
             "title": "Average Loss"
+          },
+          "average_return": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Average Return"
           },
           "average_win": {
             "anyOf": [
@@ -155,11 +202,13 @@
           "hold",
           "trade_count",
           "win_rate",
+          "average_return",
           "average_win",
           "average_loss",
           "average_bars_held",
           "exposure",
-          "ambiguous_bars"
+          "ambiguous_bars",
+          "any_day"
         ],
         "title": "BacktestSummary",
         "type": "object"
@@ -1120,8 +1169,15 @@
             "type": "integer"
           },
           "take": {
-            "title": "Take",
-            "type": "number"
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Take"
           },
           "version": {
             "title": "Version",
@@ -1637,7 +1693,7 @@
     },
     "/api/symbols/{code}/backtest": {
       "get": {
-        "description": "분할매수 가격(split_buy)대로 사고팔았을 때의 과거 결과와 단순 보유 비교(ADR 0013).\n전날 확정된 가격에 다음 날 지정가로 사고, 하루 안의 순서를 모르면 불리한 쪽으로 본다",
+        "description": "계산식의 가격대로 사고팔았을 때의 과거 결과와 단순 보유 비교(ADR 0013, 0024).\n전날 확정된 가격으로 다음 날 사고, 하루 안의 순서를 모르면 불리한 쪽으로 본다.\n매매 방식 계산식은 아무 날이나 샀을 때(any_day)와도 견준다",
         "operationId": "get_backtest_api_symbols__code__backtest_get",
         "parameters": [
           {
@@ -1691,9 +1747,27 @@
             }
           },
           {
-            "description": "분할매수 파라미터(차트 API 의 buy_params 와 같다)",
+            "description": "split_buy 분할매수, 그 밖은 매매 방식 계산식",
             "in": "query",
-            "name": "buy_params",
+            "name": "formula",
+            "required": false,
+            "schema": {
+              "default": "split_buy",
+              "description": "split_buy 분할매수, 그 밖은 매매 방식 계산식",
+              "enum": [
+                "split_buy",
+                "pullback",
+                "breakout",
+                "oversold"
+              ],
+              "title": "Formula",
+              "type": "string"
+            }
+          },
+          {
+            "description": "formula 의 파라미터(이름:값 을 쉼표로 잇는다. 차트 API 와 같다)",
+            "in": "query",
+            "name": "params",
             "required": false,
             "schema": {
               "anyOf": [
@@ -1705,22 +1779,28 @@
                   "type": "null"
                 }
               ],
-              "description": "분할매수 파라미터(차트 API 의 buy_params 와 같다)",
-              "title": "Buy Params"
+              "description": "formula 의 파라미터(이름:값 을 쉼표로 잇는다. 차트 API 와 같다)",
+              "title": "Params"
             }
           },
           {
-            "description": "익절: 평균단가 위 ATR14 배수",
+            "description": "분할매수의 익절: 평균단가 위 ATR14 배수(기본 2.0). 매매 방식 계산식은 params 의 reward 로 정하므로 함께 쓸 수 없다",
             "in": "query",
             "name": "take",
             "required": false,
             "schema": {
-              "default": 2.0,
-              "description": "익절: 평균단가 위 ATR14 배수",
-              "maximum": 10,
-              "minimum": 0.5,
-              "title": "Take",
-              "type": "number"
+              "anyOf": [
+                {
+                  "maximum": 10,
+                  "minimum": 0.5,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "분할매수의 익절: 평균단가 위 ATR14 배수(기본 2.0). 매매 방식 계산식은 params 의 reward 로 정하므로 함께 쓸 수 없다",
+              "title": "Take"
             }
           },
           {

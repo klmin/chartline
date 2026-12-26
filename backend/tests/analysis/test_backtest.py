@@ -31,7 +31,7 @@ def to_ohlcv(bars: list[Bar]) -> Ohlcv:
 def run(bars: list[Bar], rules: Rules = FREE, steps: int = 1, start: int = 1) -> BacktestResult:
     """첫 봉(FLAT) 다음부터 bars"""
     result = run_backtest(
-        to_ohlcv([FLAT, *bars]), SPLIT_BUY.resolve({"steps": steps}), rules, start
+        to_ohlcv([FLAT, *bars]), SPLIT_BUY, SPLIT_BUY.resolve({"steps": steps}), rules, start
     )
     assert result
     return result
@@ -210,8 +210,8 @@ def test_non_positive_bar_is_skipped() -> None:
 
 def test_nothing_to_trade() -> None:
     params = SPLIT_BUY.resolve()
-    assert run_backtest(to_ohlcv([FLAT]), params, FREE, 0) is None  # 전날이 없다
-    assert run_backtest(to_ohlcv([FLAT, FLAT]), params, FREE, 2) is None
+    assert run_backtest(to_ohlcv([FLAT]), SPLIT_BUY, params, FREE, 0) is None  # 전날이 없다
+    assert run_backtest(to_ohlcv([FLAT, FLAT]), SPLIT_BUY, params, FREE, 2) is None
     calm = run([FLAT, FLAT])
     assert (calm.trades, calm.open_trade, calm.strategy.total_return) == ([], None, 0)
 
@@ -261,8 +261,8 @@ def test_matches_reference(seed: int, overrides: dict[str, float], rules: Rules)
     bars = list(
         zip(*(a.tolist() for a in (data.open, data.high, data.low, data.close)), strict=True)
     )
-    expected, wealth = ref.backtest(bars, plan, start, rules.take, rules.max_hold, rules.cost)
-    result = run_backtest(data, SPLIT_BUY.resolve(overrides), rules, start)
+    expected, wealth = ref.backtest(bars, plan, start, rules.take or 0, rules.max_hold, rules.cost)
+    result = run_backtest(data, SPLIT_BUY, SPLIT_BUY.resolve(overrides), rules, start)
 
     assert result
     got = [*result.trades, *([result.open_trade] if result.open_trade else [])]
@@ -293,7 +293,9 @@ def test_no_lookahead(cut: int) -> None:
         )
     )
     params = SPLIT_BUY.resolve()
-    results = [run_backtest(x, params, Rules(), 300) for x in (data, changed, data.upto(cut))]
+    results = [
+        run_backtest(x, SPLIT_BUY, params, Rules(), 300) for x in (data, changed, data.upto(cut))
+    ]
     done = [[t for t in r.trades if t.end_bar <= cut] for r in results if r]
     assert len(done) == 3
     assert done[0] == done[1] == done[2]

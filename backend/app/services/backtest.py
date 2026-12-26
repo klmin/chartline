@@ -1,4 +1,4 @@
-"""분할매수 백테스트 조회(ADR 0013): 일봉 → 순수 함수(작업 스레드) → 날짜를 붙인 응답. 결과는 메모리에 캐시한다."""
+"""백테스트 조회(ADR 0013, 0024): 일봉 → 순수 함수(작업 스레드) → 날짜를 붙인 응답. 결과는 메모리에 캐시한다."""
 
 import asyncio
 from bisect import bisect_left
@@ -57,6 +57,13 @@ class TradeOut(BaseModel):
     bars_held: int
 
 
+class AnyDayOut(BaseModel):
+    """매수 규칙 없이 보유하지 않은 날마다 시가에 사고 같은 폭의 손절·목표에 팔았을 때(ADR 0024 5항)"""
+
+    trade_count: int
+    average_return: float | None
+
+
 class BacktestSummary(BaseModel):
     """거래 수·승률·평균은 끝난 묶음만 센다. 해당하는 묶음이 없으면 null"""
 
@@ -67,16 +74,18 @@ class BacktestSummary(BaseModel):
     hold: PerformanceOut
     trade_count: int
     win_rate: float | None
+    average_return: float | None  # 거래당. any_day 와 견준다
     average_win: float | None
     average_loss: float | None
     average_bars_held: float | None
     exposure: float  # 보유한 봉의 비율
-    ambiguous_bars: int  # 익절가에 닿았지만 순서를 몰라 불리한 쪽으로 본 봉
+    ambiguous_bars: int  # 하루 안의 순서를 몰라 불리한 쪽으로 본 봉
+    any_day: AnyDayOut | None  # 분할매수는 null
 
 
 class RulesOut(BaseModel):
     version: int
-    take: float
+    take: float | None  # 분할매수의 익절. 매매 방식은 목표선에 팔아 null
     max_hold: int
     cost: float
 
@@ -161,7 +170,12 @@ class BacktestService:
             return cached
         async with self._slots:
             result = await asyncio.to_thread(
-                run_backtest, to_ohlcv(list(candles)), request.params, rules, first
+                run_backtest,
+                to_ohlcv(list(candles)),
+                request.formula,
+                request.params,
+                rules,
+                first,
             )
         if result is not None:
             self._cache.set(key, result)
@@ -198,11 +212,17 @@ def to_summary(result: BacktestResult, candles: Sequence[Candle]) -> BacktestSum
         hold=_performance(result.hold),
         trade_count=len(returns),
         win_rate=_mean([float(r > 0) for r in returns]),
+        average_return=_mean(returns),
         average_win=_mean(wins),
         average_loss=_mean(losses),
         average_bars_held=_mean([x.bars_held for x in result.trades]),
         exposure=round(result.bars_held / result.bars, 6),
         ambiguous_bars=result.ambiguous_bars,
+        any_day=result.any_day
+        and AnyDayOut(
+            trade_count=result.any_day.trade_count,
+            average_return=_round(result.any_day.average_return),
+        ),
     )
 
 
@@ -213,4 +233,8 @@ def _performance(value: Performance) -> PerformanceOut:
 
 
 def _mean(values: Sequence[float]) -> float | None:
-    return round(sum(values) / len(values), 6) if values else None
+    return _round(sum(values) / len(values)) if values else None
+
+
+def _round(value: float | None) -> float | None:
+    return None if value is None else round(value, 6)

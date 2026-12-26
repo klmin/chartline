@@ -284,6 +284,67 @@ def backtest(
     return trades, wealth / 1000
 
 
+# ── 매매 방식 백테스트(ADR 0024) — 봉마다 "언제 샀나"를 먼저 가르고, 그 뒤에 일어날 수 있는 일만 본다 ──
+
+
+def trade_backtest(
+    bars: list[tuple[float, float, float, float]],
+    plan: Callable[[int], list[float]],
+    order: str,
+    start: int,
+    max_hold: int,
+    cost: float,
+) -> tuple[list[tuple[int, float, int, float, str, float]], int]:
+    """([(산 봉, 산 가격, 끝 봉, 판 가격, 이유, 수익률)], 순서를 모르는 봉 수). plan(t) 는 봉 t 에 낼
+    [매수가, 손절가, 목표가]. order: limit 내려오면, stop 넘으면, open 시가에. 가격이 모두 양수인 입력만 다룬다"""
+    trades, unsure, day = [], 0, start
+    while day < len(bars):
+        o, h, low, c = bars[day]
+        prices = plan(day)
+        if len(prices) < 3:
+            day += 1
+            continue
+        entry, stop, goal = prices
+        at_open = order == "open" or (o <= entry if order == "limit" else o >= entry)
+        if not at_open and not (low <= entry if order == "limit" else h >= entry):
+            day += 1
+            continue
+        if order == "stop" and o >= goal:
+            day += 1
+            continue
+        paid, first, sold = o if at_open else entry, day, None
+        # 산 날
+        if order == "limit":
+            if low <= stop:
+                sold = (min(o, stop), "stop")
+                unsure += h >= goal and o > stop
+            else:
+                unsure += h >= goal
+        elif low <= stop:
+            sold = (stop, "stop")
+            unsure += h >= goal or (not at_open and c > stop)
+        elif h >= goal:
+            sold = (goal, "take")
+        # 다음 날부터
+        while sold is None and day + 1 < len(bars):
+            day += 1
+            o, h, low, c = bars[day]
+            if o >= goal or o <= stop:
+                sold = (o, "take" if o >= goal else "stop")
+            elif low <= stop:
+                sold = (stop, "stop")
+                unsure += h >= goal
+            elif h >= goal:
+                sold = (goal, "take")
+            elif day - first + 1 == max_hold:
+                sold = (c, "time")
+        price, reason = sold or (c, "open")
+        rate = price * (1 - cost) / (paid * (1 + cost)) - 1
+        trades.append((first, paid, day, price, reason, rate))
+        day += 1
+    return trades, unsure
+
+
 # ── 피보나치 되돌림(ADR 0015) ──
 
 
