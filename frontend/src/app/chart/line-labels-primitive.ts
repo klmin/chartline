@@ -13,10 +13,7 @@ export class LineLabelsPrimitive implements ISeriesPrimitive<Time> {
   private series: SeriesAttachedParameter<Time>["series"] | null = null;
   private readonly hidden = new Set<PriceLine>();
 
-  constructor(
-    private readonly drawn: ReadonlyMap<PriceLine, IPriceLine>,
-    private readonly close: number,
-  ) {}
+  constructor(private readonly drawn: ReadonlyMap<PriceLine, IPriceLine>) {}
 
   attached({ series }: SeriesAttachedParameter<Time>) {
     this.series = series;
@@ -28,9 +25,13 @@ export class LineLabelsPrimitive implements ISeriesPrimitive<Time> {
 
   updateAllViews() {
     const { series } = this;
-    if (!series) return;
-    const labeled = labeledLines([...this.drawn.keys()], this.close, (price) =>
-      series.priceToCoordinate(price),
+    const last = series?.lastValueData(false); // 화면에 보이는 마지막 봉
+    if (!series || !last || last.noData) return;
+    const labeled = labeledLines(
+      [...this.drawn.keys()],
+      last.price,
+      (price) => series.priceToCoordinate(price),
+      series.getPane().getHeight(),
     );
     // 바뀐 것만 고친다 — 고칠 때마다 차트를 다시 그린다
     for (const [line, priceLine] of this.drawn) {

@@ -56,6 +56,8 @@ function SymbolChart({ code }: { code: string }) {
 
   const precision = pricePrecision(code);
   const hasLines = lineSets.length > 0;
+  // 이전 응답을 잠시 보여 주는 동안은 선을 그리지 않는다 — 근거(패널)와 같은 응답의 선만 보인다
+  const lines = hasLines && data && !error && !isPlaceholderData ? data.lines : NO_LINES;
   return (
     <>
       <header>
@@ -93,14 +95,9 @@ function SymbolChart({ code }: { code: string }) {
           ) : data.candles.length === 0 ? (
             <p>이 기간에는 시세가 없습니다</p>
           ) : (
-            // 이전 응답을 잠시 보여 주는 동안은 선을 그리지 않는다 — 근거(패널)와 같은 응답의 선만 보인다
-            <PriceChart
-              chart={data}
-              lines={hasLines && !isPlaceholderData ? data.lines : NO_LINES}
-              precision={precision}
-            />
+            <PriceChart chart={data} lines={lines} precision={precision} />
           )}
-          {hasLines && (
+          {lines.length > 0 && (
             <p className="muted">
               가격축의 이름표는 겹치면 일부만 보입니다. 모든 가격은 금액선 표에 있습니다.
             </p>

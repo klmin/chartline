@@ -138,8 +138,7 @@ function draw(
       }),
     ]),
   );
-  const close = candles.at(-1)?.c;
-  if (drawn.size > 0 && close != null) price.attachPrimitive(new LineLabelsPrimitive(drawn, close));
+  if (drawn.size > 0) price.attachPrimitive(new LineLabelsPrimitive(drawn));
   const bars = volumeBars(lines);
   if (bars.length > 0) {
     const color = LINE_KINDS.volume_profile.color[theme];
