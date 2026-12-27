@@ -8,6 +8,7 @@ afterEach(() => localStorage.clear());
 describe("chart-settings", () => {
   it("저장한 설정을 그대로 읽는다", () => {
     const settings = {
+      range: "5y" as const,
       toggles: { ...DEFAULT_SETTINGS.toggles, rsi: false, bb: true },
       lineToggles: { ...DEFAULT_SETTINGS.lineToggles, buy: true },
       lineParams: { buy: { steps: 4, gap: 1.5 } },
@@ -21,11 +22,13 @@ describe("chart-settings", () => {
   it("아는 항목 중 형식이 맞는 것만 받고 나머지는 기본값", () => {
     expect(
       parseSettings({
+        range: "2y",
         toggles: { rsi: false, ma: "false", old: true },
         lineToggles: { vp: true, gone: true },
         lineParams: { vp: { lookback: 60, bad: "1", none: null }, gone: { x: 1 }, fib: 3, sr: {} },
       }),
     ).toEqual({
+      range: DEFAULT_SETTINGS.range,
       toggles: { ...DEFAULT_SETTINGS.toggles, rsi: false },
       lineToggles: { ...DEFAULT_SETTINGS.lineToggles, vp: true },
       lineParams: { vp: { lookback: 60 } },

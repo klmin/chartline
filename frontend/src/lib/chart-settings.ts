@@ -1,3 +1,4 @@
+import { RANGES, type RangeKey } from "@/lib/chart-data";
 import { DEFAULT_TOGGLES, type Toggles } from "@/lib/indicators";
 import {
   DEFAULT_LINE_TOGGLES,
@@ -10,6 +11,7 @@ import { createStoredValue } from "@/lib/stored-value";
 
 /** 브라우저에 기억하는 차트 화면 설정. 모든 종목에 함께 쓴다 */
 export type ChartSettings = {
+  range: RangeKey;
   toggles: Toggles;
   lineToggles: LineToggles;
   /** 기본값과 다른 파라미터만 둔다. 서버의 기본값이 바뀌면 나머지는 새 기본값을 따른다 */
@@ -17,6 +19,7 @@ export type ChartSettings = {
 };
 
 export const DEFAULT_SETTINGS: ChartSettings = {
+  range: "1y",
   toggles: DEFAULT_TOGGLES,
   lineToggles: DEFAULT_LINE_TOGGLES,
   lineParams: {},
@@ -26,9 +29,10 @@ export const chartSettings = createStoredValue("chartline.chart-settings", parse
 
 /** 다른 버전이 남긴 값일 수 있어 아는 항목 중 형식이 맞는 것만 받는다. 파라미터 범위는 서버가 검사한다 */
 export function parseSettings(stored: unknown): ChartSettings {
-  const { toggles, lineToggles, lineParams } = record(stored);
+  const { range, toggles, lineToggles, lineParams } = record(stored);
   const params = record(lineParams);
   return {
+    range: RANGES.find(({ key }) => key === range)?.key ?? DEFAULT_SETTINGS.range,
     toggles: mergeToggles(DEFAULT_TOGGLES, toggles),
     lineToggles: mergeToggles(DEFAULT_LINE_TOGGLES, lineToggles),
     lineParams: Object.fromEntries(
