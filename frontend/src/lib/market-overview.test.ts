@@ -41,5 +41,7 @@ describe("시황판 표시", () => {
   it("기준 시각은 보는 사람의 시간대로", () => {
     expect(timeText("2026-12-23T11:05:40Z", "Asia/Seoul")).toBe("12. 23. 20:05");
     expect(timeText("2026-12-22T15:00:00Z", "Asia/Seoul")).toBe("12. 23. 00:00");
+    // 날짜뿐인 값은 시간대로 옮기지 않는다
+    expect(timeText("2026-12-04", "America/New_York")).toBe("12. 4. 하루 한 번");
   });
 });

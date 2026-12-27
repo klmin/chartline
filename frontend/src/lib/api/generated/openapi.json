@@ -918,11 +918,15 @@
         "type": "object"
       },
       "OverviewItem": {
-        "description": "quote 가 null 이면 제공처가 이 항목을 주지 않았다",
+        "description": "quote 가 null 이면 제공처가 이 항목을 주지 않았다. has_chart 가 거짓이면 일봉이 없다",
         "properties": {
           "code": {
             "title": "Code",
             "type": "string"
+          },
+          "has_chart": {
+            "title": "Has Chart",
+            "type": "boolean"
           },
           "name": {
             "title": "Name",
@@ -941,7 +945,8 @@
           "unit": {
             "enum": [
               "price",
-              "percent"
+              "percent",
+              "spread"
             ],
             "title": "Unit",
             "type": "string"
@@ -951,18 +956,27 @@
           "code",
           "name",
           "unit",
+          "has_chart",
           "quote"
         ],
         "title": "OverviewItem",
         "type": "object"
       },
       "OverviewQuote": {
-        "description": "change 는 전 거래일 종가 대비 등락폭(등락률에서 계산), change_rate 는 비율(0.01 = 1%). 등락을 모르면 둘 다 null",
+        "description": "change 는 전 거래일 종가 대비 등락폭(등락률에서 계산), change_rate 는 비율(0.01 = 1%). 등락을 모르면 둘 다 null.\n금리는 등락률이 뜻이 없어 change 만 있을 수 있다. at 이 날짜뿐이면 하루 한 번 나오는 값이다",
         "properties": {
           "at": {
-            "format": "date-time",
-            "title": "At",
-            "type": "string"
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "format": "date",
+                "type": "string"
+              }
+            ],
+            "title": "At"
           },
           "change": {
             "anyOf": [
@@ -1475,7 +1489,8 @@
           "unit": {
             "enum": [
               "price",
-              "percent"
+              "percent",
+              "spread"
             ],
             "title": "Unit",
             "type": "string"

@@ -3,7 +3,7 @@
 import asyncio
 import logging
 import re
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -53,6 +53,10 @@ class RateLimiter:
         await asyncio.sleep(slot - now)
 
 
+def _json(response: httpx2.Response) -> Any:
+    return response.json()
+
+
 class ResilientHttp:
     def __init__(
         self,
@@ -77,12 +81,17 @@ class ResilientHttp:
         params: Mapping[str, str | int] | None = None,
         headers: Mapping[str, str] | None = None,
     ) -> Any:
-        return await self._json("GET", url, params=params, headers=headers)
+        return await self._send("GET", url, _json, params=params, headers=headers)
+
+    async def get_text(self, url: str, params: Mapping[str, str | int] | None = None) -> str:
+        return await self._send("GET", url, lambda response: response.text, params=params)
 
     async def post_json(self, url: str, body: Mapping[str, str]) -> Any:
-        return await self._json("POST", url, json=body)
+        return await self._send("POST", url, _json, json=body)
 
-    async def _json(self, method: str, url: str, **request: Any) -> Any:
+    async def _send[T](
+        self, method: str, url: str, read: Callable[[httpx2.Response], T], **request: Any
+    ) -> T:
         failure = ProviderError(f"{self._name}: unknown")
         for attempt in range(self._retry.attempts):
             try:
@@ -91,7 +100,7 @@ class ResilientHttp:
                         await self._limiter.wait()  # 재시도도 한도에 센다
                     response = await self._client.request(method, url, **request)
                 if response.is_success:
-                    return response.json()
+                    return read(response)
                 failure = self._failure(response)
                 if response.status_code not in RETRY_STATUS:
                     raise failure

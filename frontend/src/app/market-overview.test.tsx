@@ -18,9 +18,10 @@ const OVERVIEW = {
           code: "^KS11",
           name: "코스피",
           unit: "price",
+          has_chart: true,
           quote: { price: 5223.44, change: 50.03, change_rate: 0.00967, at: AT },
         },
-        { code: "^KQ11", name: "코스닥", unit: "price", quote: null },
+        { code: "^KQ11", name: "코스닥", unit: "price", has_chart: true, quote: null },
       ],
     },
     {
@@ -30,7 +31,15 @@ const OVERVIEW = {
           code: "^TNX",
           name: "미 국채 10년",
           unit: "percent",
+          has_chart: true,
           quote: { price: 5.011, change: -0.052, change_rate: -0.01, at: AT },
+        },
+        {
+          code: "US10Y-US2Y",
+          name: "10년-2년 금리 차",
+          unit: "spread",
+          has_chart: false,
+          quote: { price: -0.19, change: 0.02, change_rate: null, at: "2026-12-24" },
         },
       ],
     },
@@ -81,6 +90,10 @@ describe("MarketOverview", () => {
     ]);
     expect(screen.getByText("+0.97%").style.color).toContain("rgb(224, 49, 49)");
     expect(screen.getByText("-5.2bp").style.color).toContain("rgb(28, 126, 214)");
+    // 일봉이 없는 항목은 차트로 연결하지 않는다
+    const spread = screen.getByText("10년-2년 금리 차").parentElement!;
+    expect(parts(spread)).toEqual(["10년-2년 금리 차", "-0.190%p", "+2.0bp", "12. 24. 하루 한 번"]);
+    expect(spread.closest("a")).toBeNull();
     expect(screen.getByText(/비공식 시세/)).toBeTruthy();
     expect(screen.queryByText("불러오는 중…")).toBeNull();
   });

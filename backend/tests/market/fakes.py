@@ -1,9 +1,10 @@
 from collections.abc import Callable
+from datetime import date
 
 import httpx2
 
 from app.market.http import ResilientHttp, RetryPolicy
-from app.market.schemas import Symbol
+from app.market.schemas import Symbol, YieldCurve
 
 NO_WAIT = RetryPolicy(attempts=3, base_delay=0, max_delay=0)
 
@@ -34,3 +35,21 @@ class FakeSource:
 
 def stock(code: str, name: str, market: str = "KOSPI") -> Symbol:
     return Symbol(code=code, name=name, market=market, kind="stock")
+
+
+class FakeYields:
+    name = "fake-yields"
+
+    def __init__(self, error: Exception | None = None) -> None:
+        self.result = (
+            YieldCurve(day=date(2026, 12, 24), rates={2: 4.85, 10: 5.04, 20: 5.46}),
+            YieldCurve(day=date(2026, 12, 23), rates={2: 4.86, 10: 5.03, 20: 5.45}),
+        )
+        self.error = error
+        self.calls = 0
+
+    async def latest(self) -> tuple[YieldCurve, YieldCurve]:
+        self.calls += 1
+        if self.error:
+            raise self.error
+        return self.result

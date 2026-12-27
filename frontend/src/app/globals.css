@@ -440,11 +440,11 @@ td {
   cursor: pointer;
 }
 
-.overview li:has(button) a {
+.overview li:has(button) .quote {
   padding-right: 28px;
 }
 
-.overview li a {
+.quote {
   display: grid;
   gap: 2px;
   height: 100%;
@@ -498,7 +498,7 @@ td {
   box-shadow: 0 0 0 1px var(--border); /* 흰 바탕 국기의 경계 */
 }
 
-.overview li a:hover {
+a.quote:hover {
   border-color: var(--accent);
 }
 

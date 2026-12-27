@@ -2,7 +2,7 @@ from collections.abc import Sequence
 from datetime import date
 from typing import Protocol
 
-from app.market.schemas import DailyCandles, Quote, Symbol
+from app.market.schemas import DailyCandles, Quote, Symbol, YieldCurve
 
 
 class SymbolSource(Protocol):
@@ -33,3 +33,11 @@ class QuoteSource(Protocol):
     max_codes: int
 
     async def quotes(self, codes: Sequence[str]) -> dict[str, Quote]: ...
+
+
+class YieldSource(Protocol):
+    """국채 만기별 금리(ADR 0028). 가장 최근 거래일과 그 앞 거래일을 최근 순으로 준다. 장애면 ProviderError."""
+
+    name: str
+
+    async def latest(self) -> tuple[YieldCurve, YieldCurve]: ...
