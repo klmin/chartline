@@ -23,6 +23,7 @@ let series: {
   priceScaleId?: string;
   value?: number;
   format?: (value: number) => string;
+  minMove?: number;
 }[] = [];
 // 지금 차트에 그려진 수평선. 차트를 새로 만들면 비운다(이전 차트는 remove 된다)
 const drawn: { price: number; title: string }[] = [];
@@ -54,19 +55,19 @@ vi.mock("lightweight-charts", () => {
       title?: string;
       color?: string;
       priceScaleId?: string;
-      priceFormat?: { formatter?: (value: number) => string };
+      priceFormat?: { formatter?: (value: number) => string; minMove?: number };
     },
     pane = 0,
   ) => {
     if (options?.title) panes.set(options.title, pane);
     const { color, priceScaleId } = options ?? {};
-    const format = options?.priceFormat?.formatter;
+    const { formatter: format, minMove } = options?.priceFormat ?? {};
     let close = 0;
     const api = {
       setData: (data: { value?: number; close?: number }[]) => {
         setData(data);
         close = data.at(-1)?.close ?? 0;
-        series.push({ pane, color, priceScaleId, value: data.at(-1)?.value, format });
+        series.push({ pane, color, priceScaleId, value: data.at(-1)?.value, format, minMove });
       },
       applyOptions: vi.fn(),
       createPriceLine,
@@ -570,6 +571,11 @@ describe("ChartView", () => {
       "%D 3": 3,
     });
     expect(setData).toHaveBeenCalledWith([{ time: "2026-12-14", value: 81.5 }]);
+
+    // MACD(히스토그램, MACD, 시그널)는 값이 작아 국내 주식도 소수 둘째 자리까지
+    const macdPane = series.filter((s) => s.pane === 2);
+    expect(macdPane.map((s) => s.format?.(-1234.5))).toEqual(Array(3).fill("-1,234.50"));
+    expect(macdPane.map((s) => s.minMove)).toEqual(Array(3).fill(0.01));
   });
 
   it("어두운 화면으로 바꾸면 차트도 어두운 색으로 다시 그린다", async () => {
@@ -635,12 +641,14 @@ describe("ChartView", () => {
     renderView();
     await screen.findByRole("img", { name: "가격 차트" });
     expect(series[0]!.format?.(183700)).toBe("183,700");
+    expect(series[0]!.minMove).toBe(1);
     cleanup();
 
     params.code = "AAPL";
     renderView();
     await screen.findByRole("img", { name: "가격 차트" });
     expect(series[0]!.format?.(1234.5)).toBe("1,234.50");
+    expect(series[0]!.minMove).toBe(0.01);
   });
 
   it("해외 종목은 소수 둘째 자리까지", async () => {
