@@ -50,7 +50,7 @@ def test_unknown_change_is_none(percent: float | None) -> None:
 
 
 def vix(**fields: Any) -> dict[str, Any]:
-    """2026-12-27 실제 응답: 휴장한 12-25 에 장이 열린 것으로 오고 마지막 시세는 12-24 다. 일봉의 등락은 -5.49%"""
+    """2026-12-27 실제 응답: 휴장한 12-25 에 장이 열린 것으로 오고 마지막 시세는 12-24 다. 일봉의 등락은 -5.48%"""
     meta = {
         "regularMarketPrice": 14.82,
         "regularMarketTime": 1798136100,
@@ -69,6 +69,7 @@ def test_zero_change_without_trade_since_open_is_unknown() -> None:
     quote = to_quotes(body(vix()), OPENED)["^VIX"]
 
     assert (quote.price, quote.change_rate) == (14.82, None)
+    assert to_quotes(body(vix()))["^VIX"].change_rate is None  # 시각을 주지 않으면 지금
 
 
 @pytest.mark.parametrize(
