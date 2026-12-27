@@ -3,6 +3,7 @@
 import {
   CandlestickSeries,
   createChart,
+  CrosshairMode,
   HistogramSeries,
   LineSeries,
   LineStyle,
@@ -10,13 +11,15 @@ import {
   type IChartApi,
   type PriceFormatCustom,
   type ISeriesApi,
+  type MouseEventParams,
   type SeriesType,
 } from "lightweight-charts";
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import type { Chart } from "@/lib/api/chart";
 import { CHART_COLORS, type ChartColors } from "@/lib/chart-colors";
 import { toCandleData, toVolumeData } from "@/lib/chart-data";
+import { turnoverUnit } from "@/lib/day-info";
 import { useTheme } from "@/lib/hooks/use-theme";
 import { overlays, toLineData } from "@/lib/indicators";
 import {
@@ -30,6 +33,7 @@ import {
 import type { Theme } from "@/lib/theme";
 import { volumeBars } from "@/lib/volume-bars";
 
+import { DayInfo } from "./day-info";
 import { LineLabelsPrimitive } from "./line-labels-primitive";
 import { VolumeBarsPrimitive } from "./volume-bars-primitive";
 
@@ -53,6 +57,12 @@ export function PriceChart({
 }) {
   const container = useRef<HTMLDivElement>(null);
   const theme = useTheme();
+  const { candles } = chart;
+  const [hovered, setHovered] = useState<string>(); // 십자선이 놓인 날
+  const [pinned, setPinned] = useState<string>(); // 눌러서 고정한 날. 마우스가 벗어나도 남는다
+  const indexOf = useMemo(() => new Map(candles.map(({ t }, i) => [t, i])), [candles]);
+  const find = (day?: string) => (day === undefined ? undefined : indexOf.get(day));
+  const pinnedIndex = find(pinned);
 
   useEffect(() => {
     if (!container.current) return;
@@ -65,7 +75,8 @@ export function PriceChart({
         panes: { separatorColor: colors.separator },
       },
       grid: { vertLines: { color: colors.grid }, horzLines: { color: colors.grid } },
-      crosshair: { vertLine: crosshair, horzLine: crosshair },
+      // 기본값(Magnet)은 가로선을 종가에 붙인다. 마우스가 놓인 가격을 그대로 읽게 한다
+      crosshair: { mode: CrosshairMode.Normal, vertLine: crosshair, horzLine: crosshair },
       autoSize: true,
       localization: { locale: "ko-KR" },
       timeScale: { borderVisible: false },
@@ -73,23 +84,43 @@ export function PriceChart({
     });
     draw(api, chart, lines, precision, theme);
     api.timeScale().fitContent();
+    api.subscribeCrosshairMove((event) => setHovered(dayOf(event)));
+    // 같은 날을 다시 누르면 푼다
+    api.subscribeClick((event) => {
+      const day = dayOf(event);
+      if (day) setPinned((current) => (current === day ? undefined : day));
+    });
     return () => api.remove();
   }, [chart, lines, precision, theme]);
 
   const legend = overlays(chart.indicators, CHART_COLORS[theme]).filter(({ label }) => label);
   return (
-    <div className="price-chart">
-      <div ref={container} aria-label="가격 차트" role="img" />
-      <ul aria-label="차트 범례">
-        {legend.map(({ label, color }) => (
-          <li key={label}>
-            <i style={{ background: color }} />
-            {label}
-          </li>
-        ))}
-      </ul>
-    </div>
+    <>
+      <DayInfo
+        candles={candles}
+        index={find(hovered) ?? pinnedIndex ?? candles.length - 1}
+        precision={precision}
+        unit={turnoverUnit(chart.symbol)}
+        onUnpin={pinnedIndex === undefined ? undefined : () => setPinned(undefined)}
+      />
+      <div className="price-chart">
+        <div ref={container} aria-label="가격 차트" role="img" />
+        <ul aria-label="차트 범례">
+          {legend.map(({ label, color }) => (
+            <li key={label}>
+              <i style={{ background: color }} />
+              {label}
+            </li>
+          ))}
+        </ul>
+      </div>
+    </>
   );
+}
+
+/** 봉이 없는 자리나 차트 밖이면 undefined. 시간축에는 YYYY-MM-DD 문자열만 넣는다(toCandleData) */
+function dayOf({ time }: MouseEventParams): string | undefined {
+  return typeof time === "string" ? time : undefined;
 }
 
 function draw(

@@ -246,6 +246,35 @@ button:disabled {
   align-content: start;
 }
 
+/* 칸 폭을 고정한다 — 날마다 숫자 길이가 달라도 줄이 바뀌지 않아 차트가 밀리지 않는다 */
+.day-info {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  gap: 4px 8px;
+  margin: 0 0 8px;
+  font-size: 13px;
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.day-info dt {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.day-info dd {
+  margin: 0;
+}
+
+.day-info button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  text-decoration: underline;
+}
+
 .price-chart {
   position: relative;
   height: clamp(420px, calc(100vh - 170px), 900px);
