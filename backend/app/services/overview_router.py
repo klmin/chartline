@@ -2,6 +2,7 @@ from fastapi import APIRouter, HTTPException, Request
 
 from app.market.http import ProviderError
 from app.services.overview import MarketOverview, OverviewService
+from app.services.sentiment import MarketSentiment, SentimentService
 
 router = APIRouter(prefix="/api/market", tags=["market"])
 
@@ -16,5 +17,19 @@ async def get_overview(request: Request) -> MarketOverview:
     service: OverviewService = request.app.state.overview_service
     try:
         return await service.overview()
+    except ProviderError:
+        raise HTTPException(502, "시세 제공처에서 받지 못했다. 잠시 뒤 다시 시도한다") from None
+
+
+@router.get(
+    "/sentiment",
+    response_model=MarketSentiment,
+    responses={502: {"description": "시세 제공처 장애"}},
+)
+async def get_sentiment(request: Request) -> MarketSentiment:
+    """미국 시장 심리 게이지(ADR 0029). 직접 만든 참고값이고 매매 신호가 아니다"""
+    service: SentimentService = request.app.state.sentiment_service
+    try:
+        return await service.current()
     except ProviderError:
         raise HTTPException(502, "시세 제공처에서 받지 못했다. 잠시 뒤 다시 시도한다") from None

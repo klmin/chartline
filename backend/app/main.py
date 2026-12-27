@@ -30,6 +30,7 @@ from app.services.overview import OverviewService
 from app.services.overview_router import router as overview_router
 from app.services.quote_router import router as quote_router
 from app.services.quotes import QuoteService
+from app.services.sentiment import SentimentService
 
 # HTTP 클라이언트의 요청 로그(INFO)에는 쿼리 문자열의 인증키가 그대로 남는다
 logging.getLogger("httpx2").setLevel(logging.WARNING)
@@ -84,6 +85,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 )
             if not hasattr(app.state, "compare_service"):
                 app.state.compare_service = CompareService(app.state.chart_service)
+            if not hasattr(app.state, "sentiment_service"):
+                app.state.sentiment_service = SentimentService(
+                    app.state.chart_service, TtlCache(ttl_seconds=3600)
+                )
             if not hasattr(app.state, "backtest_service"):
                 app.state.backtest_service = BacktestService(
                     app.state.chart_service, TtlCache(ttl_seconds=3600, max_entries=128)

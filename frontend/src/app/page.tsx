@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { MarketOverview } from "./market-overview";
+import { MarketSentiment } from "./market-sentiment";
 import { SymbolSearch } from "./symbol-search";
 import { ThemeButton } from "./theme-button";
 import { Watchlist } from "./watchlist";
@@ -16,6 +17,7 @@ export default function Home() {
       <SymbolSearch />
       <Watchlist />
       <MarketOverview />
+      <MarketSentiment />
     </main>
   );
 }

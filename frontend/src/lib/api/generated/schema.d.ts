@@ -82,6 +82,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/market/sentiment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Sentiment
+         * @description 미국 시장 심리 게이지(ADR 0029). 직접 만든 참고값이고 매매 신호가 아니다
+         */
+        get: operations["get_sentiment_api_market_sentiment_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/symbols": {
         parameters: {
             query?: never;
@@ -475,6 +495,30 @@ export interface components {
             /** Source */
             source: string;
         };
+        /**
+         * MarketSentiment
+         * @description 매매 신호가 아닌 참고값이다. as_of 는 계산에 쓴 마지막 봉(확정된 봉만 쓴다)
+         */
+        MarketSentiment: {
+            /**
+             * As Of
+             * Format: date
+             */
+            as_of: string;
+            /** Factors */
+            factors: components["schemas"]["SentimentFactor"][];
+            /** Month Ago */
+            month_ago: number;
+            /**
+             * Score
+             * @description factors 의 score 평균
+             */
+            score: number;
+            /** Source */
+            source: string;
+            /** Week Ago */
+            week_ago: number;
+        };
         /** OverviewGroup */
         OverviewGroup: {
             /** Items */
@@ -639,6 +683,26 @@ export interface components {
             take: number | null;
             /** Version */
             version: number;
+        };
+        /** SentimentFactor */
+        SentimentFactor: {
+            /**
+             * Basis
+             * @description value 가 무엇인지
+             */
+            basis: string;
+            /** Name */
+            name: string;
+            /**
+             * Score
+             * @description 최근 1년(252거래일) 중 위치. 0 공포 ~ 10 탐욕
+             */
+            score: number;
+            /**
+             * Value
+             * @description 비율(0.01 = 1%)
+             */
+            value: number;
         };
         /**
          * StochasticLines
@@ -950,6 +1014,33 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description 시세 제공처 장애 */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_sentiment_api_market_sentiment_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarketSentiment"];
                 };
             };
             /** @description 시세 제공처 장애 */
