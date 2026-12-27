@@ -102,6 +102,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/market/trends": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Trends
+         * @description 고른 종목들의 최근 한 달 종가(작은 추세선). 받지 못한 종목은 비어 있다. 응답은 요청한 순서다
+         */
+        get: operations["get_trends_api_market_trends_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/symbols": {
         parameters: {
             query?: never;
@@ -808,6 +828,23 @@ export interface components {
             return_rate: number;
         };
         /**
+         * Trend
+         * @description closes 는 날짜순이다. 없는 종목이거나 받지 못했으면 비어 있다
+         */
+        Trend: {
+            /** Closes */
+            closes: number[];
+            /** Code */
+            code: string;
+        };
+        /** Trends */
+        Trends: {
+            /** Items */
+            items: components["schemas"]["Trend"][];
+            /** Source */
+            source: string;
+        };
+        /**
          * Turnover
          * @description 봉마다 어림한 거래대금((고가+저가+종가)÷3 * 거래량, 배당 반영 전 가격). 순서가 candles 와 같다
          */
@@ -1049,6 +1086,38 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    get_trends_api_market_trends_get: {
+        parameters: {
+            query: {
+                /** @description 시세 코드를 쉼표로. 40개까지 */
+                codes: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Trends"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
     };

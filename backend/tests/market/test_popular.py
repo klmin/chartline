@@ -46,7 +46,7 @@ def test_codes_exist_in_yahoo() -> None:
     """상장폐지·시장 이동·티커 변경을 찾는다. 이름은 사람이 견준다(-s 로 출력)"""
     metas = {}
     for i in range(0, len(CODES), MAX_CODES):
-        body = fetch_quotes(tuple(CODES[i : i + MAX_CODES]), 10)
+        body = fetch_quotes(tuple(CODES[i : i + MAX_CODES]), 10, "1d")
         metas |= {r["symbol"]: r["response"][0]["meta"] for r in body["spark"]["result"]}
     for entry in POPULAR_ENTRIES:
         meta = metas.get(entry.symbol.code, {})

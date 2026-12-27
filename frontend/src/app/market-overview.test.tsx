@@ -7,6 +7,8 @@ import { timeText } from "@/lib/market-overview";
 
 import { MarketOverview } from "./market-overview";
 
+vi.mock("@/lib/hooks/use-trends", () => ({ useTrends: () => new Map([["^KS11", [1, 2]]]) }));
+
 const AT = "2026-12-23T11:05:40Z";
 const OVERVIEW = {
   source: "yahoo-quote",
@@ -81,7 +83,7 @@ describe("MarketOverview", () => {
     expect((fetchMock.mock.calls[0]?.[0] as URL).pathname).toBe("/api/market/overview");
     const domestic = within(screen.getByRole("list", { name: "국내" })).getAllByRole("link");
     expect(domestic.map(parts)).toEqual([
-      ["코스피", "5,223.44", "+0.97%", timeText(AT)],
+      ["코스피", "5,223.44", "+0.97%", timeText(AT), ""], // 마지막은 추세선
       ["코스닥", "–", "–"], // 받지 못한 항목도 차트로는 갈 수 있다
     ]);
     expect(domestic.map((a) => a.getAttribute("href"))).toEqual([

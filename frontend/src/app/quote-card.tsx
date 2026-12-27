@@ -11,6 +11,7 @@ import { pricePrecision } from "@/lib/price-lines";
 import { cssColor } from "@/lib/theme";
 
 import { MarketIcon } from "./market-icon";
+import { Sparkline } from "./sparkline";
 
 /** 현재값·등락·기준 시각을 보여 주고 차트로 연결하는 카드. 시세가 없어도 연결은 된다. 일봉이 없는 항목은 연결하지 않는다 */
 export function QuoteCard({
@@ -19,7 +20,8 @@ export function QuoteCard({
   unit,
   quote,
   has_chart = true,
-}: Omit<OverviewItem, "has_chart"> & { has_chart?: boolean }) {
+  trend,
+}: Omit<OverviewItem, "has_chart"> & { has_chart?: boolean; trend?: readonly number[] }) {
   const change = quote && changeText(unit, quote);
   const color = change ? TREND_COLORS[change.trend] : undefined;
   const content = (
@@ -37,6 +39,7 @@ export function QuoteCard({
           <time dateTime={quote.at}>{timeText(quote.at)}</time>
         </small>
       )}
+      {trend && <Sparkline values={trend} />}
     </>
   );
   if (!has_chart) return <div className="quote">{content}</div>;

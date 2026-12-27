@@ -14,11 +14,11 @@ SPARK_URL = "https://query1.finance.yahoo.com/v7/finance/spark"
 MAX_CODES = 20  # 21개부터 400 으로 거절한다(ADR 0018)
 NOT_FOUND = "No data found for spark symbols"
 
-Fetch = Callable[[tuple[str, ...], float], Any]
+Fetch = Callable[[tuple[str, ...], float, str], Any]  # 종목, 시한, 기간(range)
 
 
-def fetch_quotes(codes: tuple[str, ...], timeout: float) -> Any:
-    params = {"symbols": ",".join(codes), "range": "1d", "interval": "1d"}
+def fetch_quotes(codes: tuple[str, ...], timeout: float, period: str) -> Any:
+    params = {"symbols": ",".join(codes), "range": period, "interval": "1d"}
     response = get(SPARK_URL, params, timeout)
     if response.status_code == 404 and NOT_FOUND in response.text:
         return {"spark": {"result": []}}  # 모두 없는 종목이다. 장애가 아니다
@@ -69,14 +69,30 @@ def to_quote(row: Any, now: datetime) -> Quote | None:
         return None
 
 
-def to_quotes(body: Any, now: datetime | None = None) -> dict[str, Quote]:
-    """행 하나가 깨져도 그 종목만 뺀다"""
+def _rows(body: Any) -> list[Any]:
     rows = body.get("spark") if isinstance(body, dict) else None
     rows = rows.get("result") if isinstance(rows, dict) else None
     if not isinstance(rows, list):
         raise YahooResponseError("응답 모양이 다르다")
+    return rows
+
+
+def to_quotes(body: Any, now: datetime | None = None) -> dict[str, Quote]:
+    """행 하나가 깨져도 그 종목만 뺀다"""
     now = now or datetime.now(UTC)
-    return {quote.code: quote for row in rows if (quote := to_quote(row, now))}
+    return {quote.code: quote for row in _rows(body) if (quote := to_quote(row, now))}
+
+
+def to_closes(body: Any) -> dict[str, list[float]]:
+    """날짜순 종가. 값이 빈 날은 건너뛴다(ADR 0012 의 빈 봉). 모양이 다른 행은 그 종목만 뺀다"""
+    result: dict[str, list[float]] = {}
+    for row in _rows(body):
+        try:
+            closes = row["response"][0]["indicators"]["quote"][0]["close"]
+            result[row["symbol"]] = [c for close in closes if (c := _number(close)) is not None]
+        except (LookupError, TypeError):
+            continue
+    return result
 
 
 class YahooQuotes:
@@ -103,7 +119,13 @@ class YahooQuotes:
 
     async def quotes(self, codes: Sequence[str]) -> dict[str, Quote]:
         def load() -> dict[str, Quote]:
-            return to_quotes(self._fetch(tuple(codes), self._timeout))
+            return to_quotes(self._fetch(tuple(codes), self._timeout, "1d"))
+
+        return await self._caller.run(load)
+
+    async def month_closes(self, codes: Sequence[str]) -> dict[str, list[float]]:
+        def load() -> dict[str, list[float]]:
+            return to_closes(self._fetch(tuple(codes), self._timeout, "1mo"))
 
         return await self._caller.run(load)
 

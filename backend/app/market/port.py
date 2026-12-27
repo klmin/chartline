@@ -35,6 +35,16 @@ class QuoteSource(Protocol):
     async def quotes(self, codes: Sequence[str]) -> dict[str, Quote]: ...
 
 
+class TrendSource(Protocol):
+    """여러 종목의 최근 한 달 종가. 작은 추세선에만 쓴다. 받지 못한 종목은 결과에서 빠진다. 제공처 장애면 ProviderError.
+    한 번에 max_codes 개까지 받는다."""
+
+    name: str
+    max_codes: int
+
+    async def month_closes(self, codes: Sequence[str]) -> dict[str, list[float]]: ...
+
+
 class YieldSource(Protocol):
     """국채 만기별 금리(ADR 0028). 가장 최근 거래일과 그 앞 거래일을 최근 순으로 준다. 장애면 ProviderError."""
 
