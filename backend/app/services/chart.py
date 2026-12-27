@@ -18,6 +18,7 @@ from app.market.calendar import exchange_today
 from app.market.port import CandleSource
 from app.market.schemas import Candle, DailyCandles, Symbol, SymbolKind
 from app.market.search import SymbolSearch
+from app.services.bars import TRADING_DAYS, Interval, period_start, resample
 from app.services.schemas import (
     BollingerBands,
     BuyStepOut,
@@ -41,15 +42,18 @@ PAST_TTL_SECONDS = 24 * 3600  # 지난 날짜만 든 구간은 바뀌지 않는�
 LIVE_TTL_SECONDS = 60  # 오늘 봉은 장중에 바뀐다
 NO_INDICATORS = IndicatorRequest()
 MIN_WARMUP_BARS = 250  # 기본 지표(EMA26·RSI14·MACD 12·26·9)에 넉넉한 하한
+EARLIEST = date(1900, 1, 1)
 CALENDAR_DAYS_PER_BAR = 1.6  # 주 5일 + 휴장(KRX 는 한 해 약 245거래일 → 1.49)에 여유를 둔다
 
 
-def warmup_start(start: date, request: IndicatorRequest) -> date:
-    """요청 시작일 앞으로 max(지표별 워밍업 봉, 250) 거래일을 더 받는 날짜(달력일로 넉넉히 환산)"""
+def warmup_start(start: date, request: IndicatorRequest, interval: Interval = "1d") -> date:
+    """요청 시작일이 든 봉의 앞으로 max(지표별 워밍업 봉, 250)개를 더 받는 날짜(달력일로 넉넉히 환산)"""
+    first = period_start(start, interval)
     if request.empty:
-        return start
-    bars = max(request.warmup_bars, MIN_WARMUP_BARS)
-    return start - to_calendar_days(bars)
+        return first
+    bars = max(request.warmup_bars, MIN_WARMUP_BARS) * TRADING_DAYS[interval]
+    # 월봉은 수십 년을 거슬러 date 범위를 벗어날 수 있다. 1900년 앞의 일봉은 없다
+    return first - min(to_calendar_days(bars), first - EARLIEST)
 
 
 def to_calendar_days(bars: int) -> timedelta:
@@ -106,6 +110,7 @@ def compute_lines(candles: list[Candle], request: LineRequest) -> list[PriceLine
             last_touch=day(line.last_touch),
             valid_from=candles[line.valid_from].t,
             as_of=candles[-1].t,
+            close=candles[-1].c,
             buy=line.buy
             and BuyStepOut(
                 step=line.buy.step,
@@ -241,29 +246,35 @@ class ChartService:
         end: date,
         request: IndicatorRequest = NO_INDICATORS,
         lines: Sequence[LineRequest] = (),
+        interval: Interval = "1d",
     ) -> Chart:
+        """지표는 interval 봉으로, 금액선은 늘 일봉으로 계산한다"""
         lines_end = min(end, self._today())  # 미래 끝일로 구간을 잡으면 데이터가 든 봉이 모자라다
         fetch_from = min(
-            [warmup_start(start, request), *(lines_start(lines_end, line) for line in lines)]
+            [
+                warmup_start(start, request, interval),
+                *(lines_start(lines_end, line) for line in lines),
+            ]
         )
         # 종목 정보(검색 소스)와 시세를 함께 받는다 — 검색이 느려도 시세 대기와 겹친다
         daily, symbol = await asyncio.gather(self.candles(code, fetch_from, end), self.symbol(code))
-        all_candles = daily.candles
+        bars = resample(daily, interval)
+        all_candles = bars.candles
         # 오늘 봉은 장이 열리기 전이라 비었을 수 있다 → 지난 날만 빠졌다고 알린다
         today = exchange_today(code, self._now())
         keep_from = next((i for i, c in enumerate(all_candles) if c.t >= start), len(all_candles))
         return Chart(
             symbol=symbol,
-            interval="1d",
+            interval=interval,
             adjusted=True,
             source=self._candles.name,
             candles=all_candles[keep_from:],
             missing=[day for day in daily.missing if start <= day < today],
-            turnover=to_turnover(symbol, daily.amounts[keep_from:]),
+            turnover=to_turnover(symbol, bars.amounts[keep_from:]),
             indicators=compute_indicators(all_candles, request, keep_from)
             if not request.empty
             else Indicators(),
-            lines=[x for line in lines for x in self._lines(code, all_candles, lines_end, line)],
+            lines=[x for line in lines for x in self._lines(code, daily.candles, lines_end, line)],
         )
 
     def _lines(

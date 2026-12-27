@@ -12,6 +12,7 @@ export function DayInfo({
   index,
   precision,
   turnover,
+  dateLabel,
   onUnpin,
 }: {
   candles: readonly Candle[];
@@ -19,6 +20,7 @@ export function DayInfo({
   precision: number;
   /** null 이면 거래대금 칸을 두지 않는다 */
   turnover: Chart["turnover"];
+  dateLabel: string;
   /** 눌러서 고정한 날일 때만 준다 */
   onUnpin?: () => void;
 }) {
@@ -40,7 +42,7 @@ export function DayInfo({
     <div ref={group} className="day-info" role="group" aria-label="고른 날의 시세" tabIndex={-1}>
       <dl>
         <div>
-          <dt>날짜</dt>
+          <dt>{dateLabel}</dt>
           <dd>{day.t}</dd>
         </div>
         {items.map(([name, value, color]) => (

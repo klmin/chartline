@@ -109,7 +109,8 @@ export interface paths {
         };
         /**
          * Get Chart
-         * @description 일봉(수정주가)과 요청한 지표·금액선. 지표 배열은 candles 와 같은 길이·인덱스이고 앞부분(워밍업 전)은 null.
+         * @description 일봉(또는 일봉을 묶은 주봉·월봉, 수정주가)과 요청한 지표·금액선. 지표 배열은 candles 와 같은 길이·인덱스이고 앞부분(워밍업 전)은 null.
+         *     지표는 고른 봉으로, 금액선은 늘 일봉으로 계산한다.
          *     금액선(sr·buy·fib·pivot_week·pivot_month·vp·pullback·breakout·oversold)은 끝일 기준, 장중인 오늘 봉을 뺀 확정된 마지막 봉 시점이다(ADR 0009·0011·0015·0016·0017·0021~0023)
          */
         get: operations["get_chart_api_symbols__code__chart_get"];
@@ -272,9 +273,9 @@ export interface components {
             indicators: components["schemas"]["Indicators"];
             /**
              * Interval
-             * @constant
+             * @enum {string}
              */
-            interval: "1d";
+            interval: "1d" | "1w" | "1mo";
             /**
              * Lines
              * @description 금액선. 끄면 빈 목록
@@ -519,6 +520,11 @@ export interface components {
              */
             as_of: string;
             buy: components["schemas"]["BuyStepOut"] | null;
+            /**
+             * Close
+             * @description as_of 봉의 종가
+             */
+            close: number;
             entry: components["schemas"]["EntryOut"] | null;
             /** First Touch */
             first_touch: string | null;
@@ -919,6 +925,8 @@ export interface operations {
                 from?: string | null;
                 /** @description 끝일(포함). 기본: 오늘 */
                 to?: string | null;
+                /** @description 봉: 1d 일, 1w 주(월요일부터), 1mo 월. 주·월봉의 날짜는 마지막 거래일 */
+                interval?: "1d" | "1w" | "1mo";
                 /** @description 이동평균 기간들(5,20,60,120) */
                 ma?: string | null;
                 /** @description 지수이동평균 기간들(12,26) */

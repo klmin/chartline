@@ -19,7 +19,14 @@ import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 
 import type { Chart } from "@/lib/api/chart";
 import { CHART_COLORS, type ChartColors } from "@/lib/chart-colors";
-import { type BarRange, barsSince, followLast, toCandleData, toVolumeData } from "@/lib/chart-data";
+import {
+  type BarRange,
+  barsSince,
+  followLast,
+  intervalOf,
+  toCandleData,
+  toVolumeData,
+} from "@/lib/chart-data";
 import { useTheme } from "@/lib/hooks/use-theme";
 import { overlays, toLineData } from "@/lib/indicators";
 import {
@@ -142,6 +149,7 @@ export function PriceChart({
         index={find(hovered) ?? pinnedIndex ?? candles.length - 1}
         precision={precision}
         turnover={chart.turnover}
+        dateLabel={intervalOf(chart.interval).date}
         onUnpin={pinnedIndex === undefined ? undefined : () => setPinned(undefined)}
       />
       <div className="price-chart">

@@ -9,6 +9,7 @@ describe("chart-settings", () => {
   it("저장한 설정을 그대로 읽는다", () => {
     const settings = {
       range: "5y" as const,
+      interval: "1w" as const,
       log: true,
       turnover: true,
       toggles: { ...DEFAULT_SETTINGS.toggles, rsi: false, bb: true },
@@ -25,6 +26,7 @@ describe("chart-settings", () => {
     expect(
       parseSettings({
         range: "2y",
+        interval: "1h",
         log: "yes",
         turnover: 1,
         toggles: { rsi: false, ma: "false", old: true },
@@ -33,6 +35,7 @@ describe("chart-settings", () => {
       }),
     ).toEqual({
       range: DEFAULT_SETTINGS.range,
+      interval: "1d",
       log: false,
       turnover: false,
       toggles: { ...DEFAULT_SETTINGS.toggles, rsi: false },
