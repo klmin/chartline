@@ -15,7 +15,15 @@ import {
   type MouseEventParams,
   type SeriesType,
 } from "lightweight-charts";
-import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
+import {
+  type Ref,
+  useEffect,
+  useEffectEvent,
+  useImperativeHandle,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 
 import type { Chart } from "@/lib/api/chart";
 import { CHART_COLORS, type ChartColors, CHART_FONT } from "@/lib/chart-colors";
@@ -27,9 +35,11 @@ import {
   toCandleData,
   toVolumeData,
 } from "@/lib/chart-data";
+import { annotate, download } from "@/lib/chart-image";
 import { useTheme } from "@/lib/hooks/use-theme";
 import { overlays, toLineData } from "@/lib/indicators";
 import {
+  basisNotes,
   formatPrice,
   LINE_KINDS,
   lineTitle,
@@ -47,6 +57,11 @@ import { VolumeBarsPrimitive } from "./volume-bars-primitive";
 const MIN_BAR_SPACING = 0.01; // 라이브러리 기본값(0.5)은 1,600봉쯤까지만 한 화면에 담는다
 const VOLUME_TOP = 0.8; // 가격 창에서 거래량 막대가 시작하는 높이
 
+export type PriceChartHandle = {
+  /** 지금 보이는 차트를 PNG 로 내려받는다 */
+  save: () => void;
+};
+
 type Amounts = NonNullable<Chart["turnover"]>["values"];
 
 /**
@@ -62,6 +77,7 @@ export function PriceChart({
   turnover = false,
   lines = NO_LINES,
   precision = 2,
+  ref,
 }: {
   chart: Chart;
   /** 이 날부터 마지막 봉까지 보이게 맞춘다. 객체가 바뀔 때만 맞추고, 그 사이에 끌거나 확대한 것은 둔다 */
@@ -73,6 +89,7 @@ export function PriceChart({
   /** 그릴 금액선. 근거(패널)와 함께 보일 때만 넘긴다 */
   lines?: readonly PriceLine[];
   precision?: number;
+  ref?: Ref<PriceChartHandle>;
 }) {
   const container = useRef<HTMLDivElement>(null);
   const drawn = useRef<IChartApi>(null);
@@ -143,6 +160,24 @@ export function PriceChart({
   useEffect(() => fit(view), [view]);
 
   const legend = shownOverlays(chart, CHART_COLORS[theme], amounts).filter(({ label }) => label);
+  useImperativeHandle(ref, () => ({
+    save: () => {
+      if (!drawn.current || !container.current) return;
+      const { symbol, source } = chart;
+      const day = candles.at(-1)?.t ?? "";
+      const name = symbol.name === symbol.code ? symbol.code : `${symbol.name} ${symbol.code}`;
+      const title = [name, intervalOf(chart.interval).bar, day, `출처 ${source}`].join(" · ");
+      const picture = drawn.current.takeScreenshot(true); // 금액선 이름표와 매물대까지
+      const image = annotate(
+        picture,
+        { title, legend, notes: basisNotes(lines) },
+        CHART_COLORS[theme],
+        picture.width / container.current.clientWidth, // devicePixelRatio 와 다를 때가 있다
+      );
+      download(image, `${symbol.code}-${day}.png`);
+    },
+  }));
+
   return (
     <>
       <DayInfo

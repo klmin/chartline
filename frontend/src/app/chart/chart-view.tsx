@@ -3,7 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 
 import { type Chart, chartQueries } from "@/lib/api/chart";
 import { errorMessage, isNotFound } from "@/lib/api/error-message";
@@ -25,10 +25,11 @@ import { LINE_GROUPS, LINE_SETS, lineQuery, NO_LINES, pricePrecision } from "@/l
 
 import { BacktestPanel } from "./backtest-panel";
 import { Chips } from "./chips";
+import { FullscreenButton } from "./fullscreen-button";
 import { LastPrice } from "./last-price";
 import { LineSettings } from "./line-settings";
 import { LinesPanel } from "./lines-panel";
-import { PriceChart } from "./price-chart";
+import { PriceChart, type PriceChartHandle } from "./price-chart";
 import { WatchButton } from "./watch-button";
 import { YearRange } from "./year-range";
 
@@ -45,6 +46,8 @@ function SymbolChart({ code }: { code: string }) {
   const [today, setToday] = useState(() => new Date());
   const [settings, setSettings] = useChartSettings();
   const { range, interval, log, turnover, toggles, lineToggles, lineParams } = settings;
+  const layout = useRef<HTMLDivElement>(null);
+  const priceChart = useRef<PriceChartHandle>(null);
   const lineSets = LINE_SETS.filter((s) => lineToggles[s.key]);
   const { data, error, isPending, isFetching, isPlaceholderData } = useQuery({
     ...chartQueries.daily(
@@ -91,7 +94,8 @@ function SymbolChart({ code }: { code: string }) {
         </Link>
         {data && <p className="muted">{sourceText(data)}</p>}
       </header>
-      <div className="chart-layout">
+      {/* 전체 화면에서도 금액선의 근거(옆 칸)를 함께 보인다 */}
+      <div ref={layout} className="chart-layout">
         <section aria-label="차트" className="card">
           <div className="tools">
             <div role="group" aria-label="기간" className="segments">
@@ -137,6 +141,12 @@ function SymbolChart({ code }: { code: string }) {
                 거래대금 막대
               </button>
             )}
+            {!error && data && data.candles.length > 0 && (
+              <button type="button" onClick={() => priceChart.current?.save()}>
+                이미지 저장
+              </button>
+            )}
+            <FullscreenButton target={layout} />
             {isFetching && <span aria-live="polite">불러오는 중…</span>}
           </div>
           {missing.length > 0 && <p role="status">{missingText(missing)}</p>}
@@ -156,6 +166,7 @@ function SymbolChart({ code }: { code: string }) {
                 />
               )}
               <PriceChart
+                ref={priceChart}
                 chart={data}
                 view={view}
                 log={log}
