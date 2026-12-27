@@ -1,3 +1,5 @@
+import { useRef } from "react";
+
 import type { Candle } from "@/lib/api/chart";
 import { changeAt, turnoverText } from "@/lib/day-info";
 import { TREND_COLORS } from "@/lib/market-overview";
@@ -20,6 +22,7 @@ export function DayInfo({
   /** 눌러서 고정한 날일 때만 준다 */
   onUnpin?: () => void;
 }) {
+  const group = useRef<HTMLDivElement>(null);
   const day = candles[index];
   if (!day) return null;
   const change = changeAt(candles, index);
@@ -34,25 +37,30 @@ export function DayInfo({
   ];
   if (unit) items.push(["거래대금(어림)", turnoverText(day, unit) ?? "–"]);
   return (
-    <dl className="day-info" role="group" aria-label="고른 날의 시세">
-      <div>
-        <dt>
-          {onUnpin ? (
-            <button type="button" onClick={onUnpin}>
-              고정 풀기
-            </button>
-          ) : (
-            "날짜"
-          )}
-        </dt>
-        <dd>{day.t}</dd>
-      </div>
-      {items.map(([name, value, color]) => (
-        <div key={name}>
-          <dt>{name}</dt>
-          <dd style={{ color }}>{value}</dd>
+    <div ref={group} className="day-info" role="group" aria-label="고른 날의 시세" tabIndex={-1}>
+      <dl>
+        <div>
+          <dt>날짜</dt>
+          <dd>{day.t}</dd>
         </div>
-      ))}
-    </dl>
+        {items.map(([name, value, color]) => (
+          <div key={name}>
+            <dt>{name}</dt>
+            <dd style={{ color }}>{value}</dd>
+          </div>
+        ))}
+      </dl>
+      {onUnpin && (
+        <button
+          type="button"
+          onClick={() => {
+            onUnpin();
+            group.current?.focus(); // 단추가 사라져도 키보드 초점을 잃지 않는다
+          }}
+        >
+          고정 풀기
+        </button>
+      )}
+    </div>
   );
 }

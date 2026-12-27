@@ -63,6 +63,7 @@ export function PriceChart({
   const indexOf = useMemo(() => new Map(candles.map(({ t }, i) => [t, i])), [candles]);
   const find = (day?: string) => (day === undefined ? undefined : indexOf.get(day));
   const pinnedIndex = find(pinned);
+  const unit = turnoverUnit(chart.symbol);
 
   useEffect(() => {
     if (!container.current) return;
@@ -90,7 +91,10 @@ export function PriceChart({
       const day = dayOf(event);
       if (day) setPinned((current) => (current === day ? undefined : day));
     });
-    return () => api.remove();
+    return () => {
+      api.remove();
+      setHovered(undefined); // 새 차트에는 십자선이 없어 벗어났다는 알림이 오지 않는다
+    };
   }, [chart, lines, precision, theme]);
 
   const legend = overlays(chart.indicators, CHART_COLORS[theme]).filter(({ label }) => label);
@@ -100,7 +104,7 @@ export function PriceChart({
         candles={candles}
         index={find(hovered) ?? pinnedIndex ?? candles.length - 1}
         precision={precision}
-        unit={turnoverUnit(chart.symbol)}
+        unit={unit}
         onUnpin={pinnedIndex === undefined ? undefined : () => setPinned(undefined)}
       />
       <div className="price-chart">
@@ -114,6 +118,12 @@ export function PriceChart({
           ))}
         </ul>
       </div>
+      {unit && (
+        <p className="muted">
+          거래대금은 평균 가격 × 거래량으로 어림합니다. 배당을 반영한 수정주가라 오래된 날일수록
+          실제보다 작습니다.
+        </p>
+      )}
     </>
   );
 }

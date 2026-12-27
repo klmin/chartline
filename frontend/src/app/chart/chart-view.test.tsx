@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { CHART_COLORS } from "@/lib/chart-colors";
@@ -708,6 +708,45 @@ describe("ChartView", () => {
       fireEvent.click(button()!);
       expect(info.textContent).toContain("2026-12-14");
       expect(button()).toBeNull();
+      expect(document.activeElement).toBe(info);
+    });
+
+    it("차트를 다시 만들면 십자선이 놓였던 날은 잊고 고정한 날은 남긴다", async () => {
+      const info = await show();
+      moveTo("2026-12-11"); // 터치로 길게 누르면 손을 떼도 십자선이 남는다
+      fireEvent.click(screen.getByRole("button", { name: /어둡게/ }));
+      expect(info.textContent).toContain("2026-12-14");
+
+      clickOn("2026-12-10");
+      expect(info.textContent).toContain("2026-12-10");
+      fireEvent.click(screen.getByRole("button", { name: /밝게/ }));
+      expect(info.textContent).toContain("2026-12-10");
+    });
+
+    it("고정한 날이 새 기간에 없으면 마지막 봉을 보이고 단추를 감춘다", async () => {
+      const info = await show();
+      clickOn("2026-12-10");
+      const chart = {
+        ...CHART,
+        candles: CANDLES.slice(1),
+        indicators: { ...CHART.indicators, ma: {}, rsi: null },
+      };
+      vi.stubGlobal(
+        "fetch",
+        vi.fn().mockImplementation(() => Promise.resolve(Response.json(chart))),
+      );
+      fireEvent.click(screen.getByRole("button", { name: "3개월" }));
+      await waitFor(() => expect(info.textContent).toContain("2026-12-14"));
+      expect(screen.queryByRole("button", { name: "고정 풀기" })).toBeNull();
+    });
+
+    it("해외 종목은 소수점까지, 등락은 오르내림 색으로", async () => {
+      params.code = "AAPL";
+      const info = await show();
+      moveTo("2026-12-11");
+      for (const text of ["100.00", "130.00", "95.00", "120.00"])
+        expect(within(info).getByText(text)).toBeTruthy();
+      expect(within(info).getByText("+20.00%").style.color).toContain("rgb(224, 49, 49)");
     });
 
     it("지수·선물은 거래대금을 어림하지 않는다", async () => {
