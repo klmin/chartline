@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { CHART_COLORS } from "@/lib/chart-colors";
 import { chartSettings } from "@/lib/chart-settings";
 
 import { CompareView } from "./compare-view";
@@ -11,6 +12,7 @@ let codes = "";
 vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams({ codes }) }));
 // 캔버스를 쓰는 차트 라이브러리는 jsdom 에서 그릴 수 없다 — 받은 데이터만 확인한다
 let lines: { time: string; value: number }[][] = [];
+let lineColors: (string | undefined)[] = [];
 let moveTo: (time?: string) => void = () => {};
 vi.mock("lightweight-charts", () => ({
   LineSeries: "Line",
@@ -18,11 +20,15 @@ vi.mock("lightweight-charts", () => ({
   CrosshairMode: { Normal: 0 },
   createChart: () => {
     lines = [];
+    lineColors = [];
     return {
-      addSeries: () => ({
-        setData: (data: (typeof lines)[number]) => lines.push(data),
-        createPriceLine: () => {},
-      }),
+      addSeries: (_type: string, { color }: { color?: string }) => {
+        lineColors.push(color);
+        return {
+          setData: (data: (typeof lines)[number]) => lines.push(data),
+          createPriceLine: () => {},
+        };
+      },
       timeScale: () => ({ fitContent: () => {} }),
       subscribeCrosshairMove: (handler: (event: { time?: string }) => void) => {
         moveTo = (time) => act(() => handler({ time }));
@@ -53,14 +59,26 @@ const lastUrl = () => fetchMock.mock.calls.at(-1)?.[0] as URL;
 function renderView(text: string) {
   codes = text;
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  render(
+  const ui = () => (
     <QueryClientProvider client={client}>
       <CompareView />
-    </QueryClientProvider>,
+    </QueryClientProvider>
   );
+  const { rerender } = render(ui());
+  /** 주소의 종목이 바뀐다 */
+  return (next: string) => {
+    codes = next;
+    rerender(ui());
+  };
 }
 const hrefOf = (name: string) =>
   decodeURIComponent(screen.getByRole("link", { name }).getAttribute("href") ?? "");
+/** jsdom 은 색을 rgb 로 적는다 */
+function rgb(color?: string) {
+  const probe = document.createElement("i");
+  probe.style.background = color ?? "";
+  return probe.style.background;
+}
 const rows = () => screen.getAllByRole("row").map((row) => row.textContent);
 
 beforeEach(() => {
@@ -81,6 +99,10 @@ describe("CompareView", () => {
     expect(await screen.findByRole("img", { name: "수익률 비교 차트" })).toBeTruthy();
     expect(lastUrl().searchParams.get("codes")).toBe("005930.KS,AAPL,NOPE");
     expect(lines.map((points) => points.at(-1)?.value)).toEqual([0.5, 0.2]);
+    const { lines: colors } = CHART_COLORS.light;
+    expect(lineColors).toEqual([colors[0], colors[1]]);
+    const marks = [...document.querySelectorAll<HTMLElement>(".compare i")];
+    expect(marks.map((mark) => mark.style.background)).toEqual(lineColors.map(rgb));
     expect(rows()).toEqual([
       "종목수익률최대 낙폭",
       "삼성전자+50.0%25.0%빼기",
@@ -139,6 +161,46 @@ describe("CompareView", () => {
     fireEvent.click(option);
     expect(input.value).toBe(""); // 같은 화면에 남으므로 비우고 닫는다
     expect(screen.queryByRole("option")).toBeNull();
+  });
+
+  it("바꾸는 동안 이전 비교를 두되, 겹치는 종목이 없으면 두지 않는다", async () => {
+    const go = renderView("005930.KS,AAPL");
+    await screen.findByRole("img", { name: "수익률 비교 차트" });
+    moveTo("2026-01-05");
+    let release = () => {};
+    fetchMock.mockImplementation(async () => {
+      await new Promise<void>((resolve) => (release = resolve));
+      return Response.json({ ...RESULT, items: RESULT.items.slice(1), unavailable: [] });
+    });
+
+    go("AAPL");
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    expect(rows()).toHaveLength(3);
+    await act(async () => release());
+    await waitFor(() => expect(rows()).toHaveLength(2));
+    expect(rows()[0]).not.toContain("2026-01-05"); // 새 차트에는 십자선이 없다
+
+    go("");
+    go("MSFT");
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3));
+    expect(screen.queryByRole("table")).toBeNull();
+  });
+
+  it("누른 것이 사라지면 초점을 제목으로 옮긴다", async () => {
+    renderView("005930.KS,AAPL");
+    fireEvent.click(await screen.findByRole("link", { name: "Apple 빼기" }));
+    expect(document.activeElement).toBe(screen.getByRole("heading", { name: "종목 비교" }));
+  });
+
+  it("일찍 끝난 종목은 마지막 날을 적는다", async () => {
+    const ended = item("OLD", "Old", { "2026-01-02": 0, "2026-03-02": 0.3 });
+    fetchMock.mockImplementation(async () =>
+      Response.json({ ...RESULT, items: [RESULT.items[1], ended] }),
+    );
+    renderView("AAPL,OLD");
+    await screen.findByRole("img", { name: "수익률 비교 차트" });
+    expect(rows()[1]).toBe("Apple+20.0%25.0%빼기");
+    expect(rows()[2]).toContain("2026-03-02까지의 시세");
   });
 
   it("받지 못하면 이유를 알리고 종목을 뺄 수 있다", async () => {

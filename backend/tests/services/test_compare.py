@@ -39,12 +39,15 @@ class Histories:
         return DailyCandles(candles=self.histories[code])
 
 
-async def compare(source: Histories, start: date = START) -> Comparison:
+def chart_service(source: Histories) -> ChartService:
     cache = TtlCache[str, DailyCandles](ttl_seconds=60)
-    charts = ChartService(source, SymbolSearch([FixedSymbolSource()]), cache, today=lambda: END)
-    service = CompareService(charts)
+    return ChartService(source, SymbolSearch([FixedSymbolSource()]), cache, today=lambda: END)
+
+
+async def compare(source: Histories) -> Comparison:
+    service = CompareService(chart_service(source))
     codes = [*source.histories, *(["NOPE"] if "A" in source.histories else [])]
-    return await service.compare(codes, start, END)
+    return await service.compare(codes, START, END)
 
 
 def values(result: Comparison) -> dict[str, list[tuple[int, float]]]:
@@ -93,9 +96,12 @@ async def test_nothing_to_compare() -> None:
     assert (result.base_date, result.items, result.unavailable) == (None, [], ["OLD"])
 
 
-async def test_whole_history_is_fetched_so_ranges_share_it() -> None:
+async def test_ranges_and_full_chart_share_one_fetch() -> None:
     source = Histories({"X": bars({1: 10, 2: 11})})
-    await compare(source)
+    charts = chart_service(source)
+    await charts.daily("X", date(1970, 1, 1), END)
+    for start in (START, date(2026, 12, 2)):
+        await CompareService(charts).compare(["X"], start, END)
     assert source.calls == [("X", EARLIEST)]
 
 

@@ -3,13 +3,20 @@
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { type Comparison, compareQueries } from "@/lib/api/compare";
 import { errorMessage } from "@/lib/api/error-message";
 import { CHART_COLORS } from "@/lib/chart-colors";
 import { FIRST_DAY, isoDate, rangeFor, VIEW_RANGES } from "@/lib/chart-data";
-import { compareHref, MAX_COMPARED, parseCodes, returnAt, returnText } from "@/lib/compare";
+import {
+  compareHref,
+  endedEarly,
+  MAX_COMPARED,
+  parseCodes,
+  returnAt,
+  returnText,
+} from "@/lib/compare";
 import { useChartSettings } from "@/lib/hooks/use-chart-settings";
 import { useTheme } from "@/lib/hooks/use-theme";
 import { formatPercent } from "@/lib/price-lines";
@@ -27,13 +34,20 @@ export function CompareView() {
   const { data, error, isFetching } = useQuery({
     ...compareQueries.returns(codes, { from, to: isoDate(today) }),
     enabled: codes.length > 0,
-    placeholderData: (previous) => previous, // 종목이나 기간을 바꾸는 동안 이전 비교를 그대로 둔다
+    // 종목이나 기간을 바꾸는 동안 이전 비교를 그대로 둔다. 겹치는 종목이 없으면 다른 비교다
+    placeholderData: (previous) =>
+      previous?.items.some(({ symbol }) => codes.includes(symbol.code)) ? previous : undefined,
   });
+  // 누른 것이 화면에서 사라질 때 초점을 남는 곳으로 옮긴다. 안 하면 키보드로 처음부터 다시 와야 한다
+  const title = useRef<HTMLHeadingElement>(null);
+  const focusTitle = () => title.current?.focus({ preventScroll: true });
   return (
     <>
       <header>
         <Link href="/">← 검색</Link>
-        <h1>종목 비교</h1>
+        <h1 ref={title} tabIndex={-1}>
+          종목 비교
+        </h1>
         <div className="tools">
           {isFetching && <span aria-live="polite">불러오는 중…</span>}
           <div role="group" aria-label="기간" className="segments">
@@ -57,6 +71,9 @@ export function CompareView() {
       {codes.length < MAX_COMPARED ? (
         <SymbolSearch
           hrefOf={(code) => compareHref(parseCodes([...codes, code].join(",")))}
+          onPick={() => {
+            if (codes.length + 1 === MAX_COMPARED) focusTitle();
+          }}
           autoFocus={codes.length === 0}
         />
       ) : (
@@ -67,25 +84,34 @@ export function CompareView() {
       ) : error ? (
         <>
           <p role="alert">{errorMessage(error, "비교하지 못했습니다")}</p>
-          <Codes codes={codes} />
+          <Codes codes={codes} onRemove={focusTitle} />
         </>
       ) : (
-        data && <Result data={data} codes={codes} />
+        data && <Result data={data} codes={codes} onRemove={focusTitle} />
       )}
     </>
   );
 }
 
-function Result({ data, codes }: { data: Comparison; codes: readonly string[] }) {
+function Result({
+  data,
+  codes,
+  onRemove,
+}: {
+  data: Comparison;
+  codes: readonly string[];
+  onRemove: () => void;
+}) {
   const [hovered, setHovered] = useState<string>();
   const colors = CHART_COLORS[useTheme()].lines;
+  const ended = endedEarly(data.items);
   const unavailable = data.unavailable.filter((code) => codes.includes(code));
   return (
     <section aria-label="비교 결과" className="card compare">
       {unavailable.length > 0 && (
         <>
-          <p role="status">이 기간에 비교할 시세가 없어 뺀 종목이 있습니다.</p>
-          <Codes codes={codes} only={unavailable} />
+          <p role="status">이 기간에 비교할 시세를 받지 못해 뺀 종목이 있습니다.</p>
+          <Codes codes={codes} only={unavailable} onRemove={onRemove} />
         </>
       )}
       {data.items.length > 0 && (
@@ -109,11 +135,12 @@ function Result({ data, codes }: { data: Comparison; codes: readonly string[] })
                       <td>
                         <i style={{ background: colors[i] }} />
                         <Link href={{ pathname: "/chart", query: { code } }}>{name}</Link>
+                        {ended.has(code) && <small> {ended.get(code)}까지의 시세</small>}
                       </td>
                       <td>{value === undefined ? "–" : returnText(value)}</td>
                       <td>{formatPercent(max_drawdown)}</td>
                       <td>
-                        <Remove codes={codes} code={code} name={name} />
+                        <Remove codes={codes} code={code} name={name} onRemove={onRemove} />
                       </td>
                     </tr>
                   );
@@ -133,21 +160,43 @@ function Result({ data, codes }: { data: Comparison; codes: readonly string[] })
 }
 
 /** 이름을 모르는 종목도 뺄 수 있게 코드로 늘어놓는다 */
-function Codes({ codes, only = codes }: { codes: readonly string[]; only?: readonly string[] }) {
+function Codes({
+  codes,
+  only = codes,
+  onRemove,
+}: {
+  codes: readonly string[];
+  only?: readonly string[];
+  onRemove: () => void;
+}) {
   return (
     <ul aria-label="뺄 수 있는 종목">
       {only.map((code) => (
         <li key={code}>
-          {code} <Remove codes={codes} code={code} name={code} />
+          {code} <Remove codes={codes} code={code} name={code} onRemove={onRemove} />
         </li>
       ))}
     </ul>
   );
 }
 
-function Remove({ codes, code, name }: { codes: readonly string[]; code: string; name: string }) {
+function Remove({
+  codes,
+  code,
+  name,
+  onRemove,
+}: {
+  codes: readonly string[];
+  code: string;
+  name: string;
+  onRemove: () => void;
+}) {
   return (
-    <Link href={compareHref(codes.filter((c) => c !== code))} aria-label={`${name} 빼기`}>
+    <Link
+      href={compareHref(codes.filter((c) => c !== code))}
+      aria-label={`${name} 빼기`}
+      onClick={onRemove}
+    >
       빼기
     </Link>
   );

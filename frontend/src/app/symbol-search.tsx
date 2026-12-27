@@ -35,11 +35,13 @@ const chartHref = (code: string) => ({ pathname: "/chart", query: { code } });
 export function SymbolSearch({
   debounceMs = 250,
   hrefOf = chartHref,
+  onPick,
   autoFocus = true,
 }: {
   debounceMs?: number;
   /** 고른 종목으로 갈 주소 */
   hrefOf?: (code: string) => ComponentProps<typeof Link>["href"];
+  onPick?: () => void;
   autoFocus?: boolean;
 }) {
   const [input, setInput] = useState("");
@@ -165,6 +167,7 @@ export function SymbolSearch({
                   // 같은 화면에 머물 수도 있다(종목 비교)
                   setInput("");
                   close();
+                  onPick?.();
                 }}
               >
                 <strong>{name}</strong> <span>{code}</span> {note && <small>{note}</small>}

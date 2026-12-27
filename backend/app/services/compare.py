@@ -89,7 +89,7 @@ class CompareService:
         )
 
     async def _history(self, code: str, end: date) -> list[Candle]:
-        """차트가 받아 둔 전체 이력을 함께 쓴다 — 기간을 바꿔도 다시 받지 않는다"""
+        """차트가 받아 둔 전체 이력을 함께 쓴다 — 캐시가 남은 동안은 기간을 바꿔도 다시 받지 않는다"""
         try:
             return (await self._charts.candles(code, EARLIEST, end)).candles
         except CandlesNotFoundError:

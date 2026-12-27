@@ -18,6 +18,20 @@ export function returnAt(points: ComparedSymbol["points"], day?: string): number
   return (day === undefined ? points.at(-1) : points.findLast(({ t }) => t <= day))?.v;
 }
 
+const ENDED_AFTER_DAYS = 14; // 시장마다 다른 연휴보다 길게
+
+/** 다른 종목보다 시세가 일찍 끝난 종목(상장폐지·거래정지) → 마지막 날 */
+export function endedEarly(items: readonly ComparedSymbol[]): Map<string, string> {
+  const lasts = items.flatMap(({ symbol, points }) => {
+    const last = points.at(-1);
+    return last ? [[symbol.code, last.t] as const] : [];
+  });
+  const latest = Math.max(...lasts.map(([, day]) => Date.parse(day)));
+  return new Map(
+    lasts.filter(([, day]) => latest - Date.parse(day) > ENDED_AFTER_DAYS * 24 * 3600 * 1000),
+  );
+}
+
 /** +12.3%, -4.5% */
 export function returnText(ratio: number): string {
   const percent = (ratio * 100).toFixed(1);
