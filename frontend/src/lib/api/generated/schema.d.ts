@@ -472,6 +472,35 @@ export interface components {
             status: string;
         };
         /**
+         * IchimokuLines
+         * @description 일목균형표(ADR 0030). periods 는 전환선·기준선·선행스팬 2 의 기간이다.
+         *
+         *     span_a·span_b 는 displacement 봉 전에 계산한 값을 옮긴 자리에 맞춘 것이고, ahead_a·ahead_b 는 마지막 봉 뒤로
+         *     이어지는 displacement 개다. 후행스팬은 종가를 displacement 봉 앞 자리에 그리면 된다
+         */
+        IchimokuLines: {
+            /** Ahead A */
+            ahead_a: (number | null)[];
+            /** Ahead B */
+            ahead_b: (number | null)[];
+            /** Base */
+            base: (number | null)[];
+            /** Conversion */
+            conversion: (number | null)[];
+            /** Displacement */
+            displacement: number;
+            /** Periods */
+            periods: [
+                number,
+                number,
+                number
+            ];
+            /** Span A */
+            span_a: (number | null)[];
+            /** Span B */
+            span_b: (number | null)[];
+        };
+        /**
          * Indicators
          * @description 키는 기간(문자열): ma["20"] 은 20일 이동평균. 끈 지표는 빈 객체·null
          */
@@ -481,6 +510,7 @@ export interface components {
             ema: {
                 [key: string]: (number | null)[];
             };
+            ichimoku: components["schemas"]["IchimokuLines"] | null;
             /** Ma */
             ma: {
                 [key: string]: (number | null)[];
@@ -1238,6 +1268,8 @@ export interface operations {
                 volume_ma?: number | null;
                 /** @description Slow 스토캐스틱 %K 기간,%K 평활,%D 기간(14,3,3) */
                 stoch?: string | null;
+                /** @description 일목균형표 전환선,기준선,선행스팬 2 기간(9,26,52) */
+                ichimoku?: string | null;
                 /** @description 지지선·저항선(계산식 support_resistance) 켜기 */
                 sr?: boolean;
                 /** @description 지지·저항 파라미터 '이름:값' 쉼표 목록(left:5,right:5,tol:0.5). 이름·범위는 /api/formulas */

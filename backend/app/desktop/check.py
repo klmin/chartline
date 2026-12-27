@@ -13,7 +13,14 @@ from app.services.schemas import IndicatorRequest, LineRequest
 logger = logging.getLogger(__name__)
 
 ALL_INDICATORS = IndicatorRequest(
-    ma=(20,), ema=(12,), bb=(20, 2.0), rsi=14, macd=(12, 26, 9), volume_ma=20, stoch=(14, 3, 3)
+    ma=(20,),
+    ema=(12,),
+    bb=(20, 2.0),
+    rsi=14,
+    macd=(12, 26, 9),
+    volume_ma=20,
+    stoch=(14, 3, 3),
+    ichimoku=(9, 26, 52),
 )
 
 

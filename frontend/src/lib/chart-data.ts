@@ -71,13 +71,13 @@ export function missingText(days: readonly string[], target = "차트와 지표�
 /** 차트에 보이는 봉 번호의 구간(라이브러리의 logical range) */
 export type BarRange = { from: number; to: number };
 
-/** from 날부터 마지막 봉까지. 그 뒤로 봉이 없으면(상장폐지 등) 전체 */
-export function barsSince(candles: readonly Candle[], from: string): BarRange {
+/** from 날부터 마지막 봉까지. 그 뒤로 봉이 없으면(상장폐지 등) 전체. ahead 는 마지막 봉 뒤로 더 보일 봉 수 */
+export function barsSince(candles: readonly Candle[], from: string, ahead = 0): BarRange {
   const first = candles.findIndex(({ t }) => t >= from);
-  return { from: Math.max(first, 0), to: candles.length - 1 };
+  return { from: Math.max(first, 0), to: candles.length - 1 + ahead };
 }
 
-/** 봉이 before 개에서 after 개로 바뀐 뒤에 보일 구간. 마지막 봉을 보고 있었으면 새 마지막 봉을 따라간다 */
+/** 봉(그 뒤로 더 보이는 자리까지)이 before 개에서 after 개로 바뀐 뒤에 보일 구간. 마지막 봉을 보고 있었으면 새 마지막 봉을 따라간다 */
 export function followLast({ from, to }: BarRange, before: number, after: number): BarRange {
   const step = to >= before - 1.5 ? after - before : 0;
   return { from: from + step, to: to + step };

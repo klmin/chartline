@@ -249,6 +249,8 @@ def test_lookback_and_warmup_start() -> None:
     assert IndicatorRequest(macd=(12, 26, 9), bb=(20, 2)).warmup_bars == 189  # 14·27/2
     stoch = IndicatorRequest(stoch=(200, 100, 50))
     assert (stoch.lookback, stoch.warmup_bars, stoch.empty) == (348, 348, False)
+    cloud = IndicatorRequest(ichimoku=(9, 200, 250))
+    assert (cloud.lookback, cloud.warmup_bars, cloud.empty) == (449, 449, False)
     assert warmup_start(date(2026, 12, 1), IndicatorRequest(ma=(5,))) == date(
         2026, 12, 1
     ) - timedelta(days=410)
@@ -319,6 +321,24 @@ async def test_stochastic_equals_reference_over_full_history() -> None:
     assert got.d == pytest.approx(d[-len(got.d) :], abs=1e-6)
 
 
+async def test_ichimoku_equals_reference_over_full_history() -> None:
+    """앞에 그린 구름까지 전체 이력으로 계산한 값과 같다. 하한(250봉)보다 긴 창으로 워밍업 부족을 드러낸다"""
+    params, candles = (100, 200, 250), WalkCandles()
+    request = IndicatorRequest(ichimoku=params)
+    chart = await service(candles).daily("A", date(2026, 6, 1), TODAY, request)
+    got, size = chart.indicators.ichimoku, len(chart.candles)
+    bars = candles.bars
+    conversion, base, a, b = ref.ichimoku([c.h for c in bars], [c.l for c in bars], *params)
+
+    assert got is not None
+    assert (got.periods, got.displacement) == (params, 199)
+    assert got.conversion == pytest.approx(conversion[-size:], abs=1e-6)
+    assert got.base == pytest.approx(base[-size:], abs=1e-6)
+    assert len(got.span_a) == len(got.span_b) == size
+    assert got.span_a + got.ahead_a == pytest.approx(a[-size - 199 :], abs=1e-6)
+    assert got.span_b + got.ahead_b == pytest.approx(b[-size - 199 :], abs=1e-6)
+
+
 async def test_warmup_covers_holidays() -> None:
     """휴장이 많아도 요청 시작일 앞에 워밍업 봉 수 이상을 받는다"""
     candles = WalkCandles()
@@ -360,6 +380,7 @@ async def test_empty_candles_with_all_indicators() -> None:
         macd=(12, 26, 9),
         volume_ma=20,
         stoch=(14, 3, 3),
+        ichimoku=(9, 26, 52),
     )
     chart = await service(Empty()).daily("A", date(2026, 1, 1), date(2026, 1, 2), request)
     assert chart.candles == []

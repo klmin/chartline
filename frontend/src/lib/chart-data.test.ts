@@ -71,6 +71,7 @@ describe("보이는 봉의 구간", () => {
   it("그날이 없으면 다음 봉부터, 그 뒤로 봉이 없으면 전체", () => {
     expect(barsSince(candles, "2026-12-12")).toEqual({ from: 2, to: 2 });
     expect(barsSince(candles, "2027-01-01")).toEqual({ from: 0, to: 2 });
+    expect(barsSince(candles, "2026-12-12", 25)).toEqual({ from: 2, to: 27 });
   });
 
   it("마지막 봉이 보일 때만 새 봉만큼 옮긴다", () => {

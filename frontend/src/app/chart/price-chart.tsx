@@ -51,6 +51,7 @@ import type { Theme } from "@/lib/theme";
 import { volumeBars } from "@/lib/volume-bars";
 
 import { DayInfo } from "./day-info";
+import { CloudPrimitive } from "./cloud-primitive";
 import { LineLabelsPrimitive } from "./line-labels-primitive";
 import { VolumeBarsPrimitive } from "./volume-bars-primitive";
 
@@ -65,7 +66,7 @@ export type PriceChartHandle = {
 type Amounts = NonNullable<Chart["turnover"]>["values"];
 
 /**
- * 메인 창: 캔들 + 금액선(수평선, 매물대는 가로 막대도) + 이동평균·볼린저밴드 + 거래량(아래 20% 겹침, 거래량 이평).
+ * 메인 창: 캔들 + 금액선(수평선, 매물대는 가로 막대도) + 이동평균·볼린저밴드·일목균형표 + 거래량(아래 20% 겹침, 거래량 이평).
  * 메인 창 지표의 이름은 왼쪽 위 범례에 둔다 — 가격축에는 금액선 이름표만 남긴다.
  * RSI·MACD·스토캐스틱은 아래 창(pane)으로 — 같은 차트라 시간축이 함께 움직인다.
  * 데이터나 화면 색이 바뀌면 차트를 다시 만든다(지표 조합이 바뀌면 창 구성도 바뀐다). 보던 구간은 그대로 둔다.
@@ -107,6 +108,7 @@ export function PriceChart({
   const theme = useTheme();
   const { candles } = chart;
   const amounts = turnover ? chart.turnover?.values : undefined;
+  const ahead = chart.indicators.ichimoku?.displacement ?? 0; // 마지막 봉 뒤로 이어지는 구름
   const [hovered, setHovered] = useState<string>(); // 십자선이 놓인 날
   const [pinned, setPinned] = useState<string>(); // 눌러서 고정한 날. 마우스가 벗어나도 남는다
   const indexOf = useMemo(() => new Map(candles.map(({ t }, i) => [t, i])), [candles]);
@@ -135,7 +137,7 @@ export function PriceChart({
     draw(api, chart, lines, precision, theme, log, amounts);
     if (seen.current) {
       const { range, bars } = seen.current;
-      show(api, followLast(range, bars, candles.length));
+      show(api, followLast(range, bars, candles.length + ahead));
     }
     drawn.current = api;
     api.subscribeCrosshairMove((event) => setHovered(dayOf(event)));
@@ -146,16 +148,16 @@ export function PriceChart({
     });
     return () => {
       const range = pending.current ?? api.timeScale().getVisibleLogicalRange();
-      seen.current = range && { range, bars: candles.length };
+      seen.current = range && { range, bars: candles.length + ahead };
       drawn.current = null;
       api.remove();
       setHovered(undefined); // 새 차트에는 십자선이 없어 벗어났다는 알림이 오지 않는다
     };
-  }, [chart, candles, log, amounts, lines, precision, theme]);
+  }, [chart, candles, ahead, log, amounts, lines, precision, theme]);
 
   // 위에서 만든 차트를 맞춘다(효과는 적은 순서대로 돈다). 봉이 바뀔 때는 보던 구간을 둔다
   const fit = useEffectEvent(({ from }: { from: string }) => {
-    if (drawn.current) show(drawn.current, barsSince(candles, from));
+    if (drawn.current) show(drawn.current, barsSince(candles, from, ahead));
   });
   useEffect(() => fit(view), [view]);
 
@@ -211,8 +213,8 @@ export function PriceChart({
 }
 
 /** 거래대금 막대일 때는 단위가 다른 거래량 이평을 뺀다 */
-function shownOverlays({ indicators }: Chart, colors: ChartColors, amounts?: Amounts) {
-  return overlays(indicators, colors).filter(({ scale }) => !(amounts && scale === "volume"));
+function shownOverlays(chart: Chart, colors: ChartColors, amounts?: Amounts) {
+  return overlays(chart, colors).filter(({ scale }) => !(amounts && scale === "volume"));
 }
 
 /** 봉이 없는 자리나 차트 밖이면 undefined. 시간축에는 YYYY-MM-DD 문자열만 넣는다(toCandleData) */
@@ -293,6 +295,11 @@ function draw(
   volume.setData(toVolumeData(candles, colors, amounts));
   for (const { values, color, scale } of shownOverlays(chart, colors, amounts))
     line(0, values, color, "", scale && { priceScaleId: scale });
+
+  if (indicators.ichimoku) {
+    const { up, down, ichimoku } = colors;
+    price.attachPrimitive(new CloudPrimitive(indicators.ichimoku, { up, down, ...ichimoku }));
+  }
 
   let lastPane = 0;
   const newPane = () => (lastPane += 1); // 0 은 메인 창

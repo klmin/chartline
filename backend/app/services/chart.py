@@ -25,6 +25,7 @@ from app.services.schemas import (
     Chart,
     EntryOut,
     FormulaRef,
+    IchimokuLines,
     IndicatorRequest,
     Indicators,
     LineRequest,
@@ -200,6 +201,8 @@ def compute_indicators(
     """candles 전체로 계산하고 keep_from 번째 봉부터 잘라 돌려준다"""
     close = np.array([c.c for c in candles], dtype=np.float64)
     volume = np.array([np.nan if c.v is None else c.v for c in candles], dtype=np.float64)
+    high = np.array([c.h for c in candles], dtype=np.float64)
+    low = np.array([c.l for c in candles], dtype=np.float64)
 
     def cut(values: ind.Series) -> list[float | None]:
         return ind.to_nullable(values[keep_from:])
@@ -236,11 +239,21 @@ def compute_indicators(
         )
     if request.stoch:
         period, smooth, signal = request.stoch
-        high = np.array([c.h for c in candles], dtype=np.float64)
-        low = np.array([c.l for c in candles], dtype=np.float64)
         s = ind.stochastic(high, low, close, period, smooth, signal)
         out.stoch = StochasticLines(
             period=period, smooth=smooth, signal=signal, k=cut(s.k), d=cut(s.d)
+        )
+    if request.ichimoku:
+        cloud, size = ind.ichimoku(high, low, *request.ichimoku), len(candles)
+        out.ichimoku = IchimokuLines(
+            periods=request.ichimoku,
+            displacement=cloud.displacement,
+            conversion=cut(cloud.conversion),
+            base=cut(cloud.base),
+            span_a=cut(cloud.span_a[:size]),
+            span_b=cut(cloud.span_b[:size]),
+            ahead_a=ind.to_nullable(cloud.span_a[size:]),
+            ahead_b=ind.to_nullable(cloud.span_b[size:]),
         )
     return out
 

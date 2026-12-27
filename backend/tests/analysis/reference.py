@@ -99,6 +99,23 @@ def stochastic(
     return [v if i >= first else None for i, v in enumerate(k)], d
 
 
+def ichimoku(
+    high: list[float], low: list[float], conversion: int, base: int, span: int
+) -> tuple[Values, Values, Values, Values]:
+    """전환선·기준선·선행스팬 1·2(호소다). 선행스팬은 오늘을 첫 봉으로 센 base 번째 봉 자리에 놓는다"""
+
+    def middle(n: int) -> Values:
+        return [
+            (max(high[i + 1 - n : i + 1]) + min(low[i + 1 - n : i + 1])) / 2 if i + 1 >= n else None
+            for i in range(len(high))
+        ]
+
+    fast, slow = middle(conversion), middle(base)
+    lead: Values = [None] * (base - 1)
+    a = [None if f is None or s is None else (f + s) / 2 for f, s in zip(fast, slow, strict=True)]
+    return fast, slow, lead + a, lead + middle(span)
+
+
 def atr(high: list[float], low: list[float], close: list[float], n: int) -> Values:
     """Wilder ATR: TR 은 둘째 봉부터, 첫 ATR 은 TR n 개의 평균, 이후 (avg·(n-1) + TR) / n"""
     out: Values = [None] * len(close)

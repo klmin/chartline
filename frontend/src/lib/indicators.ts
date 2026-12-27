@@ -3,7 +3,8 @@ import type { LineData, WhitespaceData } from "lightweight-charts";
 import type { Candle, Chart } from "@/lib/api/chart";
 import type { ChartColors } from "@/lib/chart-colors";
 
-export type IndicatorKey = "ma" | "ema" | "bb" | "volume_ma" | "rsi" | "macd" | "stoch";
+export type IndicatorKey =
+  "ma" | "ema" | "bb" | "volume_ma" | "rsi" | "macd" | "stoch" | "ichimoku";
 export type Toggles = Record<IndicatorKey, boolean>;
 
 /** 기본 파라미터(phase1-chart.md). 화면에 계산 근거로 함께 보여 준다 */
@@ -25,6 +26,13 @@ export const INDICATORS: readonly {
     param: "14,3,3",
     basis: "스토캐스틱 %K 14(평활 3)·%D 3",
   },
+  {
+    key: "ichimoku",
+    label: "일목균형표",
+    param: "9,26,52",
+    basis:
+      "일목균형표 9·26·52(오늘을 첫 봉으로 세어 구름은 25봉 앞에, 후행스팬은 25봉 뒤에 나온 종가를 그린다)",
+  },
 ];
 
 export const DEFAULT_TOGGLES: Toggles = {
@@ -35,6 +43,7 @@ export const DEFAULT_TOGGLES: Toggles = {
   rsi: true,
   macd: true,
   stoch: false,
+  ichimoku: false,
 };
 
 /** 켠 지표만 쿼리로. 키 순서를 고정해 같은 조합이면 같은 캐시 키가 되게 한다 */
@@ -60,6 +69,7 @@ export function toLineData(
 }
 
 export type Indicators = Chart["indicators"];
+export type Ichimoku = NonNullable<Indicators["ichimoku"]>;
 
 /** 메인 창에 겹쳐 그리는 지표 선. label 이 없는 선은 범례에 따로 적지 않는다(볼린저밴드의 중심·하단) */
 export type Overlay = {
@@ -71,9 +81,13 @@ export type Overlay = {
 };
 
 export function overlays(
-  { ma, ema, bb, volume_ma }: Indicators,
-  { lines, band, volumeAverage }: Pick<ChartColors, "lines" | "band" | "volumeAverage">,
+  {
+    candles,
+    indicators: { ma, ema, bb, volume_ma, ichimoku },
+  }: Pick<Chart, "candles" | "indicators">,
+  colors: Pick<ChartColors, "lines" | "band" | "volumeAverage" | "ichimoku">,
 ): Overlay[] {
+  const { lines, band, volumeAverage } = colors;
   const averages = (name: string, series: typeof ma, offset: number): Overlay[] =>
     Object.entries(series).map(([n, values], i) => ({
       label: `${name}${n}`,
@@ -90,11 +104,30 @@ export function overlays(
           { color: band, values: bb.lower },
         ]
       : []),
+    ...(ichimoku ? ichimokuLines(candles, ichimoku, colors.ichimoku) : []),
     ...Object.entries(volume_ma).map(([n, values]) => ({
       label: `거래량 MA${n}`,
       color: volumeAverage,
       values,
       scale: "volume" as const,
     })),
+  ];
+}
+
+function ichimokuLines(
+  candles: readonly Candle[],
+  { periods: [conversion, base], displacement, ...lines }: Ichimoku,
+  colors: ChartColors["ichimoku"],
+): Overlay[] {
+  return [
+    { label: `전환선 ${conversion}`, color: colors.conversion, values: lines.conversion },
+    { label: `기준선 ${base}`, color: colors.base, values: lines.base },
+    { label: "선행스팬 1", color: colors.spanA, values: lines.span_a },
+    { label: "선행스팬 2", color: colors.spanB, values: lines.span_b },
+    {
+      label: "후행스팬",
+      color: colors.lagging,
+      values: candles.map((_, i) => candles[i + displacement]?.c ?? null), // 뒤에 나온 종가(ADR 0030)
+    },
   ];
 }
