@@ -29,7 +29,9 @@ export function QuoteCard({
         {name}
       </span>
       <strong>{quote ? priceText(unit, quote, pricePrecision(code, quote.price)) : "–"}</strong>
-      <span style={{ color: color && cssColor(color) }}>{change?.text ?? "–"}</span>
+      <span className="change" style={{ color: color && cssColor(color) }}>
+        {change?.text ?? "–"}
+      </span>
       {quote && (
         <small>
           <time dateTime={quote.at}>{timeText(quote.at)}</time>

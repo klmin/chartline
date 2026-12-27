@@ -4,7 +4,7 @@ import { createChart, CrosshairMode, LineSeries, LineStyle } from "lightweight-c
 import { useEffect, useEffectEvent, useRef } from "react";
 
 import type { ComparedSymbol } from "@/lib/api/compare";
-import { CHART_COLORS } from "@/lib/chart-colors";
+import { CHART_COLORS, CHART_FONT } from "@/lib/chart-colors";
 import { returnText } from "@/lib/compare";
 import { useTheme } from "@/lib/hooks/use-theme";
 
@@ -26,7 +26,11 @@ export function CompareChart({
     const colors = CHART_COLORS[theme];
     const crosshair = { labelBackgroundColor: colors.crosshairLabel };
     const api = createChart(container.current, {
-      layout: { background: { color: colors.background }, textColor: colors.text },
+      layout: {
+        background: { color: colors.background },
+        textColor: colors.text,
+        fontFamily: CHART_FONT,
+      },
       grid: { vertLines: { color: colors.grid }, horzLines: { color: colors.grid } },
       crosshair: { mode: CrosshairMode.Normal, vertLine: crosshair, horzLine: crosshair },
       autoSize: true,

@@ -22,6 +22,9 @@ export type ChartColors = {
   oversold: string;
 };
 
+/** globals.css 의 글꼴과 맞춘다. 캔버스는 CSS 를 물려받지 않는다 */
+export const CHART_FONT = '"Pretendard Variable", system-ui, sans-serif';
+
 export const CHART_COLORS: Record<Theme, ChartColors> = {
   light: {
     background: "#ffffff",
@@ -29,7 +32,7 @@ export const CHART_COLORS: Record<Theme, ChartColors> = {
     grid: "#f0f2f5",
     separator: "#e3e6ea",
     crosshairLabel: "#343a40",
-    up: "#d6336c",
+    up: "#e03131",
     down: "#1c7ed6",
     lines: ["#f08c00", "#2f9e44", "#7048e8", "#495057", "#e64980", "#1098ad"],
     band: "#868e96",

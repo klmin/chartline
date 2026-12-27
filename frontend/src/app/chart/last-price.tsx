@@ -23,7 +23,11 @@ export function LastPrice({
   return (
     <p className="last-price">
       <strong>{formatPrice(last.c, precision)}</strong>{" "}
-      {text && <span style={{ color: color && cssColor(color) }}>{text.text}</span>}{" "}
+      {text && (
+        <span className="change" style={{ color: color && cssColor(color) }}>
+          {text.text}
+        </span>
+      )}{" "}
       <small>
         {last.t} 종가{text && `, ${before?.t.slice(5)} 대비`}
       </small>

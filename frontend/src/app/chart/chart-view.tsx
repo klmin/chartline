@@ -23,7 +23,6 @@ import { useVisit } from "@/lib/hooks/use-recent-symbols";
 import { basisText, INDICATORS, indicatorQuery } from "@/lib/indicators";
 import { LINE_GROUPS, LINE_SETS, lineQuery, NO_LINES, pricePrecision } from "@/lib/price-lines";
 
-import { ThemeButton } from "../theme-button";
 import { BacktestPanel } from "./backtest-panel";
 import { Chips } from "./chips";
 import { LastPrice } from "./last-price";
@@ -37,13 +36,7 @@ import { YearRange } from "./year-range";
 export function ChartView() {
   const code = useSearchParams().get("code")?.trim();
   if (code) return <SymbolChart key={code} code={code} />;
-  return (
-    <header>
-      <Link href="/">← 검색</Link>
-      <h1>종목을 고르세요</h1>
-      <ThemeButton />
-    </header>
-  );
+  return <h1>종목을 고르세요</h1>;
 }
 
 /** 왼쪽에 차트, 오른쪽에 지표·금액선 선택과 금액선 표를 둔다. 창이 좁으면 오른쪽 칸이 차트 아래로 간다 */
@@ -88,64 +81,64 @@ function SymbolChart({ code }: { code: string }) {
   return (
     <>
       <header>
-        <Link href="/">← 검색</Link>
         <h1>
           {data?.symbol.name ?? code} {data && data.symbol.name !== code && <small>{code}</small>}
         </h1>
         {data && <LastPrice candles={data.candles} precision={precision} />}
         <WatchButton code={code} symbol={data?.symbol} />
-        <Link href={compareHref([code])}>다른 종목과 비교</Link>
+        <Link href={compareHref([code])} className="button">
+          다른 종목과 비교
+        </Link>
         {data && <p className="muted">{sourceText(data)}</p>}
-        <div className="tools">
-          {isFetching && <span aria-live="polite">불러오는 중…</span>}
-          <div role="group" aria-label="기간" className="segments">
-            {VIEW_RANGES.map((r) => (
-              <button
-                key={r.key}
-                type="button"
-                aria-pressed={r.key === range}
-                onClick={() => select(r.key)}
-              >
-                {r.label}
-              </button>
-            ))}
-          </div>
-          <div role="group" aria-label="봉" className="segments">
-            {INTERVALS.map(({ key, label, bar }) => (
-              <button
-                key={key}
-                type="button"
-                aria-label={bar}
-                aria-pressed={key === interval}
-                onClick={() => setSettings((s) => ({ ...s, interval: key }))}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-          <button
-            type="button"
-            aria-pressed={log}
-            className="toggle"
-            onClick={() => setSettings((s) => ({ ...s, log: !s.log }))}
-          >
-            로그 눈금
-          </button>
-          {data?.turnover && (
-            <button
-              type="button"
-              aria-pressed={turnover}
-              className="toggle"
-              onClick={() => setSettings((s) => ({ ...s, turnover: !s.turnover }))}
-            >
-              거래대금 막대
-            </button>
-          )}
-          <ThemeButton />
-        </div>
       </header>
       <div className="chart-layout">
         <section aria-label="차트" className="card">
+          <div className="tools">
+            <div role="group" aria-label="기간" className="segments">
+              {VIEW_RANGES.map((r) => (
+                <button
+                  key={r.key}
+                  type="button"
+                  aria-pressed={r.key === range}
+                  onClick={() => select(r.key)}
+                >
+                  {r.label}
+                </button>
+              ))}
+            </div>
+            <div role="group" aria-label="봉" className="segments">
+              {INTERVALS.map(({ key, label, bar }) => (
+                <button
+                  key={key}
+                  type="button"
+                  aria-label={bar}
+                  aria-pressed={key === interval}
+                  onClick={() => setSettings((s) => ({ ...s, interval: key }))}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              aria-pressed={log}
+              className="toggle"
+              onClick={() => setSettings((s) => ({ ...s, log: !s.log }))}
+            >
+              로그 눈금
+            </button>
+            {data?.turnover && (
+              <button
+                type="button"
+                aria-pressed={turnover}
+                className="toggle"
+                onClick={() => setSettings((s) => ({ ...s, turnover: !s.turnover }))}
+              >
+                거래대금 막대
+              </button>
+            )}
+            {isFetching && <span aria-live="polite">불러오는 중…</span>}
+          </div>
           {missing.length > 0 && <p role="status">{missingText(missing)}</p>}
           {error ? (
             <p role="alert">{errorMessage(error, "차트를 불러오지 못했습니다")}</p>
@@ -155,7 +148,13 @@ function SymbolChart({ code }: { code: string }) {
             <p>시세가 없습니다</p>
           ) : (
             <>
-              {data.year_range && <YearRange range={data.year_range} precision={precision} />}
+              {data.year_range && (
+                <YearRange
+                  range={data.year_range}
+                  close={data.candles.at(-1)?.c}
+                  precision={precision}
+                />
+              )}
               <PriceChart
                 chart={data}
                 view={view}

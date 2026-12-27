@@ -22,7 +22,6 @@ import { useTheme } from "@/lib/hooks/use-theme";
 import { formatPercent } from "@/lib/price-lines";
 
 import { SymbolSearch } from "../symbol-search";
-import { ThemeButton } from "../theme-button";
 import { CompareChart } from "./compare-chart";
 
 /** 고른 종목은 주소(?codes=)에 둔다. 기간은 종목 차트와 함께 쓴다 */
@@ -44,7 +43,6 @@ export function CompareView() {
   return (
     <>
       <header>
-        <Link href="/">← 검색</Link>
         <h1 ref={title} tabIndex={-1}>
           종목 비교
         </h1>
@@ -65,7 +63,6 @@ export function CompareView() {
               </button>
             ))}
           </div>
-          <ThemeButton />
         </div>
       </header>
       {codes.length < MAX_COMPARED ? (
