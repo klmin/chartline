@@ -84,7 +84,7 @@ def test_default_range_is_one_year_to_today(client: TestClient, candles: FakeCan
 def test_full_history(client: TestClient, candles: FakeCandles) -> None:
     params = {"from": "1970-01-01", "to": "2026-12-14"}
     assert client.get("/api/symbols/AAPL/chart", params=params).status_code == 200
-    assert candles.calls[0][1] == date(1970, 1, 1)
+    assert candles.calls[0][1] == date(1900, 1, 1)
 
 
 @pytest.mark.parametrize(

@@ -43,11 +43,15 @@ LIVE_TTL_SECONDS = 60  # 오늘 봉은 장중에 바뀐다
 NO_INDICATORS = IndicatorRequest()
 MIN_WARMUP_BARS = 250  # 기본 지표(EMA26·RSI14·MACD 12·26·9)에 넉넉한 하한
 EARLIEST = date(1900, 1, 1)
+# 화면이 전체 기간을 뜻하며 보내는 시작일. 봉 종류나 지표를 바꿔도 받은 일봉을 다시 쓰도록 늘 같은 날부터 받는다
+ALL_HISTORY = date(1970, 1, 1)
 CALENDAR_DAYS_PER_BAR = 1.6  # 주 5일 + 휴장(KRX 는 한 해 약 245거래일 → 1.49)에 여유를 둔다
 
 
 def warmup_start(start: date, request: IndicatorRequest, interval: Interval = "1d") -> date:
     """요청 시작일이 든 봉의 앞으로 max(지표별 워밍업 봉, 250)개를 더 받는 날짜(달력일로 넉넉히 환산)"""
+    if start <= ALL_HISTORY:
+        return EARLIEST
     first = period_start(start, interval)
     if request.empty:
         return first

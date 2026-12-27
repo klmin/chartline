@@ -379,6 +379,27 @@ async def test_week_and_month_indicators_do_not_depend_on_range(
     assert bare.candles == short.candles  # 지표가 없어 앞을 더 받지 않아도 첫 봉은 온전하다
 
 
+async def test_full_history_is_fetched_once_for_every_interval_and_indicator() -> None:
+    candles = WalkCandles()
+    charts = service(candles)
+    for interval in INTERVALS:
+        for request in (IndicatorRequest(), LONG):
+            await charts.daily("A", date(1970, 1, 1), TODAY, request, interval=interval)
+    assert len(candles.calls) == 1
+
+
+async def test_week_turnover_is_cut_with_candles() -> None:
+    candles = FakeCandles()
+    days = [date(2026, 11, 26), date(2026, 11, 27), date(2026, 12, 3), date(2026, 12, 10)]
+    candles.candles = [CANDLE.model_copy(update={"t": day}) for day in days]
+    candles.amounts = [1, 2, 4, None]
+
+    chart = await service(candles).daily("005930.KS", date(2026, 12, 1), TODAY, interval="1w")
+
+    assert [c.t for c in chart.candles] == days[2:]
+    assert chart.turnover == Turnover(currency="KRW", values=[4.0, None])
+
+
 async def test_lines_are_from_daily_bars_whatever_the_interval() -> None:
     line = LineRequest(formulas.get("pivot_week"), {})
     daily, monthly = [
@@ -394,5 +415,5 @@ async def test_lines_are_from_daily_bars_whatever_the_interval() -> None:
 
 def test_warmup_of_long_bars_stays_in_date_range() -> None:
     longest = IndicatorRequest(rsi=250)
-    assert warmup_start(date(1970, 1, 1), longest, "1mo") == date(1900, 1, 1)
+    assert warmup_start(date(1970, 1, 2), longest, "1mo") == date(1900, 1, 1)
     assert warmup_start(date(2026, 12, 16), IndicatorRequest(), "1w") == date(2026, 12, 14)

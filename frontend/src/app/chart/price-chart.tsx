@@ -165,7 +165,8 @@ export function PriceChart({
       </div>
       {chart.turnover && (
         <p className="muted">
-          거래대금은 그날의 평균 가격 × 거래량으로 어림한 값입니다.
+          거래대금은 날마다 평균 가격 × 거래량으로 어림한 값입니다
+          {chart.interval !== "1d" && "(주봉·월봉은 그 합)"}.
           {amounts && " 아래쪽 막대는 거래대금이며, 거래량 이평은 거래량 막대에서만 그립니다."}
         </p>
       )}

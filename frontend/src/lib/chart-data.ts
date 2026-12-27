@@ -39,8 +39,8 @@ export type ViewRangeKey = (typeof VIEW_RANGES)[number]["key"];
 /** 봉 하나가 담는 기간. date 는 그 봉의 날짜가 뜻하는 것(주봉·월봉은 마지막 거래일) */
 export const INTERVALS = [
   { key: "1d", label: "일", bar: "일봉", date: "날짜" },
-  { key: "1w", label: "주", bar: "주봉", date: "주의 마지막 날" },
-  { key: "1mo", label: "월", bar: "월봉", date: "달의 마지막 날" },
+  { key: "1w", label: "주", bar: "주봉", date: "마지막 거래일" },
+  { key: "1mo", label: "월", bar: "월봉", date: "마지막 거래일" },
 ] as const satisfies readonly { key: Chart["interval"]; [text: string]: string }[];
 
 export const intervalOf = (key: Chart["interval"]) => INTERVALS.find((i) => i.key === key)!;

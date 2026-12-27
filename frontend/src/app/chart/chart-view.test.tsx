@@ -1438,17 +1438,25 @@ describe("ChartView", () => {
     it("주봉으로 바꾸면 다시 받고, 봉 번호가 달라지므로 고른 기간으로 다시 맞춘다", async () => {
       const { fetchMock } = await open();
       visible = { from: 10.5, to: 20 };
-      const weekly = { ...chart, interval: "1w", candles: MONTHLY.slice(24) };
-      fetchMock.mockImplementation(async () => Response.json(weekly));
+      // 같은 4년을 석 달에 한 봉으로. 봉 수가 달라 옛 번호를 밀어 맞춘 것과 구별된다
+      const weekly = { ...chart, interval: "1w", candles: MONTHLY.filter((_, i) => i % 3 === 2) };
+      let release = () => {};
+      fetchMock.mockImplementation(async () => {
+        await new Promise<void>((resolve) => (release = resolve));
+        return Response.json(weekly);
+      });
       expect(chartQuery(fetchMock, 0).get("interval")).toBeNull();
       press("주봉");
+      await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+      expect(visible).toEqual({ from: 10.5, to: 20 }); // 기다리는 동안은 보던 그대로
+      release();
       await vi.waitFor(() => expect(created).toBe(2));
       expect(chartQuery(fetchMock, 1).get("interval")).toBe("1w");
-      expect(visible).toEqual({ from: 12, to: 23 });
+      expect(visible).toEqual({ from: 12, to: 15 });
       expect(screen.getByText(/주봉 · 수정주가/)).toBeTruthy();
       expect(screen.getByText(/^계산\(주봉\)/)).toBeTruthy();
       expect(screen.getByRole("group", { name: "고른 날의 시세" }).textContent).toMatch(
-        /^주의 마지막 날2026-12-14/,
+        /^마지막 거래일2026-12-14/,
       );
       expect(screen.queryByText(/금액선은 봉을 바꿔도/)).toBeNull();
       fireEvent.click(screen.getByRole("checkbox", { name: "지지·저항" }));
