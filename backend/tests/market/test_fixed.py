@@ -15,6 +15,11 @@ from app.market.fixed import FixedSymbolSource
         ("환율", "KRW=X"),
         ("krw=x", "KRW=X"),
         ("s&p", "^GSPC"),
+        ("구리", "HG=F"),
+        ("비트코인", "BTC-USD"),
+        ("btc", "BTC-USD"),
+        ("30년물", "^TYX"),
+        ("니케이", "^N225"),
     ],
 )
 async def test_finds_by_alias_and_code(query: str, code: str) -> None:

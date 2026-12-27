@@ -69,7 +69,7 @@ function SymbolChart({ code }: { code: string }) {
     setSettings((s) => ({ ...s, range: key }));
   };
 
-  const precision = pricePrecision(code);
+  const precision = pricePrecision(code, data?.candles.at(-1)?.c);
   const missing = data?.missing.filter((day) => day >= view.from) ?? []; // 고른 기간의 것만 알린다
   const hasLines = lineSets.length > 0;
   // 이전 응답을 잠시 보여 주는 동안은 선을 그리지 않는다 — 근거(패널)와 같은 응답의 선만 보인다

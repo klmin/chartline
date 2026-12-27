@@ -5,7 +5,6 @@ import { useState } from "react";
 
 import { quoteQueries } from "@/lib/api/quotes";
 import { useWatchlist } from "@/lib/hooks/use-watchlist";
-import { pricePrecision } from "@/lib/price-lines";
 import { removeFrom, type Watchlist as Items, watchlist } from "@/lib/watchlist";
 
 import { QuoteCard } from "./quote-card";
@@ -57,7 +56,6 @@ function Cards({ items }: { items: Items }) {
               name={name}
               unit={quotes.get(code)?.unit ?? "price"}
               quote={quotes.get(code)?.quote ?? null}
-              precision={pricePrecision(code)}
             />
             <button
               type="button"

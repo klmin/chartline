@@ -14,6 +14,7 @@ const KIND_LABEL: Record<MarketSymbol["kind"], string> = {
   index: "지수",
   future: "선물",
   currency: "환율",
+  crypto: "코인",
 };
 
 export function SymbolSearch({ debounceMs = 250 }: { debounceMs?: number }) {

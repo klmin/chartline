@@ -414,7 +414,7 @@ td {
 
 .overview ul {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
   gap: 8px;
   margin: 0;
   padding: 0;
@@ -452,6 +452,46 @@ td {
   color: inherit;
   text-decoration: none;
   font-variant-numeric: tabular-nums;
+}
+
+.quote-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.market-icon {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.market-icon::before {
+  content: attr(data-text);
+}
+
+.market-icon[data-text$="Y"] {
+  font-size: 8px;
+}
+
+.market-icon svg {
+  grid-area: 1 / 1;
+  width: 13px;
+  height: 13px;
+}
+
+.market-icon.flag {
+  width: 21px;
+  height: 14px;
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px var(--border); /* 흰 바탕 국기의 경계 */
 }
 
 .overview li a:hover {

@@ -20,6 +20,13 @@ PAYLOAD = {
         {"symbol": "QQQ", "shortname": "Invesco QQQ Trust", "quoteType": "ETF", "exchange": "NGM"},
         {"symbol": "AAPL240119C00100000", "shortname": "AAPL Option", "quoteType": "OPTION"},
         {"symbol": "NONAME", "quoteType": "EQUITY"},
+        {
+            "symbol": "APE-USD",
+            "shortname": "ApeCoin USD",
+            "quoteType": "CRYPTOCURRENCY",
+            "exchDisp": "CCC",
+        },
+        {"symbol": "APE-INR", "shortname": "ApeCoin INR", "quoteType": "CRYPTOCURRENCY"},
     ]
 }
 
@@ -55,6 +62,7 @@ async def test_maps_supported_kinds_and_caches() -> None:
     assert result == [
         Symbol(code="AAPL", name="Apple Inc.", market="NASDAQ", kind="stock"),
         Symbol(code="QQQ", name="Invesco QQQ Trust", market="NGM", kind="etf"),
+        Symbol(code="APE-USD", name="ApeCoin USD", market="CCC", kind="crypto"),
     ]
     assert yahoo.queries == ["apple"]
 
@@ -66,12 +74,12 @@ async def test_failure_returns_empty_and_is_not_cached(broken: Any) -> None:
 
     assert await search.search("apple", 10) == []
     assert len(yahoo.queries) == NO_WAIT.attempts
-    assert len(await search.search("apple", 10)) == 2
+    assert len(await search.search("apple", 10)) == 3
 
 
 async def test_retries_once_failed_call() -> None:
     assert (
-        len(await source(Yahoo(YahooResponseError("HTTP 503"), PAYLOAD)).search("apple", 10)) == 2
+        len(await source(Yahoo(YahooResponseError("HTTP 503"), PAYLOAD)).search("apple", 10)) == 3
     )
 
 

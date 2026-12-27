@@ -618,7 +618,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "stock" | "etf" | "index" | "future" | "currency";
+            kind: "stock" | "etf" | "index" | "future" | "currency" | "crypto";
             /** Market */
             market: string;
             /** Name */

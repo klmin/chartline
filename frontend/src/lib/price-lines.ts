@@ -196,7 +196,11 @@ export function formatPrice(price: number, precision: number): string {
   return priceFormatOf(precision).format(price);
 }
 
-/** 국내 주식(원)은 소수점이 없다 */
-export function pricePrecision(code: string): number {
-  return /\.(KS|KQ)$/i.test(code) ? 0 : 2;
+const CRYPTO = /-(USD|KRW|EUR|JPY|GBP)$/i;
+
+/** 국내 주식(원)은 소수점이 없다. 10 보다 싼 코인은 유효숫자 네 자리가 보이게 늘린다(서버는 여섯째 자리까지 준다) */
+export function pricePrecision(code: string, price?: number): number {
+  if (/\.(KS|KQ)$/i.test(code)) return 0;
+  if (!CRYPTO.test(code) || !price || price >= 10) return 2;
+  return Math.min(6, 3 - Math.floor(Math.log10(price)));
 }

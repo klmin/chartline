@@ -3,6 +3,7 @@
 import asyncio
 from dataclasses import dataclass
 from datetime import datetime
+from itertools import batched
 from typing import Literal
 
 from pydantic import BaseModel
@@ -27,17 +28,22 @@ class Entry:
 
 
 GROUPS: tuple[tuple[str, tuple[Entry, ...]], ...] = (
-    ("미국", (Entry("^GSPC"), Entry("^IXIC"), Entry("^VIX"))),
-    ("국내", (Entry("^KS11"), Entry("^KQ11"))),
+    ("미국", (Entry("^GSPC"), Entry("^IXIC"), Entry("^DJI"), Entry("^RUT"), Entry("^VIX"))),
+    ("아시아", (Entry("^KS11"), Entry("^KQ11"), Entry("^N225"), Entry("^HSI"))),
+    ("환율", (Entry("KRW=X"), Entry("DX-Y.NYB"))),
+    ("미 국채 금리", (Entry("^TNX", "percent"), Entry("^TYX", "percent"))),
     (
-        "환율·금리",
+        "원자재",
         (
-            Entry("KRW=X"),
-            Entry("DX-Y.NYB"),
-            Entry("^TNX", "percent"),
+            Entry("CL=F"),
+            Entry("BZ=F"),
+            Entry("NG=F"),
+            Entry("GC=F"),
+            Entry("SI=F"),
+            Entry("HG=F"),
         ),
     ),
-    ("원자재", (Entry("CL=F"), Entry("GC=F"), Entry("SI=F"))),
+    ("코인", (Entry("BTC-USD"), Entry("ETH-USD"), Entry("SOL-USD"), Entry("XRP-USD"))),
 )
 UNITS: dict[str, Unit] = {e.code: e.unit for _, entries in GROUPS for e in entries}
 CODES = tuple(e.code for _, entries in GROUPS for e in entries)
@@ -87,6 +93,7 @@ class OverviewService:
         self._source = source
         self._cache = cache
         self._refreshing: asyncio.Task[MarketOverview] | None = None
+        self._last: dict[str, Quote] = {}  # 모두 받은 마지막 갱신의 값
 
     async def overview(self) -> MarketOverview:
         """받지 못한 항목은 비워 둔다. 하나도 받지 못하면 ProviderError(캐시하지 않는다).
@@ -109,10 +116,32 @@ class OverviewService:
         if not task.cancelled():
             task.exception()  # 기다리던 요청이 모두 끊겨도 "처리하지 않은 예외" 경고를 남기지 않는다
 
+    async def _quotes(self) -> tuple[dict[str, Quote], bool]:
+        """한 번에 받을 수 있는 만큼 나눠 받는다. 둘째 값은 모든 묶음을 받았는지"""
+        batches = batched(CODES, self._source.max_codes, strict=False)
+        results = await asyncio.gather(*map(self._source.quotes, batches), return_exceptions=True)
+        received: dict[str, Quote] = {}
+        failures: list[ProviderError] = []
+        for result in results:
+            if isinstance(result, ProviderError):
+                failures.append(result)
+            elif isinstance(result, BaseException):
+                raise result
+            else:
+                received |= result
+        if not any(code in received for code in CODES):
+            raise (
+                failures[0] if failures else ProviderError(f"{self._source.name}: 받은 항목이 없다")
+            )
+        return received, not failures
+
     async def _refresh(self) -> MarketOverview:
-        quotes = await self._source.quotes(CODES)
-        if not any(code in quotes for code in CODES):
-            raise ProviderError(f"{self._source.name}: 받은 항목이 없다")
+        """일부 묶음만 실패하면 그 항목은 마지막으로 받은 값(기준 시각이 함께 보인다)을 쓰고, 캐시하지 않아
+        다음 요청에서 다시 받는다"""
+        quotes, complete = await self._quotes()
+        if not complete:
+            return to_overview(self._source.name, self._last | quotes)
+        self._last = quotes
         result = to_overview(self._source.name, quotes)
         self._cache.set(self._key, result)
         return result

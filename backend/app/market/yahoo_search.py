@@ -6,6 +6,7 @@ from collections.abc import Callable
 from typing import Any
 
 from app.core.cache import TtlCache
+from app.market.calendar import is_crypto
 from app.market.http import DEFAULT_RETRY, ProviderError, RetryPolicy
 from app.market.matching import normalize
 from app.market.schemas import Symbol, SymbolKind
@@ -20,6 +21,7 @@ KINDS: dict[str, SymbolKind] = {
     "ETF": "etf",
     "INDEX": "index",
     "FUTURE": "future",
+    "CRYPTOCURRENCY": "crypto",
 }
 SEARCHABLE = re.compile(
     r"[0-9A-Za-z]"
@@ -44,6 +46,8 @@ def to_symbols(payload: Any) -> list[Symbol]:
         kind = KINDS.get(str(q.get("quoteType", "")))
         code = q.get("symbol")
         name = q.get("longname") or q.get("shortname")
+        if kind == "crypto" and not is_crypto(str(code)):
+            continue  # 하루의 기준(UTC)과 통화를 아는 것만 받는다
         if kind and code and name:
             market = str(q.get("exchDisp") or q.get("exchange") or "")
             symbols.append(Symbol(code=str(code), name=str(name), market=market, kind=kind))

@@ -26,8 +26,15 @@ def test_overview() -> None:
     assert status == 200
     assert isinstance(body, dict)
     assert body["source"] == "fake"
-    assert [g["name"] for g in body["groups"]] == ["미국", "국내", "환율·금리", "원자재"]
-    assert body["groups"][1]["items"] == [
+    assert [g["name"] for g in body["groups"]] == [
+        "미국",
+        "아시아",
+        "환율",
+        "미 국채 금리",
+        "원자재",
+        "코인",
+    ]
+    assert body["groups"][1]["items"][:2] == [
         {
             "code": "^KS11",
             "name": "코스피",

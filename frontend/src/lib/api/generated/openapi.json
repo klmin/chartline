@@ -1313,7 +1313,8 @@
               "etf",
               "index",
               "future",
-              "currency"
+              "currency",
+              "crypto"
             ],
             "title": "Kind",
             "type": "string"

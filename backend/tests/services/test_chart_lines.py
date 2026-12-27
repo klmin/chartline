@@ -412,6 +412,10 @@ def test_missing_volume_becomes_nan_not_error() -> None:
         ("AAPL", "America/New_York"),
         ("CL=F", "America/New_York"),
         ("BRK-B", "America/New_York"),
+        ("^HSI", "Asia/Hong_Kong"),
+        ("BTC-USD", "UTC"),
+        ("btc-krw", "UTC"),
+        ("AAA-WTA", "America/New_York"),
     ],
 )
 def test_exchange_zone(code: str, zone: str) -> None:
