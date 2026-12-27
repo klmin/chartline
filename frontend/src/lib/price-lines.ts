@@ -176,6 +176,24 @@ export function formulaText({ name, version, params }: FormulaRef): string {
   return [`${name} v${version}`, paramsText(params)].filter(Boolean).join(" · ");
 }
 
+/** 저장한 그림에 적을 계산 근거. 계산식마다 한 줄이고, 끝에 참고값이라고 적는다. 선이 없으면 비운다 */
+export function basisNotes(lines: readonly PriceLine[]): string[] {
+  const notes = LINE_SETS.flatMap(({ label, formula }) => {
+    const [line] = linesOf(lines, formula);
+    if (!line) return [];
+    const { profile, pivot, as_of } = line;
+    const period = profile
+      ? `${profile.start_date} ~ ${as_of}`
+      : pivot
+        ? `${pivot.start_date} ~ ${pivot.end_date}`
+        : `${as_of} 종가까지`;
+    return [`${label}: ${period} · ${formulaText(line.formula)}`];
+  });
+  return notes.length > 0
+    ? [...notes, "금액선은 규칙으로 계산한 참고값이며 매매 신호가 아닙니다."]
+    : [];
+}
+
 const formats = new Map<number, Intl.NumberFormat>();
 
 /** 차트가 그릴 때마다 수십 번 부르므로 자릿수마다 하나를 만들어 다시 쓴다 */

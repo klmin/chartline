@@ -14,7 +14,7 @@ export function FullscreenButton({ target }: { target: RefObject<HTMLElement | n
   );
   const full = useSyncExternalStore(
     subscribe,
-    () => document.fullscreenElement !== null,
+    () => Boolean(document.fullscreenElement),
     () => false,
   );
   if (!supported) return null;

@@ -35,10 +35,11 @@ import {
   toCandleData,
   toVolumeData,
 } from "@/lib/chart-data";
-import { download, withHeader } from "@/lib/chart-image";
+import { annotate, download } from "@/lib/chart-image";
 import { useTheme } from "@/lib/hooks/use-theme";
 import { overlays, toLineData } from "@/lib/indicators";
 import {
+  basisNotes,
   formatPrice,
   LINE_KINDS,
   lineTitle,
@@ -167,10 +168,9 @@ export function PriceChart({
       const name = symbol.name === symbol.code ? symbol.code : `${symbol.name} ${symbol.code}`;
       const title = [name, intervalOf(chart.interval).bar, day, `출처 ${source}`].join(" · ");
       const picture = drawn.current.takeScreenshot(true); // 금액선 이름표와 매물대까지
-      const image = withHeader(
+      const image = annotate(
         picture,
-        title,
-        legend,
+        { title, legend, notes: basisNotes(lines) },
         CHART_COLORS[theme],
         picture.width / container.current.clientWidth, // devicePixelRatio 와 다를 때가 있다
       );

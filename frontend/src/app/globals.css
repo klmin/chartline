@@ -490,14 +490,16 @@ button:disabled {
   vertical-align: middle;
 }
 
-section:fullscreen {
+.chart-layout:fullscreen {
+  --bar: 0px; /* 메뉴가 보이지 않는다 */
+
   overflow-y: auto;
-  border: 0;
-  border-radius: 0;
+  padding: 12px;
+  background: var(--bg);
 }
 
-section:fullscreen .price-chart {
-  height: max(420px, calc(100vh - 210px));
+.chart-layout:fullscreen .price-chart {
+  height: max(420px, calc(100vh - 260px));
 }
 
 /* 옆 칸은 제자리에서 따로 넘긴다 — 표를 넘겨 보는 동안 차트가 보인다 */

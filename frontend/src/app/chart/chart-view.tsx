@@ -46,7 +46,7 @@ function SymbolChart({ code }: { code: string }) {
   const [today, setToday] = useState(() => new Date());
   const [settings, setSettings] = useChartSettings();
   const { range, interval, log, turnover, toggles, lineToggles, lineParams } = settings;
-  const card = useRef<HTMLElement>(null);
+  const layout = useRef<HTMLDivElement>(null);
   const priceChart = useRef<PriceChartHandle>(null);
   const lineSets = LINE_SETS.filter((s) => lineToggles[s.key]);
   const { data, error, isPending, isFetching, isPlaceholderData } = useQuery({
@@ -94,8 +94,9 @@ function SymbolChart({ code }: { code: string }) {
         </Link>
         {data && <p className="muted">{sourceText(data)}</p>}
       </header>
-      <div className="chart-layout">
-        <section ref={card} aria-label="차트" className="card">
+      {/* 전체 화면에서도 금액선의 근거(옆 칸)를 함께 보인다 */}
+      <div ref={layout} className="chart-layout">
+        <section aria-label="차트" className="card">
           <div className="tools">
             <div role="group" aria-label="기간" className="segments">
               {VIEW_RANGES.map((r) => (
@@ -145,7 +146,7 @@ function SymbolChart({ code }: { code: string }) {
                 이미지 저장
               </button>
             )}
-            <FullscreenButton target={card} />
+            <FullscreenButton target={layout} />
             {isFetching && <span aria-live="polite">불러오는 중…</span>}
           </div>
           {missing.length > 0 && <p role="status">{missingText(missing)}</p>}

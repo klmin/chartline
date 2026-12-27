@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { chartSettings } from "@/lib/chart-settings";
 import { CHART_COLORS } from "@/lib/chart-colors";
-import { download, withHeader } from "@/lib/chart-image";
+import { annotate, download } from "@/lib/chart-image";
 import { recentSymbols } from "@/lib/recent-symbols";
 
 import { ThemeButton } from "../theme-button";
@@ -17,7 +17,7 @@ const params = { code: "005930.KS" as string | null };
 vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(params.code ? { code: params.code } : {}),
 }));
-vi.mock("@/lib/chart-image", () => ({ download: vi.fn(), withHeader: vi.fn() }));
+vi.mock("@/lib/chart-image", () => ({ annotate: vi.fn(), download: vi.fn() }));
 // 캔버스를 쓰는 차트 라이브러리는 jsdom 에서 그릴 수 없다 — 받은 데이터만 확인한다
 const setData = vi.fn();
 /** 지금 차트의 선·막대: 창 번호, 옵션, 마지막 값 */
@@ -1527,9 +1527,25 @@ describe("ChartView", () => {
       await open();
       press("이미지 저장");
       expect(vi.mocked(download).mock.calls[0]?.[1]).toMatch(/^005930\.KS-\d{4}-\d{2}-\d{2}\.png$/);
-      expect(vi.mocked(withHeader).mock.calls[0]?.[1]).toMatch(
+      expect(vi.mocked(annotate).mock.calls[0]?.[1].title).toMatch(
         /^삼성전자 005930\.KS · 일봉 · .* · 출처 /,
       );
+    });
+
+    it("전체 화면에도 금액선의 근거가 함께 들어간다", async () => {
+      const targets: Element[] = [];
+      Object.defineProperty(document, "fullscreenEnabled", { value: true, configurable: true });
+      HTMLElement.prototype.requestFullscreen = async function (this: HTMLElement) {
+        targets.push(this);
+      };
+      await open();
+      press("전체 화면");
+      expect(targets[0]?.contains(screen.getByRole("img", { name: "가격 차트" }))).toBe(true);
+      expect(
+        targets[0]?.contains(screen.getByRole("complementary", { name: "지표와 금액선" })),
+      ).toBe(true);
+      Reflect.deleteProperty(document, "fullscreenEnabled");
+      Reflect.deleteProperty(HTMLElement.prototype, "requestFullscreen");
     });
 
     it("고른 기간과 로그 눈금을 다른 종목에서도 쓰고, 백테스트 기간은 바꾸지 않는다", async () => {

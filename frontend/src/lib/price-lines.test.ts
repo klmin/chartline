@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  basisNotes,
   pricePrecision,
   byPriceDesc,
   changedParams,
@@ -36,6 +37,25 @@ const line = (price: number, kind: PriceLine["kind"], touches = 2): PriceLine =>
 });
 
 describe("price-lines", () => {
+  it("저장한 그림의 근거는 계산식마다 기간·파라미터를 한 줄로 적고 참고값이라고 적는다", () => {
+    const formula = (name: string) => ({ name, version: 1, params: { bins: 24 } });
+    const profile = { start_date: "2026-01-05" } as PriceLine["profile"];
+    const pivot = { start_date: "2026-12-07", end_date: "2026-12-11" } as PriceLine["pivot"];
+    const lines = [
+      { ...line(3, "volume_profile"), profile, formula: formula("volume_profile") },
+      { ...line(2, "pivot_point"), pivot, formula: formula("pivot_week") },
+      line(1, "support"),
+      line(4, "resistance"),
+    ];
+    expect(basisNotes(lines)).toEqual([
+      "지지·저항: 2026-12-14 종가까지 · support_resistance v1 · left 5 · tol 0.5",
+      "피벗(주): 2026-12-07 ~ 2026-12-11 · pivot_week v1 · bins 24",
+      "매물대: 2026-01-05 ~ 2026-12-14 · volume_profile v1 · bins 24",
+      "금액선은 규칙으로 계산한 참고값이며 매매 신호가 아닙니다.",
+    ]);
+    expect(basisNotes([])).toEqual([]);
+  });
+
   it("제목은 종류와 반응 횟수", () => {
     expect(lineTitle(line(1, "support", 4))).toBe("지지 4회");
     expect(lineTitle(line(1, "resistance"))).toBe("저항 2회");
