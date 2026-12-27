@@ -7,6 +7,7 @@ import {
   HistogramSeries,
   LineSeries,
   LineStyle,
+  PriceScaleMode,
   type AutoscaleInfo,
   type IChartApi,
   type PriceFormatCustom,
@@ -14,11 +15,11 @@ import {
   type MouseEventParams,
   type SeriesType,
 } from "lightweight-charts";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 
 import type { Chart } from "@/lib/api/chart";
 import { CHART_COLORS, type ChartColors } from "@/lib/chart-colors";
-import { toCandleData, toVolumeData } from "@/lib/chart-data";
+import { type BarRange, barsSince, followLast, toCandleData, toVolumeData } from "@/lib/chart-data";
 import { useTheme } from "@/lib/hooks/use-theme";
 import { overlays, toLineData } from "@/lib/indicators";
 import {
@@ -36,25 +37,44 @@ import { DayInfo } from "./day-info";
 import { LineLabelsPrimitive } from "./line-labels-primitive";
 import { VolumeBarsPrimitive } from "./volume-bars-primitive";
 
+const MIN_BAR_SPACING = 0.01; // 라이브러리 기본값(0.5)은 1,600봉쯤까지만 한 화면에 담는다
 const VOLUME_TOP = 0.8; // 가격 창에서 거래량 막대가 시작하는 높이
 
 /**
  * 메인 창: 캔들 + 금액선(수평선, 매물대는 가로 막대도) + 이동평균·볼린저밴드 + 거래량(아래 20% 겹침, 거래량 이평).
  * 메인 창 지표의 이름은 왼쪽 위 범례에 둔다 — 가격축에는 금액선 이름표만 남긴다.
  * RSI·MACD·스토캐스틱은 아래 창(pane)으로 — 같은 차트라 시간축이 함께 움직인다.
- * 데이터나 화면 색이 바뀌면 차트를 다시 만든다(지표 조합이 바뀌면 창 구성도 바뀐다).
+ * 데이터나 화면 색이 바뀌면 차트를 다시 만든다(지표 조합이 바뀌면 창 구성도 바뀐다). 보던 구간은 그대로 둔다.
  */
 export function PriceChart({
   chart,
+  view,
+  log = false,
   lines = NO_LINES,
   precision = 2,
 }: {
   chart: Chart;
+  /** 이 날부터 마지막 봉까지 보이게 맞춘다. 객체가 바뀔 때만 맞추고, 그 사이에 끌거나 확대한 것은 둔다 */
+  view: { from: string };
+  /** 가격축을 로그 눈금으로 */
+  log?: boolean;
   /** 그릴 금액선. 근거(패널)와 함께 보일 때만 넘긴다 */
   lines?: readonly PriceLine[];
   precision?: number;
 }) {
   const container = useRef<HTMLDivElement>(null);
+  const drawn = useRef<IChartApi>(null);
+  const seen = useRef<{ range: BarRange; bars: number }>(null); // 차트를 다시 만들기 전에 보던 구간
+  const pending = useRef<BarRange>(null); // 맞추라고 했지만 아직 그려지지 않은 구간
+
+  /** 라이브러리는 다음 프레임에 구간을 옮긴다. 가려진 탭에서는 그 프레임이 오지 않아, 그때까지 기억해 둔다 */
+  const show = (api: IChartApi, range: BarRange) => {
+    api.timeScale().setVisibleLogicalRange(range);
+    pending.current = range;
+    requestAnimationFrame(() => {
+      if (pending.current === range) pending.current = null;
+    });
+  };
   const theme = useTheme();
   const { candles } = chart;
   const [hovered, setHovered] = useState<string>(); // 십자선이 놓인 날
@@ -77,12 +97,16 @@ export function PriceChart({
       // 기본값(Magnet)은 가로선을 종가에 붙인다. 마우스가 놓인 가격을 그대로 읽게 한다
       crosshair: { mode: CrosshairMode.Normal, vertLine: crosshair, horzLine: crosshair },
       autoSize: true,
-      localization: { locale: "ko-KR" },
-      timeScale: { borderVisible: false },
+      localization: { locale: "ko-KR", dateFormat: "yyyy-MM-dd" },
+      timeScale: { borderVisible: false, minBarSpacing: MIN_BAR_SPACING },
       rightPriceScale: { borderVisible: false },
     });
-    draw(api, chart, lines, precision, theme);
-    api.timeScale().fitContent();
+    draw(api, chart, lines, precision, theme, log);
+    if (seen.current) {
+      const { range, bars } = seen.current;
+      show(api, followLast(range, bars, candles.length));
+    }
+    drawn.current = api;
     api.subscribeCrosshairMove((event) => setHovered(dayOf(event)));
     // 같은 날을 다시 누르면 푼다
     api.subscribeClick((event) => {
@@ -90,10 +114,19 @@ export function PriceChart({
       if (day) setPinned((current) => (current === day ? undefined : day));
     });
     return () => {
+      const range = pending.current ?? api.timeScale().getVisibleLogicalRange();
+      seen.current = range && { range, bars: candles.length };
+      drawn.current = null;
       api.remove();
       setHovered(undefined); // 새 차트에는 십자선이 없어 벗어났다는 알림이 오지 않는다
     };
-  }, [chart, lines, precision, theme]);
+  }, [chart, candles, log, lines, precision, theme]);
+
+  // 위에서 만든 차트를 맞춘다(효과는 적은 순서대로 돈다). 봉이 바뀔 때는 보던 구간을 둔다
+  const fit = useEffectEvent(({ from }: { from: string }) => {
+    if (drawn.current) show(drawn.current, barsSince(candles, from));
+  });
+  useEffect(() => fit(view), [view]);
 
   const legend = overlays(chart.indicators, CHART_COLORS[theme]).filter(({ label }) => label);
   return (
@@ -134,6 +167,7 @@ function draw(
   lines: readonly PriceLine[],
   precision: number,
   theme: Theme,
+  log: boolean,
 ) {
   const colors = CHART_COLORS[theme];
   const { candles, indicators } = chart;
@@ -159,7 +193,7 @@ function draw(
     wickUpColor: colors.up,
     wickDownColor: colors.down,
     borderVisible: false,
-    priceFormat: axisFormat(precision),
+    priceFormat: priceAxisFormat(precision, candles),
     autoscaleInfoProvider: (original: () => AutoscaleInfo | null) => {
       const base = original();
       return base?.priceRange
@@ -235,6 +269,8 @@ function draw(
   }
   const panes = api.panes();
   panes.slice(1).forEach((p) => p.setStretchFactor(0.35));
+  // 메인 창만 로그로 한다. 여기서 준 값은 뒤에 만드는 창이 물려받으므로 창을 모두 만든 뒤에 건다(MACD 는 0 을 오르내린다)
+  if (log) price.priceScale().applyOptions({ mode: PriceScaleMode.Logarithmic });
 }
 
 /** 축의 숫자를 표와 같은 모양(쉼표)으로 적는다 */
@@ -243,6 +279,15 @@ function axisFormat(precision: number): PriceFormatCustom {
     type: "custom",
     minMove: 10 ** -precision,
     formatter: (value: number) => formatPrice(value, precision),
+  };
+}
+
+/** 거래량 자리로 비운 아래쪽에는 음수 눈금이 생긴다. 음수였던 적이 없는 종목이면 지운다(WTI 는 2020년에 음수였다) */
+function priceAxisFormat(precision: number, candles: Chart["candles"]): PriceFormatCustom {
+  const signed = candles.some(({ l }) => l < 0);
+  return {
+    ...axisFormat(precision),
+    formatter: (value: number) => (value < 0 && !signed ? "" : formatPrice(value, precision)),
   };
 }
 

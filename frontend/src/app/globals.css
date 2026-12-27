@@ -383,6 +383,7 @@ aside td.basis {
   width: 6em;
 }
 
+.toggle[aria-pressed="true"],
 .segments button[aria-pressed="true"] {
   background: var(--accent-soft);
   color: var(--accent);

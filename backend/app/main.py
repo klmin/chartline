@@ -76,7 +76,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 app.state.chart_service = ChartService(
                     candles,
                     app.state.symbol_search,
-                    TtlCache(ttl_seconds=3600, max_entries=256),
+                    # 전체 기간이라 하나가 수천~만 봉이다. 많이 두지 않는다
+                    TtlCache(ttl_seconds=3600, max_entries=32),
                 )
             if not hasattr(app.state, "backtest_service"):
                 app.state.backtest_service = BacktestService(

@@ -29,6 +29,14 @@ export const RANGES = [
 
 export type RangeKey = (typeof RANGES)[number]["key"];
 
+/** 차트에서 고르는 기간. 봉은 늘 전체를 받아 두고 이 기간이 보이게 맞춘다 */
+export const VIEW_RANGES = [...RANGES, { key: "all", label: "전체" }] as const;
+
+export type ViewRangeKey = (typeof VIEW_RANGES)[number]["key"];
+
+/** 서버가 받는 가장 이른 날짜 */
+export const FIRST_DAY = "1970-01-01";
+
 /** 오늘(현지)에서 months 개월 전부터 오늘까지 */
 export function rangeFor(key: RangeKey, today: Date = new Date()): { from: string; to: string } {
   const months = RANGES.find((r) => r.key === key)?.months ?? 12;
@@ -36,7 +44,7 @@ export function rangeFor(key: RangeKey, today: Date = new Date()): { from: strin
   return { from: isoDate(from), to: isoDate(today) };
 }
 
-function isoDate(d: Date): string {
+export function isoDate(d: Date): string {
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
@@ -47,4 +55,19 @@ const MISSING_SHOWN = 5;
 export function missingText(days: readonly string[], target = "차트와 지표·금액선 계산"): string {
   const more = days.length > MISSING_SHOWN ? ` 외 ${days.length - MISSING_SHOWN}일` : "";
   return `시세 제공처가 값 없이 보낸 날이 있습니다: ${days.slice(-MISSING_SHOWN).join(", ")}${more}. ${target}에서 뺐습니다(휴장일일 수도 있습니다).`;
+}
+
+/** 차트에 보이는 봉 번호의 구간(라이브러리의 logical range) */
+export type BarRange = { from: number; to: number };
+
+/** from 날부터 마지막 봉까지. 그 뒤로 봉이 없으면(상장폐지 등) 전체 */
+export function barsSince(candles: readonly Candle[], from: string): BarRange {
+  const first = candles.findIndex(({ t }) => t >= from);
+  return { from: Math.max(first, 0), to: candles.length - 1 };
+}
+
+/** 봉이 before 개에서 after 개로 바뀐 뒤에 보일 구간. 마지막 봉을 보고 있었으면 새 마지막 봉을 따라간다 */
+export function followLast({ from, to }: BarRange, before: number, after: number): BarRange {
+  const step = to >= before - 1.5 ? after - before : 0;
+  return { from: from + step, to: to + step };
 }

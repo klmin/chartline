@@ -70,11 +70,17 @@ def test_default_range_is_one_year_to_today(client: TestClient, candles: FakeCan
     assert end - start == timedelta(days=365)
 
 
+def test_full_history(client: TestClient, candles: FakeCandles) -> None:
+    params = {"from": "1970-01-01", "to": "2026-12-14"}
+    assert client.get("/api/symbols/AAPL/chart", params=params).status_code == 200
+    assert candles.calls[0][1] == date(1970, 1, 1)
+
+
 @pytest.mark.parametrize(
     ("path", "params"),
     [
         ("/api/symbols/AAPL/chart", {"from": "2026-12-15", "to": "2026-12-01"}),  # 거꾸로
-        ("/api/symbols/AAPL/chart", {"from": "2010-01-01", "to": "2026-12-01"}),  # 10년 넘음
+        ("/api/symbols/AAPL/chart", {"from": "1969-12-31", "to": "2026-12-01"}),
         ("/api/symbols/AAPL/chart", {"from": "not-a-date"}),
         ("/api/symbols/AA!PL/chart", {}),  # 코드에 허용하지 않는 문자
         ("/api/symbols/" + "A" * 21 + "/chart", {}),
