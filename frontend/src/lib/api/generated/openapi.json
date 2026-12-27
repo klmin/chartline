@@ -415,6 +415,17 @@
               }
             ],
             "description": "거래대금. 가격 * 거래량이 금액이 아닌 지수·선물·환율과 통화를 모르는 종목은 null"
+          },
+          "year_range": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/YearRange"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "52주 최고·최저. 봉 종류와 상관없이 일봉으로 구한다. 받은 봉이 52주를 덮지 못하면 null"
           }
         },
         "required": [
@@ -425,6 +436,7 @@
           "candles",
           "missing",
           "turnover",
+          "year_range",
           "indicators",
           "lines"
         ],
@@ -1575,6 +1587,61 @@
           "shares"
         ],
         "title": "VolumeProfileOut",
+        "type": "object"
+      },
+      "YearRange": {
+        "description": "마지막 봉까지 52주의 최고가·최저가(장중 고가·저가, 수정주가). 같은 가격이면 최근 날짜다.\nfrom_high·from_low 는 마지막 종가가 그 가격보다 얼마나 떨어져 있는지다(-0.2 = 20% 아래). 가격이 0 이하면 null",
+        "properties": {
+          "from_high": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From High"
+          },
+          "from_low": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From Low"
+          },
+          "high": {
+            "title": "High",
+            "type": "number"
+          },
+          "high_date": {
+            "format": "date",
+            "title": "High Date",
+            "type": "string"
+          },
+          "low": {
+            "title": "Low",
+            "type": "number"
+          },
+          "low_date": {
+            "format": "date",
+            "title": "Low Date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "high",
+          "high_date",
+          "from_high",
+          "low",
+          "low_date",
+          "from_low"
+        ],
+        "title": "YearRange",
         "type": "object"
       }
     }

@@ -36,12 +36,14 @@ from app.services.schemas import (
     SwingOut,
     Turnover,
     VolumeProfileOut,
+    YearRange,
 )
 
 PAST_TTL_SECONDS = 24 * 3600  # 지난 날짜만 든 구간은 바뀌지 않는다
 LIVE_TTL_SECONDS = 60  # 오늘 봉은 장중에 바뀐다
 NO_INDICATORS = IndicatorRequest()
 MIN_WARMUP_BARS = 250  # 기본 지표(EMA26·RSI14·MACD 12·26·9)에 넉넉한 하한
+YEAR = timedelta(weeks=52)
 EARLIEST = date(1900, 1, 1)
 # 화면이 전체 기간을 뜻하며 보내는 시작일. 봉 종류나 지표를 바꿔도 받은 일봉을 다시 쓰도록 늘 같은 날부터 받는다
 ALL_HISTORY = date(1970, 1, 1)
@@ -79,6 +81,32 @@ def to_turnover(symbol: Symbol, amounts: list[float | None]) -> Turnover | None:
     if symbol.kind not in ("stock", "etf") or currency is None or not amounts:
         return None
     return Turnover(currency=currency, values=[None if a is None else round(a, 2) for a in amounts])
+
+
+def to_year_range(daily: DailyCandles, fetched_from: date) -> YearRange | None:
+    """fetched_from 은 봉을 달라고 한 첫날이다. 52주 안에 상장한 종목은 상장일부터 구한다"""
+    candles = daily.candles
+    if not candles:
+        return None
+    last = candles[-1]
+    start = last.t - YEAR
+    if fetched_from > start or (daily.cut and candles[0].t > start):
+        return None
+    year = [c for c in candles if c.t > start]
+    high = max(year, key=lambda c: (c.h, c.t))
+    low = min(reversed(year), key=lambda c: c.l)
+
+    def distance(price: float) -> float | None:
+        return round(last.c / price - 1, 6) if price > 0 else None
+
+    return YearRange(
+        high=high.h,
+        high_date=high.t,
+        from_high=distance(high.h),
+        low=low.l,
+        low_date=low.t,
+        from_low=distance(low.l),
+    )
 
 
 def to_ohlcv(candles: list[Candle]) -> Ohlcv:
@@ -275,6 +303,7 @@ class ChartService:
             candles=all_candles[keep_from:],
             missing=[day for day in daily.missing if start <= day < today],
             turnover=to_turnover(symbol, bars.amounts[keep_from:]),
+            year_range=to_year_range(daily, fetch_from),
             indicators=compute_indicators(all_candles, request, keep_from)
             if not request.empty
             else Indicators(),

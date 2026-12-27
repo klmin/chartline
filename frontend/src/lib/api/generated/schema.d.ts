@@ -291,6 +291,8 @@ export interface components {
             symbol: components["schemas"]["Symbol"];
             /** @description 거래대금. 가격 * 거래량이 금액이 아닌 지수·선물·환율과 통화를 모르는 종목은 null */
             turnover: components["schemas"]["Turnover"] | null;
+            /** @description 52주 최고·최저. 봉 종류와 상관없이 일봉으로 구한다. 받은 봉이 52주를 덮지 못하면 null */
+            year_range: components["schemas"]["YearRange"] | null;
         };
         /**
          * EntryOut
@@ -728,6 +730,31 @@ export interface components {
             start_date: string;
             /** Value Area Share */
             value_area_share: number;
+        };
+        /**
+         * YearRange
+         * @description 마지막 봉까지 52주의 최고가·최저가(장중 고가·저가, 수정주가). 같은 가격이면 최근 날짜다.
+         *     from_high·from_low 는 마지막 종가가 그 가격보다 얼마나 떨어져 있는지다(-0.2 = 20% 아래). 가격이 0 이하면 null
+         */
+        YearRange: {
+            /** From High */
+            from_high: number | null;
+            /** From Low */
+            from_low: number | null;
+            /** High */
+            high: number;
+            /**
+             * High Date
+             * Format: date
+             */
+            high_date: string;
+            /** Low */
+            low: number;
+            /**
+             * Low Date
+             * Format: date
+             */
+            low_date: string;
         };
     };
     responses: never;
