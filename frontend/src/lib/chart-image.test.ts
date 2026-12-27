@@ -32,6 +32,25 @@ it("차트 위에 제목과 이름 있는 범례를 적는다", () => {
   ]);
 });
 
+it("범례가 폭을 넘으면 줄을 바꾸고, 차트는 정수 픽셀 자리에 그린다", () => {
+  const rows: number[] = [];
+  const drawImage = vi.fn();
+  const context = {
+    fillRect: vi.fn(),
+    drawImage,
+    scale: vi.fn(),
+    fillText: (_: string, _x: number, y: number) => rows.push(y),
+    measureText: () => ({ width: 60 }),
+  };
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(context as never);
+  const chart = Object.assign(document.createElement("canvas"), { width: 220, height: 100 });
+  const legend = ["a", "b", "c", "d"].map((label) => ({ label, color: "red" }));
+  const image = withHeader(chart, "제목", legend, { background: "#fff", text: "#000" }, 1.1);
+  expect(rows).toEqual([20, 42, 42, 62, 62]); // 제목, 두 개씩 두 줄
+  expect(drawImage).toHaveBeenCalledWith(chart, 0, 79); // 72 × 1.1 = 79.2
+  expect(image.height).toBe(179);
+});
+
 it("PNG 파일로 내려받는다", () => {
   const names: string[] = [];
   vi.stubGlobal("URL", { createObjectURL: () => "blob:x", revokeObjectURL: vi.fn() });
