@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/rea
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { CHART_COLORS } from "@/lib/chart-colors";
+import { rangeFor } from "@/lib/chart-data";
 
 import { ChartView } from "./chart-view";
 import { LineLabelsPrimitive } from "./line-labels-primitive";
@@ -1156,6 +1157,23 @@ describe("ChartView", () => {
     );
     expect(second! > first!).toBe(true);
     expect(screen.getByRole("button", { name: "3개월" }).getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("고른 기간을 다른 종목에서도 처음부터 쓰고, 백테스트 기간은 바꾸지 않는다", async () => {
+    vi.stubGlobal("fetch", serve());
+    renderView();
+    await screen.findByRole("img", { name: "가격 차트" });
+    fireEvent.click(screen.getByRole("button", { name: "3년" }));
+    cleanup();
+
+    params.code = "AAPL";
+    const fetchMock = serve();
+    vi.stubGlobal("fetch", fetchMock);
+    renderView();
+    await screen.findByRole("img", { name: "가격 차트" });
+    expect(chartQuery(fetchMock, 0).get("from")).toBe(rangeFor("3y").from);
+    expect(screen.getByRole("button", { name: "3년" }).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByRole<HTMLSelectElement>("combobox", { name: /^기간/ }).value).toBe("5y");
   });
 
   it("없는 종목은 404 안내", async () => {

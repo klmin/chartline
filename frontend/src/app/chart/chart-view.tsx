@@ -36,13 +36,12 @@ export function ChartView() {
 
 /** 왼쪽에 차트, 오른쪽에 지표·금액선 선택과 금액선 표를 둔다. 창이 좁으면 오른쪽 칸이 차트 아래로 간다 */
 function SymbolChart({ code }: { code: string }) {
-  const [rangeKey, setRangeKey] = useState<RangeKey>("1y");
-  // 범위는 고른 순간의 날짜로 고정한다(렌더마다 오늘을 다시 계산하면 쿼리 키가 바뀐다)
-  const [range, setRange] = useState(() => rangeFor("1y"));
-  const [{ toggles, lineToggles, lineParams }, setSettings] = useChartSettings();
+  // 오늘은 화면을 열거나 기간을 고른 순간으로 고정한다(렌더마다 다시 계산하면 자정에 쿼리 키가 바뀐다)
+  const [today, setToday] = useState(() => new Date());
+  const [{ range, toggles, lineToggles, lineParams }, setSettings] = useChartSettings();
   const lineSets = LINE_SETS.filter((s) => lineToggles[s.key]);
   const { data, error, isPending, isFetching, isPlaceholderData } = useQuery({
-    ...chartQueries.daily(code, range, {
+    ...chartQueries.daily(code, rangeFor(range, today), {
       ...indicatorQuery(toggles),
       ...lineQuery(lineToggles, lineParams),
     }),
@@ -50,8 +49,8 @@ function SymbolChart({ code }: { code: string }) {
   });
 
   const select = (key: RangeKey) => {
-    setRangeKey(key);
-    setRange(rangeFor(key));
+    setToday(new Date());
+    setSettings((s) => ({ ...s, range: key }));
   };
 
   const precision = pricePrecision(code);
@@ -75,7 +74,7 @@ function SymbolChart({ code }: { code: string }) {
               <button
                 key={r.key}
                 type="button"
-                aria-pressed={r.key === rangeKey}
+                aria-pressed={r.key === range}
                 onClick={() => select(r.key)}
               >
                 {r.label}
