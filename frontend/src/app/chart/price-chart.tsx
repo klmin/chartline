@@ -161,17 +161,18 @@ export function PriceChart({
   const legend = shownOverlays(chart, CHART_COLORS[theme], amounts).filter(({ label }) => label);
   useImperativeHandle(ref, () => ({
     save: () => {
-      if (!drawn.current) return;
+      if (!drawn.current || !container.current) return;
       const { symbol, source } = chart;
       const day = candles.at(-1)?.t ?? "";
       const name = symbol.name === symbol.code ? symbol.code : `${symbol.name} ${symbol.code}`;
       const title = [name, intervalOf(chart.interval).bar, day, `출처 ${source}`].join(" · ");
+      const picture = drawn.current.takeScreenshot(true); // 금액선 이름표와 매물대까지
       const image = withHeader(
-        drawn.current.takeScreenshot(true), // 금액선 이름표와 매물대까지
+        picture,
         title,
         legend,
         CHART_COLORS[theme],
-        window.devicePixelRatio,
+        picture.width / container.current.clientWidth, // devicePixelRatio 와 다를 때가 있다
       );
       download(image, `${symbol.code}-${day}.png`);
     },
