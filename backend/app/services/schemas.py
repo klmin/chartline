@@ -220,6 +220,13 @@ class PriceLineOut(BaseModel):
     formula: FormulaRef
 
 
+class Turnover(BaseModel):
+    """봉마다 어림한 거래대금((고가+저가+종가)÷3 * 거래량, 배당 반영 전 가격). 순서가 candles 와 같다"""
+
+    currency: Literal["KRW", "USD"]
+    values: list[float | None]
+
+
 class Chart(BaseModel):
     model_config = ConfigDict(json_schema_serialization_defaults_required=True)
 
@@ -231,6 +238,10 @@ class Chart(BaseModel):
     missing: list[date] = Field(
         default_factory=list,
         description="요청 기간의 지난 평일 중 제공처가 값 없이 보낸 날(휴장일일 수도 있다). 봉·지표·금액선 계산에서 빠졌다",
+    )
+    turnover: Turnover | None = Field(
+        default=None,
+        description="거래대금. 가격 * 거래량이 금액이 아닌 지수·선물·환율과 통화를 모르는 종목은 null",
     )
     indicators: Indicators = Field(default_factory=Indicators)
     lines: list[PriceLineOut] = Field(default_factory=list, description="금액선. 끄면 빈 목록")

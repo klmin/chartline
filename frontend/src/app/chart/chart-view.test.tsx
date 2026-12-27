@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { CHART_COLORS } from "@/lib/chart-colors";
@@ -48,6 +48,10 @@ const createPriceLine = vi.fn((options: { price: number; title: string }) => {
 let primitives: object[] = [];
 const attached = <T extends object>(type: new (...args: never[]) => T) =>
   primitives.filter((p): p is T => p instanceof type);
+/** 지금 차트의 십자선 이동·누르기 처리와 십자선 방식 */
+let moveTo: (time?: string) => void = () => {};
+let clickOn: (time?: string) => void = () => {};
+let crosshairMode: number | undefined;
 vi.mock("lightweight-charts", () => {
   const addSeries = (
     _type: string,
@@ -88,7 +92,12 @@ vi.mock("lightweight-charts", () => {
     HistogramSeries: "Histogram",
     LineSeries: "Line",
     LineStyle: { Dashed: 2 },
-    createChart: (_el: unknown, options: { layout: { background: { color: string } } }) => {
+    CrosshairMode: { Normal: 0, Magnet: 1 },
+    createChart: (
+      _el: unknown,
+      options: { layout: { background: { color: string } }; crosshair: { mode?: number } },
+    ) => {
+      crosshairMode = options.crosshair.mode;
       created += 1;
       background = options.layout.background.color;
       drawn.length = 0;
@@ -100,6 +109,12 @@ vi.mock("lightweight-charts", () => {
         addSeries,
         panes: () => [],
         timeScale: () => ({ fitContent: vi.fn() }),
+        subscribeCrosshairMove: (handler: (event: { time?: string }) => void) => {
+          moveTo = (time) => act(() => handler({ time }));
+        },
+        subscribeClick: (handler: (event: { time?: string }) => void) => {
+          clickOn = (time) => act(() => handler({ time }));
+        },
         remove: vi.fn(),
       };
     },
@@ -122,6 +137,7 @@ const CHART = {
     macd: null,
     stoch: null,
   },
+  turnover: null,
   lines: [],
 };
 
@@ -488,7 +504,7 @@ describe("ChartView", () => {
   it("마지막 종가와 앞 봉 대비 등락률을 보여 준다", async () => {
     vi.stubGlobal("fetch", serve());
     renderView();
-    const price = await screen.findByText("70,000"); // 12-14 종가 62,500 → 12-15 종가 70,000
+    const price = await screen.findByText("70,000", { selector: "strong" }); // 12-14 종가 62,500 → 12-15 종가 70,000
     expect(price.parentElement?.textContent).toBe("70,000 +12.00% 2026-12-15 종가, 12-14 대비");
   });
 
@@ -498,7 +514,7 @@ describe("ChartView", () => {
     const chart = { ...CHART, candles, missing: ["2026-12-23"] };
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json(chart)));
     renderView();
-    const change = await screen.findByText("-1.30%");
+    const change = await screen.findByText("-1.30%", { selector: "span" });
     expect(change.style.color).toContain("rgb(28, 126, 214)");
     expect(change.parentElement?.textContent).toContain("2026-12-24 종가, 12-22 대비");
   });
@@ -634,6 +650,120 @@ describe("ChartView", () => {
     expect(within(panel).getByText(/참고값/)).toBeTruthy();
     // 선 하나에 수평선 하나
     expect(srLines().map((o) => o.price)).toEqual([61000, 72500.4]);
+  });
+
+  describe("고른 날의 시세", () => {
+    const TURNOVER = { currency: "KRW", values: [100_000, 230_000_000, null] };
+    const CANDLES = [
+      { t: "2026-12-10", o: 100, h: 110, l: 90, c: 100, v: 1000 },
+      { t: "2026-12-11", o: 100, h: 130, l: 95, c: 120, v: 2_000_000 },
+      { t: "2026-12-14", o: 120, h: 125, l: 100, c: 108, v: null },
+    ];
+    const show = async (turnover: object | null = TURNOVER) => {
+      const chart = {
+        ...CHART,
+        candles: CANDLES,
+        turnover,
+        indicators: { ...CHART.indicators, ma: {}, rsi: null },
+      };
+      vi.stubGlobal(
+        "fetch",
+        vi.fn().mockImplementation(() => Promise.resolve(Response.json(chart))),
+      );
+      renderView();
+      return screen.findByRole("group", { name: "고른 날의 시세" });
+    };
+
+    it("마지막 봉을 보이다가 십자선이 놓인 날로 바꾸고, 벗어나면 되돌린다", async () => {
+      const info = await show();
+      expect(crosshairMode).toBe(0); // 가로선을 종가에 붙이지 않는다
+      expect(info.textContent).toBe(
+        "날짜2026-12-14시가120고가125저가100종가108등락-10.00%거래량–거래대금(어림)–",
+      );
+
+      moveTo("2026-12-11");
+      expect(info.textContent).toBe(
+        "날짜2026-12-11시가100고가130저가95종가120등락+20.00%거래량2,000,000거래대금(어림)2.3억원",
+      );
+      moveTo("2026-12-10"); // 앞 봉이 없으면 등락을 적지 않는다
+      expect(info.textContent).toMatch(/종가100등락–거래량1,000거래대금/);
+      moveTo(undefined);
+      expect(info.textContent).toContain("2026-12-14");
+    });
+
+    it("누른 날은 마우스가 벗어나도 남고, 다시 누르거나 단추로 푼다", async () => {
+      const info = await show();
+      const button = () => screen.queryByRole("button", { name: "고정 풀기" });
+      expect(button()).toBeNull();
+
+      clickOn("2026-12-10");
+      moveTo("2026-12-11");
+      expect(info.textContent).toContain("2026-12-11");
+      moveTo(undefined);
+      expect(info.textContent).toContain("2026-12-10");
+      clickOn(undefined); // 봉이 없는 자리는 무시한다
+      expect(info.textContent).toContain("2026-12-10");
+      clickOn("2026-12-10");
+      expect(info.textContent).toContain("2026-12-14");
+
+      clickOn("2026-12-10");
+      fireEvent.click(button()!);
+      expect(info.textContent).toContain("2026-12-14");
+      expect(button()).toBeNull();
+      expect(document.activeElement).toBe(info);
+    });
+
+    it("차트를 다시 만들면 십자선이 놓였던 날은 잊고 고정한 날은 남긴다", async () => {
+      const info = await show();
+      moveTo("2026-12-11"); // 터치로 길게 누르면 손을 떼도 십자선이 남는다
+      fireEvent.click(screen.getByRole("button", { name: /어둡게/ }));
+      expect(info.textContent).toContain("2026-12-14");
+
+      clickOn("2026-12-10");
+      expect(info.textContent).toContain("2026-12-10");
+      fireEvent.click(screen.getByRole("button", { name: /밝게/ }));
+      expect(info.textContent).toContain("2026-12-10");
+    });
+
+    it("고정한 날이 새 기간에 없으면 마지막 봉을 보이고 단추를 감춘다", async () => {
+      const info = await show();
+      clickOn("2026-12-10");
+      const chart = {
+        ...CHART,
+        candles: CANDLES.slice(1),
+        indicators: { ...CHART.indicators, ma: {}, rsi: null },
+      };
+      vi.stubGlobal(
+        "fetch",
+        vi.fn().mockImplementation(() => Promise.resolve(Response.json(chart))),
+      );
+      fireEvent.click(screen.getByRole("button", { name: "3개월" }));
+      await waitFor(() => expect(info.textContent).toContain("2026-12-14"));
+      expect(screen.queryByRole("button", { name: "고정 풀기" })).toBeNull();
+    });
+
+    it("해외 종목은 소수점까지, 등락은 오르내림 색으로", async () => {
+      params.code = "AAPL";
+      const info = await show();
+      moveTo("2026-12-11");
+      for (const text of ["100.00", "130.00", "95.00", "120.00"])
+        expect(within(info).getByText(text)).toBeTruthy();
+      expect(within(info).getByText("+20.00%").style.color).toContain("rgb(224, 49, 49)");
+    });
+
+    it("서버가 거래대금을 주지 않으면 칸을 두지 않는다", async () => {
+      const info = await show(null);
+      moveTo("2026-12-11");
+      expect(info.textContent).toMatch(/거래량2,000,000$/);
+    });
+
+    it("십자선을 움직여도 차트를 다시 만들지 않는다", async () => {
+      await show();
+      const before = created;
+      moveTo("2026-12-11");
+      clickOn("2026-12-10");
+      expect(created).toBe(before);
+    });
   });
 
   it("가격축도 표처럼 쉼표와 자릿수를 맞춘다", async () => {

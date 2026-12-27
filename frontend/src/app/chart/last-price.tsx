@@ -1,5 +1,6 @@
 import type { Candle } from "@/lib/api/chart";
-import { changeText, TREND_COLORS } from "@/lib/market-overview";
+import { changeAt } from "@/lib/day-info";
+import { TREND_COLORS } from "@/lib/market-overview";
 import { formatPrice } from "@/lib/price-lines";
 import { cssColor } from "@/lib/theme";
 
@@ -17,13 +18,7 @@ export function LastPrice({
   const last = candles.at(-1);
   if (!last) return null;
   const before = candles.at(-2);
-  const change = before?.c ? last.c - before.c : null;
-  const text = changeText("price", {
-    price: last.c,
-    change,
-    change_rate: before?.c ? last.c / before.c - 1 : null,
-    at: last.t,
-  });
+  const text = changeAt(candles, candles.length - 1);
   const color = text ? TREND_COLORS[text.trend] : undefined;
   return (
     <p className="last-price">

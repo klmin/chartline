@@ -288,6 +288,8 @@ export interface components {
             /** Source */
             source: string;
             symbol: components["schemas"]["Symbol"];
+            /** @description 거래대금. 가격 * 거래량이 금액이 아닌 지수·선물·환율과 통화를 모르는 종목은 null */
+            turnover: components["schemas"]["Turnover"] | null;
         };
         /**
          * EntryOut
@@ -665,6 +667,19 @@ export interface components {
             reason: ("take" | "stop" | "time") | null;
             /** Return Rate */
             return_rate: number;
+        };
+        /**
+         * Turnover
+         * @description 봉마다 어림한 거래대금((고가+저가+종가)÷3 * 거래량, 배당 반영 전 가격). 순서가 candles 와 같다
+         */
+        Turnover: {
+            /**
+             * Currency
+             * @enum {string}
+             */
+            currency: "KRW" | "USD";
+            /** Values */
+            values: (number | null)[];
         };
         /** ValidationError */
         ValidationError: {
