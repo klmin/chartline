@@ -46,6 +46,7 @@ def parse_indicators(
     macd: str | None = None,
     volume_ma: int | None = None,
     stoch: str | None = None,
+    ichimoku: str | None = None,
 ) -> IndicatorRequest:
     bands = None
     if bb:
@@ -67,6 +68,12 @@ def parse_indicators(
     if stoch:
         k_period, k_smooth, d_period = _ints("stoch", stoch, 3)
         stochastic = (k_period, k_smooth, d_period)
+    cloud = None
+    if ichimoku:
+        conversion, base, span = _ints("ichimoku", ichimoku, 3)
+        if not conversion < base < span:
+            raise InvalidIndicatorParam("ichimoku: 전환선 < 기준선 < 선행스팬 2 기간")
+        cloud = (conversion, base, span)
     for name, value, upper in (("rsi", rsi, RECURSIVE_MAX), ("volume_ma", volume_ma, PERIOD_MAX)):
         if value is not None and not PERIOD_MIN <= value <= upper:
             raise InvalidIndicatorParam(f"{name}: 기간은 {PERIOD_MIN}~{upper}")
@@ -78,6 +85,7 @@ def parse_indicators(
         macd=lines,
         volume_ma=volume_ma,
         stoch=stochastic,
+        ichimoku=cloud,
     )
 
 

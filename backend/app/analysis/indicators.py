@@ -1,6 +1,7 @@
 """표준 지표(ADR 0004: TA-Lib). 프레임워크·네트워크를 모르는 순수 함수다.
 
-입력은 봉 순서대로의 float 배열, 출력은 같은 길이 배열이고 값이 없는 앞부분(워밍업)은 NaN 이다.
+입력은 봉 순서대로의 float 배열, 출력은 같은 길이 배열이고 값이 없는 앞부분(워밍업)은 NaN 이다
+(앞으로 옮겨 그리는 선행스팬만 옮긴 만큼 길다 — ichimoku).
 JSON 으로 내보낼 때 NaN 은 null 로 바꾼다(to_nullable). 정의와 함정은 docs/plan/phase1-chart.md "지표".
 """
 
@@ -109,6 +110,40 @@ def stochastic(
     k[since_flat < smooth] = np.nan
     d[since_flat < smooth + signal - 1] = np.nan
     return Stochastic(k, d)
+
+
+@dataclass(frozen=True)
+class Ichimoku:
+    """displacement 는 구름을 앞으로 옮긴 봉 수. span_a·span_b 는 옮긴 자리에 맞춘 값이라 입력보다 그만큼 길다"""
+
+    displacement: int
+    conversion: Series
+    base: Series
+    span_a: Series
+    span_b: Series
+
+
+def ichimoku(
+    high: npt.ArrayLike, low: npt.ArrayLike, conversion: int, base: int, span: int
+) -> Ichimoku:
+    """일목균형표(ADR 0030). 선은 n봉 최고가와 최저가의 가운데, 선행스팬 1 은 전환선과 기준선의 평균이다.
+
+    i 번째 선행스팬은 i - displacement 번째 봉까지의 시세로 정해진다. 오늘을 첫 봉으로 세어 base - 1 봉 옮긴다.
+    후행스팬은 뒤에 나온 종가라 여기서 주지 않는다(화면이 캔들을 옮겨 그린다)"""
+    h, low_ = _f64(high), _f64(low)
+
+    def middle(period: int) -> Series:
+        return _f64(talib.MIDPRICE(h, low_, timeperiod=period))
+
+    lead = np.full(base - 1, np.nan)
+    fast, slow = middle(conversion), middle(base)
+    return Ichimoku(
+        displacement=len(lead),
+        conversion=fast,
+        base=slow,
+        span_a=np.concatenate([lead, (fast + slow) / 2]),
+        span_b=np.concatenate([lead, middle(span)]),
+    )
 
 
 def atr(high: npt.ArrayLike, low: npt.ArrayLike, close: npt.ArrayLike, period: int) -> Series:

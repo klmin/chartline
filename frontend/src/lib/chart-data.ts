@@ -71,14 +71,25 @@ export function missingText(days: readonly string[], target = "차트와 지표�
 /** 차트에 보이는 봉 번호의 구간(라이브러리의 logical range) */
 export type BarRange = { from: number; to: number };
 
-/** from 날부터 마지막 봉까지. 그 뒤로 봉이 없으면(상장폐지 등) 전체 */
-export function barsSince(candles: readonly Candle[], from: string): BarRange {
+/** from 날부터 마지막 봉까지. 그 뒤로 봉이 없으면(상장폐지 등) 전체. ahead 는 마지막 봉 뒤로 더 보일 봉 수 */
+export function barsSince(candles: readonly Candle[], from: string, ahead = 0): BarRange {
   const first = candles.findIndex(({ t }) => t >= from);
-  return { from: Math.max(first, 0), to: candles.length - 1 };
+  return { from: Math.max(first, 0), to: candles.length - 1 + ahead };
 }
 
-/** 봉이 before 개에서 after 개로 바뀐 뒤에 보일 구간. 마지막 봉을 보고 있었으면 새 마지막 봉을 따라간다 */
-export function followLast({ from, to }: BarRange, before: number, after: number): BarRange {
-  const step = to >= before - 1.5 ? after - before : 0;
-  return { from: from + step, to: to + step };
+/** 시간축의 길이: 봉 수와, 마지막 봉 뒤로 더 보이는 자리(앞에 그린 구름) */
+export type AxisLength = { bars: number; ahead: number };
+
+/**
+ * 봉이나 뒤쪽 자리가 바뀐 뒤에 보일 구간. 마지막 봉을 보고 있었으면 새 마지막 봉을 따라간다.
+ * 뒤쪽 자리만 바뀌면 왼쪽 끝은 두고 오른쪽만 늘리거나 줄인다 — 통째로 옮기면 짧은 구간에서 봉이 밀려난다
+ */
+export function followLast(
+  { from, to }: BarRange,
+  before: AxisLength,
+  after: AxisLength,
+): BarRange {
+  const step = to >= before.bars - 1.5 ? after.bars - before.bars : 0;
+  const more = to >= before.bars + before.ahead - 1.5 ? after.ahead - before.ahead : 0;
+  return { from: from + step, to: to + step + more };
 }

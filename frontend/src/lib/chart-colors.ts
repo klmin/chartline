@@ -14,6 +14,8 @@ export type ChartColors = {
   lines: readonly string[];
   band: string;
   volumeAverage: string;
+  /** 일목균형표의 다섯 선. 구름은 up·down 으로 칠한다 */
+  ichimoku: Record<"conversion" | "base" | "spanA" | "spanB" | "lagging", string>;
   rsi: string;
   /** MACD·%K 와 시그널·%D */
   fast: string;
@@ -37,6 +39,13 @@ export const CHART_COLORS: Record<Theme, ChartColors> = {
     lines: ["#f08c00", "#2f9e44", "#7048e8", "#495057", "#e64980", "#1098ad"],
     band: "#868e96",
     volumeAverage: "#fab005",
+    ichimoku: {
+      conversion: "#0b7285",
+      base: "#a61e4d",
+      spanA: "#e8590c",
+      spanB: "#1971c2",
+      lagging: "#66a80f",
+    },
     rsi: "#7048e8",
     fast: "#1c7ed6",
     slow: "#f08c00",
@@ -54,6 +63,13 @@ export const CHART_COLORS: Record<Theme, ChartColors> = {
     lines: ["#ffa94d", "#51cf66", "#b197fc", "#ced4da", "#faa2c1", "#3bc9db"],
     band: "#adb5bd",
     volumeAverage: "#ffd43b",
+    ichimoku: {
+      conversion: "#66d9e8",
+      base: "#f06595",
+      spanA: "#ff8787",
+      spanB: "#74c0fc",
+      lagging: "#a9e34b",
+    },
     rsi: "#b197fc",
     fast: "#4dabf7",
     slow: "#ffa94d",

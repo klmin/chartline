@@ -116,6 +116,31 @@ def test_installed_talib_flat_stochastic_is_0() -> None:
     assert np.isnan(ind.stochastic(flat, flat, flat, 14, 3, 3).k).all()
 
 
+def test_ichimoku_hand() -> None:
+    # 기간 2·3·4, 구름은 2봉(3 - 1) 앞에 그린다
+    # 전환선(2봉): (12+8)/2=10, (14+9)/2=11.5, (14+9)/2=11.5, (16+9)/2=12.5
+    # 기준선(3봉): (14+8)/2=11, (14+9)/2=11.5, (16+9)/2=12.5
+    # 선행 1 = 둘의 평균: 11.25, 11.5, 12.5 → 3·4·5번째 봉의 값이 5·6·7번째 자리로
+    # 선행 2(4봉): (14+8)/2=11, (16+9)/2=12.5 → 4·5번째 봉의 값이 6·7번째 자리로
+    c = ind.ichimoku([10, 12, 14, 13, 16], [8, 9, 11, 9, 12], 2, 3, 4)
+    assert c.displacement == 2
+    approx_series(c.conversion, [None, 10, 11.5, 11.5, 12.5])
+    approx_series(c.base, [None, None, 11, 11.5, 12.5])
+    approx_series(c.span_a, [None] * 4 + [11.25, 11.5, 12.5])
+    approx_series(c.span_b, [None] * 5 + [11, 12.5])
+
+
+def test_ichimoku_does_not_look_ahead(walk: list[float]) -> None:
+    """봉이 더 나와도 이미 놓인 값(앞에 그린 구름까지)은 바뀌지 않는다"""
+    high, low = [c + 1 for c in walk], [c - 1 for c in walk]
+    now = ind.ichimoku(high[:300], low[:300], 9, 26, 52)
+    later = ind.ichimoku(high, low, 9, 26, 52)
+    for name in ("conversion", "base", "span_a", "span_b"):
+        seen = getattr(now, name)
+        assert len(seen) == (325 if name.startswith("span") else 300)
+        np.testing.assert_array_equal(getattr(later, name)[: len(seen)], seen)
+
+
 def test_volume_ma_with_missing_volume() -> None:
     approx_series(ind.volume_ma([10, 20, NAN, 40, 50, 60], 2), [None, 15, None, None, 45, 55])
 
@@ -186,8 +211,27 @@ def test_stochastic_matches_reference(walk: list[float], params: tuple[int, int,
     approx_series(s.d, d, 1e-8)
 
 
+@pytest.mark.parametrize("params", [(9, 26, 52), (2, 3, 250)])
+def test_ichimoku_matches_reference(walk: list[float], params: tuple[int, int, int]) -> None:
+    rng = np.random.default_rng(7)
+    high = [c + float(x) for c, x in zip(walk, rng.uniform(0, 2, len(walk)), strict=True)]
+    low = [c - float(x) for c, x in zip(walk, rng.uniform(0, 2, len(walk)), strict=True)]
+    c = ind.ichimoku(high, low, *params)
+    got = (c.conversion, c.base, c.span_a, c.span_b)
+    for line, want in zip(got, ref.ichimoku(high, low, *params), strict=True):
+        approx_series(line, want, 1e-8)
+
+
+def test_ichimoku_short_and_flat_input() -> None:
+    short = ind.ichimoku([2.0] * 30, [2.0] * 30, 9, 26, 52)
+    assert np.isnan(short.span_b).all()
+    assert short.span_a[-5:].tolist() == [2.0] * 5  # 횡보도 가운데 값은 정의된다
+    assert np.isnan(short.span_a[:50]).all()
+
+
 def test_empty_input_gives_empty_series() -> None:
     empty = np.array([], dtype=float)
+    assert np.isnan(ind.ichimoku(empty, empty, 9, 26, 52).span_a).tolist() == [True] * 25
     assert len(ind.rsi(empty, 14)) == 0
     assert len(ind.sma(empty, 5)) == len(ind.ema(empty, 5)) == len(ind.volume_ma(empty, 5)) == 0
     assert len(ind.stochastic(empty, empty, empty, 14, 3, 3).k) == 0

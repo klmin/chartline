@@ -56,6 +56,7 @@ def test_chart(client: TestClient, candles: FakeCandles) -> None:
             "rsi": None,
             "macd": None,
             "stoch": None,
+            "ichimoku": None,
         },
         "lines": [],
     }
@@ -134,6 +135,7 @@ def test_chart_with_indicators(client: TestClient, candles: FakeCandles) -> None
             "macd": "12,26,9",
             "volume_ma": 20,
             "stoch": "14,3,2",
+            "ichimoku": "2,3,4",
         },
     )
 
@@ -149,6 +151,13 @@ def test_chart_with_indicators(client: TestClient, candles: FakeCandles) -> None
         "signal": 2,
         "k": [None],
         "d": [None],
+    }
+    assert body["indicators"]["ichimoku"] == {
+        "periods": [2, 3, 4],
+        "displacement": 2,
+        **{name: [None] for name in ("conversion", "base", "span_a", "span_b")},
+        "ahead_a": [None, None],
+        "ahead_b": [None, None],
     }
     _, start, _ = candles.calls[0]
     assert start < date(2026, 12, 1) - timedelta(days=250)  # 워밍업 봉을 더 받는다
@@ -174,6 +183,10 @@ def test_chart_with_indicators(client: TestClient, candles: FakeCandles) -> None
         {"stoch": "1,3,3"},
         {"stoch": "251,3,3"},
         {"stoch": "14,3,x"},
+        {"ichimoku": "9,26"},
+        {"ichimoku": "26,9,52"},
+        {"ichimoku": "9,52,52"},
+        {"ichimoku": "9,26,251"},
     ],
 )
 def test_rejects_invalid_indicator_params(client: TestClient, params: dict[str, str | int]) -> None:

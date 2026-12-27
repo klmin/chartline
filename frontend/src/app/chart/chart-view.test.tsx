@@ -10,6 +10,7 @@ import { recentSymbols } from "@/lib/recent-symbols";
 
 import { ThemeButton } from "../theme-button";
 import { ChartView } from "./chart-view";
+import { CloudPrimitive } from "./cloud-primitive";
 import { LineLabelsPrimitive } from "./line-labels-primitive";
 import { VolumeBarsPrimitive } from "./volume-bars-primitive";
 
@@ -170,6 +171,7 @@ const CHART = {
     rsi: { period: 14, values: [55.5] },
     macd: null,
     stoch: null,
+    ichimoku: null as object | null,
   },
   turnover: null,
   year_range: null as object | null,
@@ -1506,6 +1508,29 @@ describe("ChartView", () => {
       await screen.findByRole("img", { name: "가격 차트" });
       expect(series[0]!.format!(-100)).toBe(text);
       expect(series[0]!.format!(1000)).toBe("1,000");
+    });
+
+    it("일목균형표는 마지막 봉 뒤의 구름이 보이게 자리를 더 낸다", async () => {
+      const line = MONTHLY.map(() => 1);
+      const ahead = Array(25).fill(1);
+      const ichimoku = {
+        ...{ periods: [9, 26, 52], displacement: 25, conversion: line, base: line },
+        ...{ span_a: line, span_b: line, ahead_a: ahead, ahead_b: ahead },
+      };
+      const { fetchMock } = await open();
+      const indicators = { ...CHART.indicators, ichimoku };
+      fetchMock.mockImplementation(() => Promise.resolve(Response.json({ ...chart, indicators })));
+      fireEvent.click(screen.getByRole("checkbox", { name: "일목균형표" }));
+      await vi.waitFor(() => expect(visible).toEqual({ from: 36, to: 72 })); // 왼쪽 끝은 그대로다
+      expect(attached(CloudPrimitive)).toHaveLength(1);
+      press("1년");
+      expect(visible).toEqual({ from: 36, to: 72 });
+      expect(screen.getByRole("list", { name: "차트 범례" }).textContent).toContain("후행스팬");
+      expect(screen.getByText(/후행스팬은 25봉 뒤에 나온 종가/)).toBeTruthy();
+
+      fetchMock.mockImplementation(() => Promise.resolve(Response.json(chart)));
+      fireEvent.click(screen.getByRole("checkbox", { name: "RSI" }));
+      await vi.waitFor(() => expect(visible).toEqual({ from: 36, to: 47 })); // 끄면 돌아온다
     });
 
     it("고른 기간에 봉이 없으면 전체를 보인다", async () => {

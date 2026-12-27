@@ -700,6 +700,128 @@
         "title": "Health",
         "type": "object"
       },
+      "IchimokuLines": {
+        "description": "일목균형표(ADR 0030). periods 는 전환선·기준선·선행스팬 2 의 기간이다.\n\nspan_a·span_b 는 displacement 봉 전에 계산한 값을 옮긴 자리에 맞춘 것이고, ahead_a·ahead_b 는 마지막 봉 뒤로\n이어지는 displacement 개다. 후행스팬은 종가를 displacement 봉 앞 자리에 그리면 된다",
+        "properties": {
+          "ahead_a": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Ahead A",
+            "type": "array"
+          },
+          "ahead_b": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Ahead B",
+            "type": "array"
+          },
+          "base": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Base",
+            "type": "array"
+          },
+          "conversion": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Conversion",
+            "type": "array"
+          },
+          "displacement": {
+            "title": "Displacement",
+            "type": "integer"
+          },
+          "periods": {
+            "maxItems": 3,
+            "minItems": 3,
+            "prefixItems": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "integer"
+              }
+            ],
+            "title": "Periods",
+            "type": "array"
+          },
+          "span_a": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Span A",
+            "type": "array"
+          },
+          "span_b": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Span B",
+            "type": "array"
+          }
+        },
+        "required": [
+          "periods",
+          "displacement",
+          "conversion",
+          "base",
+          "span_a",
+          "span_b",
+          "ahead_a",
+          "ahead_b"
+        ],
+        "title": "IchimokuLines",
+        "type": "object"
+      },
       "Indicators": {
         "description": "키는 기간(문자열): ma[\"20\"] 은 20일 이동평균. 끈 지표는 빈 객체·null",
         "properties": {
@@ -729,6 +851,16 @@
             },
             "title": "Ema",
             "type": "object"
+          },
+          "ichimoku": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/IchimokuLines"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "ma": {
             "additionalProperties": {
@@ -802,7 +934,8 @@
           "volume_ma",
           "rsi",
           "macd",
-          "stoch"
+          "stoch",
+          "ichimoku"
         ],
         "title": "Indicators",
         "type": "object"
@@ -2577,6 +2710,25 @@
               ],
               "description": "Slow 스토캐스틱 %K 기간,%K 평활,%D 기간(14,3,3)",
               "title": "Stoch"
+            }
+          },
+          {
+            "description": "일목균형표 전환선,기준선,선행스팬 2 기간(9,26,52)",
+            "in": "query",
+            "name": "ichimoku",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 20,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "일목균형표 전환선,기준선,선행스팬 2 기간(9,26,52)",
+              "title": "Ichimoku"
             }
           },
           {
