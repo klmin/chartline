@@ -28,6 +28,7 @@ import {
 import type { Chart } from "@/lib/api/chart";
 import { CHART_COLORS, type ChartColors, CHART_FONT } from "@/lib/chart-colors";
 import {
+  type AxisLength,
   type BarRange,
   barsSince,
   followLast,
@@ -94,7 +95,7 @@ export function PriceChart({
 }) {
   const container = useRef<HTMLDivElement>(null);
   const drawn = useRef<IChartApi>(null);
-  const seen = useRef<{ range: BarRange; bars: number }>(null); // 차트를 다시 만들기 전에 보던 구간
+  const seen = useRef<{ range: BarRange; axis: AxisLength }>(null); // 차트를 다시 만들기 전에 보던 구간
   const pending = useRef<BarRange>(null); // 맞추라고 했지만 아직 그려지지 않은 구간
 
   /** 라이브러리는 다음 프레임에 구간을 옮긴다. 가려진 탭에서는 그 프레임이 오지 않아, 그때까지 기억해 둔다 */
@@ -136,8 +137,8 @@ export function PriceChart({
     });
     draw(api, chart, lines, precision, theme, log, amounts);
     if (seen.current) {
-      const { range, bars } = seen.current;
-      show(api, followLast(range, bars, candles.length + ahead));
+      const { range, axis } = seen.current;
+      show(api, followLast(range, axis, { bars: candles.length, ahead }));
     }
     drawn.current = api;
     api.subscribeCrosshairMove((event) => setHovered(dayOf(event)));
@@ -148,7 +149,7 @@ export function PriceChart({
     });
     return () => {
       const range = pending.current ?? api.timeScale().getVisibleLogicalRange();
-      seen.current = range && { range, bars: candles.length + ahead };
+      seen.current = range && { range, axis: { bars: candles.length, ahead } };
       drawn.current = null;
       api.remove();
       setHovered(undefined); // 새 차트에는 십자선이 없어 벗어났다는 알림이 오지 않는다

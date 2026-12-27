@@ -68,20 +68,17 @@ export class CloudPrimitive implements ISeriesPrimitive<Time> {
     const to = Math.min(this.a.length, Math.ceil(range.to) + 2);
 
     target.useBitmapCoordinateSpace(({ context, horizontalPixelRatio, verticalPixelRatio }) => {
-      const pointAt = (i: number): CloudPoint | null => {
-        const [a, b] = [this.a[i], this.b[i]];
-        if (a == null || b == null) return null;
-        const x = time.logicalToCoordinate(i as Logical);
-        const [top, bottom] = [series.priceToCoordinate(a), series.priceToCoordinate(b)];
-        if (x === null || top === null || bottom === null) return null;
-        return {
-          x: x * horizontalPixelRatio,
-          a: top * verticalPixelRatio,
-          b: bottom * verticalPixelRatio,
-        };
+      const toX = (i: number) =>
+        (time.logicalToCoordinate(i as Logical) ?? 0) * horizontalPixelRatio;
+      const toY = (value: number | null | undefined) => {
+        const y = value == null ? null : series.priceToCoordinate(value);
+        return y === null ? null : y * verticalPixelRatio;
       };
-      const points = Array.from({ length: Math.max(0, to - from) }, (_, k) => pointAt(from + k));
-
+      const bars = Array.from({ length: Math.max(0, to - from) }, (_, k) => from + k);
+      const points = bars.map((i): CloudPoint | null => {
+        const [a, b] = [toY(this.a[i]), toY(this.b[i])];
+        return a === null || b === null ? null : { x: toX(i), a, b };
+      });
       for (const { rising, points: edge } of cloudAreas(points)) {
         context.beginPath();
         for (const { x, a } of edge) context.lineTo(x, a);
@@ -91,14 +88,17 @@ export class CloudPrimitive implements ISeriesPrimitive<Time> {
         context.fill();
       }
 
-      context.lineWidth = Math.max(1, Math.floor(verticalPixelRatio));
-      const ahead = points.slice(Math.max(0, this.last - from)).filter((p) => p !== null);
-      for (const [key, color] of [
-        ["a", this.colors.spanA],
-        ["b", this.colors.spanB],
+      // 봉이 적으면 선행스팬 2 는 아직 없어도 1 은 있다. 선은 저마다 제 값으로 잇는다(빈 값은 앞쪽에만 있다)
+      context.lineWidth = verticalPixelRatio;
+      for (const [span, color] of [
+        [this.a, this.colors.spanA],
+        [this.b, this.colors.spanB],
       ] as const) {
         context.beginPath();
-        for (const point of ahead) context.lineTo(point.x, point[key]);
+        for (const i of bars) {
+          const y = i < this.last ? null : toY(span[i]);
+          if (y !== null) context.lineTo(toX(i), y);
+        }
         context.strokeStyle = color;
         context.stroke();
       }

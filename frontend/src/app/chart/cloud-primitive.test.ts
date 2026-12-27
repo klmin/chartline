@@ -56,6 +56,21 @@ it("마지막 봉 뒤까지 칠하고, 선은 마지막 봉부터 잇는다", ()
   ]);
 });
 
+it("선행스팬 2 가 아직 없는 봉에서도 선행스팬 1 은 잇는다", () => {
+  const young = { ...ichimoku, span_b: [null, null, null], ahead_b: [null, 10] };
+  expect(draw(new CloudPrimitive(young, colors)).slice(-2)).toEqual([
+    [
+      "#aa0000",
+      [
+        [40, 120],
+        [60, 100],
+        [80, 80],
+      ],
+    ],
+    ["#0000aa", [[80, 180]]],
+  ]);
+});
+
 it("가격축은 마지막 봉이 보일 때만 그 뒤의 구름을 넣는다", () => {
   const primitive = new CloudPrimitive(ichimoku, colors);
   const range = (from: number, to: number) =>

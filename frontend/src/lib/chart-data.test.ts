@@ -75,7 +75,24 @@ describe("보이는 봉의 구간", () => {
   });
 
   it("마지막 봉이 보일 때만 새 봉만큼 옮긴다", () => {
-    expect(followLast({ from: 90, to: 99 }, 100, 102)).toEqual({ from: 92, to: 101 });
-    expect(followLast({ from: 90, to: 97 }, 100, 102)).toEqual({ from: 90, to: 97 });
+    const [before, after] = [
+      { bars: 100, ahead: 0 },
+      { bars: 102, ahead: 0 },
+    ];
+    expect(followLast({ from: 90, to: 99 }, before, after)).toEqual({ from: 92, to: 101 });
+    expect(followLast({ from: 90, to: 97 }, before, after)).toEqual({ from: 90, to: 97 });
+  });
+
+  it("뒤쪽 자리가 바뀌면 오른쪽만 늘렸다가 되돌린다", () => {
+    const [off, on] = [
+      { bars: 100, ahead: 0 },
+      { bars: 100, ahead: 25 },
+    ];
+    expect(followLast({ from: 90, to: 99 }, off, on)).toEqual({ from: 90, to: 124 });
+    expect(followLast({ from: 90, to: 124 }, on, off)).toEqual({ from: 90, to: 99 });
+    expect(followLast({ from: 50, to: 60 }, off, on)).toEqual({ from: 50, to: 60 });
+    // 구름 끝까지 보고 있을 때 새 봉이 나오면 함께 옮긴다
+    const next = { bars: 101, ahead: 25 };
+    expect(followLast({ from: 90, to: 124 }, on, next)).toEqual({ from: 91, to: 125 });
   });
 });
