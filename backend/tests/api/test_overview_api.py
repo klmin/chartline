@@ -106,6 +106,8 @@ def test_app_wires_and_closes_yahoo_quotes(monkeypatch: pytest.MonkeyPatch) -> N
         assert client.get("/api/market/overview").status_code == 200
         assert client.get("/api/market/quotes?codes=^GSPC").json()["items"][0]["quote"]
         timeout = get_settings().http_timeout_seconds
-        assert made == [("open", {"timeout_seconds": timeout, "retry": RetryPolicy(attempts=2)})]
-    assert made[-1] == ("close", None)
+        options = {"timeout_seconds": timeout, "retry": RetryPolicy(attempts=2)}
+        # 추세선은 현재값을 밀어내지 않게 따로 한 번에 하나씩 부른다
+        assert made == [("open", options), ("open", options | {"max_concurrency": 1})]
+    assert made[2:] == [("close", None)] * 2
     assert ttls == [60, 3600]

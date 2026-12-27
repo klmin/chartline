@@ -7,7 +7,9 @@ export type SymbolQuotes = components["schemas"]["SymbolQuotes"];
 
 type Trends = components["schemas"]["Trends"];
 
-const TREND_REFRESH_MS = 3_600_000; // 서버 캐시와 같다
+/** 서버 캐시와 같다. 받지 못한 종목이 있으면 5분 뒤 다시 받는다 */
+const trendRefreshMs = ({ state }: { state: { data?: ReadonlyMap<string, number[]> } }) =>
+  state.data && [...state.data.values()].every((closes) => closes.length > 0) ? 3_600_000 : 300_000;
 
 export const quoteQueries = {
   symbols: (codes: readonly string[]) => ({
@@ -28,7 +30,7 @@ export const quoteQueries = {
       );
       return new Map(items.map(({ code, closes }) => [code, closes]));
     },
-    staleTime: TREND_REFRESH_MS,
-    refetchInterval: TREND_REFRESH_MS,
+    staleTime: trendRefreshMs,
+    refetchInterval: trendRefreshMs,
   }),
 };

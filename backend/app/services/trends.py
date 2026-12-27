@@ -13,7 +13,7 @@ from app.market.port import TrendSource
 
 log = logging.getLogger(__name__)
 
-RETRY_SECONDS = 300.0  # 받지 못한 묶음은 이만큼 다시 부르지 않는다
+RETRY_SECONDS = 300.0  # 받지 못한 종목은 이만큼 다시 부르지 않는다. 없는 종목과 구별하지 못한다
 
 
 class Trend(BaseModel):
@@ -53,11 +53,11 @@ class TrendService:
 
     async def _load(self, codes: tuple[str, ...]) -> dict[str, Trend]:
         try:
-            closes, ttl = await self._source.month_closes(codes), None
+            closes = await self._source.month_closes(codes)
         except ProviderError as error:
             log.warning("추세선에 쓸 종가를 받지 못했다: %s", error)
-            closes, ttl = {}, RETRY_SECONDS
+            closes = {}
         items = {code: Trend(code=code, closes=closes.get(code, [])) for code in codes}
         for code, item in items.items():
-            self._cache.set(code, item, ttl_seconds=ttl)
+            self._cache.set(code, item, ttl_seconds=None if item.closes else RETRY_SECONDS)
         return items

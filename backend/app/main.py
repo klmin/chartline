@@ -72,7 +72,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         async with httpx2.AsyncClient(
             timeout=settings.http_timeout_seconds, headers={"User-Agent": USER_AGENT}
         ) as client:
-            krx, yahoo_search, candles, quotes = None, None, None, None
+            krx, yahoo_search, candles, quotes, trends = None, None, None, None, None
             if not hasattr(app.state, "symbol_search"):  # 테스트는 미리 넣어 둔다
                 app.state.symbol_search, krx, yahoo_search = build_symbol_search(client, settings)
                 krx.refresh_in_background()  # 첫 목록을 미리 받는다(검색은 기다리지 않는다)
@@ -99,6 +99,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 quotes = YahooQuotes(
                     timeout_seconds=settings.http_timeout_seconds, retry=RetryPolicy(attempts=2)
                 )
+                # 곁들이는 그림이 현재값 호출을 밀어내지 않게 스레드를 따로 둔다
+                trends = YahooQuotes(
+                    timeout_seconds=settings.http_timeout_seconds,
+                    max_concurrency=1,
+                    retry=RetryPolicy(attempts=2),
+                )
                 treasury = ResilientHttp(client, name="treasury.gov", retry=RetryPolicy(attempts=2))
                 app.state.overview_service = OverviewService(
                     quotes,
@@ -107,7 +113,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     TtlCache(ttl_seconds=3600),  # 하루 한 번 나온다
                 )
                 app.state.quote_service = QuoteService(quotes, TtlCache(ttl_seconds=60))
-                app.state.trend_service = TrendService(quotes, TtlCache(ttl_seconds=3600))
+                app.state.trend_service = TrendService(trends, TtlCache(ttl_seconds=3600))
             try:
                 yield
             finally:
@@ -119,6 +125,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     candles.close()
                 if quotes is not None:
                     quotes.close()
+                if trends is not None:
+                    trends.close()
 
     app = FastAPI(title="chartline", version="0.1.0", lifespan=lifespan)
     app.add_middleware(

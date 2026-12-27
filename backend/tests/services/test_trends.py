@@ -54,6 +54,15 @@ async def test_concurrent_requests_share_one_call() -> None:
     assert source.calls == [("A",)]
 
 
+async def test_missing_code_is_asked_again_sooner() -> None:
+    source = Source()
+    trends, clock = service(source)
+    await trends.trends(["A", "NOPE"])
+    clock.now = RETRY_SECONDS + 1
+    await trends.trends(["A", "NOPE"])
+    assert source.calls == [("A", "NOPE"), ("NOPE",)]
+
+
 async def test_failed_batch_is_empty_and_retried_later() -> None:
     source = Source()
     source.failing = {"A"}
