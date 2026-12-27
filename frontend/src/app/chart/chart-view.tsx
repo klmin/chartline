@@ -36,7 +36,7 @@ export function ChartView() {
 
 /** 왼쪽에 차트, 오른쪽에 지표·금액선 선택과 금액선 표를 둔다. 창이 좁으면 오른쪽 칸이 차트 아래로 간다 */
 function SymbolChart({ code }: { code: string }) {
-  // 오늘은 화면을 열거나 기간을 고른 순간으로 고정한다(렌더마다 다시 계산하면 자정에 쿼리 키가 바뀐다)
+  // 오늘은 이 화면을 열거나 여기서 기간을 고른 순간으로 고정한다(렌더마다 다시 계산하면 자정에 쿼리 키가 바뀐다)
   const [today, setToday] = useState(() => new Date());
   const [{ range, toggles, lineToggles, lineParams }, setSettings] = useChartSettings();
   const lineSets = LINE_SETS.filter((s) => lineToggles[s.key]);

@@ -399,6 +399,7 @@ const buyTitles = () => drawn.filter((o) => /매수|손절/.test(o.title)).map((
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   setData.mockClear();
   createPriceLine.mockClear();
@@ -1174,6 +1175,21 @@ describe("ChartView", () => {
     expect(chartQuery(fetchMock, 0).get("from")).toBe(rangeFor("3y").from);
     expect(screen.getByRole("button", { name: "3년" }).getAttribute("aria-pressed")).toBe("true");
     expect(screen.getByRole<HTMLSelectElement>("combobox", { name: /^기간/ }).value).toBe("5y");
+  });
+
+  it("날이 바뀌어도 기간을 다시 누를 때까지 같은 날짜로 받는다", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 11, 15, 23, 59) });
+    const fetchMock = serve();
+    vi.stubGlobal("fetch", fetchMock);
+    renderView();
+    await screen.findByRole("img", { name: "가격 차트" });
+    vi.setSystemTime(new Date(2026, 11, 16, 0, 1));
+
+    fireEvent.click(screen.getByRole("checkbox", { name: "RSI" }));
+    await vi.waitFor(() => expect(chartQuery(fetchMock, 1).get("to")).toBe("2026-12-15"));
+
+    fireEvent.click(screen.getByRole("button", { name: "1년" }));
+    await vi.waitFor(() => expect(chartQuery(fetchMock, 2).get("to")).toBe("2026-12-16"));
   });
 
   it("없는 종목은 404 안내", async () => {
