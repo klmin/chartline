@@ -184,6 +184,22 @@ async def test_treasury_yields_and_spread() -> None:
     }
 
 
+async def test_blank_maturity_hides_only_what_uses_it() -> None:
+    yields = FakeYields()
+    today, before = yields.result
+    yields.result = (
+        YieldCurve(day=today.day, rates={2: 4.85, 20: 5.46}),
+        YieldCurve(day=before.day, rates={2: 4.86, 10: 5.03}),
+    )
+    items = await treasury(service(FakeQuotes(quote("^GSPC")), yields=yields))
+
+    assert items == {
+        "US2Y": OverviewQuote(price=4.85, change=-0.01, change_rate=None, at=today.day),
+        "US20Y": OverviewQuote(price=5.46, change=None, change_rate=None, at=today.day),
+        "US10Y-US2Y": None,
+    }
+
+
 async def test_treasury_is_called_hourly_and_keeps_last_values_on_failure() -> None:
     yields, now = FakeYields(), [0.0]
     overview = service(FakeQuotes(quote("^GSPC")), now, yields)

@@ -32,12 +32,17 @@ def source(years: dict[int, str | int], today: date) -> tuple[TreasuryYields, li
     return TreasuryYields(http_with(handler), today=lambda: today), called
 
 
-def test_to_curves_sorts_and_drops_incomplete_days() -> None:
-    curves = to_curves(HEADER + DEC_23 + "12/22/2026,4.3,,4.8,5.0,5.4,N/A\n,,,\n" + DEC_24)
+def test_to_curves_sorts_and_leaves_blank_maturities_out() -> None:
+    curves = to_curves(HEADER + DEC_23 + "12/22/2026,4.3,,4.8,5.0,N/A,5.4\n,,,\n" + DEC_24)
 
-    assert [c.day for c in curves] == [date(2026, 12, 24), date(2026, 12, 23)]
-    assert curves[0].rates == {2: 4.85, 10: 5.04, 20: 5.46, 30: 5.43}
-    assert to_curves("<!doctype html><html></html>") == []
+    assert [c.day for c in curves] == [date(2026, 12, day) for day in (24, 23, 22)]
+    assert curves[0].rates == {2: 4.85, 10: 5.04, 20: 5.46}
+    assert curves[2].rates == {10: 5.0}
+
+
+@pytest.mark.parametrize("body", ["<html></html>", "<html>\r점검\r</html>", "x" * 200_000])
+def test_to_curves_ignores_bodies_that_are_not_csv(body: str) -> None:
+    assert to_curves(body) == []
 
 
 async def test_latest_two_days_from_this_year() -> None:
@@ -67,6 +72,13 @@ async def test_failure_is_provider_error(body: str | int) -> None:
     yields, _ = source({2026: body, 2025: body}, date(2026, 12, 27))
     with pytest.raises(ProviderError):
         await yields.latest()
+
+
+async def test_missing_file_after_january_is_failure_not_last_years_value() -> None:
+    yields, called = source({2027: 404, 2026: HEADER + DEC_24 + DEC_23}, date(2027, 7, 5))
+    with pytest.raises(ProviderError):
+        await yields.latest()
+    assert called == [2027]
 
 
 @pytest.mark.live

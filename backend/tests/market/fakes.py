@@ -42,8 +42,8 @@ class FakeYields:
 
     def __init__(self, error: Exception | None = None) -> None:
         self.result = (
-            YieldCurve(day=date(2026, 12, 24), rates={2: 4.85, 10: 5.04, 20: 5.46, 30: 5.43}),
-            YieldCurve(day=date(2026, 12, 23), rates={2: 4.86, 10: 5.03, 20: 5.45, 30: 5.42}),
+            YieldCurve(day=date(2026, 12, 24), rates={2: 4.85, 10: 5.04, 20: 5.46}),
+            YieldCurve(day=date(2026, 12, 23), rates={2: 4.86, 10: 5.03, 20: 5.45}),
         )
         self.error = error
         self.calls = 0

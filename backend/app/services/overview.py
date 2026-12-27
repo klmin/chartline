@@ -50,8 +50,10 @@ class YieldEntry:
     def unit(self) -> Unit:
         return "percent" if self.minus is None else "spread"
 
-    def value(self, curve: YieldCurve) -> float:
-        return curve.rates[self.years] - (curve.rates[self.minus] if self.minus else 0)
+    def value(self, curve: YieldCurve) -> float | None:
+        rate = curve.rates.get(self.years)
+        base = 0.0 if self.minus is None else curve.rates.get(self.minus)
+        return None if rate is None or base is None else rate - base
 
 
 GROUPS: tuple[tuple[str, tuple[Entry | YieldEntry, ...]], ...] = (
@@ -126,11 +128,13 @@ def to_overview_quote(quote: Quote) -> OverviewQuote:
     )
 
 
-def to_yield_quote(entry: YieldEntry, curves: Curves) -> OverviewQuote:
+def to_yield_quote(entry: YieldEntry, curves: Curves) -> OverviewQuote | None:
     latest, previous = (entry.value(curve) for curve in curves)
+    if latest is None:
+        return None
     return OverviewQuote(
         price=round(latest, 6),
-        change=round(latest - previous, 6),
+        change=None if previous is None else round(latest - previous, 6),
         change_rate=None,
         at=curves[0].day,
     )

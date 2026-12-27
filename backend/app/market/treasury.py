@@ -13,7 +13,7 @@ URL = (
     "https://home.treasury.gov/resource-center/data-chart-center/interest-rates"
     "/daily-treasury-rates.csv/{year}/all"
 )
-COLUMNS = {2: "2 Yr", 10: "10 Yr", 20: "20 Yr", 30: "30 Yr"}
+COLUMNS = {2: "2 Yr", 10: "10 Yr", 20: "20 Yr"}
 
 
 def _rate(text: str | None) -> float | None:
@@ -25,16 +25,20 @@ def _rate(text: str | None) -> float | None:
 
 
 def to_curves(text: str) -> list[YieldCurve]:
-    """날짜 내림차순. 날짜를 읽을 수 없거나 금리가 하나라도 빈 날은 뺀다"""
+    """날짜 내림차순. 날짜를 읽을 수 없는 줄은 뺀다. 빈 만기는 rates 에 넣지 않는다"""
+    try:
+        rows = list(csv.DictReader(io.StringIO(text)))
+    except csv.Error:  # CSV 가 아닌 본문(점검 화면 등)
+        return []
     curves = []
-    for row in csv.DictReader(io.StringIO(text)):
+    for row in rows:
         try:
             day = datetime.strptime(row.get("Date") or "", "%m/%d/%Y").date()
         except ValueError:
             continue
         rates = {years: _rate(row.get(column)) for years, column in COLUMNS.items()}
         known = {years: rate for years, rate in rates.items() if rate is not None}
-        if len(known) == len(COLUMNS):
+        if known:
             curves.append(YieldCurve(day=day, rates=known))
     return sorted(curves, key=lambda curve: curve.day, reverse=True)
 
@@ -47,11 +51,12 @@ class TreasuryYields:
         self._today = today
 
     async def latest(self) -> tuple[YieldCurve, YieldCurve]:
-        """새해 파일은 첫 거래일이 끝나야 생긴다. 그때까지, 그리고 하루치뿐일 때는 지난해 파일을 잇는다"""
-        year = self._today().year
-        curves = await self._year(year)
-        if len(curves) < 2:
-            curves += await self._year(year - 1)
+        """새해 파일은 첫 거래일이 끝나야 생긴다. 그때까지, 그리고 하루치뿐일 때는 지난해 파일을 잇는다.
+        1월이 지났는데 올해 값이 없으면 장애다. 지난해 값을 최신이라고 주지 않는다"""
+        today = self._today()
+        curves = await self._year(today.year)
+        if len(curves) < 2 and today.month == 1:
+            curves += await self._year(today.year - 1)
         if len(curves) < 2:
             raise ProviderError(f"{self.name}: 금리를 읽을 수 없다")
         return curves[0], curves[1]

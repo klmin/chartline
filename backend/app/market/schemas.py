@@ -55,7 +55,7 @@ class Quote(BaseModel):
 
 
 class YieldCurve(BaseModel):
-    """하루의 국채 금리. rates 는 만기(년) → 금리(%)"""
+    """하루의 국채 금리. rates 는 만기(년) → 금리(%). 제공처가 비워 둔 만기는 없다"""
 
     model_config = ConfigDict(frozen=True)
 
