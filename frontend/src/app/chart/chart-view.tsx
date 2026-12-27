@@ -17,6 +17,7 @@ import {
   VIEW_RANGES,
   type ViewRangeKey,
 } from "@/lib/chart-data";
+import { compareHref } from "@/lib/compare";
 import { useChartSettings } from "@/lib/hooks/use-chart-settings";
 import { useVisit } from "@/lib/hooks/use-recent-symbols";
 import { basisText, INDICATORS, indicatorQuery } from "@/lib/indicators";
@@ -93,6 +94,7 @@ function SymbolChart({ code }: { code: string }) {
         </h1>
         {data && <LastPrice candles={data.candles} precision={precision} />}
         <WatchButton code={code} symbol={data?.symbol} />
+        <Link href={compareHref([code])}>다른 종목과 비교</Link>
         {data && <p className="muted">{sourceText(data)}</p>}
         <div className="tools">
           {isFetching && <span aria-live="polite">불러오는 중…</span>}

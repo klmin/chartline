@@ -458,7 +458,7 @@ td {
   border-color: var(--accent);
 }
 
-.home input[type="search"] {
+.symbol-search input {
   box-sizing: border-box;
   width: 100%;
   padding: 10px 14px;
@@ -511,4 +511,19 @@ td {
   gap: 0.25rem 1.25rem;
   margin: 0 0 0.5rem;
   font-size: 0.875rem;
+}
+
+main:not(.home) > .symbol-search {
+  max-width: 480px;
+  margin-bottom: 0.75rem;
+}
+.compare-chart {
+  height: min(60vh, 520px);
+}
+.compare i {
+  display: inline-block;
+  width: 12px;
+  height: 3px;
+  margin-right: 0.4rem;
+  vertical-align: middle;
 }

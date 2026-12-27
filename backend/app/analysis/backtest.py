@@ -251,8 +251,8 @@ def run_backtest(
 
     entry = bars[0].open * (1 + rules.cost)
     return BacktestResult(
-        strategy=_performance(run.equity),
-        hold=_performance([bar.close * (1 - rules.cost) / entry for bar in bars]),
+        strategy=performance(run.equity),
+        hold=performance([bar.close * (1 - rules.cost) / entry for bar in bars]),
         trades=run.trades,
         open_trade=run.open_trade,
         first_bar=bars[0].t,
@@ -350,7 +350,7 @@ def _simulate(bars: Sequence[_Bar], plan: Plan, rules: Rules) -> _Run:
     )
 
 
-def _performance(equity: list[float]) -> Performance:
+def performance(equity: list[float]) -> Performance:
     """시작 금액 1 에서 봉마다 종가로 평가한 금액(팔 때 비용 포함)"""
     curve = np.array([1.0, *equity])
     peak = np.maximum.accumulate(curve)
