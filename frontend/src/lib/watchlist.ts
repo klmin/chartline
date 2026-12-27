@@ -8,17 +8,19 @@ export const WATCHLIST_MAX = 40; // 서버의 시세 API 도 40개까지다(ADR 
 const CODE = /^[A-Z0-9.\-=^]{1,20}$/; // 서버와 같은 형식. 어긋난 항목 하나로 시세 요청 전체가 거절된다
 
 /** 브라우저에 저장하는 관심종목(ADR 0018) */
-export const watchlist = createStoredValue("chartline.watchlist", parseWatchlist);
+export const watchlist = createStoredValue("chartline.watchlist", (stored) =>
+  parseWatchlist(stored),
+);
 
-/** 형식이 틀린 항목과 중복을 버리고 앞의 40개만 */
-export function parseWatchlist(stored: unknown): Watchlist {
+/** 형식이 틀린 항목과 중복을 버리고 앞의 max 개만 */
+export function parseWatchlist(stored: unknown, max = WATCHLIST_MAX): Watchlist {
   const items = new Map<string, WatchItem>();
   for (const { code, name } of Array.isArray(stored) ? stored.map(Object) : []) {
     if (typeof code !== "string" || typeof name !== "string") continue;
     const key = code.toUpperCase();
     if (CODE.test(key) && !items.has(key)) items.set(key, { code: key, name });
   }
-  return [...items.values()].slice(0, WATCHLIST_MAX);
+  return [...items.values()].slice(0, max);
 }
 
 export function addTo(list: Watchlist, item: WatchItem): Watchlist {

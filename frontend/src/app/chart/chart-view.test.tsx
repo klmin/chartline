@@ -4,6 +4,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { CHART_COLORS } from "@/lib/chart-colors";
+import { recentSymbols } from "@/lib/recent-symbols";
 
 import { ChartView } from "./chart-view";
 import { LineLabelsPrimitive } from "./line-labels-primitive";
@@ -1485,6 +1486,20 @@ describe("ChartView", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "1년" }));
     await vi.waitFor(() => expect(chartQuery(fetchMock, 2).get("to")).toBe("2026-12-16"));
+  });
+
+  it("차트를 받은 종목만 최근 본 종목에 남긴다", async () => {
+    vi.stubGlobal("fetch", serve());
+    renderView();
+    await screen.findByRole("img", { name: "가격 차트" });
+    expect(recentSymbols.current().value).toEqual([{ code: "005930.KS", name: "삼성전자" }]);
+    cleanup();
+
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("", { status: 404 })));
+    params.code = "NOPE";
+    renderView();
+    await screen.findByRole("alert");
+    expect(recentSymbols.current().value).toHaveLength(1);
   });
 
   it("없는 종목은 404 안내", async () => {

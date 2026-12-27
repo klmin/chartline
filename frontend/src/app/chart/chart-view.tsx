@@ -16,6 +16,7 @@ import {
   type ViewRangeKey,
 } from "@/lib/chart-data";
 import { useChartSettings } from "@/lib/hooks/use-chart-settings";
+import { useVisit } from "@/lib/hooks/use-recent-symbols";
 import { basisText, INDICATORS, indicatorQuery } from "@/lib/indicators";
 import { LINE_GROUPS, LINE_SETS, lineQuery, NO_LINES, pricePrecision } from "@/lib/price-lines";
 
@@ -68,6 +69,8 @@ function SymbolChart({ code }: { code: string }) {
     setToday(new Date());
     setSettings((s) => ({ ...s, range: key }));
   };
+
+  useVisit(data?.symbol);
 
   const precision = pricePrecision(code, data?.candles.at(-1)?.c);
   const missing = data?.missing.filter((day) => day >= view.from) ?? []; // 고른 기간의 것만 알린다
