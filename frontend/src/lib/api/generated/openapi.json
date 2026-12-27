@@ -896,6 +896,50 @@
         "title": "MarketOverview",
         "type": "object"
       },
+      "MarketSentiment": {
+        "description": "매매 신호가 아닌 참고값이다. as_of 는 계산에 쓴 마지막 봉(확정된 봉만 쓴다)",
+        "properties": {
+          "as_of": {
+            "format": "date",
+            "title": "As Of",
+            "type": "string"
+          },
+          "factors": {
+            "items": {
+              "$ref": "#/components/schemas/SentimentFactor"
+            },
+            "title": "Factors",
+            "type": "array"
+          },
+          "month_ago": {
+            "title": "Month Ago",
+            "type": "number"
+          },
+          "score": {
+            "description": "factors 의 score 평균",
+            "title": "Score",
+            "type": "number"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "week_ago": {
+            "title": "Week Ago",
+            "type": "number"
+          }
+        },
+        "required": [
+          "source",
+          "as_of",
+          "score",
+          "week_ago",
+          "month_ago",
+          "factors"
+        ],
+        "title": "MarketSentiment",
+        "type": "object"
+      },
       "OverviewGroup": {
         "properties": {
           "items": {
@@ -1335,6 +1379,37 @@
           "cost"
         ],
         "title": "RulesOut",
+        "type": "object"
+      },
+      "SentimentFactor": {
+        "properties": {
+          "basis": {
+            "description": "value 가 무엇인지",
+            "title": "Basis",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "score": {
+            "description": "최근 1년(252거래일) 중 위치. 0 공포 ~ 10 탐욕",
+            "title": "Score",
+            "type": "number"
+          },
+          "value": {
+            "description": "비율(0.01 = 1%)",
+            "title": "Value",
+            "type": "number"
+          }
+        },
+        "required": [
+          "name",
+          "basis",
+          "value",
+          "score"
+        ],
+        "title": "SentimentFactor",
         "type": "object"
       },
       "StochasticLines": {
@@ -1945,6 +2020,31 @@
           }
         },
         "summary": "Get Quotes",
+        "tags": [
+          "market"
+        ]
+      }
+    },
+    "/api/market/sentiment": {
+      "get": {
+        "description": "미국 시장 심리 게이지(ADR 0029). 직접 만든 참고값이고 매매 신호가 아니다",
+        "operationId": "get_sentiment_api_market_sentiment_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MarketSentiment"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "502": {
+            "description": "시세 제공처 장애"
+          }
+        },
+        "summary": "Get Sentiment",
         "tags": [
           "market"
         ]

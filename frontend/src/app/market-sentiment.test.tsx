@@ -1,0 +1,68 @@
+// @vitest-environment jsdom
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { cleanup, render, screen } from "@testing-library/react";
+import { afterEach, expect, it, vi } from "vitest";
+
+import { bandOf, MarketSentiment } from "./market-sentiment";
+
+const SENTIMENT = {
+  source: "yfinance",
+  as_of: "2026-12-24",
+  score: 6.3,
+  week_ago: 5,
+  month_ago: 3.2,
+  factors: [
+    { name: "추세", basis: "S&P 500 이 125일 평균보다 높은 정도", value: 0.012, score: 1.9 },
+    { name: "변동성", basis: "VIX", value: -0.2, score: 10 },
+  ],
+};
+
+function renderCard(response: () => Response) {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => response()),
+  );
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={client}>
+      <MarketSentiment />
+    </QueryClientProvider>,
+  );
+}
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+it("점수와 다섯 값, 참고값이라는 안내를 보인다", async () => {
+  renderCard(() => Response.json(SENTIMENT));
+  const score = (await screen.findByText("6.3")).parentElement;
+  expect(score?.textContent).toBe(
+    "6.3 / 10 탐욕 2026-12-24 종가 기준 · 5거래일 전 5.0 · 21거래일 전 3.2",
+  );
+  expect(screen.getAllByRole("row").map((row) => row.textContent)).toEqual([
+    "항목공포 0 ~ 탐욕 10점수값",
+    "추세S&P 500 이 125일 평균보다 높은 정도1.9+1.2%",
+    "변동성VIX10.0-20.0%",
+  ]);
+  expect(screen.getByRole<HTMLMeterElement>("meter", { name: "추세" }).value).toBe(1.9);
+  expect(screen.getByText(/매매 신호가 아닙니다/)).toBeTruthy();
+});
+
+it("받지 못하면 알린다", async () => {
+  renderCard(() => Response.json({ detail: "장애" }, { status: 502 }));
+  expect((await screen.findByRole("alert")).textContent).toContain("계산하지 못했습니다");
+});
+
+it("구간 이름", () => {
+  expect([0, 1.9, 2, 4, 5.9, 6, 8, 10].map(bandOf)).toEqual([
+    "극단적 공포",
+    "극단적 공포",
+    "공포",
+    "중립",
+    "중립",
+    "탐욕",
+    "극단적 탐욕",
+    "극단적 탐욕",
+  ]);
+});

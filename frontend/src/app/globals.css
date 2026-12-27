@@ -572,3 +572,18 @@ main:not(.home) > .symbol-search {
   margin-right: 0.4rem;
   vertical-align: middle;
 }
+
+.sentiment meter {
+  width: 100%;
+  min-width: 80px;
+  height: 14px;
+}
+.sentiment .score strong {
+  font-size: 1.5rem;
+}
+.sentiment table {
+  width: 100%;
+}
+.sentiment td:nth-child(2) {
+  width: 35%;
+}
