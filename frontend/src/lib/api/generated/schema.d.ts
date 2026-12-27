@@ -484,11 +484,13 @@ export interface components {
         };
         /**
          * OverviewItem
-         * @description quote 가 null 이면 제공처가 이 항목을 주지 않았다
+         * @description quote 가 null 이면 제공처가 이 항목을 주지 않았다. has_chart 가 거짓이면 일봉이 없다
          */
         OverviewItem: {
             /** Code */
             code: string;
+            /** Has Chart */
+            has_chart: boolean;
             /** Name */
             name: string;
             quote: components["schemas"]["OverviewQuote"] | null;
@@ -496,17 +498,15 @@ export interface components {
              * Unit
              * @enum {string}
              */
-            unit: "price" | "percent";
+            unit: "price" | "percent" | "spread";
         };
         /**
          * OverviewQuote
-         * @description change 는 전 거래일 종가 대비 등락폭(등락률에서 계산), change_rate 는 비율(0.01 = 1%). 등락을 모르면 둘 다 null
+         * @description change 는 전 거래일 종가 대비 등락폭(등락률에서 계산), change_rate 는 비율(0.01 = 1%). 등락을 모르면 둘 다 null.
+         *     금리는 등락률이 뜻이 없어 change 만 있을 수 있다. at 이 날짜뿐이면 하루 한 번 나오는 값이다
          */
         OverviewQuote: {
-            /**
-             * At
-             * Format: date-time
-             */
+            /** At */
             at: string;
             /** Change */
             change: number | null;
@@ -711,7 +711,7 @@ export interface components {
              * Unit
              * @enum {string}
              */
-            unit: "price" | "percent";
+            unit: "price" | "percent" | "spread";
         };
         /** SymbolQuotes */
         SymbolQuotes: {

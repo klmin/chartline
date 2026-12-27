@@ -1,8 +1,9 @@
 """글로벌 시황판: 정해 둔 항목의 현재값과 전 거래일 대비 등락(ADR 0012, phase6-market-overview.md)."""
 
 import asyncio
+import logging
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime
 from itertools import batched
 from typing import Literal
 
@@ -11,14 +12,23 @@ from pydantic import BaseModel
 from app.core.cache import TtlCache
 from app.market.fixed import FIXED_SYMBOLS
 from app.market.http import ProviderError
-from app.market.port import QuoteSource
-from app.market.schemas import Quote
+from app.market.port import QuoteSource, YieldSource
+from app.market.schemas import Quote, YieldCurve
 
-Unit = Literal["price", "percent"]  # percent: 값 자체가 % 인 금리. 등락은 bp 로 보여 준다
+log = logging.getLogger(__name__)
+
+Curves = tuple[YieldCurve, YieldCurve]  # 가장 최근 거래일, 그 앞 거래일
+
+# percent: 값 자체가 % 인 금리, spread: 두 금리의 차이(%p). 둘 다 등락은 bp 로 보여 준다
+Unit = Literal["price", "percent", "spread"]
+YIELD_TIMEOUT_SECONDS = 3.0  # 하루 한 번 바뀌는 값 때문에 시황 전체를 기다리게 하지 않는다
+YIELD_RETRY_SECONDS = 300.0
 
 
 @dataclass(frozen=True)
 class Entry:
+    """야후에서 현재값을 받는 항목"""
+
     code: str
     unit: Unit = "price"
 
@@ -27,11 +37,37 @@ class Entry:
         return FIXED_SYMBOLS[self.code].name
 
 
-GROUPS: tuple[tuple[str, tuple[Entry, ...]], ...] = (
+@dataclass(frozen=True)
+class YieldEntry:
+    """재무부가 하루 한 번 내는 금리. minus 가 있으면 두 만기의 차이다"""
+
+    code: str
+    name: str
+    years: int
+    minus: int | None = None
+
+    @property
+    def unit(self) -> Unit:
+        return "percent" if self.minus is None else "spread"
+
+    def value(self, curve: YieldCurve) -> float:
+        return curve.rates[self.years] - (curve.rates[self.minus] if self.minus else 0)
+
+
+GROUPS: tuple[tuple[str, tuple[Entry | YieldEntry, ...]], ...] = (
     ("미국", (Entry("^GSPC"), Entry("^IXIC"), Entry("^DJI"), Entry("^RUT"), Entry("^VIX"))),
     ("아시아", (Entry("^KS11"), Entry("^KQ11"), Entry("^N225"), Entry("^HSI"))),
     ("환율", (Entry("KRW=X"), Entry("DX-Y.NYB"))),
-    ("미 국채 금리", (Entry("^TNX", "percent"), Entry("^TYX", "percent"))),
+    (
+        "미 국채 금리",
+        (
+            YieldEntry("US2Y", "미 국채 2년", 2),
+            Entry("^TNX", "percent"),
+            YieldEntry("US20Y", "미 국채 20년", 20),
+            Entry("^TYX", "percent"),
+            YieldEntry("US10Y-US2Y", "10년-2년 차", 10, minus=2),
+        ),
+    ),
     (
         "원자재",
         (
@@ -46,24 +82,26 @@ GROUPS: tuple[tuple[str, tuple[Entry, ...]], ...] = (
     ("코인", (Entry("BTC-USD"), Entry("ETH-USD"), Entry("SOL-USD"), Entry("XRP-USD"))),
 )
 UNITS: dict[str, Unit] = {e.code: e.unit for _, entries in GROUPS for e in entries}
-CODES = tuple(e.code for _, entries in GROUPS for e in entries)
+CODES = tuple(e.code for _, entries in GROUPS for e in entries if isinstance(e, Entry))
 
 
 class OverviewQuote(BaseModel):
-    """change 는 전 거래일 종가 대비 등락폭(등락률에서 계산), change_rate 는 비율(0.01 = 1%). 등락을 모르면 둘 다 null"""
+    """change 는 전 거래일 종가 대비 등락폭(등락률에서 계산), change_rate 는 비율(0.01 = 1%). 등락을 모르면 둘 다 null.
+    금리는 등락률이 뜻이 없어 change 만 있을 수 있다. at 이 날짜뿐이면 하루 한 번 나오는 값이다"""
 
     price: float
     change: float | None
     change_rate: float | None
-    at: datetime
+    at: datetime | date
 
 
 class OverviewItem(BaseModel):
-    """quote 가 null 이면 제공처가 이 항목을 주지 않았다"""
+    """quote 가 null 이면 제공처가 이 항목을 주지 않았다. has_chart 가 거짓이면 일봉이 없다"""
 
     code: str
     name: str
     unit: Unit
+    has_chart: bool
     quote: OverviewQuote | None
 
 
@@ -88,9 +126,28 @@ def to_overview_quote(quote: Quote) -> OverviewQuote:
     )
 
 
+def to_yield_quote(entry: YieldEntry, curves: Curves) -> OverviewQuote:
+    latest, previous = (entry.value(curve) for curve in curves)
+    return OverviewQuote(
+        price=round(latest, 6),
+        change=round(latest - previous, 6),
+        change_rate=None,
+        at=curves[0].day,
+    )
+
+
 class OverviewService:
-    def __init__(self, source: QuoteSource, cache: TtlCache[str, MarketOverview]) -> None:
+    def __init__(
+        self,
+        source: QuoteSource,
+        cache: TtlCache[str, MarketOverview],
+        yields: YieldSource,
+        yield_cache: TtlCache[str, bool],
+    ) -> None:
         self._source = source
+        self._yields = yields
+        self._yield_cache = yield_cache
+        self._last_curves: Curves | None = None
         self._cache = cache
         self._refreshing: asyncio.Task[MarketOverview] | None = None
         self._last: dict[str, Quote] = {}  # 항목마다 마지막으로 받은 값
@@ -135,26 +192,45 @@ class OverviewService:
             )
         return received, not failures
 
+    async def _curves(self) -> Curves | None:
+        """실패하면 마지막으로 받은 값(날짜가 함께 보인다)을 쓰고, 한동안 다시 부르지 않는다"""
+        key = self._yields.name
+        if self._yield_cache.get(key) is None:
+            try:
+                async with asyncio.timeout(YIELD_TIMEOUT_SECONDS):
+                    self._last_curves = await self._yields.latest()
+                self._yield_cache.set(key, True)
+            except (ProviderError, TimeoutError) as error:
+                log.warning("국채 금리를 받지 못했다: %s", error or "timeout")
+                self._yield_cache.set(key, True, ttl_seconds=YIELD_RETRY_SECONDS)
+        return self._last_curves
+
     async def _refresh(self) -> MarketOverview:
         """일부 묶음만 실패하면 그 항목은 마지막으로 받은 값(기준 시각이 함께 보인다)을 쓰고, 캐시하지 않아
         다음 요청에서 다시 받는다"""
-        quotes, complete = await self._quotes()
+        (quotes, complete), curves = await asyncio.gather(self._quotes(), self._curves())
         self._last |= quotes
         if not complete:
-            return to_overview(self._source.name, self._last)
-        result = to_overview(self._source.name, quotes)
+            return to_overview(self._source.name, self._last, curves)
+        result = to_overview(self._source.name, quotes, curves)
         self._cache.set(self._key, result)
         return result
 
 
-def to_overview(source: str, quotes: dict[str, Quote]) -> MarketOverview:
-    def item(entry: Entry) -> OverviewItem:
+def to_overview(source: str, quotes: dict[str, Quote], curves: Curves | None) -> MarketOverview:
+    def quote_of(entry: Entry | YieldEntry) -> OverviewQuote | None:
+        if isinstance(entry, YieldEntry):
+            return curves and to_yield_quote(entry, curves)
         quote = quotes.get(entry.code)
+        return None if quote is None else to_overview_quote(quote)
+
+    def item(entry: Entry | YieldEntry) -> OverviewItem:
         return OverviewItem(
             code=entry.code,
             name=entry.name,
             unit=entry.unit,
-            quote=quote and to_overview_quote(quote),
+            has_chart=isinstance(entry, Entry),
+            quote=quote_of(entry),
         )
 
     return MarketOverview(

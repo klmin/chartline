@@ -35,6 +35,13 @@ const UNITS: Record<
     suffix: "bp",
     digits: 1,
   },
+  // 두 금리의 차이
+  spread: {
+    price: (value) => `${formatPrice(value, 3)}%p`,
+    change: ({ change }) => change && change * 100,
+    suffix: "bp",
+    digits: 1,
+  },
 };
 
 /** precision 은 가격 항목의 소수 자릿수다. 금리는 늘 셋째 자리까지 */
@@ -57,8 +64,12 @@ export function changeText(
   return { text: `${sign}${size}${suffix}`, trend };
 }
 
-/** 기준 시각을 보는 사람의 시간대로: "12. 23. 20:05" */
+/** 기준 시각을 보는 사람의 시간대로: "12. 23. 20:05". 하루 한 번 나오는 값은 날짜만 온다: "12. 24. 하루 한 번" */
 export function timeText(at: string, timeZone?: string): string {
+  if (!at.includes("T")) {
+    const [, month, day] = at.split("-").map(Number);
+    return `${month}. ${day}. 하루 한 번`;
+  }
   return new Intl.DateTimeFormat("ko-KR", {
     month: "numeric",
     day: "numeric",

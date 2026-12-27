@@ -12,12 +12,18 @@ import { cssColor } from "@/lib/theme";
 
 import { MarketIcon } from "./market-icon";
 
-/** 현재값·등락·기준 시각을 보여 주고 차트로 연결하는 카드. 시세가 없어도 연결은 된다 */
-export function QuoteCard({ code, name, unit, quote }: OverviewItem) {
+/** 현재값·등락·기준 시각을 보여 주고 차트로 연결하는 카드. 시세가 없어도 연결은 된다. 일봉이 없는 항목은 연결하지 않는다 */
+export function QuoteCard({
+  code,
+  name,
+  unit,
+  quote,
+  has_chart = true,
+}: Omit<OverviewItem, "has_chart"> & { has_chart?: boolean }) {
   const change = quote && changeText(unit, quote);
   const color = change ? TREND_COLORS[change.trend] : undefined;
-  return (
-    <Link href={{ pathname: "/chart", query: { code } }}>
+  const content = (
+    <>
       <span className="quote-name">
         <MarketIcon code={code} />
         {name}
@@ -29,6 +35,12 @@ export function QuoteCard({ code, name, unit, quote }: OverviewItem) {
           <time dateTime={quote.at}>{timeText(quote.at)}</time>
         </small>
       )}
+    </>
+  );
+  if (!has_chart) return <div className="quote">{content}</div>;
+  return (
+    <Link href={{ pathname: "/chart", query: { code } }} className="quote">
+      {content}
     </Link>
   );
 }

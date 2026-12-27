@@ -52,3 +52,12 @@ class Quote(BaseModel):
     price: float
     change_rate: float | None
     at: datetime
+
+
+class YieldCurve(BaseModel):
+    """하루의 국채 금리. rates 는 만기(년) → 금리(%)"""
+
+    model_config = ConfigDict(frozen=True)
+
+    day: date
+    rates: dict[int, float]

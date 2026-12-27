@@ -16,6 +16,7 @@ from app.market.krx_listing import KrxListingSource
 from app.market.popular import POPULAR_ENTRIES
 from app.market.router import router as market_router
 from app.market.search import SOURCE_TIMEOUT_SECONDS, SymbolSearch
+from app.market.treasury import TreasuryYields
 from app.market.yahoo_quotes import YahooQuotes
 from app.market.yahoo_search import YahooSearchSource
 from app.market.yfinance_candles import YFinanceCandles
@@ -92,7 +93,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 quotes = YahooQuotes(
                     timeout_seconds=settings.http_timeout_seconds, retry=RetryPolicy(attempts=2)
                 )
-                app.state.overview_service = OverviewService(quotes, TtlCache(ttl_seconds=60))
+                treasury = ResilientHttp(client, name="treasury.gov", retry=RetryPolicy(attempts=2))
+                app.state.overview_service = OverviewService(
+                    quotes,
+                    TtlCache(ttl_seconds=60),
+                    TreasuryYields(treasury),
+                    TtlCache(ttl_seconds=3600),  # 하루 한 번 나온다
+                )
                 app.state.quote_service = QuoteService(quotes, TtlCache(ttl_seconds=60))
             try:
                 yield

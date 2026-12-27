@@ -5,15 +5,18 @@ from app.core.cache import TtlCache
 from app.core.config import get_settings
 from app.main import create_app
 from app.market.http import ProviderError, RetryPolicy
-from app.market.port import QuoteSource
+from app.market.port import QuoteSource, YieldSource
 from app.market.search import SymbolSearch
 from app.services.overview import MarketOverview, OverviewService
+from tests.market.fakes import FakeYields
 from tests.services.test_overview import FakeQuotes, quote
 
 
 def get(source: FakeQuotes) -> tuple[int, object]:
     app = create_app()
-    app.state.overview_service = OverviewService(source, TtlCache(ttl_seconds=60))
+    app.state.overview_service = OverviewService(
+        source, TtlCache(ttl_seconds=60), FakeYields(), TtlCache(ttl_seconds=60)
+    )
     response = TestClient(app).get(
         "/api/market/overview"
     )  # lifespan 을 켜지 않아 외부를 부르지 않는다
@@ -39,6 +42,7 @@ def test_overview() -> None:
             "code": "^KS11",
             "name": "코스피",
             "unit": "price",
+            "has_chart": True,
             "quote": {
                 "price": 110.0,
                 "change": 10.0,
@@ -46,8 +50,15 @@ def test_overview() -> None:
                 "at": "2026-12-23T11:05:40Z",
             },
         },
-        {"code": "^KQ11", "name": "코스닥", "unit": "price", "quote": None},
+        {"code": "^KQ11", "name": "코스닥", "unit": "price", "has_chart": True, "quote": None},
     ]
+    assert body["groups"][3]["items"][0] == {
+        "code": "US2Y",
+        "name": "미 국채 2년",
+        "unit": "percent",
+        "has_chart": False,
+        "quote": {"price": 4.85, "change": -0.01, "change_rate": None, "at": "2026-12-24"},
+    }
 
 
 @pytest.mark.parametrize(
@@ -75,11 +86,18 @@ def test_app_wires_and_closes_yahoo_quotes(monkeypatch: pytest.MonkeyPatch) -> N
     ttls: list[float] = []
 
     class Service(OverviewService):
-        def __init__(self, source: QuoteSource, cache: TtlCache[str, MarketOverview]) -> None:
-            super().__init__(source, cache)
-            ttls.append(cache._ttl)
+        def __init__(
+            self,
+            source: QuoteSource,
+            cache: TtlCache[str, MarketOverview],
+            yields: YieldSource,
+            yield_cache: TtlCache[str, bool],
+        ) -> None:
+            super().__init__(source, cache, yields, yield_cache)
+            ttls.extend((cache._ttl, yield_cache._ttl))
 
     monkeypatch.setattr("app.main.YahooQuotes", Source)
+    monkeypatch.setattr("app.main.TreasuryYields", lambda http: FakeYields())
     monkeypatch.setattr("app.main.OverviewService", Service)
     app = create_app()
     app.state.symbol_search = SymbolSearch([])
@@ -90,4 +108,4 @@ def test_app_wires_and_closes_yahoo_quotes(monkeypatch: pytest.MonkeyPatch) -> N
         timeout = get_settings().http_timeout_seconds
         assert made == [("open", {"timeout_seconds": timeout, "retry": RetryPolicy(attempts=2)})]
     assert made[-1] == ("close", None)
-    assert ttls == [60]
+    assert ttls == [60, 3600]
