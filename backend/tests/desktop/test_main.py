@@ -150,7 +150,7 @@ def test_window_keeps_storage(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -
     open_window("http://127.0.0.1:18765", tmp_path)
 
     assert fake.options == {"private_mode": False, "storage_path": str(tmp_path)}
-    assert fake.settings == {"ALLOW_FILE_URLS": False}
+    assert fake.settings == {"ALLOW_FILE_URLS": False, "ALLOW_DOWNLOADS": True}
 
 
 def test_window_needs_webview2(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

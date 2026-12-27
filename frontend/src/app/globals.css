@@ -490,6 +490,16 @@ button:disabled {
   vertical-align: middle;
 }
 
+section:fullscreen {
+  overflow-y: auto;
+  border: 0;
+  border-radius: 0;
+}
+
+section:fullscreen .price-chart {
+  height: max(420px, calc(100vh - 210px));
+}
+
 /* 옆 칸은 제자리에서 따로 넘긴다 — 표를 넘겨 보는 동안 차트가 보인다 */
 @media (min-width: 1100px) {
   .chart-layout {

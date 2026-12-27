@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { chartSettings } from "@/lib/chart-settings";
 import { CHART_COLORS } from "@/lib/chart-colors";
+import { download, withHeader } from "@/lib/chart-image";
 import { recentSymbols } from "@/lib/recent-symbols";
 
 import { ThemeButton } from "../theme-button";
@@ -16,6 +17,7 @@ const params = { code: "005930.KS" as string | null };
 vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(params.code ? { code: params.code } : {}),
 }));
+vi.mock("@/lib/chart-image", () => ({ download: vi.fn(), withHeader: vi.fn() }));
 // 캔버스를 쓰는 차트 라이브러리는 jsdom 에서 그릴 수 없다 — 받은 데이터만 확인한다
 const setData = vi.fn();
 /** 지금 차트의 선·막대: 창 번호, 옵션, 마지막 값 */
@@ -146,6 +148,7 @@ vi.mock("lightweight-charts", () => {
         subscribeClick: (handler: (event: { time?: string }) => void) => {
           clickOn = (time) => act(() => handler({ time }));
         },
+        takeScreenshot: () => document.createElement("canvas"),
         remove: vi.fn(),
       };
     },
@@ -1518,6 +1521,15 @@ describe("ChartView", () => {
       expect(status()).not.toContain("2024-01-05");
       press("전체");
       expect(status()).toContain("2024-01-05, 2026-12-11");
+    });
+
+    it("보이는 차트를 종목과 마지막 봉 날짜로 이름 지어 저장한다", async () => {
+      await open();
+      press("이미지 저장");
+      expect(vi.mocked(download).mock.calls[0]?.[1]).toMatch(/^005930\.KS-\d{4}-\d{2}-\d{2}\.png$/);
+      expect(vi.mocked(withHeader).mock.calls[0]?.[1]).toMatch(
+        /^삼성전자 005930\.KS · 일봉 · .* · 출처 /,
+      );
     });
 
     it("고른 기간과 로그 눈금을 다른 종목에서도 쓰고, 백테스트 기간은 바꾸지 않는다", async () => {
