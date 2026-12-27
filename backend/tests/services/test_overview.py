@@ -238,3 +238,18 @@ def test_codes_match_plan() -> None:
         "KRW=X", "DX-Y.NYB", "^TNX", "^TYX", "CL=F", "BZ=F", "NG=F", "GC=F", "SI=F", "HG=F",
         "BTC-USD", "ETH-USD", "SOL-USD", "XRP-USD",
     )  # fmt: skip
+
+
+async def test_yield_fetch_is_not_repeated_while_quotes_fail() -> None:
+    class Slow(FakeYields):
+        async def latest(self) -> tuple[YieldCurve, YieldCurve]:
+            result = await super().latest()
+            await asyncio.sleep(0.01)
+            return result
+
+    yields = Slow()
+    overview = service(FakeQuotes(error=ProviderError("x")), yields=yields)
+    for _ in range(3):
+        with pytest.raises(ProviderError):
+            await overview.overview()
+    assert yields.calls == 1

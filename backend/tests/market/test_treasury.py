@@ -11,6 +11,7 @@ from .fakes import http_with
 HEADER = 'Date,"1 Mo","2 Yr","5 Yr","10 Yr","20 Yr","30 Yr"\n'
 DEC_24 = "12/24/2026,4.35,4.85,4.86,5.04,5.46,5.43\n"
 DEC_23 = "12/23/2026,4.35,4.86,4.87,5.03,5.45,5.42\n"
+DEC_22 = "12/22/2026,4.35,4.80,4.87,5.03,5.45,5.42\n"
 JAN_4 = "01/04/2027,4.35,4.80,4.86,5.00,5.40,5.41\n"
 
 
@@ -50,6 +51,16 @@ async def test_latest_two_days_from_this_year() -> None:
 
     assert [c.day.day for c in await yields.latest()] == [24, 23]
     assert called == [2026]
+
+
+async def test_blank_day_is_kept_as_previous_but_not_as_latest() -> None:
+    blank = "12/{}/2026,4.35,,,,,\n"
+    yields, _ = source({2026: HEADER + DEC_24 + blank.format(23) + DEC_22}, date(2026, 12, 27))
+    latest, previous = await yields.latest()
+    assert (latest.day.day, previous.day.day, previous.rates) == (24, 23, {})
+
+    yields, _ = source({2026: HEADER + blank.format(24) + DEC_23 + DEC_22}, date(2026, 12, 27))
+    assert [c.day.day for c in await yields.latest()] == [23, 22]
 
 
 @pytest.mark.parametrize(

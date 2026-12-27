@@ -212,7 +212,15 @@ class OverviewService:
     async def _refresh(self) -> MarketOverview:
         """일부 묶음만 실패하면 그 항목은 마지막으로 받은 값(기준 시각이 함께 보인다)을 쓰고, 캐시하지 않아
         다음 요청에서 다시 받는다"""
-        (quotes, complete), curves = await asyncio.gather(self._quotes(), self._curves())
+        # 시세가 먼저 실패해도 금리까지 기다린다. 안 하면 도는 중인 금리 호출을 다음 요청이 또 부른다
+        received, curves = await asyncio.gather(
+            self._quotes(), self._curves(), return_exceptions=True
+        )
+        if isinstance(received, BaseException):
+            raise received
+        if isinstance(curves, BaseException):
+            raise curves
+        quotes, complete = received
         self._last |= quotes
         if not complete:
             return to_overview(self._source.name, self._last, curves)
