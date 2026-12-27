@@ -19,6 +19,7 @@ log = logging.getLogger(__name__)
 
 WEEK_BARS, MONTH_BARS = 5, 21
 RETRY_SECONDS = 300.0  # 실패하면 마지막 값을 주며 이만큼 다시 부르지 않는다
+FIRST_RETRY_SECONDS = 60.0  # 줄 값이 없을 때
 
 
 class SentimentFactor(BaseModel):
@@ -43,7 +44,7 @@ class SentimentService:
     def __init__(
         self,
         charts: ChartService,
-        cache: TtlCache[str, MarketSentiment],
+        cache: TtlCache[str, MarketSentiment | ProviderError],
         *,
         now: Callable[[], datetime] = lambda: datetime.now(UTC),
     ) -> None:
@@ -56,18 +57,23 @@ class SentimentService:
     async def current(self) -> MarketSentiment:
         """새로 받지 못하면 마지막 값(as_of 가 함께 보인다)을 준다. 그것도 없으면 ProviderError"""
         async with self._refreshing:  # 함께 온 요청은 한 번 받은 것을 나눠 쓴다
-            cached = self._cache.get("sentiment")
-            if cached is not None:
-                return cached
-            try:
-                self._last = await self._compute()
-                self._cache.set("sentiment", self._last)
-            except (ProviderError, CandlesNotFoundError) as error:
-                if self._last is None:
-                    raise ProviderError("심리 게이지에 쓸 시세를 받지 못했다") from error
-                log.warning("심리 게이지를 새로 계산하지 못했다: %s", error)
-                self._cache.set("sentiment", self._last, ttl_seconds=RETRY_SECONDS)
-            return self._last
+            result = self._cache.get("sentiment") or await self._refresh()
+        if isinstance(result, ProviderError):
+            raise ProviderError(str(result))
+        return result
+
+    async def _refresh(self) -> MarketSentiment | ProviderError:
+        """실패도 잠시 기억한다 — 기다리던 요청이 차례로 일곱 종목을 다시 부르지 않게"""
+        try:
+            self._last = await self._compute()
+        except (ProviderError, CandlesNotFoundError) as error:
+            log.warning("심리 게이지를 계산하지 못했다: %s", error)
+            result = self._last or ProviderError("심리 게이지에 쓸 시세를 받지 못했다")
+            ttl = RETRY_SECONDS if self._last else FIRST_RETRY_SECONDS
+            self._cache.set("sentiment", result, ttl_seconds=ttl)
+            return result
+        self._cache.set("sentiment", self._last)
+        return self._last
 
     async def _compute(self) -> MarketSentiment:
         today = exchange_today(sentiment.SP500, self._now())
