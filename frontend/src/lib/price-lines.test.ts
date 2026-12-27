@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  pricePrecision,
   byPriceDesc,
   changedParams,
   DEFAULT_LINE_TOGGLES,
@@ -219,5 +220,19 @@ describe("price-lines", () => {
       buy: "true",
       buy_params: "steps:4,gap:1.5",
     });
+  });
+});
+
+describe("pricePrecision", () => {
+  it.each([
+    ["005930.KS", 183_700, 0],
+    ["AAPL", 0.5, 2],
+    ["BTC-USD", 49_748, 2],
+    ["XRP-USD", 1.392, 3],
+    ["XRP-USD", 0.8062, 4],
+    ["SHIB-USD", 0.000003, 6],
+    ["XRP-USD", undefined, 2],
+  ])("%s %d → 소수 %d자리", (code, price, digits) => {
+    expect(pricePrecision(code, price)).toBe(digits);
   });
 });

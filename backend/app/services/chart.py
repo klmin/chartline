@@ -14,7 +14,7 @@ import numpy as np
 from app.analysis import indicators as ind
 from app.analysis.formulas import Ohlcv
 from app.core.cache import TtlCache
-from app.market.calendar import exchange_today
+from app.market.calendar import exchange_today, is_crypto
 from app.market.port import CandleSource
 from app.market.schemas import Candle, DailyCandles, Symbol, SymbolKind
 from app.market.search import SymbolSearch
@@ -72,13 +72,20 @@ def lines_start(end: date, request: LineRequest) -> date:
     return end - to_calendar_days(request.formula.history_bars(request.params))
 
 
-CURRENCIES: dict[str, Literal["KRW", "USD"]] = {"KS": "KRW", "KQ": "KRW", "": "USD"}
+CURRENCIES: dict[str, Literal["KRW", "USD"]] = {
+    "KS": "KRW",
+    "KQ": "KRW",
+    "": "USD",
+    "KRW": "KRW",
+    "USD": "USD",
+}
 
 
 def to_turnover(symbol: Symbol, amounts: list[float | None]) -> Turnover | None:
-    """통화는 시세 코드의 거래소 접미사로 안다. 접미사가 없으면 미국 종목이다"""
-    currency = CURRENCIES.get(symbol.code.partition(".")[2].upper())
-    if symbol.kind not in ("stock", "etf") or currency is None or not amounts:
+    """통화는 주식이면 시세 코드의 거래소 접미사로(없으면 미국), 코인이면 짝지은 통화로(BTC-USD) 안다"""
+    separator = "-" if symbol.kind == "crypto" else "."
+    currency = CURRENCIES.get(symbol.code.partition(separator)[2].upper())
+    if symbol.kind not in ("stock", "etf", "crypto") or currency is None or not amounts:
         return None
     return Turnover(currency=currency, values=[None if a is None else round(a, 2) for a in amounts])
 
@@ -239,13 +246,15 @@ def compute_indicators(
 
 
 def guess_kind(code: str) -> SymbolKind:
-    """검색 소스가 모르는 코드의 종류를 코드 모양으로 짐작한다(yfinance 표기: CL=F 선물, KRW=X 환율, ^GSPC 지수)"""
+    """검색 소스가 모르는 코드의 종류를 코드 모양으로 짐작한다(yfinance 표기: CL=F 선물, KRW=X 환율, ^GSPC 지수, BTC-USD 코인)"""
     if code.endswith("=F"):
         return "future"
     if code.endswith("=X"):
         return "currency"
     if code.startswith("^"):
         return "index"
+    if is_crypto(code):
+        return "crypto"
     return "stock"
 
 

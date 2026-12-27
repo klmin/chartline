@@ -16,6 +16,7 @@ const KIND_LABEL: Record<MarketSymbol["kind"], string> = {
   index: "지수",
   future: "선물",
   currency: "환율",
+  crypto: "코인",
 };
 
 type Option = Pick<MarketSymbol, "code" | "name"> & { note?: string };

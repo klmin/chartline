@@ -83,6 +83,9 @@ async def test_turnover_is_cut_with_candles() -> None:
         ("^GSPC", "index", None),
         ("GC=F", "future", None),
         ("KRW=X", "currency", None),
+        ("BTC-USD", "crypto", "USD"),
+        ("BTC-KRW", "crypto", "KRW"),
+        ("BTC-EUR", "crypto", None),
     ],
 )
 def test_turnover_currency(code: str, kind: SymbolKind, currency: str | None) -> None:
@@ -140,7 +143,14 @@ async def test_missing_only_range_is_reported() -> None:
 
 @pytest.mark.parametrize(
     ("code", "kind"),
-    [("CL=F", "future"), ("EURUSD=X", "currency"), ("^GSPC", "index"), ("AAPL", "stock")],
+    [
+        ("CL=F", "future"),
+        ("EURUSD=X", "currency"),
+        ("^GSPC", "index"),
+        ("AAPL", "stock"),
+        ("BTC-USD", "crypto"),
+        ("BRK-B", "stock"),
+    ],
 )
 async def test_unknown_symbol_falls_back_to_code(code: str, kind: str) -> None:
     symbol = await service(FakeCandles()).symbol(code)

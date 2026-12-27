@@ -10,6 +10,7 @@ import pandas as pd
 import yfinance as yf
 from numpy.typing import NDArray
 
+from app.market.calendar import is_crypto
 from app.market.http import DEFAULT_RETRY, ProviderError, RetryPolicy
 from app.market.port import CandlesNotFoundError
 from app.market.schemas import Candle, DailyCandles
@@ -76,6 +77,14 @@ def amount(frame: pd.DataFrame) -> pd.Series:
     return (frame["High"] + frame["Low"] + frame["Close"]) / 3 * frame["Volume"]
 
 
+def to_coins(frame: pd.DataFrame) -> pd.DataFrame:
+    """코인의 거래량을 수량으로 바꾼다. 야후는 코인만 거래량을 금액으로 준다(BTC-KRW 가 BTC-USD 의 환율 배다)"""
+    if frame.empty:
+        return frame
+    price = (frame["High"] + frame["Low"] + frame["Close"]) / 3
+    return frame.assign(Amount=frame["Volume"], Volume=frame["Volume"] / price)
+
+
 def steady(ratio: NDArray[np.float64]) -> NDArray[np.float64]:
     """이웃한 값의 차이가 RATIO_NOISE 이하로 이어지는 구간을 중앙값 하나로 바꾼다. 빈 값(NaN)은 그대로 둔다"""
     result = ratio.copy()
@@ -93,9 +102,9 @@ def _number(value: Any) -> float | None:
     return number if math.isfinite(number) else None
 
 
-def to_daily(frame: pd.DataFrame) -> DailyCandles:
+def to_daily(frame: pd.DataFrame, *, weekends: bool = False) -> DailyCandles:
     """인덱스는 거래소 시간대의 자정이라 .date 가 곧 현지 거래일이다. OHLC 가 비거나 무한대이거나 모두 0 인 행은
-    봉으로 쓰지 않고(NaN 을 응답에 넣지 않는다) missing 에 날짜만 남긴다. 주말의 빈 행은 거래일이 아니라 뺀다(달러인덱스는 일요일마다 온다).
+    봉으로 쓰지 않고(NaN 을 응답에 넣지 않는다) missing 에 날짜만 남긴다. 주말의 빈 행은 거래일이 아니라 뺀다(달러인덱스는 일요일마다 온다). 쉬지 않는 코인은 weekends 로 남긴다.
     같은 날짜가 겹치면(yfinance 가 장중 마지막 봉을 한 번 더 붙이는 경우) 값이 있는 마지막 행만 남긴다"""
     if frame.empty:
         return DailyCandles()
@@ -125,7 +134,9 @@ def to_daily(frame: pd.DataFrame) -> DailyCandles:
     return DailyCandles(
         candles=[candle for candle, _ in rows],
         amounts=[traded for _, traded in rows],
-        missing=sorted(day for day in empty - candles.keys() if day.weekday() < SATURDAY),
+        missing=sorted(
+            day for day in empty - candles.keys() if weekends or day.weekday() < SATURDAY
+        ),
         cut=bool(frame.attrs.get("cut")),
     )
 
@@ -160,6 +171,8 @@ class YFinanceCandles:
             if classify(error) == "not-found":
                 raise CandlesNotFoundError(code) from None
             return DailyCandles()
+        if is_crypto(code):
+            return to_daily(to_coins(frame), weekends=True)
         return to_daily(frame)
 
     def close(self) -> None:

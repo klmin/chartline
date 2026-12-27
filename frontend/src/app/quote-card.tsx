@@ -7,22 +7,22 @@ import {
   timeText,
   TREND_COLORS,
 } from "@/lib/market-overview";
+import { pricePrecision } from "@/lib/price-lines";
 import { cssColor } from "@/lib/theme";
 
+import { MarketIcon } from "./market-icon";
+
 /** 현재값·등락·기준 시각을 보여 주고 차트로 연결하는 카드. 시세가 없어도 연결은 된다 */
-export function QuoteCard({
-  code,
-  name,
-  unit,
-  quote,
-  precision,
-}: OverviewItem & { precision?: number }) {
+export function QuoteCard({ code, name, unit, quote }: OverviewItem) {
   const change = quote && changeText(unit, quote);
   const color = change ? TREND_COLORS[change.trend] : undefined;
   return (
     <Link href={{ pathname: "/chart", query: { code } }}>
-      <span>{name}</span>
-      <strong>{quote ? priceText(unit, quote, precision) : "–"}</strong>
+      <span className="quote-name">
+        <MarketIcon code={code} />
+        {name}
+      </span>
+      <strong>{quote ? priceText(unit, quote, pricePrecision(code, quote.price)) : "–"}</strong>
       <span style={{ color: color && cssColor(color) }}>{change?.text ?? "–"}</span>
       {quote && (
         <small>

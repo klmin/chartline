@@ -3,7 +3,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
-SymbolKind = Literal["stock", "etf", "index", "future", "currency"]
+SymbolKind = Literal["stock", "etf", "index", "future", "currency", "crypto"]
 
 
 class Symbol(BaseModel):

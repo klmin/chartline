@@ -330,3 +330,20 @@ def test_amount_uses_price_before_dividend_adjustment() -> None:
 
     assert [c.c for c in daily.candles] == [50.0, 45.0, 100.0]
     assert daily.amounts == [300.0, 1000.0, None]  # 봉과 같은 날짜 순서. 거래량을 모르면 null
+
+
+async def test_crypto_volume_becomes_coins_and_weekend_gaps_are_reported() -> None:
+    """야후는 코인의 거래량을 금액으로 주고, 코인은 주말도 거래일이다"""
+    index = pd.DatetimeIndex(["2026-12-25", "2026-12-26", "2026-12-27"]).tz_localize("UTC")
+    price = [100.0, math.nan, 50.0]
+    data = {name: price for name in ("Open", "High", "Low", "Close", "Adj Close")}
+    table = adjust(pd.DataFrame({**data, "Volume": [1000.0, math.nan, 1000.0]}, index=index))
+    source = YFinanceCandles(timeout_seconds=1, retry=NO_WAIT, fetch=lambda *_: table)
+
+    coin = await source.daily("BTC-USD", date(2026, 12, 25), date(2026, 12, 27))
+    stock = await source.daily("AAPL", date(2026, 12, 25), date(2026, 12, 27))
+
+    assert [c.v for c in coin.candles] == [10.0, 20.0]
+    assert coin.amounts == [1000.0, 1000.0]
+    assert coin.missing == [date(2026, 12, 26)]  # 토요일
+    assert ([c.v for c in stock.candles], stock.missing) == ([1000.0, 1000.0], [])
