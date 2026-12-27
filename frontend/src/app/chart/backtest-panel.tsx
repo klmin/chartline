@@ -146,7 +146,7 @@ function Result({ result, precision }: { result: Backtest; precision: number }) 
   return (
     <>
       <p>
-        {summary.first_date} ~ {summary.last_date} · {summary.bars}봉 · {rulesText(result)}
+        {summary.first_date} ~ {summary.last_date} · 일봉 {summary.bars}개 · {rulesText(result)}
       </p>
       <Comparison label={label} summary={summary} />
       <p>{comparisonText(summary)}</p>

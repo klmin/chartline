@@ -10,6 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.analysis.formulas import BuySource, EntryBasis, Formula, Kind, PivotLevel, ProfileLevel
 from app.analysis.indicators import SEED_DECAY
 from app.market.schemas import Candle, Symbol
+from app.services.bars import Interval
 
 Values = list[float | None]
 
@@ -210,6 +211,7 @@ class PriceLineOut(BaseModel):
     last_touch: date | None = None
     valid_from: date
     as_of: date
+    close: float = Field(description="as_of 봉의 종가")
     buy: BuyStepOut | None = None
     entry: EntryOut | None = None
     loss_rate: float | None = None
@@ -227,11 +229,25 @@ class Turnover(BaseModel):
     values: list[float | None]
 
 
+class YearRange(BaseModel):
+    """마지막 봉까지 52주의 최고가·최저가(장중 고가·저가, 수정주가). 같은 가격이면 최근 날짜다.
+    from_high·from_low 는 마지막 종가가 그 가격보다 얼마나 떨어져 있는지다(-0.2 = 20% 아래). 가격이 0 이하면 null"""
+
+    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
+
+    high: float
+    high_date: date
+    from_high: float | None
+    low: float
+    low_date: date
+    from_low: float | None
+
+
 class Chart(BaseModel):
     model_config = ConfigDict(json_schema_serialization_defaults_required=True)
 
     symbol: Symbol
-    interval: Literal["1d"]
+    interval: Interval
     adjusted: bool
     source: str
     candles: list[Candle]
@@ -242,6 +258,10 @@ class Chart(BaseModel):
     turnover: Turnover | None = Field(
         default=None,
         description="거래대금. 가격 * 거래량이 금액이 아닌 지수·선물·환율과 통화를 모르는 종목은 null",
+    )
+    year_range: YearRange | None = Field(
+        default=None,
+        description="52주 최고·최저. 봉 종류와 상관없이 일봉으로 구한다. 받은 봉이 52주를 덮지 못하면 null",
     )
     indicators: Indicators = Field(default_factory=Indicators)
     lines: list[PriceLineOut] = Field(default_factory=list, description="금액선. 끄면 빈 목록")

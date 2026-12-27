@@ -4,6 +4,27 @@
  */
 
 export interface paths {
+    "/api/compare": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Comparison
+         * @description 종목마다 기준일(base_date) 종가 대비 수익률. 기준일은 모든 종목에 봉이 생긴 첫날이다.
+         *     수정주가라 배당을 다시 투자한 것과 같고, 환율은 반영하지 않는다
+         */
+        get: operations["get_comparison_api_compare_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/formulas": {
         parameters: {
             query?: never;
@@ -109,7 +130,8 @@ export interface paths {
         };
         /**
          * Get Chart
-         * @description 일봉(수정주가)과 요청한 지표·금액선. 지표 배열은 candles 와 같은 길이·인덱스이고 앞부분(워밍업 전)은 null.
+         * @description 일봉(또는 일봉을 묶은 주봉·월봉, 수정주가)과 요청한 지표·금액선. 지표 배열은 candles 와 같은 길이·인덱스이고 앞부분(워밍업 전)은 null.
+         *     지표는 고른 봉으로, 금액선은 늘 일봉으로 계산한다.
          *     금액선(sr·buy·fib·pivot_week·pivot_month·vp·pullback·breakout·oversold)은 끝일 기준, 장중인 오늘 봉을 뺀 확정된 마지막 봉 시점이다(ADR 0009·0011·0015·0016·0017·0021~0023)
          */
         get: operations["get_chart_api_symbols__code__chart_get"];
@@ -272,9 +294,9 @@ export interface components {
             indicators: components["schemas"]["Indicators"];
             /**
              * Interval
-             * @constant
+             * @enum {string}
              */
-            interval: "1d";
+            interval: "1d" | "1w" | "1mo";
             /**
              * Lines
              * @description 금액선. 끄면 빈 목록
@@ -290,6 +312,41 @@ export interface components {
             symbol: components["schemas"]["Symbol"];
             /** @description 거래대금. 가격 * 거래량이 금액이 아닌 지수·선물·환율과 통화를 모르는 종목은 null */
             turnover: components["schemas"]["Turnover"] | null;
+            /** @description 52주 최고·최저. 봉 종류와 상관없이 일봉으로 구한다. 받은 봉이 52주를 덮지 못하면 null */
+            year_range: components["schemas"]["YearRange"] | null;
+        };
+        /** ComparedSymbol */
+        ComparedSymbol: {
+            /**
+             * Max Drawdown
+             * @description 기준일 뒤 고점(종가) 대비 가장 크게 내린 폭(양수)
+             */
+            max_drawdown: number;
+            /**
+             * Points
+             * @description 기준일부터의 봉. 거래일은 종목마다 다르다
+             */
+            points: components["schemas"]["ReturnPoint"][];
+            symbol: components["schemas"]["Symbol"];
+            /**
+             * Total Return
+             * @description 마지막 봉까지의 수익률
+             */
+            total_return: number;
+        };
+        /**
+         * Comparison
+         * @description unavailable 은 비교하지 못한 종목의 코드: 없는 종목, 기간에 시세가 없는 종목, 기준일 앞에서 시세가 끝난 종목
+         */
+        Comparison: {
+            /** Base Date */
+            base_date: string | null;
+            /** Items */
+            items: components["schemas"]["ComparedSymbol"][];
+            /** Source */
+            source: string;
+            /** Unavailable */
+            unavailable: string[];
         };
         /**
          * EntryOut
@@ -519,6 +576,11 @@ export interface components {
              */
             as_of: string;
             buy: components["schemas"]["BuyStepOut"] | null;
+            /**
+             * Close
+             * @description as_of 봉의 종가
+             */
+            close: number;
             entry: components["schemas"]["EntryOut"] | null;
             /** First Touch */
             first_touch: string | null;
@@ -546,6 +608,19 @@ export interface components {
              * Format: date
              */
             valid_from: string;
+        };
+        /** ReturnPoint */
+        ReturnPoint: {
+            /**
+             * T
+             * Format: date
+             */
+            t: string;
+            /**
+             * V
+             * @description 기준일 종가 대비 수익률(0.1 = 10%)
+             */
+            v: number;
         };
         /** Rsi */
         Rsi: {
@@ -723,6 +798,31 @@ export interface components {
             /** Value Area Share */
             value_area_share: number;
         };
+        /**
+         * YearRange
+         * @description 마지막 봉까지 52주의 최고가·최저가(장중 고가·저가, 수정주가). 같은 가격이면 최근 날짜다.
+         *     from_high·from_low 는 마지막 종가가 그 가격보다 얼마나 떨어져 있는지다(-0.2 = 20% 아래). 가격이 0 이하면 null
+         */
+        YearRange: {
+            /** From High */
+            from_high: number | null;
+            /** From Low */
+            from_low: number | null;
+            /** High */
+            high: number;
+            /**
+             * High Date
+             * Format: date
+             */
+            high_date: string;
+            /** Low */
+            low: number;
+            /**
+             * Low Date
+             * Format: date
+             */
+            low_date: string;
+        };
     };
     responses: never;
     parameters: never;
@@ -732,6 +832,49 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    get_comparison_api_compare_get: {
+        parameters: {
+            query: {
+                /** @description 시세 코드를 쉼표로. 5개까지 */
+                codes: string;
+                /** @description 시작일(포함). 기본: 끝 1년 전 */
+                from?: string | null;
+                /** @description 끝일(포함). 기본: 오늘 */
+                to?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Comparison"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description 시세 제공처 장애 */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     list_formulas_api_formulas_get: {
         parameters: {
             query?: never;
@@ -919,6 +1062,8 @@ export interface operations {
                 from?: string | null;
                 /** @description 끝일(포함). 기본: 오늘 */
                 to?: string | null;
+                /** @description 봉: 1d 일, 1w 주(월요일부터), 1mo 월. 주·월봉의 날짜는 마지막 거래일 */
+                interval?: "1d" | "1w" | "1mo";
                 /** @description 이동평균 기간들(5,20,60,120) */
                 ma?: string | null;
                 /** @description 지수이동평균 기간들(12,26) */

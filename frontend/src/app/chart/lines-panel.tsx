@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
 
-import type { Candle } from "@/lib/api/chart";
 import { useFormula } from "@/lib/hooks/use-formula";
 import {
   byPriceDesc,
@@ -20,7 +19,6 @@ import { longestShare } from "@/lib/volume-bars";
 
 type TableProps = {
   lines: readonly PriceLine[];
-  candles: readonly Candle[];
   precision: number;
 };
 
@@ -191,7 +189,7 @@ function SupportResistanceTable({ lines, precision }: TableProps) {
   );
 }
 
-function SplitBuyTable({ lines, candles, precision }: TableProps) {
+function SplitBuyTable({ lines, precision }: TableProps) {
   return (
     <table>
       <thead>
@@ -211,7 +209,7 @@ function SplitBuyTable({ lines, candles, precision }: TableProps) {
               {lineTitle(line)}
             </th>
             <td>{formatPrice(line.price, precision)}</td>
-            <td>{versusClose(line, candles)}</td>
+            <td>{versusClose(line)}</td>
             <td>{line.buy ? formatPercent(line.buy.weight) : "–"}</td>
             <td>{line.buy ? formatPrice(line.buy.average_price, precision) : "–"}</td>
             <td className="basis">{buyBasis(line)}</td>
@@ -222,7 +220,7 @@ function SplitBuyTable({ lines, candles, precision }: TableProps) {
   );
 }
 
-function FibonacciTable({ lines, candles, precision }: TableProps) {
+function FibonacciTable({ lines, precision }: TableProps) {
   const swing = lines[0]?.swing;
   return (
     <>
@@ -239,12 +237,12 @@ function FibonacciTable({ lines, candles, precision }: TableProps) {
           있습니다.
         </p>
       )}
-      <VersusCloseTable lines={lines} candles={candles} precision={precision} />
+      <VersusCloseTable lines={lines} precision={precision} />
     </>
   );
 }
 
-function PivotTable({ lines, candles, precision }: TableProps) {
+function PivotTable({ lines, precision }: TableProps) {
   const pivot = lines[0]?.pivot;
   return (
     <>
@@ -255,12 +253,12 @@ function PivotTable({ lines, candles, precision }: TableProps) {
           {formatPrice(pivot.close, precision)}
         </p>
       )}
-      <VersusCloseTable lines={lines} candles={candles} precision={precision} />
+      <VersusCloseTable lines={lines} precision={precision} />
     </>
   );
 }
 
-function VolumeProfileTable({ lines, candles, precision }: TableProps) {
+function VolumeProfileTable({ lines, precision }: TableProps) {
   const [line] = lines;
   const longest = longestShare(line);
   return (
@@ -272,14 +270,13 @@ function VolumeProfileTable({ lines, candles, precision }: TableProps) {
           {longest !== null && ` · 가장 긴 막대는 전체 거래의 ${formatPercent(longest)}`}
         </p>
       )}
-      <VersusCloseTable lines={lines} candles={candles} precision={precision} />
+      <VersusCloseTable lines={lines} precision={precision} />
     </>
   );
 }
 
 function VersusCloseTable({
   lines,
-  candles,
   precision,
   basis,
 }: TableProps & { basis?: (line: PriceLine) => string }) {
@@ -300,7 +297,7 @@ function VersusCloseTable({
               {lineTitle(line)}
             </th>
             <td>{formatPrice(line.price, precision)}</td>
-            <td>{versusClose(line, candles)}</td>
+            <td>{versusClose(line)}</td>
             {basis && <td className="basis">{basis(line)}</td>}
           </tr>
         ))}
@@ -309,10 +306,8 @@ function VersusCloseTable({
   );
 }
 
-function TradeTable({ lines, candles, precision }: TableProps) {
-  return (
-    <VersusCloseTable lines={lines} candles={candles} precision={precision} basis={tradeBasis} />
-  );
+function TradeTable({ lines, precision }: TableProps) {
+  return <VersusCloseTable lines={lines} precision={precision} basis={tradeBasis} />;
 }
 
 const ENTRY_BASIS: Record<
@@ -330,10 +325,9 @@ function tradeBasis({ entry, loss_rate, gain_rate, formula }: PriceLine): string
   return entry ? ENTRY_BASIS[entry.basis](entry.period, formula.params) : "–";
 }
 
-/** 기준 봉 종가 대비. 기준 봉이 화면 기간에 없으면 "–" */
-function versusClose(line: PriceLine, candles: readonly Candle[]): string {
-  const close = candles.find((c) => c.t === line.as_of)?.c;
-  return close ? formatPercent(line.price / close - 1) : "–";
+/** 기준 봉(as_of) 종가 대비 */
+function versusClose({ price, close }: PriceLine): string {
+  return close ? formatPercent(price / close - 1) : "–";
 }
 
 function buyBasis(line: PriceLine): string {

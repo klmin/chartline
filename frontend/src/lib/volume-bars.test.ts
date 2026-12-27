@@ -16,6 +16,7 @@ const profileLines = (
     last_touch: null,
     valid_from: "2026-12-14",
     as_of: "2026-12-14",
+    close: 100,
     buy: null,
     entry: null,
     loss_rate: null,

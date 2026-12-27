@@ -1,6 +1,6 @@
 import type { CandlestickData, HistogramData } from "lightweight-charts";
 
-import type { Candle } from "@/lib/api/chart";
+import type { Candle, Chart } from "@/lib/api/chart";
 import type { ChartColors } from "@/lib/chart-colors";
 
 /** 일봉 날짜(거래소 현지 YYYY-MM-DD)를 그대로 시간축에 쓴다 — 시간대를 바꾸면 하루씩 밀린다 */
@@ -8,14 +8,16 @@ export function toCandleData(candles: readonly Candle[]): CandlestickData[] {
   return candles.map(({ t, o, h, l, c }) => ({ time: t, open: o, high: h, low: l, close: c }));
 }
 
-/** 거래량이 없는 봉(null)은 막대를 그리지 않는다. 색은 그날 캔들 방향을 따른다 */
+/** 아래쪽 막대: 거래량, 또는 봉마다의 다른 값(거래대금). 값이 없는 봉(null)은 막대를 그리지 않는다. 색은 그날 캔들 방향을 따른다 */
 export function toVolumeData(
   candles: readonly Candle[],
   { up, down }: Pick<ChartColors, "up" | "down">,
+  values: readonly (number | null)[] = candles.map(({ v }) => v),
 ): HistogramData[] {
-  return candles.flatMap(({ t, o, c, v }) =>
-    v == null ? [] : [{ time: t, value: v, color: c >= o ? up : down }],
-  );
+  return candles.flatMap(({ t, o, c }, i) => {
+    const value = values[i];
+    return value == null ? [] : [{ time: t, value, color: c >= o ? up : down }];
+  });
 }
 
 export const RANGES = [
@@ -33,6 +35,15 @@ export type RangeKey = (typeof RANGES)[number]["key"];
 export const VIEW_RANGES = [...RANGES, { key: "all", label: "전체" }] as const;
 
 export type ViewRangeKey = (typeof VIEW_RANGES)[number]["key"];
+
+/** 봉 하나가 담는 기간. date 는 그 봉의 날짜가 뜻하는 것(주봉·월봉은 마지막 거래일) */
+export const INTERVALS = [
+  { key: "1d", label: "일", bar: "일봉", date: "날짜" },
+  { key: "1w", label: "주", bar: "주봉", date: "마지막 거래일" },
+  { key: "1mo", label: "월", bar: "월봉", date: "마지막 거래일" },
+] as const satisfies readonly { key: Chart["interval"]; [text: string]: string }[];
+
+export const intervalOf = (key: Chart["interval"]) => INTERVALS.find((i) => i.key === key)!;
 
 /** 서버가 받는 가장 이른 날짜 */
 export const FIRST_DAY = "1970-01-01";

@@ -9,7 +9,9 @@ describe("chart-settings", () => {
   it("저장한 설정을 그대로 읽는다", () => {
     const settings = {
       range: "5y" as const,
+      interval: "1w" as const,
       log: true,
+      turnover: true,
       toggles: { ...DEFAULT_SETTINGS.toggles, rsi: false, bb: true },
       lineToggles: { ...DEFAULT_SETTINGS.lineToggles, buy: true },
       lineParams: { buy: { steps: 4, gap: 1.5 } },
@@ -24,14 +26,18 @@ describe("chart-settings", () => {
     expect(
       parseSettings({
         range: "2y",
+        interval: "1h",
         log: "yes",
+        turnover: 1,
         toggles: { rsi: false, ma: "false", old: true },
         lineToggles: { vp: true, gone: true },
         lineParams: { vp: { lookback: 60, bad: "1", none: null }, gone: { x: 1 }, fib: 3, sr: {} },
       }),
     ).toEqual({
       range: DEFAULT_SETTINGS.range,
+      interval: "1d",
       log: false,
+      turnover: false,
       toggles: { ...DEFAULT_SETTINGS.toggles, rsi: false },
       lineToggles: { ...DEFAULT_SETTINGS.lineToggles, vp: true },
       lineParams: { vp: { lookback: 60 } },

@@ -47,6 +47,7 @@ def test_chart(client: TestClient, candles: FakeCandles) -> None:
         "candles": [{"t": "2026-12-14", "o": 1.0, "h": 2.0, "l": 0.5, "c": 1.5, "v": 10.0}],
         "missing": ["2026-12-11"],
         "turnover": None,
+        "year_range": None,
         "indicators": {
             "ma": {},
             "ema": {},
@@ -62,6 +63,17 @@ def test_chart(client: TestClient, candles: FakeCandles) -> None:
     assert CANDLE.t.isoformat() == "2026-12-14"
 
 
+def test_interval(client: TestClient) -> None:
+    def interval(**params: str) -> object:
+        body = client.get("/api/symbols/005930.KS/chart", params=params).json()
+        return body.get("interval")
+
+    assert interval() == "1d"
+    assert interval(interval="1w") == "1w"
+    assert interval(interval="1mo") == "1mo"
+    assert client.get("/api/symbols/A/chart", params={"interval": "1m"}).status_code == 422
+
+
 def test_default_range_is_one_year_to_today(client: TestClient, candles: FakeCandles) -> None:
     client.get("/api/symbols/CL=F/chart")
 
@@ -73,7 +85,7 @@ def test_default_range_is_one_year_to_today(client: TestClient, candles: FakeCan
 def test_full_history(client: TestClient, candles: FakeCandles) -> None:
     params = {"from": "1970-01-01", "to": "2026-12-14"}
     assert client.get("/api/symbols/AAPL/chart", params=params).status_code == 200
-    assert candles.calls[0][1] == date(1970, 1, 1)
+    assert candles.calls[0][1] == date(1900, 1, 1)
 
 
 @pytest.mark.parametrize(
@@ -197,6 +209,7 @@ def test_chart_with_support_resistance(wave_client: TestClient) -> None:
         "last_touch",
         "valid_from",
         "as_of",
+        "close",
         "formula",
         "buy",
         "entry",

@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { chartSettings } from "@/lib/chart-settings";
 import { CHART_COLORS } from "@/lib/chart-colors";
 import { recentSymbols } from "@/lib/recent-symbols";
 
@@ -167,6 +168,7 @@ const CHART = {
     stoch: null,
   },
   turnover: null,
+  year_range: null as object | null,
   lines: [],
 };
 
@@ -184,6 +186,7 @@ const LINES = [
     last_touch: "2026-11-20",
     valid_from: "2026-05-11",
     as_of: "2026-12-14",
+    close: 62500,
     formula: FORMULA,
   },
   {
@@ -194,6 +197,7 @@ const LINES = [
     last_touch: "2026-10-05",
     valid_from: "2026-10-12",
     as_of: "2026-12-14",
+    close: 62500,
     formula: FORMULA,
   },
 ];
@@ -208,6 +212,7 @@ const BUY_LINES = [
     last_touch: "2026-11-20",
     valid_from: "2026-05-11",
     as_of: "2026-12-14",
+    close: 62500,
     buy: { step: 1, weight: 0.5, average_price: 61000, source: "support" },
     loss_rate: null,
     formula: BUY_FORMULA,
@@ -220,6 +225,7 @@ const BUY_LINES = [
     last_touch: null,
     valid_from: "2026-12-14",
     as_of: "2026-12-14",
+    close: 62500,
     buy: { step: 2, weight: 0.5, average_price: 59983.3, source: "atr" },
     loss_rate: null,
     formula: BUY_FORMULA,
@@ -232,6 +238,7 @@ const BUY_LINES = [
     last_touch: null,
     valid_from: "2026-12-14",
     as_of: "2026-12-14",
+    close: 62500,
     buy: null,
     loss_rate: 0.04974,
     formula: BUY_FORMULA,
@@ -246,6 +253,7 @@ const fibLine = (ratio: number, price: number, truncated = false) => ({
   last_touch: null,
   valid_from: "2026-11-20",
   as_of: "2026-12-14",
+  close: 62500,
   buy: null,
   loss_rate: null,
   swing: {
@@ -412,7 +420,7 @@ function serve(
     const on = (key: string) => url.searchParams.get(key) === "true";
     return Response.json({
       ...CHART,
-      // 앞뒤 봉의 종가를 다르게 둔다 — 종가 대비는 기준 봉(12-14)으로만 계산해야 한다
+      // 앞뒤 봉의 종가를 다르게 둔다 — 종가 대비는 기준 봉(12-14)의 종가로만 계산해야 한다
       candles: [
         { t: "2026-12-11", o: 50000, h: 51000, l: 49000, c: 50000, v: 10 },
         { t: "2026-12-14", o: 62000, h: 63000, l: 61500, c: 62500, v: 10 },
@@ -517,7 +525,7 @@ describe("ChartView", () => {
       null,
     ]);
     expect(
-      screen.getByText(/계산: SMA 5·20·60·120 · RSI 14\(Wilder\) · MACD 12·26·9/),
+      screen.getByText(/계산\(일봉\): SMA 5·20·60·120 · RSI 14\(Wilder\) · MACD 12·26·9/),
     ).toBeTruthy();
     // RSI 값(55.5)이 선 데이터로 넘어가고, 워밍업 전(null)은 빈 자리로 넘어간다
     expect(setData).toHaveBeenCalledWith([{ time: "2026-12-14", value: 55.5 }]);
@@ -690,12 +698,12 @@ describe("ChartView", () => {
       { t: "2026-12-11", o: 100, h: 130, l: 95, c: 120, v: 2_000_000 },
       { t: "2026-12-14", o: 120, h: 125, l: 100, c: 108, v: null },
     ];
-    const show = async (turnover: object | null = TURNOVER) => {
+    const show = async (turnover: object | null = TURNOVER, volume_ma: object = {}) => {
       const chart = {
         ...CHART,
         candles: CANDLES,
         turnover,
-        indicators: { ...CHART.indicators, ma: {}, rsi: null },
+        indicators: { ...CHART.indicators, ma: {}, rsi: null, volume_ma },
       };
       vi.stubGlobal(
         "fetch",
@@ -786,6 +794,31 @@ describe("ChartView", () => {
       const info = await show(null);
       moveTo("2026-12-11");
       expect(info.textContent).toMatch(/거래량2,000,000$/);
+    });
+
+    it("아래쪽 막대를 거래대금으로 바꾸고, 단위가 다른 거래량 이평은 뺀다", async () => {
+      await show(TURNOVER, { "20": [null, 1500, 1500] });
+      const below = () => series.filter((s) => s.priceScaleId === "volume").map((s) => s.value);
+      const legend = () => screen.getByRole("list", { name: "차트 범례" }).textContent;
+      const button = screen.getByRole("button", { name: "거래대금 막대" });
+      expect(below()).toEqual([2_000_000, 1500]);
+      expect(legend()).toBe("거래량 MA20");
+
+      fireEvent.click(button);
+      expect(button.getAttribute("aria-pressed")).toBe("true");
+      expect(below()).toEqual([230_000_000]);
+      expect(legend()).toBe("");
+      expect(screen.getByText(/거래량 막대에서만/)).toBeTruthy();
+
+      fireEvent.click(button);
+      expect(below()).toEqual([2_000_000, 1500]);
+    });
+
+    it("거래대금을 켜 두었어도 거래대금이 없는 종목은 거래량을 그리고 단추를 감춘다", async () => {
+      chartSettings.update((s) => ({ ...s, turnover: true }));
+      await show(null, { "20": [null, 1500, 1500] });
+      expect(series.filter((s) => s.priceScaleId === "volume")).toHaveLength(2);
+      expect(screen.queryByRole("button", { name: "거래대금 막대" })).toBeNull();
     });
 
     it("십자선을 움직여도 차트를 다시 만들지 않는다", async () => {
@@ -915,14 +948,14 @@ describe("ChartView", () => {
     expect(screen.queryByText(/가까운 지지선 없음/)).toBeNull();
   });
 
-  it("해외 종목, 응답 순서가 섞임, 기준 봉이 표시 봉에 없음", async () => {
+  it("해외 종목, 응답 순서가 섞임, 기준 봉이 표시 봉에 없음(주봉)", async () => {
     params.code = "AAPL";
     const [first, second, stop] = BUY_LINES;
     const lines = [
       { ...stop, price: 170.126 },
       { ...second, price: 175.5, buy: { ...second!.buy, average_price: 178.244 } },
       { ...first, price: 181.25, buy: { ...first!.buy, average_price: 181.25 } },
-    ].map((l) => ({ ...l, as_of: "2026-12-10" }));
+    ].map((l) => ({ ...l, as_of: "2026-12-10", close: 185 }));
     vi.stubGlobal("fetch", serve(LINES, undefined, lines));
     renderView();
     await screen.findByRole("img", { name: "가격 차트" });
@@ -931,9 +964,9 @@ describe("ChartView", () => {
     const panel = await screen.findByRole("region", { name: "분할매수 가격" });
     const rows = within(panel).getAllByRole("row").slice(1);
     expect(rows.map((r) => [...r.children].slice(0, 5).map((c) => c.textContent))).toEqual([
-      ["1차 매수", "181.25", "–", "50.0%", "181.25"],
-      ["2차 매수", "175.50", "–", "50.0%", "178.24"],
-      ["손절", "170.13", "–", "–", "–"],
+      ["1차 매수", "181.25", "-2.0%", "50.0%", "181.25"],
+      ["2차 매수", "175.50", "-5.1%", "50.0%", "178.24"],
+      ["손절", "170.13", "-8.0%", "–", "–"],
     ]);
   });
 
@@ -1403,6 +1436,34 @@ describe("ChartView", () => {
       expect(visible).toEqual({ from: 37, to: 48 });
     });
 
+    it("주봉으로 바꾸면 다시 받고, 봉 번호가 달라지므로 고른 기간으로 다시 맞춘다", async () => {
+      const { fetchMock } = await open();
+      visible = { from: 10.5, to: 20 };
+      // 같은 4년을 석 달에 한 봉으로. 봉 수가 달라 옛 번호를 밀어 맞춘 것과 구별된다
+      const weekly = { ...chart, interval: "1w", candles: MONTHLY.filter((_, i) => i % 3 === 2) };
+      let release = () => {};
+      fetchMock.mockImplementation(async () => {
+        await new Promise<void>((resolve) => (release = resolve));
+        return Response.json(weekly);
+      });
+      expect(chartQuery(fetchMock, 0).get("interval")).toBeNull();
+      press("주봉");
+      await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+      expect(visible).toEqual({ from: 10.5, to: 20 }); // 기다리는 동안은 보던 그대로
+      release();
+      await vi.waitFor(() => expect(created).toBe(2));
+      expect(chartQuery(fetchMock, 1).get("interval")).toBe("1w");
+      expect(visible).toEqual({ from: 12, to: 15 });
+      expect(screen.getByText(/주봉 · 수정주가/)).toBeTruthy();
+      expect(screen.getByText(/^계산\(주봉\)/)).toBeTruthy();
+      expect(screen.getByRole("group", { name: "고른 날의 시세" }).textContent).toMatch(
+        /^마지막 거래일2026-12-14/,
+      );
+      expect(screen.queryByText(/금액선은 봉을 바꿔도/)).toBeNull();
+      fireEvent.click(screen.getByRole("checkbox", { name: "지지·저항" }));
+      expect(screen.getByText(/금액선은 봉을 바꿔도 일봉으로/)).toBeTruthy();
+    });
+
     it("가려진 탭에서 고른 기간은 그려지기 전에 차트를 다시 만들어도 남는다", async () => {
       await open();
       hidden = true;
@@ -1500,6 +1561,29 @@ describe("ChartView", () => {
     renderView();
     await screen.findByRole("alert");
     expect(recentSymbols.current().value).toHaveLength(1);
+  });
+
+  it("52주 최고·최저와 종가까지의 거리를 보인다. 모르면 두지 않는다", async () => {
+    const year_range = {
+      high: 368500,
+      high_date: "2026-06-25",
+      from_high: -0.5015,
+      low: 115000,
+      low_date: "2026-01-02",
+      from_low: 0.5974,
+    };
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ ...CHART, year_range })));
+    renderView();
+    const high = (await screen.findByText(/52주 최고/)).parentElement!;
+    expect(high.textContent).toBe(
+      "52주 최고 368,500 2026-06-25 · 종가는 50.1% 아래52주 최저 115,000 2026-01-02 · 종가는 59.7% 위일봉의 고가·저가(수정주가) 기준",
+    );
+    cleanup();
+
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json(CHART)));
+    renderView();
+    await screen.findByRole("img", { name: "가격 차트" });
+    expect(screen.queryByText(/52주/)).toBeNull();
   });
 
   it("없는 종목은 404 안내", async () => {

@@ -373,7 +373,11 @@
             "$ref": "#/components/schemas/Indicators"
           },
           "interval": {
-            "const": "1d",
+            "enum": [
+              "1d",
+              "1w",
+              "1mo"
+            ],
             "title": "Interval",
             "type": "string"
           },
@@ -411,6 +415,17 @@
               }
             ],
             "description": "거래대금. 가격 * 거래량이 금액이 아닌 지수·선물·환율과 통화를 모르는 종목은 null"
+          },
+          "year_range": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/YearRange"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "52주 최고·최저. 봉 종류와 상관없이 일봉으로 구한다. 받은 봉이 52주를 덮지 못하면 null"
           }
         },
         "required": [
@@ -421,10 +436,87 @@
           "candles",
           "missing",
           "turnover",
+          "year_range",
           "indicators",
           "lines"
         ],
         "title": "Chart",
+        "type": "object"
+      },
+      "ComparedSymbol": {
+        "properties": {
+          "max_drawdown": {
+            "description": "기준일 뒤 고점(종가) 대비 가장 크게 내린 폭(양수)",
+            "title": "Max Drawdown",
+            "type": "number"
+          },
+          "points": {
+            "description": "기준일부터의 봉. 거래일은 종목마다 다르다",
+            "items": {
+              "$ref": "#/components/schemas/ReturnPoint"
+            },
+            "title": "Points",
+            "type": "array"
+          },
+          "symbol": {
+            "$ref": "#/components/schemas/Symbol"
+          },
+          "total_return": {
+            "description": "마지막 봉까지의 수익률",
+            "title": "Total Return",
+            "type": "number"
+          }
+        },
+        "required": [
+          "symbol",
+          "total_return",
+          "max_drawdown",
+          "points"
+        ],
+        "title": "ComparedSymbol",
+        "type": "object"
+      },
+      "Comparison": {
+        "description": "unavailable 은 비교하지 못한 종목의 코드: 없는 종목, 기간에 시세가 없는 종목, 기준일 앞에서 시세가 끝난 종목",
+        "properties": {
+          "base_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base Date"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ComparedSymbol"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "unavailable": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Unavailable",
+            "type": "array"
+          }
+        },
+        "required": [
+          "source",
+          "base_date",
+          "items",
+          "unavailable"
+        ],
+        "title": "Comparison",
         "type": "object"
       },
       "EntryOut": {
@@ -998,6 +1090,11 @@
               }
             ]
           },
+          "close": {
+            "description": "as_of 봉의 종가",
+            "title": "Close",
+            "type": "number"
+          },
           "entry": {
             "anyOf": [
               {
@@ -1130,6 +1227,7 @@
           "last_touch",
           "valid_from",
           "as_of",
+          "close",
           "buy",
           "entry",
           "loss_rate",
@@ -1140,6 +1238,26 @@
           "formula"
         ],
         "title": "PriceLineOut",
+        "type": "object"
+      },
+      "ReturnPoint": {
+        "properties": {
+          "t": {
+            "format": "date",
+            "title": "T",
+            "type": "string"
+          },
+          "v": {
+            "description": "기준일 종가 대비 수익률(0.1 = 10%)",
+            "title": "V",
+            "type": "number"
+          }
+        },
+        "required": [
+          "t",
+          "v"
+        ],
+        "title": "ReturnPoint",
         "type": "object"
       },
       "Rsi": {
@@ -1567,6 +1685,61 @@
         ],
         "title": "VolumeProfileOut",
         "type": "object"
+      },
+      "YearRange": {
+        "description": "마지막 봉까지 52주의 최고가·최저가(장중 고가·저가, 수정주가). 같은 가격이면 최근 날짜다.\nfrom_high·from_low 는 마지막 종가가 그 가격보다 얼마나 떨어져 있는지다(-0.2 = 20% 아래). 가격이 0 이하면 null",
+        "properties": {
+          "from_high": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From High"
+          },
+          "from_low": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From Low"
+          },
+          "high": {
+            "title": "High",
+            "type": "number"
+          },
+          "high_date": {
+            "format": "date",
+            "title": "High Date",
+            "type": "string"
+          },
+          "low": {
+            "title": "Low",
+            "type": "number"
+          },
+          "low_date": {
+            "format": "date",
+            "title": "Low Date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "high",
+          "high_date",
+          "from_high",
+          "low",
+          "low_date",
+          "from_low"
+        ],
+        "title": "YearRange",
+        "type": "object"
       }
     }
   },
@@ -1576,6 +1749,93 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/compare": {
+      "get": {
+        "description": "종목마다 기준일(base_date) 종가 대비 수익률. 기준일은 모든 종목에 봉이 생긴 첫날이다.\n수정주가라 배당을 다시 투자한 것과 같고, 환율은 반영하지 않는다",
+        "operationId": "get_comparison_api_compare_get",
+        "parameters": [
+          {
+            "description": "시세 코드를 쉼표로. 5개까지",
+            "in": "query",
+            "name": "codes",
+            "required": true,
+            "schema": {
+              "description": "시세 코드를 쉼표로. 5개까지",
+              "maxLength": 200,
+              "title": "Codes",
+              "type": "string"
+            }
+          },
+          {
+            "description": "시작일(포함). 기본: 끝 1년 전",
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "시작일(포함). 기본: 끝 1년 전",
+              "title": "From"
+            }
+          },
+          {
+            "description": "끝일(포함). 기본: 오늘",
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "끝일(포함). 기본: 오늘",
+              "title": "To"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Comparison"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "502": {
+            "description": "시세 제공처 장애"
+          }
+        },
+        "summary": "Get Comparison",
+        "tags": [
+          "market"
+        ]
+      }
+    },
     "/api/formulas": {
       "get": {
         "operationId": "list_formulas_api_formulas_get",
@@ -1914,7 +2174,7 @@
     },
     "/api/symbols/{code}/chart": {
       "get": {
-        "description": "일봉(수정주가)과 요청한 지표·금액선. 지표 배열은 candles 와 같은 길이·인덱스이고 앞부분(워밍업 전)은 null.\n금액선(sr·buy·fib·pivot_week·pivot_month·vp·pullback·breakout·oversold)은 끝일 기준, 장중인 오늘 봉을 뺀 확정된 마지막 봉 시점이다(ADR 0009·0011·0015·0016·0017·0021~0023)",
+        "description": "일봉(또는 일봉을 묶은 주봉·월봉, 수정주가)과 요청한 지표·금액선. 지표 배열은 candles 와 같은 길이·인덱스이고 앞부분(워밍업 전)은 null.\n지표는 고른 봉으로, 금액선은 늘 일봉으로 계산한다.\n금액선(sr·buy·fib·pivot_week·pivot_month·vp·pullback·breakout·oversold)은 끝일 기준, 장중인 오늘 봉을 뺀 확정된 마지막 봉 시점이다(ADR 0009·0011·0015·0016·0017·0021~0023)",
         "operationId": "get_chart_api_symbols__code__chart_get",
         "parameters": [
           {
@@ -1965,6 +2225,23 @@
               ],
               "description": "끝일(포함). 기본: 오늘",
               "title": "To"
+            }
+          },
+          {
+            "description": "봉: 1d 일, 1w 주(월요일부터), 1mo 월. 주·월봉의 날짜는 마지막 거래일",
+            "in": "query",
+            "name": "interval",
+            "required": false,
+            "schema": {
+              "default": "1d",
+              "description": "봉: 1d 일, 1w 주(월요일부터), 1mo 월. 주·월봉의 날짜는 마지막 거래일",
+              "enum": [
+                "1d",
+                "1w",
+                "1mo"
+              ],
+              "title": "Interval",
+              "type": "string"
             }
           },
           {

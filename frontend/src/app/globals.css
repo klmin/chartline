@@ -72,6 +72,10 @@ h1 {
   font-size: 20px;
 }
 
+h1:focus {
+  outline: none; /* 초점은 스크립트로만 온다 */
+}
+
 h1 small {
   font-size: 14px;
   font-weight: normal;
@@ -498,7 +502,7 @@ td {
   border-color: var(--accent);
 }
 
-.home input[type="search"] {
+.symbol-search input {
   box-sizing: border-box;
   width: 100%;
   padding: 10px 14px;
@@ -543,4 +547,28 @@ td {
 .symbol-search [role="option"]:hover,
 .symbol-search [role="option"][aria-selected="true"] {
   background: var(--accent-soft);
+}
+
+.year-range {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.25rem;
+  margin: 0 0 0.5rem;
+  font-size: 0.875rem;
+}
+
+main:not(.home) > .symbol-search {
+  max-width: 480px;
+  margin-bottom: 0.75rem;
+}
+.compare-chart {
+  height: min(60vh, 520px);
+}
+.compare i {
+  forced-color-adjust: none; /* 고대비 모드에서도 선과 같은 색 */
+  display: inline-block;
+  width: 12px;
+  height: 3px;
+  margin-right: 0.4rem;
+  vertical-align: middle;
 }
