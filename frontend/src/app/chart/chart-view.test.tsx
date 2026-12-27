@@ -4,7 +4,6 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { CHART_COLORS } from "@/lib/chart-colors";
-import { rangeFor } from "@/lib/chart-data";
 
 import { ChartView } from "./chart-view";
 import { LineLabelsPrimitive } from "./line-labels-primitive";
@@ -52,6 +51,15 @@ const attached = <T extends object>(type: new (...args: never[]) => T) =>
 let moveTo: (time?: string) => void = () => {};
 let clickOn: (time?: string) => void = () => {};
 let crosshairMode: number | undefined;
+/** 지금 차트에 보이는 봉 번호 */
+let visible: { from: number; to: number } | null = null;
+/** 가려진 탭에서는 프레임이 오지 않아 라이브러리가 구간을 아직 옮기지 않은 채로 답한다 */
+let hidden = false;
+let minBarSpacing = 0;
+/** 지금 차트의 창 번호 → 가격축 눈금(1 은 로그) */
+const scaleModes = new Map<number, number>();
+let defaultMode = 0;
+const logPanes = () => [...scaleModes].filter(([, mode]) => mode === 1).map(([pane]) => pane);
 vi.mock("lightweight-charts", () => {
   const addSeries = (
     _type: string,
@@ -64,6 +72,7 @@ vi.mock("lightweight-charts", () => {
     pane = 0,
   ) => {
     if (options?.title) panes.set(options.title, pane);
+    if (!scaleModes.has(pane)) scaleModes.set(pane, defaultMode);
     const { color, priceScaleId } = options ?? {};
     const { formatter: format, minMove } = options?.priceFormat ?? {};
     let close = 0;
@@ -79,7 +88,13 @@ vi.mock("lightweight-charts", () => {
         primitives.push(primitive);
         primitive.attached({ series: api });
       },
-      priceScale: () => ({ applyOptions: vi.fn() }),
+      priceScale: () => ({
+        applyOptions: ({ mode }: { mode?: number }) => {
+          if (mode === undefined || priceScaleId) return;
+          scaleModes.set(pane, mode);
+          defaultMode = mode; // 실제 라이브러리처럼 뒤에 만드는 창이 물려받는다
+        },
+      }),
       // 높이 400 인 창, 200원이 1픽셀, 맨 위가 80,000원
       lastValueData: () => ({ noData: false, price: close }),
       priceToCoordinate: (price: number) => (80000 - price) / 200,
@@ -93,11 +108,21 @@ vi.mock("lightweight-charts", () => {
     LineSeries: "Line",
     LineStyle: { Dashed: 2 },
     CrosshairMode: { Normal: 0, Magnet: 1 },
+    PriceScaleMode: { Normal: 0, Logarithmic: 1 },
     createChart: (
       _el: unknown,
-      options: { layout: { background: { color: string } }; crosshair: { mode?: number } },
+      options: {
+        layout: { background: { color: string } };
+        crosshair: { mode?: number };
+        rightPriceScale: { mode?: number };
+        timeScale: { minBarSpacing: number };
+      },
     ) => {
       crosshairMode = options.crosshair.mode;
+      scaleModes.clear();
+      defaultMode = options.rightPriceScale.mode ?? 0;
+      visible = null;
+      minBarSpacing = options.timeScale.minBarSpacing;
       created += 1;
       background = options.layout.background.color;
       drawn.length = 0;
@@ -108,7 +133,10 @@ vi.mock("lightweight-charts", () => {
       return {
         addSeries,
         panes: () => [],
-        timeScale: () => ({ fitContent: vi.fn() }),
+        timeScale: () => ({
+          getVisibleLogicalRange: () => (hidden ? { from: -100, to: 0 } : visible),
+          setVisibleLogicalRange: (range: { from: number; to: number }) => (visible = range),
+        }),
         subscribeCrosshairMove: (handler: (event: { time?: string }) => void) => {
           moveTo = (time) => act(() => handler({ time }));
         },
@@ -433,6 +461,8 @@ afterEach(() => {
   setData.mockClear();
   createPriceLine.mockClear();
   drawn.length = 0;
+  created = 0;
+  hidden = false;
   params.code = "005930.KS";
   localStorage.clear();
 });
@@ -725,7 +755,7 @@ describe("ChartView", () => {
       expect(info.textContent).toContain("2026-12-10");
     });
 
-    it("고정한 날이 새 기간에 없으면 마지막 봉을 보이고 단추를 감춘다", async () => {
+    it("고정한 날이 새로 받은 봉에 없으면 마지막 봉을 보이고 단추를 감춘다", async () => {
       const info = await show();
       clickOn("2026-12-10");
       const chart = {
@@ -737,7 +767,7 @@ describe("ChartView", () => {
         "fetch",
         vi.fn().mockImplementation(() => Promise.resolve(Response.json(chart))),
       );
-      fireEvent.click(screen.getByRole("button", { name: "3개월" }));
+      fireEvent.click(screen.getByRole("checkbox", { name: "RSI" }));
       await waitFor(() => expect(info.textContent).toContain("2026-12-14"));
       expect(screen.queryByRole("button", { name: "고정 풀기" })).toBeNull();
     });
@@ -803,9 +833,9 @@ describe("ChartView", () => {
     await screen.findByRole("region", { name: "지지·저항선" });
     expect(srLines()).toHaveLength(2);
 
-    // 켠 채로 기간을 바꾼다: 패널은 계산 중, 차트에는 선이 없다
+    // 켠 채로 지표를 바꾼다: 패널은 계산 중, 차트에는 선이 없다
     holding = true;
-    fireEvent.click(screen.getByRole("button", { name: "3개월" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "RSI" }));
     expect(await screen.findByText("금액선을 계산하는 중…")).toBeTruthy();
     expect(srLines()).toEqual([]);
     holding = false;
@@ -916,7 +946,7 @@ describe("ChartView", () => {
     const before = created;
 
     holding = true;
-    fireEvent.click(screen.getByRole("button", { name: "3개월" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "RSI" }));
     await screen.findByText("불러오는 중…");
     expect(created).toBe(before);
 
@@ -1307,37 +1337,139 @@ describe("ChartView", () => {
     ).toBeTruthy();
   });
 
-  it("기간을 바꾸면 그 기간으로 다시 받는다", async () => {
-    const fetchMock = vi.fn().mockImplementation(() => Promise.resolve(Response.json(CHART)));
-    vi.stubGlobal("fetch", fetchMock);
-    renderView();
-    await screen.findByRole("img", { name: "가격 차트" });
+  describe("보이는 기간", () => {
+    // 2026-12-14 에서 거꾸로 한 달에 한 봉, 4년
+    const MONTHLY = Array.from({ length: 48 }, (_, i) => ({
+      ...CHART.candles[0]!,
+      t: new Date(Date.UTC(2023, i, 14)).toISOString().slice(0, 10),
+    }));
+    const chart = { ...CHART, candles: MONTHLY, missing: ["2024-01-05", "2026-12-11"] };
+    const open = async () => {
+      vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 11, 20) });
+      const fetchMock = vi.fn().mockImplementation(() => Promise.resolve(Response.json(chart)));
+      vi.stubGlobal("fetch", fetchMock);
+      const { rerender } = renderView();
+      await screen.findByRole("img", { name: "가격 차트" });
+      await new Promise(requestAnimationFrame); // 맞춘 구간이 그려진 뒤부터 움직일 수 있다
+      return { fetchMock, rerender };
+    };
+    const press = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
 
-    fireEvent.click(screen.getByRole("button", { name: "3개월" }));
+    it("전체를 한 번만 받고, 기간은 보이는 구간만 바꾼다", async () => {
+      const { fetchMock } = await open();
+      expect(chartQuery(fetchMock, 0).get("from")).toBe("1970-01-01");
+      expect(visible).toEqual({ from: 36, to: 47 }); // 1년
 
-    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
-    const [first, second] = fetchMock.mock.calls.map((c) =>
-      (c[0] as URL).searchParams.get("from")!,
-    );
-    expect(second! > first!).toBe(true);
-    expect(screen.getByRole("button", { name: "3개월" }).getAttribute("aria-pressed")).toBe("true");
-  });
+      press("3개월");
+      expect(visible).toEqual({ from: 45, to: 47 });
+      press("전체");
+      expect(visible).toEqual({ from: 0, to: 47 });
+      expect(screen.getByRole("button", { name: "전체" }).getAttribute("aria-pressed")).toBe(
+        "true",
+      );
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(created).toBe(1);
+      expect(minBarSpacing * 15_000).toBeLessThan(200); // 휴대폰에서도 50년 치가 한 화면에 들어간다
+    });
 
-  it("고른 기간을 다른 종목에서도 처음부터 쓰고, 백테스트 기간은 바꾸지 않는다", async () => {
-    vi.stubGlobal("fetch", serve());
-    renderView();
-    await screen.findByRole("img", { name: "가격 차트" });
-    fireEvent.click(screen.getByRole("button", { name: "3년" }));
-    cleanup();
+    it("차트를 다시 만들어도 보던 구간을 두고, 같은 기간을 누르면 돌아온다", async () => {
+      await open();
+      visible = { from: 10.5, to: 20 }; // 끌어서 옮겼다
+      press("로그 눈금");
+      expect(created).toBe(2);
+      expect(logPanes()).toEqual([0]); // MACD·RSI 창은 그대로다
+      expect(visible).toEqual({ from: 10.5, to: 20 });
 
-    params.code = "AAPL";
-    const fetchMock = serve();
-    vi.stubGlobal("fetch", fetchMock);
-    renderView();
-    await screen.findByRole("img", { name: "가격 차트" });
-    expect(chartQuery(fetchMock, 0).get("from")).toBe(rangeFor("3y").from);
-    expect(screen.getByRole("button", { name: "3년" }).getAttribute("aria-pressed")).toBe("true");
-    expect(screen.getByRole<HTMLSelectElement>("combobox", { name: /^기간/ }).value).toBe("5y");
+      press("1년");
+      expect(visible).toEqual({ from: 36, to: 47 });
+    });
+
+    it("지표를 바꿔 다시 받아도 보던 구간을 둔다", async () => {
+      await open();
+      visible = { from: 10.5, to: 20 };
+      fireEvent.click(screen.getByRole("checkbox", { name: "RSI" }));
+      await vi.waitFor(() => expect(created).toBe(2));
+      expect(visible).toEqual({ from: 10.5, to: 20 });
+    });
+
+    it("마지막 봉을 보고 있었으면 새로 생긴 봉을 따라간다", async () => {
+      const { fetchMock } = await open();
+      const candles = [...MONTHLY, { ...MONTHLY[0]!, t: "2026-12-21" }];
+      fetchMock.mockImplementation(async () => Response.json({ ...chart, candles }));
+      vi.setSystemTime(new Date(2026, 11, 21));
+      press("1년"); // 날이 바뀌어 다시 받는다
+      await vi.waitFor(() => expect(created).toBe(2));
+      expect(visible).toEqual({ from: 37, to: 48 });
+    });
+
+    it("가려진 탭에서 고른 기간은 그려지기 전에 차트를 다시 만들어도 남는다", async () => {
+      await open();
+      hidden = true;
+      vi.stubGlobal("requestAnimationFrame", vi.fn());
+      press("3년");
+      press("로그 눈금");
+      expect(created).toBe(2);
+      expect(visible).toEqual({ from: 12, to: 47 });
+    });
+
+    it("종목을 옮기면 이전 종목의 차트를 남기지 않고 고른 기간부터 보인다", async () => {
+      const { fetchMock, rerender } = await open();
+      visible = { from: 1, to: 5 };
+      let release = () => {};
+      fetchMock.mockImplementation(async () => {
+        await new Promise<void>((resolve) => (release = resolve));
+        return Response.json(chart);
+      });
+      params.code = "AAPL";
+      rerender();
+      expect(screen.queryByRole("img", { name: "가격 차트" })).toBeNull();
+      await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+      release();
+      await screen.findByRole("img", { name: "가격 차트" });
+      expect(visible).toEqual({ from: 36, to: 47 });
+    });
+
+    it.each([
+      ["음수였던 적이 없으면 지운다", CHART.candles[0]!.l, ""],
+      ["음수였던 종목은 그대로 보인다", -40, "-100"],
+    ])("가격축의 음수 눈금: %s", async (_name, l, text) => {
+      const candles = [{ ...CHART.candles[0]!, l }];
+      vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ ...CHART, candles })));
+      renderView();
+      await screen.findByRole("img", { name: "가격 차트" });
+      expect(series[0]!.format!(-100)).toBe(text);
+      expect(series[0]!.format!(1000)).toBe("1,000");
+    });
+
+    it("고른 기간에 봉이 없으면 전체를 보인다", async () => {
+      await open();
+      vi.setSystemTime(new Date(2028, 11, 20)); // 거래가 끊긴 종목
+      press("1년");
+      await vi.waitFor(() => expect(visible).toEqual({ from: 0, to: 47 }));
+    });
+
+    it("빠진 날은 고른 기간의 것만 알린다", async () => {
+      await open();
+      const status = () => screen.getByRole("status").textContent;
+      expect(status()).not.toContain("2024-01-05");
+      press("전체");
+      expect(status()).toContain("2024-01-05, 2026-12-11");
+    });
+
+    it("고른 기간과 로그 눈금을 다른 종목에서도 쓰고, 백테스트 기간은 바꾸지 않는다", async () => {
+      await open();
+      press("3년");
+      press("로그 눈금");
+      cleanup();
+
+      params.code = "AAPL";
+      await open();
+      expect(visible).toEqual({ from: 12, to: 47 });
+      expect(logPanes()).toEqual([0]);
+      const range = screen.getByRole<HTMLSelectElement>("combobox", { name: /^기간/ });
+      expect(range.value).toBe("5y");
+      expect([...range.options].map((o) => o.text)).not.toContain("전체"); // 백테스트는 10년까지다
+    });
   });
 
   it("날이 바뀌어도 기간을 다시 누를 때까지 같은 날짜로 받는다", async () => {
@@ -1363,7 +1495,7 @@ describe("ChartView", () => {
     expect(screen.queryByRole("region", { name: "백테스트" })).toBeNull();
   });
 
-  it("빈 기간은 안내만", async () => {
+  it("시세가 없으면 안내만", async () => {
     const stored = { lineToggles: { vp: true } };
     localStorage.setItem("chartline.chart-settings", JSON.stringify(stored));
     vi.stubGlobal(
@@ -1374,7 +1506,7 @@ describe("ChartView", () => {
     );
     renderView();
 
-    expect(await screen.findByText("이 기간에는 시세가 없습니다")).toBeTruthy();
+    expect(await screen.findByText("시세가 없습니다")).toBeTruthy();
     expect(screen.queryByRole("region", { name: "매물대" })).toBeNull();
   });
 
@@ -1514,7 +1646,7 @@ describe("ChartView", () => {
     it("차트를 다시 받다 실패해도 결과가 남는다", async () => {
       await calculate();
       chartFails = true;
-      fireEvent.click(screen.getByRole("button", { name: "3개월" }));
+      fireEvent.click(screen.getByRole("checkbox", { name: "RSI" }));
       await screen.findByRole("alert");
       expect(screen.getByText(/^2021-12-23 ~/)).toBeTruthy();
     });

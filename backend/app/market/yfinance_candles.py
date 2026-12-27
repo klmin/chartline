@@ -51,10 +51,20 @@ def adjust(frame: pd.DataFrame) -> pd.DataFrame:
     반올림되지 않아, 비율이 얼마든 "저점의 평균 = 저가" 같은 동점이 그대로 남는다 → 비율을 float32 로 줄인다"""
     if frame.empty:
         return frame
-    ratio = steady((frame["Adj Close"] / frame["Close"]).to_numpy(float)).astype(np.float32)
+    raw = (frame["Adj Close"] / frame["Close"]).to_numpy(float)
+    start = first_adjustable(raw)
+    frame, ratio = frame.iloc[start:], steady(raw[start:]).astype(np.float32)
     prices = ["Open", "High", "Low", "Close"]
     adjusted = {name: frame[name] * ratio.astype(float) for name in prices}
     return frame.assign(**adjusted, Amount=amount(frame))
+
+
+def first_adjustable(ratio: NDArray[np.float64]) -> int:
+    """수정 비율이 0 이하인 마지막 봉의 다음 번호. 그 앞은 수정주가를 알 수 없어 쓰지 않는다.
+    Yahoo 는 분할 전 단위의 배당을 분할이 반영된 종가에서 빼, 배당이 종가보다 크면 비율이 음수가 된다
+    (SK하이닉스 2002-12-27 이전). 가격이 음수인 날(2020년 WTI)은 비율이 1 이라 남는다"""
+    broken = np.flatnonzero(ratio <= 0)
+    return int(broken[-1]) + 1 if broken.size else 0
 
 
 def amount(frame: pd.DataFrame) -> pd.Series:

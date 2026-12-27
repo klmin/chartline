@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { missingText, rangeFor, toCandleData, toVolumeData } from "./chart-data";
+import {
+  barsSince,
+  followLast,
+  missingText,
+  rangeFor,
+  toCandleData,
+  toVolumeData,
+} from "./chart-data";
 
 const COLORS = { up: "#aa0000", down: "#0000aa" };
 const candles = [
@@ -43,5 +50,22 @@ describe("chart-data", () => {
     expect(missingText(days)).toContain(
       ": 2026-12-02, 2026-12-03, 2026-12-04, 2026-12-07, 2026-12-08 외 1일.",
     );
+  });
+});
+
+describe("보이는 봉의 구간", () => {
+  const candles = ["2026-12-10", "2026-12-11", "2026-12-14"].map((t) => ({
+    ...{ o: 1, h: 1, l: 1, c: 1, v: 1 },
+    t,
+  }));
+
+  it("그날이 없으면 다음 봉부터, 그 뒤로 봉이 없으면 전체", () => {
+    expect(barsSince(candles, "2026-12-12")).toEqual({ from: 2, to: 2 });
+    expect(barsSince(candles, "2027-01-01")).toEqual({ from: 0, to: 2 });
+  });
+
+  it("마지막 봉이 보일 때만 새 봉만큼 옮긴다", () => {
+    expect(followLast({ from: 90, to: 99 }, 100, 102)).toEqual({ from: 92, to: 101 });
+    expect(followLast({ from: 90, to: 97 }, 100, 102)).toEqual({ from: 90, to: 97 });
   });
 });

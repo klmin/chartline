@@ -297,6 +297,18 @@ async def test_pool_bounds_running_fetches() -> None:
     assert peak <= 2
 
 
+def test_drops_bars_before_broken_dividend_adjustment() -> None:
+    """SK하이닉스: 2002-12-27 배당 12,600원이 그날 종가 5,985원보다 커서 그 앞의 비율이 음수다"""
+    nan = math.nan
+    broken = raw(close=[100, 100, nan, 60, 50], adjusted=[-60, 40, nan, -37, 28])
+
+    result = adjust(broken)
+
+    assert list(result.index) == list(broken.index[4:])
+    assert result["Close"].tolist() == pytest.approx([28.0])
+    assert adjust(raw(close=[100, 100], adjusted=[-60, -60])).empty
+
+
 def test_amount_uses_price_before_dividend_adjustment() -> None:
     index = pd.DatetimeIndex(["2026-12-14", "2026-12-11", "2026-12-15"]).tz_localize("Asia/Seoul")
     data = {

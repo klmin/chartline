@@ -3,11 +3,18 @@
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 
 import { type Chart, chartQueries } from "@/lib/api/chart";
 import { errorMessage, isNotFound } from "@/lib/api/error-message";
-import { missingText, RANGES, rangeFor, type RangeKey } from "@/lib/chart-data";
+import {
+  FIRST_DAY,
+  isoDate,
+  missingText,
+  rangeFor,
+  VIEW_RANGES,
+  type ViewRangeKey,
+} from "@/lib/chart-data";
 import { useChartSettings } from "@/lib/hooks/use-chart-settings";
 import { basisText, INDICATORS, indicatorQuery } from "@/lib/indicators";
 import { LINE_GROUPS, LINE_SETS, lineQuery, NO_LINES, pricePrecision } from "@/lib/price-lines";
@@ -24,7 +31,7 @@ import { WatchButton } from "./watch-button";
 /** 정적 내보내기라 종목은 경로가 아니라 쿼리(?code=)로 받는다(ADR 0006) */
 export function ChartView() {
   const code = useSearchParams().get("code")?.trim();
-  if (code) return <SymbolChart code={code} />;
+  if (code) return <SymbolChart key={code} code={code} />;
   return (
     <header>
       <Link href="/">← 검색</Link>
@@ -38,22 +45,32 @@ export function ChartView() {
 function SymbolChart({ code }: { code: string }) {
   // 오늘은 이 화면을 열거나 여기서 기간을 고른 순간으로 고정한다(렌더마다 다시 계산하면 자정에 쿼리 키가 바뀐다)
   const [today, setToday] = useState(() => new Date());
-  const [{ range, toggles, lineToggles, lineParams }, setSettings] = useChartSettings();
+  const [{ range, log, toggles, lineToggles, lineParams }, setSettings] = useChartSettings();
   const lineSets = LINE_SETS.filter((s) => lineToggles[s.key]);
   const { data, error, isPending, isFetching, isPlaceholderData } = useQuery({
-    ...chartQueries.daily(code, rangeFor(range, today), {
-      ...indicatorQuery(toggles),
-      ...lineQuery(lineToggles, lineParams),
-    }),
-    placeholderData: (previous) => previous, // 기간을 바꾸는 동안 이전 차트를 그대로 둔다
+    ...chartQueries.daily(
+      code,
+      { from: FIRST_DAY, to: isoDate(today) },
+      {
+        ...indicatorQuery(toggles),
+        ...lineQuery(lineToggles, lineParams),
+      },
+    ),
+    placeholderData: (previous) => previous, // 지표를 바꾸는 동안 이전 차트를 그대로 둔다
   });
 
-  const select = (key: RangeKey) => {
+  // 같은 기간을 다시 눌러도 새 객체라 끌어서 옮긴 화면이 그 기간으로 돌아온다
+  const view = useMemo(
+    () => ({ from: range === "all" ? FIRST_DAY : rangeFor(range, today).from }),
+    [range, today],
+  );
+  const select = (key: ViewRangeKey) => {
     setToday(new Date());
     setSettings((s) => ({ ...s, range: key }));
   };
 
   const precision = pricePrecision(code);
+  const missing = data?.missing.filter((day) => day >= view.from) ?? []; // 고른 기간의 것만 알린다
   const hasLines = lineSets.length > 0;
   // 이전 응답을 잠시 보여 주는 동안은 선을 그리지 않는다 — 근거(패널)와 같은 응답의 선만 보인다
   const lines = hasLines && data && !error && !isPlaceholderData ? data.lines : NO_LINES;
@@ -70,7 +87,7 @@ function SymbolChart({ code }: { code: string }) {
         <div className="tools">
           {isFetching && <span aria-live="polite">불러오는 중…</span>}
           <div role="group" aria-label="기간" className="segments">
-            {RANGES.map((r) => (
+            {VIEW_RANGES.map((r) => (
               <button
                 key={r.key}
                 type="button"
@@ -81,20 +98,28 @@ function SymbolChart({ code }: { code: string }) {
               </button>
             ))}
           </div>
+          <button
+            type="button"
+            aria-pressed={log}
+            className="toggle"
+            onClick={() => setSettings((s) => ({ ...s, log: !s.log }))}
+          >
+            로그 눈금
+          </button>
           <ThemeButton />
         </div>
       </header>
       <div className="chart-layout">
         <section aria-label="차트" className="card">
-          {data && data.missing.length > 0 && <p role="status">{missingText(data.missing)}</p>}
+          {missing.length > 0 && <p role="status">{missingText(missing)}</p>}
           {error ? (
             <p role="alert">{errorMessage(error, "차트를 불러오지 못했습니다")}</p>
           ) : isPending ? (
             <p>불러오는 중…</p>
           ) : data.candles.length === 0 ? (
-            <p>이 기간에는 시세가 없습니다</p>
+            <p>시세가 없습니다</p>
           ) : (
-            <PriceChart chart={data} lines={lines} precision={precision} />
+            <PriceChart chart={data} view={view} log={log} lines={lines} precision={precision} />
           )}
           {lines.length > 0 && (
             <p className="muted">
@@ -103,9 +128,7 @@ function SymbolChart({ code }: { code: string }) {
           )}
           {/* 금액선·지표는 참고값이다 — 계산 근거를 함께 보여 준다(AGENTS.md) */}
           {basisText(toggles) && (
-            <p className="muted">
-              계산: {basisText(toggles)}. 요청 기간 앞 250봉 이상을 더 받아 계산한 뒤 자른다.
-            </p>
+            <p className="muted">계산: {basisText(toggles)}. 받을 수 있는 첫 봉부터 계산한다.</p>
           )}
         </section>
         <aside aria-label="지표와 금액선">

@@ -8,7 +8,7 @@ from app.analysis.formulas import all_formulas
 from app.analysis.formulas.split_buy import SPLIT_BUY
 from app.market.http import ProviderError
 from app.market.port import CandlesNotFoundError
-from app.market.router import CODE_PATTERN, date_range
+from app.market.router import CODE_PATTERN, MAX_SPAN_DAYS, date_range
 from app.services.backtest import Backtest, BacktestService
 from app.services.indicator_params import (
     MAX_LINE_PARAMS_TEXT,
@@ -82,7 +82,7 @@ async def get_backtest(
     except InvalidIndicatorParam as error:
         raise HTTPException(422, str(error)) from None
     today = date.today()
-    start, end = date_range(start, min(end or today, today), DEFAULT_SPAN_DAYS)
+    start, end = date_range(start, min(end or today, today), DEFAULT_SPAN_DAYS, MAX_SPAN_DAYS)
     service: BacktestService = request.app.state.backtest_service
     try:
         return await service.run(code.upper(), start, end, line, Rules(take, max_hold, cost))
