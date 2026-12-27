@@ -19,7 +19,14 @@ import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 
 import type { Chart } from "@/lib/api/chart";
 import { CHART_COLORS, type ChartColors } from "@/lib/chart-colors";
-import { type BarRange, barsSince, followLast, toCandleData, toVolumeData } from "@/lib/chart-data";
+import {
+  type BarRange,
+  barsSince,
+  followLast,
+  intervalOf,
+  toCandleData,
+  toVolumeData,
+} from "@/lib/chart-data";
 import { useTheme } from "@/lib/hooks/use-theme";
 import { overlays, toLineData } from "@/lib/indicators";
 import {
@@ -142,6 +149,7 @@ export function PriceChart({
         index={find(hovered) ?? pinnedIndex ?? candles.length - 1}
         precision={precision}
         turnover={chart.turnover}
+        dateLabel={intervalOf(chart.interval).date}
         onUnpin={pinnedIndex === undefined ? undefined : () => setPinned(undefined)}
       />
       <div className="price-chart">
@@ -157,7 +165,8 @@ export function PriceChart({
       </div>
       {chart.turnover && (
         <p className="muted">
-          거래대금은 그날의 평균 가격 × 거래량으로 어림한 값입니다.
+          거래대금은 날마다 평균 가격 × 거래량으로 어림한 값입니다
+          {chart.interval !== "1d" && "(주봉·월봉은 그 합)"}.
           {amounts && " 아래쪽 막대는 거래대금이며, 거래량 이평은 거래량 막대에서만 그립니다."}
         </p>
       )}

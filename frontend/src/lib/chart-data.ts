@@ -1,6 +1,6 @@
 import type { CandlestickData, HistogramData } from "lightweight-charts";
 
-import type { Candle } from "@/lib/api/chart";
+import type { Candle, Chart } from "@/lib/api/chart";
 import type { ChartColors } from "@/lib/chart-colors";
 
 /** 일봉 날짜(거래소 현지 YYYY-MM-DD)를 그대로 시간축에 쓴다 — 시간대를 바꾸면 하루씩 밀린다 */
@@ -35,6 +35,15 @@ export type RangeKey = (typeof RANGES)[number]["key"];
 export const VIEW_RANGES = [...RANGES, { key: "all", label: "전체" }] as const;
 
 export type ViewRangeKey = (typeof VIEW_RANGES)[number]["key"];
+
+/** 봉 하나가 담는 기간. date 는 그 봉의 날짜가 뜻하는 것(주봉·월봉은 마지막 거래일) */
+export const INTERVALS = [
+  { key: "1d", label: "일", bar: "일봉", date: "날짜" },
+  { key: "1w", label: "주", bar: "주봉", date: "마지막 거래일" },
+  { key: "1mo", label: "월", bar: "월봉", date: "마지막 거래일" },
+] as const satisfies readonly { key: Chart["interval"]; [text: string]: string }[];
+
+export const intervalOf = (key: Chart["interval"]) => INTERVALS.find((i) => i.key === key)!;
 
 /** 서버가 받는 가장 이른 날짜 */
 export const FIRST_DAY = "1970-01-01";

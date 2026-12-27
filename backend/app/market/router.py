@@ -7,6 +7,7 @@ from app.market.http import ProviderError
 from app.market.port import CandlesNotFoundError
 from app.market.schemas import Symbol
 from app.market.search import SymbolSearch
+from app.services.bars import Interval
 from app.services.chart import ChartService
 from app.services.indicator_params import (
     MAX_LINE_PARAMS_TEXT,
@@ -77,6 +78,10 @@ async def get_chart(
         date | None, Query(alias="from", description="시작일(포함). 기본: 끝 1년 전")
     ] = None,
     end: Annotated[date | None, Query(alias="to", description="끝일(포함). 기본: 오늘")] = None,
+    interval: Annotated[
+        Interval,
+        Query(description="봉: 1d 일, 1w 주(월요일부터), 1mo 월. 주·월봉의 날짜는 마지막 거래일"),
+    ] = "1d",
     ma: Annotated[
         str | None, Query(max_length=40, description="이동평균 기간들(5,20,60,120)")
     ] = None,
@@ -158,7 +163,8 @@ async def get_chart(
         ),
     ] = None,
 ) -> Chart:
-    """일봉(수정주가)과 요청한 지표·금액선. 지표 배열은 candles 와 같은 길이·인덱스이고 앞부분(워밍업 전)은 null.
+    """일봉(또는 일봉을 묶은 주봉·월봉, 수정주가)과 요청한 지표·금액선. 지표 배열은 candles 와 같은 길이·인덱스이고 앞부분(워밍업 전)은 null.
+    지표는 고른 봉으로, 금액선은 늘 일봉으로 계산한다.
     금액선(sr·buy·fib·pivot_week·pivot_month·vp·pullback·breakout·oversold)은 끝일 기준, 장중인 오늘 봉을 뺀 확정된 마지막 봉 시점이다(ADR 0009·0011·0015·0016·0017·0021~0023)"""
     try:
         indicators = parse_indicators(
@@ -183,7 +189,9 @@ async def get_chart(
         raise HTTPException(422, str(error)) from None
     start, end = date_range(start, end or date.today(), DEFAULT_SPAN_DAYS)
     try:
-        return await chart_service(request).daily(code.upper(), start, end, indicators, lines)
+        return await chart_service(request).daily(
+            code.upper(), start, end, indicators, lines, interval
+        )
     except CandlesNotFoundError:
         raise HTTPException(404, "종목을 찾지 못했다") from None
     except ProviderError:

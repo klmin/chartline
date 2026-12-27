@@ -10,6 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.analysis.formulas import BuySource, EntryBasis, Formula, Kind, PivotLevel, ProfileLevel
 from app.analysis.indicators import SEED_DECAY
 from app.market.schemas import Candle, Symbol
+from app.services.bars import Interval
 
 Values = list[float | None]
 
@@ -210,6 +211,7 @@ class PriceLineOut(BaseModel):
     last_touch: date | None = None
     valid_from: date
     as_of: date
+    close: float = Field(description="as_of 봉의 종가")
     buy: BuyStepOut | None = None
     entry: EntryOut | None = None
     loss_rate: float | None = None
@@ -231,7 +233,7 @@ class Chart(BaseModel):
     model_config = ConfigDict(json_schema_serialization_defaults_required=True)
 
     symbol: Symbol
-    interval: Literal["1d"]
+    interval: Interval
     adjusted: bool
     source: str
     candles: list[Candle]

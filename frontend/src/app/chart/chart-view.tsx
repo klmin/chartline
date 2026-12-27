@@ -9,6 +9,8 @@ import { type Chart, chartQueries } from "@/lib/api/chart";
 import { errorMessage, isNotFound } from "@/lib/api/error-message";
 import {
   FIRST_DAY,
+  INTERVALS,
+  intervalOf,
   isoDate,
   missingText,
   rangeFor,
@@ -46,14 +48,15 @@ export function ChartView() {
 function SymbolChart({ code }: { code: string }) {
   // 오늘은 이 화면을 열거나 여기서 기간을 고른 순간으로 고정한다(렌더마다 다시 계산하면 자정에 쿼리 키가 바뀐다)
   const [today, setToday] = useState(() => new Date());
-  const [{ range, log, turnover, toggles, lineToggles, lineParams }, setSettings] =
-    useChartSettings();
+  const [settings, setSettings] = useChartSettings();
+  const { range, interval, log, turnover, toggles, lineToggles, lineParams } = settings;
   const lineSets = LINE_SETS.filter((s) => lineToggles[s.key]);
   const { data, error, isPending, isFetching, isPlaceholderData } = useQuery({
     ...chartQueries.daily(
       code,
       { from: FIRST_DAY, to: isoDate(today) },
       {
+        ...(interval !== "1d" && { interval }),
         ...indicatorQuery(toggles),
         ...lineQuery(lineToggles, lineParams),
       },
@@ -61,10 +64,12 @@ function SymbolChart({ code }: { code: string }) {
     placeholderData: (previous) => previous, // 지표를 바꾸는 동안 이전 차트를 그대로 둔다
   });
 
-  // 같은 기간을 다시 눌러도 새 객체라 끌어서 옮긴 화면이 그 기간으로 돌아온다
+  // 같은 기간을 다시 눌러도 새 객체라 끌어서 옮긴 화면이 그 기간으로 돌아온다.
+  // 봉이 바뀌면 봉 번호의 뜻도 바뀌므로, 새 봉을 받았을 때 고른 기간으로 다시 맞춘다
+  const shown = data?.interval;
   const view = useMemo(
-    () => ({ from: range === "all" ? FIRST_DAY : rangeFor(range, today).from }),
-    [range, today],
+    () => ({ from: range === "all" ? FIRST_DAY : rangeFor(range, today).from, interval: shown }),
+    [range, today, shown],
   );
   const select = (key: ViewRangeKey) => {
     setToday(new Date());
@@ -99,6 +104,19 @@ function SymbolChart({ code }: { code: string }) {
                 onClick={() => select(r.key)}
               >
                 {r.label}
+              </button>
+            ))}
+          </div>
+          <div role="group" aria-label="봉" className="segments">
+            {INTERVALS.map(({ key, label, bar }) => (
+              <button
+                key={key}
+                type="button"
+                aria-label={bar}
+                aria-pressed={key === interval}
+                onClick={() => setSettings((s) => ({ ...s, interval: key }))}
+              >
+                {label}
               </button>
             ))}
           </div>
@@ -149,7 +167,10 @@ function SymbolChart({ code }: { code: string }) {
           )}
           {/* 금액선·지표는 참고값이다 — 계산 근거를 함께 보여 준다(AGENTS.md) */}
           {basisText(toggles) && (
-            <p className="muted">계산: {basisText(toggles)}. 받을 수 있는 첫 봉부터 계산한다.</p>
+            <p className="muted">
+              계산({intervalOf(shown ?? interval).bar}): {basisText(toggles)}. 받을 수 있는 첫
+              봉부터 계산한다.
+            </p>
           )}
         </section>
         <aside aria-label="지표와 금액선">
@@ -174,6 +195,9 @@ function SymbolChart({ code }: { code: string }) {
               />
             ))}
           </div>
+          {hasLines && interval !== "1d" && (
+            <p className="muted">금액선은 봉을 바꿔도 일봉으로 계산합니다.</p>
+          )}
           {hasLines && isPlaceholderData && !error && <p>금액선을 계산하는 중…</p>}
           {lineSets.map(({ key, label, formula }) => (
             <div key={key} className="card">
@@ -183,7 +207,6 @@ function SymbolChart({ code }: { code: string }) {
                   formula={formula}
                   params={lineParams[key]}
                   lines={data.lines}
-                  candles={data.candles}
                   precision={precision}
                 />
               )}
@@ -214,8 +237,13 @@ function SymbolChart({ code }: { code: string }) {
 }
 
 /** "KOSPI · 일봉 · 수정주가 · 출처 yfinance" */
-function sourceText({ symbol, adjusted, source }: Chart): string {
-  return [symbol.market, "일봉", adjusted ? "수정주가" : "원주가", `출처 ${source}`]
+function sourceText({ symbol, interval, adjusted, source }: Chart): string {
+  return [
+    symbol.market,
+    intervalOf(interval).bar,
+    adjusted ? "수정주가" : "원주가",
+    `출처 ${source}`,
+  ]
     .filter(Boolean)
     .join(" · ");
 }

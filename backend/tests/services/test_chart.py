@@ -3,17 +3,20 @@ from datetime import UTC, date, datetime, timedelta
 
 import pytest
 
+from app.analysis import formulas
 from app.core.cache import TtlCache
 from app.market.fixed import FixedSymbolSource
 from app.market.port import CandlesNotFoundError
 from app.market.schemas import Candle, DailyCandles, Symbol, SymbolKind
 from app.market.search import SymbolSearch
+from app.services.bars import Interval
 from app.services.chart import ChartService, guess_kind, to_turnover, warmup_start
-from app.services.schemas import IndicatorRequest, Turnover
+from app.services.schemas import IndicatorRequest, LineRequest, Turnover
 from tests.analysis import reference as ref
 from tests.market.fakes import FakeSource, stock
 
 TODAY = date(2026, 12, 15)
+INTERVALS: tuple[Interval, Interval] = ("1d", "1mo")
 NOW = datetime(2026, 12, 15, 3, tzinfo=UTC)  # 서울 12-15 12:00, 뉴욕 12-14 22:00
 CANDLE = Candle(t=date(2026, 12, 14), o=1, h=2, l=0.5, c=1.5, v=10)
 
@@ -350,3 +353,67 @@ async def test_empty_candles_with_all_indicators() -> None:
     )
     chart = await service(Empty()).daily("A", date(2026, 1, 1), date(2026, 1, 2), request)
     assert chart.candles == []
+
+
+@pytest.mark.parametrize(("interval", "months"), [("1w", 6), ("1mo", 60)])
+async def test_week_and_month_indicators_do_not_depend_on_range(
+    interval: Interval, months: int
+) -> None:
+    """시작일이 주·달 가운데여도 첫 봉이 온전하고, 지표는 전체 이력으로 계산한 값과 같다"""
+    request = IndicatorRequest(ma=(5,), rsi=14)
+    start = TODAY - timedelta(days=30 * months + 3)
+    short = await service(WalkCandles()).daily("A", start, TODAY, request, interval=interval)
+    full = await service(WalkCandles()).daily(
+        "A", WalkCandles.FIRST, TODAY, request, interval=interval
+    )
+    tail = slice(-len(short.candles), None)
+
+    assert 20 < len(short.candles) < len(full.candles)
+    assert short.candles == full.candles[tail]
+    assert short.indicators.ma["5"] == pytest.approx(full.indicators.ma["5"][tail])
+    assert short.indicators.rsi
+    assert full.indicators.rsi
+    assert short.indicators.rsi.values == pytest.approx(full.indicators.rsi.values[tail], abs=1e-4)
+
+    bare = await service(WalkCandles()).daily("A", start, TODAY, interval=interval)
+    assert bare.candles == short.candles  # 지표가 없어 앞을 더 받지 않아도 첫 봉은 온전하다
+
+
+async def test_full_history_is_fetched_once_for_every_interval_and_indicator() -> None:
+    candles = WalkCandles()
+    charts = service(candles)
+    for interval in INTERVALS:
+        for request in (IndicatorRequest(), LONG):
+            await charts.daily("A", date(1970, 1, 1), TODAY, request, interval=interval)
+    assert len(candles.calls) == 1
+
+
+async def test_week_turnover_is_cut_with_candles() -> None:
+    candles = FakeCandles()
+    days = [date(2026, 11, 26), date(2026, 11, 27), date(2026, 12, 3), date(2026, 12, 10)]
+    candles.candles = [CANDLE.model_copy(update={"t": day}) for day in days]
+    candles.amounts = [1, 2, 4, None]
+
+    chart = await service(candles).daily("005930.KS", date(2026, 12, 1), TODAY, interval="1w")
+
+    assert [c.t for c in chart.candles] == days[2:]
+    assert chart.turnover == Turnover(currency="KRW", values=[4.0, None])
+
+
+async def test_lines_are_from_daily_bars_whatever_the_interval() -> None:
+    line = LineRequest(formulas.get("pivot_week"), {})
+    daily, monthly = [
+        await service(WalkCandles()).daily(
+            "A", date(2026, 1, 1), TODAY, lines=[line], interval=interval
+        )
+        for interval in INTERVALS
+    ]
+    assert daily.lines
+    assert monthly.lines == daily.lines
+    assert {x.close for x in daily.lines} == {daily.candles[-2].c}  # 장중인 오늘 봉은 뺀다
+
+
+def test_warmup_of_long_bars_stays_in_date_range() -> None:
+    longest = IndicatorRequest(rsi=250)
+    assert warmup_start(date(1970, 1, 2), longest, "1mo") == date(1900, 1, 1)
+    assert warmup_start(date(2026, 12, 16), IndicatorRequest(), "1w") == date(2026, 12, 14)
