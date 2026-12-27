@@ -1,5 +1,5 @@
 import math
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 from typing import Any, ClassVar
 
@@ -47,6 +47,48 @@ def test_drops_rows_without_price_or_time(field: str, value: Any) -> None:
 @pytest.mark.parametrize("percent", [None, math.nan, math.inf, -100])
 def test_unknown_change_is_none(percent: float | None) -> None:
     assert to_quotes(body(row(regularMarketChangePercent=percent)))["^GSPC"].change_rate is None
+
+
+def vix(**fields: Any) -> dict[str, Any]:
+    """2026-12-27 실제 응답: 휴장한 12-25 에 장이 열린 것으로 오고 마지막 시세는 12-24 다. 일봉의 등락은 -5.48%"""
+    meta = {
+        "regularMarketPrice": 14.82,
+        "regularMarketTime": 1798136100,
+        "regularMarketChangePercent": 0.0,
+        "chartPreviousClose": 14.82,
+        "currentTradingPeriod": {"regular": {"start": 1798185600, "end": 1798233300}},
+        **fields,
+    }
+    return row("^VIX", **meta)
+
+
+OPENED = datetime.fromtimestamp(1798185600, UTC)
+
+
+def test_zero_change_without_trade_since_open_is_unknown() -> None:
+    quote = to_quotes(body(vix()), OPENED)["^VIX"]
+
+    assert (quote.price, quote.change_rate) == (14.82, None)
+    assert to_quotes(body(vix()))["^VIX"].change_rate is None  # 시각을 주지 않으면 지금
+
+
+@pytest.mark.parametrize(
+    ("fields", "now", "expected"),
+    [
+        ({"regularMarketTime": 1798185600}, OPENED, 0),  # 장 시작 뒤 시세가 있는 보합
+        (
+            {"regularMarketChangePercent": 0.132},
+            OPENED,
+            0.00132,
+        ),  # 선물은 새 시세가 없어도 등락을 준다
+        ({}, OPENED - timedelta(seconds=1), 0),  # 다음 장이 아직 열리지 않았다
+        ({"currentTradingPeriod": None}, OPENED, 0),
+        ({"currentTradingPeriod": {"regular": []}}, OPENED, 0),
+        ({"currentTradingPeriod": {"regular": {"start": "x"}}}, OPENED, 0),
+    ],
+)
+def test_keeps_other_changes(fields: dict[str, Any], now: datetime, expected: float) -> None:
+    assert to_quotes(body(vix(**fields)), now)["^VIX"].change_rate == pytest.approx(expected)
 
 
 @pytest.mark.parametrize("bad", [None, [], {}, {"spark": None}, {"spark": {"result": None}}])
@@ -172,4 +214,6 @@ async def test_live_quotes() -> None:
     quotes = await YahooQuotes(timeout_seconds=10).quotes(CODES)
 
     assert set(quotes) == set(CODES)
-    assert all(q.price > 0 and q.change_rate is not None for q in quotes.values())
+    assert all(q.price > 0 for q in quotes.values())
+    # 휴장 뒤에는 등락을 모르는 항목이 있을 수 있다(ADR 0026)
+    assert any(q.change_rate is not None for q in quotes.values())
