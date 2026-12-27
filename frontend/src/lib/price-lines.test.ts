@@ -166,6 +166,8 @@ describe("price-lines", () => {
   it("가격 자릿수", () => {
     expect(formatPrice(72500.4, 0)).toBe("72,500");
     expect(formatPrice(182.5, 2)).toBe("182.50");
+    expect(formatPrice(-1234.5, 2)).toBe("-1,234.50");
+    expect(formatPrice(-0.3, 0)).toBe("0");
   });
 
   it("가격축 범위는 화면 밖 선까지 넓힌다", () => {

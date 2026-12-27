@@ -17,7 +17,14 @@ vi.mock("next/navigation", () => ({
 // 캔버스를 쓰는 차트 라이브러리는 jsdom 에서 그릴 수 없다 — 받은 데이터만 확인한다
 const setData = vi.fn();
 /** 지금 차트의 선·막대: 창 번호, 옵션, 마지막 값 */
-let series: { pane: number; color?: string; priceScaleId?: string; value?: number }[] = [];
+let series: {
+  pane: number;
+  color?: string;
+  priceScaleId?: string;
+  value?: number;
+  format?: (value: number) => string;
+  minMove?: number;
+}[] = [];
 // 지금 차트에 그려진 수평선. 차트를 새로 만들면 비운다(이전 차트는 remove 된다)
 const drawn: { price: number; title: string }[] = [];
 /** 차트를 새로 만든 횟수 */
@@ -44,17 +51,23 @@ const attached = <T extends object>(type: new (...args: never[]) => T) =>
 vi.mock("lightweight-charts", () => {
   const addSeries = (
     _type: string,
-    options?: { title?: string; color?: string; priceScaleId?: string },
+    options?: {
+      title?: string;
+      color?: string;
+      priceScaleId?: string;
+      priceFormat?: { formatter?: (value: number) => string; minMove?: number };
+    },
     pane = 0,
   ) => {
     if (options?.title) panes.set(options.title, pane);
     const { color, priceScaleId } = options ?? {};
+    const { formatter: format, minMove } = options?.priceFormat ?? {};
     let close = 0;
     const api = {
       setData: (data: { value?: number; close?: number }[]) => {
         setData(data);
         close = data.at(-1)?.close ?? 0;
-        series.push({ pane, color, priceScaleId, value: data.at(-1)?.value });
+        series.push({ pane, color, priceScaleId, value: data.at(-1)?.value, format, minMove });
       },
       applyOptions: vi.fn(),
       createPriceLine,
@@ -558,6 +571,11 @@ describe("ChartView", () => {
       "%D 3": 3,
     });
     expect(setData).toHaveBeenCalledWith([{ time: "2026-12-14", value: 81.5 }]);
+
+    // MACD(히스토그램, MACD, 시그널)는 값이 작아 국내 주식도 소수 둘째 자리까지
+    const macdPane = series.filter((s) => s.pane === 2);
+    expect(macdPane.map((s) => s.format?.(-1234.5))).toEqual(Array(3).fill("-1,234.50"));
+    expect(macdPane.map((s) => s.minMove)).toEqual(Array(3).fill(0.01));
   });
 
   it("어두운 화면으로 바꾸면 차트도 어두운 색으로 다시 그린다", async () => {
@@ -616,6 +634,21 @@ describe("ChartView", () => {
     expect(within(panel).getByText(/참고값/)).toBeTruthy();
     // 선 하나에 수평선 하나
     expect(srLines().map((o) => o.price)).toEqual([61000, 72500.4]);
+  });
+
+  it("가격축도 표처럼 쉼표와 자릿수를 맞춘다", async () => {
+    vi.stubGlobal("fetch", serve());
+    renderView();
+    await screen.findByRole("img", { name: "가격 차트" });
+    expect(series[0]!.format?.(183700)).toBe("183,700");
+    expect(series[0]!.minMove).toBe(1);
+    cleanup();
+
+    params.code = "AAPL";
+    renderView();
+    await screen.findByRole("img", { name: "가격 차트" });
+    expect(series[0]!.format?.(1234.5)).toBe("1,234.50");
+    expect(series[0]!.minMove).toBe(0.01);
   });
 
   it("해외 종목은 소수 둘째 자리까지", async () => {

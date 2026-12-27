@@ -176,11 +176,24 @@ export function formulaText({ name, version, params }: FormulaRef): string {
   return [`${name} v${version}`, paramsText(params)].filter(Boolean).join(" · ");
 }
 
+const formats = new Map<number, Intl.NumberFormat>();
+
+/** 차트가 그릴 때마다 수십 번 부르므로 자릿수마다 하나를 만들어 다시 쓴다 */
+function priceFormatOf(precision: number): Intl.NumberFormat {
+  let format = formats.get(precision);
+  if (!format) {
+    format = new Intl.NumberFormat("ko-KR", {
+      minimumFractionDigits: precision,
+      maximumFractionDigits: precision,
+      signDisplay: "negative", // 반올림해 0 이면 "-0" 이 아니라 "0"
+    });
+    formats.set(precision, format);
+  }
+  return format;
+}
+
 export function formatPrice(price: number, precision: number): string {
-  return price.toLocaleString("ko-KR", {
-    minimumFractionDigits: precision,
-    maximumFractionDigits: precision,
-  });
+  return priceFormatOf(precision).format(price);
 }
 
 /** 국내 주식(원)은 소수점이 없다 */
