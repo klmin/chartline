@@ -2,7 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
-import { type KeyboardEvent, useId, useState } from "react";
+import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
 
 import { ApiError } from "@/lib/api/client";
 import { SYMBOL_QUERY_MAX, symbolQueries, type MarketSymbol } from "@/lib/api/symbols";
@@ -35,6 +35,8 @@ export function SymbolSearch({ debounceMs = 250 }: { debounceMs?: number }) {
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState<string>(); // 방향키로 고른 후보의 코드
   const id = useId();
+  const root = useRef<HTMLElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
   const typed = input.trim();
   const query = useDebouncedValue(typed, debounceMs);
   const { data, error, isPlaceholderData } = useQuery({
@@ -63,13 +65,22 @@ export function SymbolSearch({ debounceMs = 250 }: { debounceMs?: number }) {
     setOpen(false);
     setActive(undefined);
   };
+  // 초점을 잃은 것만으로는 닫지 않는다 — 휴대폰에서 자판을 내려도 초점이 빠진다
+  useEffect(() => {
+    if (!open) return;
+    const onPress = (event: PointerEvent) => {
+      if (!root.current?.contains(event.target as Node)) close();
+    };
+    document.addEventListener("pointerdown", onPress);
+    return () => document.removeEventListener("pointerdown", onPress);
+  }, [open]);
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.nativeEvent.isComposing) return; // 한글을 조합하는 중의 엔터는 글자를 확정하는 것이다
     if (event.key === "ArrowDown") move(1);
     else if (event.key === "ArrowUp") move(-1);
-    else if (event.key === "Escape" && open) close();
     else if (event.key === "Enter" && open) {
-      const target = index >= 0 ? index : settled ? 0 : -1;
+      // 골라 둔 후보가 새 결과에서 사라졌으면 다른 종목을 대신 열지 않는다
+      const target = active === undefined && settled ? 0 : index;
       document.getElementById(optionId(target))?.click(); // 누른 것과 같은 길로 간다
     } else return;
     event.preventDefault();
@@ -77,12 +88,20 @@ export function SymbolSearch({ debounceMs = 250 }: { debounceMs?: number }) {
 
   return (
     <section
+      ref={root}
       className="symbol-search"
-      onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget)) close();
+      onBlur={({ currentTarget, relatedTarget }) => {
+        if (relatedTarget && !currentTarget.contains(relatedTarget)) close(); // Tab 으로 나갔다
+      }}
+      onKeyDown={(event) => {
+        if (event.key !== "Escape" || !open || event.nativeEvent.isComposing) return;
+        event.preventDefault();
+        close();
+        inputRef.current?.focus();
       }}
     >
       <input
+        ref={inputRef}
         type="search"
         role="combobox"
         aria-label="종목 검색"
@@ -109,7 +128,14 @@ export function SymbolSearch({ debounceMs = 250 }: { debounceMs?: number }) {
           {!searching && (
             <p>
               <small>최근 본 종목</small>
-              <button type="button" onClick={() => recentSymbols.update(() => [])}>
+              <button
+                type="button"
+                onClick={() => {
+                  recentSymbols.update(() => []);
+                  close();
+                  inputRef.current?.focus(); // 이 단추는 목록과 함께 사라진다
+                }}
+              >
                 모두 지우기
               </button>
             </p>

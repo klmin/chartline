@@ -8,6 +8,8 @@ export const recentSymbols = createStoredValue("chartline.recent-symbols", (stor
   parseWatchlist(stored, RECENT_MAX),
 );
 
-export function visit(list: Watchlist, item: WatchItem): Watchlist {
-  return parseWatchlist([item, ...list], RECENT_MAX);
+/** 종목 정보를 찾지 못하면 서버가 이름 자리에 코드를 준다. 그때는 알던 이름을 둔다 */
+export function visit(list: Watchlist, { code, name }: WatchItem): Watchlist {
+  const known = name === code ? list.find((item) => item.code === code)?.name : undefined;
+  return parseWatchlist([{ code, name: known ?? name }, ...list], RECENT_MAX);
 }

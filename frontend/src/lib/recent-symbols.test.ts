@@ -13,4 +13,10 @@ describe("visit", () => {
     expect(again).toHaveLength(RECENT_MAX);
     expect(again[0]).toEqual({ code: "A3", name: "이름이 바뀌었다" });
   });
+
+  it("이름을 받지 못했으면 알던 이름을 둔다", () => {
+    const apple = { code: "AAPL", name: "애플" };
+    expect(visit([apple], { code: "AAPL", name: "AAPL" })).toEqual([apple]);
+    expect(visit([], { code: "AAPL", name: "AAPL" })).toEqual([{ code: "AAPL", name: "AAPL" }]);
+  });
 });

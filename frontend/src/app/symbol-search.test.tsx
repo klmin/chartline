@@ -135,6 +135,43 @@ describe("SymbolSearch", () => {
       expect(opened).toEqual([]);
     });
 
+    it("응답을 기다리는 동안의 엔터와, 고른 후보가 사라진 뒤의 엔터는 다른 종목을 열지 않는다", async () => {
+      const { input, opened } = await search();
+      let release = () => {};
+      const held = new Promise<void>((resolve) => (release = resolve));
+      vi.stubGlobal(
+        "fetch",
+        vi.fn().mockImplementation(async () => {
+          await held;
+          return Response.json([SAMSUNG]);
+        }),
+      );
+      await type(input, "삼성전"); // 디바운스는 끝났고 응답은 오지 않았다
+      fireEvent.keyDown(input, { key: "Enter" });
+      expect(opened).toEqual([]);
+
+      fireEvent.keyDown(input, { key: "ArrowUp" });
+      expect(selected()).toContain("삼성전자우");
+      release();
+      for (let i = 0; i < 3; i++) await act(() => vi.advanceTimersByTimeAsync(10));
+      expect(screen.getAllByRole("option")).toHaveLength(1);
+      fireEvent.keyDown(input, { key: "Enter" });
+      expect(opened).toEqual([]);
+
+      fireEvent.keyDown(input, { key: "ArrowDown" });
+      fireEvent.keyDown(input, { key: "Enter" });
+      expect(opened).toEqual(["/chart?code=005930.KS"]);
+    });
+
+    it("글자를 더 치면 고른 것을 풀고, 후보를 누르는 동안 입력 칸의 초점을 둔다", async () => {
+      const { input } = await search();
+      fireEvent.keyDown(input, { key: "ArrowDown" });
+      expect(selected()).toBeTruthy();
+      fireEvent.change(input, { target: { value: "삼성전" } });
+      expect(selected()).toBeUndefined();
+      expect(fireEvent.mouseDown(screen.getAllByRole("option")[0]!)).toBe(false); // preventDefault
+    });
+
     it("Esc 와 바깥으로 나가면 닫고, 방향키로 다시 연다", async () => {
       const { input } = await search();
       fireEvent.keyDown(input, { key: "Escape" });
@@ -143,7 +180,15 @@ describe("SymbolSearch", () => {
       expect(screen.getByRole("listbox", { name: "검색 결과" })).toBeTruthy();
       expect(selected()).toBeUndefined();
 
-      fireEvent.blur(input);
+      fireEvent.blur(input); // 휴대폰에서 자판을 내렸다
+      expect(screen.getByRole("listbox")).toBeTruthy();
+      fireEvent.pointerDown(screen.getByRole("listbox"));
+      expect(screen.getByRole("listbox")).toBeTruthy();
+      fireEvent.pointerDown(document.body);
+      expect(screen.queryByRole("listbox")).toBeNull();
+
+      fireEvent.keyDown(input, { key: "ArrowDown" });
+      fireEvent.blur(input, { relatedTarget: document.body });
       expect(screen.queryByRole("listbox")).toBeNull();
     });
   });
@@ -163,6 +208,7 @@ describe("SymbolSearch", () => {
       fireEvent.click(screen.getByRole("button", { name: "모두 지우기" }));
       expect(screen.queryByRole("listbox")).toBeNull();
       expect(recentSymbols.current().value).toEqual([]);
+      expect(document.activeElement).toBe(input); // 단추가 사라져도 초점을 잃지 않는다
     });
 
     it("고르지 않고 엔터를 눌러도 열지 않는다", () => {
