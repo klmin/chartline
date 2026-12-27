@@ -10,8 +10,8 @@ from app.market.port import CandlesNotFoundError
 from app.market.schemas import Candle, DailyCandles, Symbol, SymbolKind
 from app.market.search import SymbolSearch
 from app.services.bars import Interval
-from app.services.chart import ChartService, guess_kind, to_turnover, warmup_start
-from app.services.schemas import IndicatorRequest, LineRequest, Turnover
+from app.services.chart import ChartService, guess_kind, to_turnover, to_year_range, warmup_start
+from app.services.schemas import IndicatorRequest, LineRequest, Turnover, YearRange
 from tests.analysis import reference as ref
 from tests.market.fakes import FakeSource, stock
 
@@ -417,3 +417,42 @@ def test_warmup_of_long_bars_stays_in_date_range() -> None:
     longest = IndicatorRequest(rsi=250)
     assert warmup_start(date(1970, 1, 2), longest, "1mo") == date(1900, 1, 1)
     assert warmup_start(date(2026, 12, 16), IndicatorRequest(), "1w") == date(2026, 12, 14)
+
+
+def day_bar(day: date, high: float, low: float, close: float = 100) -> Candle:
+    return Candle(t=day, o=close, h=high, l=low, c=close, v=1)
+
+
+def test_year_range_is_last_52_weeks_of_highs_and_lows() -> None:
+    bars = [
+        day_bar(TODAY - timedelta(weeks=52), 900, 1),  # 52주 전 그날은 뺀다
+        day_bar(TODAY - timedelta(weeks=52) + timedelta(days=1), 125, 80),
+        day_bar(date(2026, 6, 1), 125, 80),  # 같은 가격이면 최근 것
+        day_bar(TODAY, 110, 90, 100),
+    ]
+    assert to_year_range(bars, bars[0].t) == YearRange(
+        high=125,
+        high_date=date(2026, 6, 1),
+        from_high=-0.2,
+        low=80,
+        low_date=date(2026, 6, 1),
+        from_low=0.25,
+    )
+
+
+def test_year_range_needs_whole_year_but_not_for_new_listing() -> None:
+    bars = [day_bar(TODAY - timedelta(days=30), 125, -5), day_bar(TODAY, 110, 90)]
+    assert to_year_range(bars, TODAY - timedelta(days=60)) is None  # 앞의 봉을 받지 않았다
+    listed = to_year_range(bars, date(1900, 1, 1))
+    assert listed
+    assert (listed.high, listed.low, listed.from_low) == (125, -5, None)  # 음수였던 WTI
+    assert to_year_range([], date(1900, 1, 1)) is None
+
+
+async def test_year_range_does_not_depend_on_interval() -> None:
+    daily, monthly = [
+        await service(WalkCandles()).daily("A", date(1970, 1, 1), TODAY, interval=interval)
+        for interval in INTERVALS
+    ]
+    assert daily.year_range
+    assert monthly.year_range == daily.year_range

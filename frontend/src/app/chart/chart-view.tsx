@@ -30,6 +30,7 @@ import { LineSettings } from "./line-settings";
 import { LinesPanel } from "./lines-panel";
 import { PriceChart } from "./price-chart";
 import { WatchButton } from "./watch-button";
+import { YearRange } from "./year-range";
 
 /** 정적 내보내기라 종목은 경로가 아니라 쿼리(?code=)로 받는다(ADR 0006) */
 export function ChartView() {
@@ -151,14 +152,17 @@ function SymbolChart({ code }: { code: string }) {
           ) : data.candles.length === 0 ? (
             <p>시세가 없습니다</p>
           ) : (
-            <PriceChart
-              chart={data}
-              view={view}
-              log={log}
-              turnover={turnover}
-              lines={lines}
-              precision={precision}
-            />
+            <>
+              {data.year_range && <YearRange range={data.year_range} precision={precision} />}
+              <PriceChart
+                chart={data}
+                view={view}
+                log={log}
+                turnover={turnover}
+                lines={lines}
+                precision={precision}
+              />
+            </>
           )}
           {lines.length > 0 && (
             <p className="muted">

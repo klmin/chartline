@@ -168,6 +168,7 @@ const CHART = {
     stoch: null,
   },
   turnover: null,
+  year_range: null as object | null,
   lines: [],
 };
 
@@ -1560,6 +1561,29 @@ describe("ChartView", () => {
     renderView();
     await screen.findByRole("alert");
     expect(recentSymbols.current().value).toHaveLength(1);
+  });
+
+  it("52주 최고·최저와 종가까지의 거리를 보인다. 모르면 두지 않는다", async () => {
+    const year_range = {
+      high: 368500,
+      high_date: "2026-06-25",
+      from_high: -0.5015,
+      low: 115000,
+      low_date: "2026-01-02",
+      from_low: 0.5974,
+    };
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ ...CHART, year_range })));
+    renderView();
+    const high = (await screen.findByText(/52주 최고/)).parentElement!;
+    expect(high.textContent).toBe(
+      "52주 최고 368,500 2026-06-25 · 종가는 50.1% 아래52주 최저 115,000 2026-01-02 · 종가는 59.7% 위",
+    );
+    cleanup();
+
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json(CHART)));
+    renderView();
+    await screen.findByRole("img", { name: "가격 차트" });
+    expect(screen.queryByText(/52주/)).toBeNull();
   });
 
   it("없는 종목은 404 안내", async () => {
