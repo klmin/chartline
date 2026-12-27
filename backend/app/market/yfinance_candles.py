@@ -56,7 +56,9 @@ def adjust(frame: pd.DataFrame) -> pd.DataFrame:
     frame, ratio = frame.iloc[start:], steady(raw[start:]).astype(np.float32)
     prices = ["Open", "High", "Low", "Close"]
     adjusted = {name: frame[name] * ratio.astype(float) for name in prices}
-    return frame.assign(**adjusted, Amount=amount(frame))
+    result = frame.assign(**adjusted, Amount=amount(frame))
+    result.attrs["cut"] = start > 0
+    return result
 
 
 def first_adjustable(ratio: NDArray[np.float64]) -> int:
@@ -124,6 +126,7 @@ def to_daily(frame: pd.DataFrame) -> DailyCandles:
         candles=[candle for candle, _ in rows],
         amounts=[traded for _, traded in rows],
         missing=sorted(day for day in empty - candles.keys() if day.weekday() < SATURDAY),
+        cut=bool(frame.attrs.get("cut")),
     )
 
 

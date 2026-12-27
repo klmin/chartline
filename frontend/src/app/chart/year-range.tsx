@@ -14,10 +14,7 @@ export function YearRange({
     ["52주 최저", low, low_date, from_low],
   ] as const;
   return (
-    <p
-      className="year-range"
-      title="장중 고가·저가 기준. 수정주가라 배당·분할 전의 실제 거래 가격과 다를 수 있습니다"
-    >
+    <p className="year-range">
       {ends.map(([name, price, day, distance]) => (
         <span key={name}>
           {name} <b>{formatPrice(price, precision)}</b>{" "}
@@ -27,6 +24,7 @@ export function YearRange({
           </small>
         </span>
       ))}
+      <small className="muted">일봉의 고가·저가(수정주가) 기준</small>
     </p>
   );
 }

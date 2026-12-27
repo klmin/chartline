@@ -1576,7 +1576,7 @@ describe("ChartView", () => {
     renderView();
     const high = (await screen.findByText(/52주 최고/)).parentElement!;
     expect(high.textContent).toBe(
-      "52주 최고 368,500 2026-06-25 · 종가는 50.1% 아래52주 최저 115,000 2026-01-02 · 종가는 59.7% 위",
+      "52주 최고 368,500 2026-06-25 · 종가는 50.1% 아래52주 최저 115,000 2026-01-02 · 종가는 59.7% 위일봉의 고가·저가(수정주가) 기준",
     );
     cleanup();
 

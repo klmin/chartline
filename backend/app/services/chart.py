@@ -83,13 +83,14 @@ def to_turnover(symbol: Symbol, amounts: list[float | None]) -> Turnover | None:
     return Turnover(currency=currency, values=[None if a is None else round(a, 2) for a in amounts])
 
 
-def to_year_range(candles: list[Candle], fetched_from: date) -> YearRange | None:
+def to_year_range(daily: DailyCandles, fetched_from: date) -> YearRange | None:
     """fetched_from 은 봉을 달라고 한 첫날이다. 52주 안에 상장한 종목은 상장일부터 구한다"""
+    candles = daily.candles
     if not candles:
         return None
     last = candles[-1]
     start = last.t - YEAR
-    if fetched_from > start:
+    if fetched_from > start or (daily.cut and candles[0].t > start):
         return None
     year = [c for c in candles if c.t > start]
     high = max(year, key=lambda c: (c.h, c.t))
@@ -302,7 +303,7 @@ class ChartService:
             candles=all_candles[keep_from:],
             missing=[day for day in daily.missing if start <= day < today],
             turnover=to_turnover(symbol, bars.amounts[keep_from:]),
-            year_range=to_year_range(daily.candles, fetch_from),
+            year_range=to_year_range(daily, fetch_from),
             indicators=compute_indicators(all_candles, request, keep_from)
             if not request.empty
             else Indicators(),

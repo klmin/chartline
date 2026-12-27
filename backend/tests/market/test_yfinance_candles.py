@@ -160,6 +160,13 @@ def test_adjust_leaves_missing_bars_missing() -> None:
     assert daily.missing == [date(2026, 12, 2), date(2026, 12, 4)]
 
 
+def test_bars_before_unknown_ratio_are_reported_as_cut() -> None:
+    cut = to_daily(adjust(raw(close=[100, 100, 100], adjusted=[-5, 90, 100])))
+    assert (len(cut.candles), cut.cut) == (2, True)
+    whole = to_daily(adjust(raw(close=[100, 100, 100], adjusted=[90, 90, 100])))
+    assert (len(whole.candles), whole.cut) == (3, False)
+
+
 def test_adjust_handles_negative_prices_and_empty_frames() -> None:
     result = adjust(raw(close=[20.0, -37.0, 10.0], adjusted=[20.0, -37.0, 10.0]))  # 2020년 WTI
     assert result["Close"].tolist() == [20.0, -37.0, 10.0]

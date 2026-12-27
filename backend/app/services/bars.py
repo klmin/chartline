@@ -48,6 +48,7 @@ def resample(daily: DailyCandles, interval: Interval) -> DailyCandles:
     return DailyCandles(
         candles=[_merge([candle for candle, _ in group]) for group in groups],
         missing=daily.missing,
+        cut=daily.cut,
         amounts=[_total(amount for _, amount in group) for group in groups]
         if daily.amounts
         else [],
