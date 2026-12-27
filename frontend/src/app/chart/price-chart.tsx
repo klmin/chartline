@@ -18,7 +18,7 @@ import {
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 
 import type { Chart } from "@/lib/api/chart";
-import { CHART_COLORS, type ChartColors } from "@/lib/chart-colors";
+import { CHART_COLORS, type ChartColors, CHART_FONT } from "@/lib/chart-colors";
 import {
   type BarRange,
   barsSince,
@@ -104,6 +104,7 @@ export function PriceChart({
       layout: {
         background: { color: colors.background },
         textColor: colors.text,
+        fontFamily: CHART_FONT,
         panes: { separatorColor: colors.separator },
       },
       grid: { vertLines: { color: colors.grid }, horzLines: { color: colors.grid } },

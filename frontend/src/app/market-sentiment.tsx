@@ -15,6 +15,26 @@ const BANDS = [
 
 export const bandOf = (score: number) => BANDS.find(([below]) => score < below)?.[1];
 
+/** 반원 눈금. 값은 아래 글로도 적으므로 읽어 주지 않는다 */
+function Dial({ score }: { score: number }) {
+  return (
+    <svg className="dial" viewBox="0 0 200 112" aria-hidden="true">
+      <defs>
+        <linearGradient id="fear-greed">
+          <stop offset="0" stopColor="#1c7ed6" />
+          <stop offset="0.5" stopColor="#adb5bd" />
+          <stop offset="1" stopColor="#e03131" />
+        </linearGradient>
+      </defs>
+      <path d="M16 100a84 84 0 0 1 168 0" stroke="url(#fear-greed)" />
+      <g style={{ transform: `rotate(${score * 18 - 90}deg)` }}>
+        <path d="M100 100V34" />
+        <circle cx="100" cy="100" r="7" />
+      </g>
+    </svg>
+  );
+}
+
 /** 미국 시장 심리 게이지(ADR 0029). 평균에 가려지지 않게 다섯 값을 함께 보인다 */
 export function MarketSentiment() {
   const { data, error, errorUpdateCount } = useQuery(overviewQueries.sentiment());
@@ -30,6 +50,7 @@ export function MarketSentiment() {
       {!data && !failed && <p>불러오는 중…</p>}
       {data && (
         <>
+          <Dial score={data.score} />
           <p className="score">
             <strong>{data.score.toFixed(1)}</strong> / 10 {bandOf(data.score)}{" "}
             <small>
@@ -43,7 +64,7 @@ export function MarketSentiment() {
               <thead>
                 <tr>
                   <th>항목</th>
-                  <th>공포 0 ~ 탐욕 10</th>
+                  <th>공포~탐욕</th>
                   <th>점수</th>
                   <th>값</th>
                 </tr>

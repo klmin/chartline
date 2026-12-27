@@ -41,12 +41,22 @@ it("점수와 다섯 값, 참고값이라는 안내를 보인다", async () => {
     "6.3 / 10 탐욕 2026-12-24 종가 기준 · 5거래일 전 5.0 · 21거래일 전 3.2",
   );
   expect(screen.getAllByRole("row").map((row) => row.textContent)).toEqual([
-    "항목공포 0 ~ 탐욕 10점수값",
+    "항목공포~탐욕점수값",
     "추세S&P 500 이 125일 평균보다 높은 정도1.9+1.2%",
     "변동성VIX10.0-20.0%",
   ]);
   expect(screen.getByRole<HTMLMeterElement>("meter", { name: "추세" }).value).toBe(1.9);
   expect(screen.getByText(/매매 신호가 아닙니다/)).toBeTruthy();
+});
+
+it.each([
+  [0, "rotate(-90deg)"],
+  [5, "rotate(0deg)"],
+  [10, "rotate(90deg)"],
+])("바늘은 공포 0 이면 왼쪽, 탐욕 10 이면 오른쪽을 가리킨다(%s)", async (score, transform) => {
+  renderCard(() => Response.json({ ...SENTIMENT, score }));
+  await screen.findByText(score.toFixed(1), { selector: "strong" });
+  expect(document.querySelector<SVGGElement>(".dial g")?.style.transform).toBe(transform);
 });
 
 it("받지 못하면 알린다", async () => {

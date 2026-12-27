@@ -7,6 +7,7 @@ import { chartSettings } from "@/lib/chart-settings";
 import { CHART_COLORS } from "@/lib/chart-colors";
 import { recentSymbols } from "@/lib/recent-symbols";
 
+import { ThemeButton } from "../theme-button";
 import { ChartView } from "./chart-view";
 import { LineLabelsPrimitive } from "./line-labels-primitive";
 import { VolumeBarsPrimitive } from "./volume-bars-primitive";
@@ -337,6 +338,7 @@ function renderView() {
   const view = () => (
     <QueryClientProvider client={client}>
       <ChartView />
+      <ThemeButton />
     </QueryClientProvider>
   );
   const { rerender } = render(view());
