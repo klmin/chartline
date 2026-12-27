@@ -8,6 +8,7 @@ import {
   LineStyle,
   type AutoscaleInfo,
   type IChartApi,
+  type PriceFormatCustom,
   type ISeriesApi,
   type SeriesType,
 } from "lightweight-charts";
@@ -18,7 +19,14 @@ import { CHART_COLORS, type ChartColors } from "@/lib/chart-colors";
 import { toCandleData, toVolumeData } from "@/lib/chart-data";
 import { useTheme } from "@/lib/hooks/use-theme";
 import { overlays, toLineData } from "@/lib/indicators";
-import { LINE_KINDS, lineTitle, NO_LINES, priceRangeWith, type PriceLine } from "@/lib/price-lines";
+import {
+  formatPrice,
+  LINE_KINDS,
+  lineTitle,
+  NO_LINES,
+  priceRangeWith,
+  type PriceLine,
+} from "@/lib/price-lines";
 import type { Theme } from "@/lib/theme";
 import { volumeBars } from "@/lib/volume-bars";
 
@@ -93,12 +101,18 @@ function draw(
 ) {
   const colors = CHART_COLORS[theme];
   const { candles, indicators } = chart;
+  // 표와 같은 모양(쉼표, 자릿수)으로 적는다
+  const priceFormat: PriceFormatCustom = {
+    type: "custom",
+    minMove: 10 ** -precision,
+    formatter: (value: number) => formatPrice(value, precision),
+  };
   const line = (
     pane: number,
     values: readonly (number | null)[],
     color: string,
     title: string,
-    options?: { priceScaleId: string },
+    options?: { priceScaleId?: string; priceFormat?: PriceFormatCustom },
   ) => {
     const s: ISeriesApi<SeriesType> = api.addSeries(
       LineSeries,
@@ -115,7 +129,7 @@ function draw(
     wickUpColor: colors.up,
     wickDownColor: colors.down,
     borderVisible: false,
-    priceFormat: { type: "price", precision, minMove: 10 ** -precision },
+    priceFormat,
     autoscaleInfoProvider: (original: () => AutoscaleInfo | null) => {
       const base = original();
       return base?.priceRange
@@ -168,7 +182,7 @@ function draw(
     const pane = newPane();
     const hist = api.addSeries(
       HistogramSeries,
-      { priceLineVisible: false, lastValueVisible: false },
+      { priceFormat, priceLineVisible: false, lastValueVisible: false },
       pane,
     );
     hist.setData(
@@ -179,8 +193,8 @@ function draw(
           : { time: c.t, value, color: value >= 0 ? colors.up : colors.down };
       }),
     );
-    line(pane, m.macd, colors.fast, `MACD ${m.fast},${m.slow}`);
-    line(pane, m.signal_line, colors.slow, `시그널 ${m.signal}`);
+    line(pane, m.macd, colors.fast, `MACD ${m.fast},${m.slow}`, { priceFormat });
+    line(pane, m.signal_line, colors.slow, `시그널 ${m.signal}`, { priceFormat });
   }
   if (indicators.stoch) {
     const s = indicators.stoch;
