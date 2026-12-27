@@ -135,7 +135,7 @@ describe("SymbolSearch", () => {
       expect(opened).toEqual([]);
     });
 
-    it("응답을 기다리는 동안의 엔터와, 고른 후보가 사라진 뒤의 엔터는 다른 종목을 열지 않는다", async () => {
+    it("응답을 기다리는 동안에는 남아 있는 이전 결과를 고르거나 열지 않는다", async () => {
       const { input, opened } = await search();
       let release = () => {};
       const held = new Promise<void>((resolve) => (release = resolve));
@@ -151,13 +151,12 @@ describe("SymbolSearch", () => {
       expect(opened).toEqual([]);
 
       fireEvent.keyDown(input, { key: "ArrowUp" });
-      expect(selected()).toContain("삼성전자우");
+      expect(selected()).toBeUndefined();
+      fireEvent.keyDown(input, { key: "Enter" });
+      expect(opened).toEqual([]);
       release();
       for (let i = 0; i < 3; i++) await act(() => vi.advanceTimersByTimeAsync(10));
       expect(screen.getAllByRole("option")).toHaveLength(1);
-      fireEvent.keyDown(input, { key: "Enter" });
-      expect(opened).toEqual([]);
-
       fireEvent.keyDown(input, { key: "ArrowDown" });
       fireEvent.keyDown(input, { key: "Enter" });
       expect(opened).toEqual(["/chart?code=005930.KS"]);

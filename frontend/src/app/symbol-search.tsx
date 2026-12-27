@@ -48,14 +48,14 @@ export function SymbolSearch({ debounceMs = 250 }: { debounceMs?: number }) {
 
   const searching = typed.length > 0;
   const options: readonly Option[] = searching ? (error ? [] : (data ?? []).map(toOption)) : recent;
-  // 앞서 친 글자의 결과가 남아 있는 동안에는 엔터로 첫 후보를 열지 않는다
+  // 앞서 친 글자의 결과가 남아 있는 동안에는 방향키로 고르거나 엔터로 열지 않는다
   const settled = searching && query === typed && !isPlaceholderData;
   const index = options.findIndex(({ code }) => code === active);
   const optionId = (at: number) => `${id}-${at}`;
 
   const move = (step: 1 | -1) => {
     setOpen(true);
-    if (!open || options.length === 0) return;
+    if (!open || options.length === 0 || (searching && !settled)) return;
     const from = index < 0 && step < 0 ? 0 : index;
     const next = (from + step + options.length) % options.length;
     setActive(options[next]?.code);
