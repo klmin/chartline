@@ -19,7 +19,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { Chart } from "@/lib/api/chart";
 import { CHART_COLORS, type ChartColors } from "@/lib/chart-colors";
 import { toCandleData, toVolumeData } from "@/lib/chart-data";
-import { turnoverUnit } from "@/lib/day-info";
 import { useTheme } from "@/lib/hooks/use-theme";
 import { overlays, toLineData } from "@/lib/indicators";
 import {
@@ -63,7 +62,6 @@ export function PriceChart({
   const indexOf = useMemo(() => new Map(candles.map(({ t }, i) => [t, i])), [candles]);
   const find = (day?: string) => (day === undefined ? undefined : indexOf.get(day));
   const pinnedIndex = find(pinned);
-  const unit = turnoverUnit(chart.symbol);
 
   useEffect(() => {
     if (!container.current) return;
@@ -104,7 +102,7 @@ export function PriceChart({
         candles={candles}
         index={find(hovered) ?? pinnedIndex ?? candles.length - 1}
         precision={precision}
-        unit={unit}
+        turnover={chart.turnover}
         onUnpin={pinnedIndex === undefined ? undefined : () => setPinned(undefined)}
       />
       <div className="price-chart">
@@ -118,11 +116,8 @@ export function PriceChart({
           ))}
         </ul>
       </div>
-      {unit && (
-        <p className="muted">
-          거래대금은 평균 가격 × 거래량으로 어림합니다. 배당을 반영한 수정주가라 오래된 날일수록
-          실제보다 작습니다.
-        </p>
+      {chart.turnover && (
+        <p className="muted">거래대금은 그날의 평균 가격 × 거래량으로 어림한 값입니다.</p>
       )}
     </>
   );

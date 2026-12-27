@@ -6,10 +6,10 @@ import pytest
 from app.core.cache import TtlCache
 from app.market.fixed import FixedSymbolSource
 from app.market.port import CandlesNotFoundError
-from app.market.schemas import Candle, DailyCandles
+from app.market.schemas import Candle, DailyCandles, Symbol, SymbolKind
 from app.market.search import SymbolSearch
-from app.services.chart import ChartService, guess_kind, warmup_start
-from app.services.schemas import IndicatorRequest
+from app.services.chart import ChartService, guess_kind, to_turnover, warmup_start
+from app.services.schemas import IndicatorRequest, Turnover
 from tests.analysis import reference as ref
 from tests.market.fakes import FakeSource, stock
 
@@ -25,12 +25,14 @@ class FakeCandles:
         self.calls: list[tuple[str, date, date]] = []
         self.error = error
         self.missing: list[date] = []
+        self.candles = [CANDLE]
+        self.amounts: list[float | None] = []
 
     async def daily(self, code: str, start: date, end: date) -> DailyCandles:
         self.calls.append((code, start, end))
         if self.error:
             raise self.error
-        return DailyCandles(candles=[CANDLE], missing=self.missing)
+        return DailyCandles(candles=self.candles, missing=self.missing, amounts=self.amounts)
 
 
 class Clock:
@@ -54,6 +56,35 @@ async def test_chart_has_symbol_and_candles() -> None:
     assert chart.symbol.name == "삼성전자"
     assert (chart.interval, chart.adjusted, chart.source) == ("1d", True, "fake")
     assert chart.candles == [CANDLE]
+
+
+async def test_turnover_is_cut_with_candles() -> None:
+    candles = FakeCandles()
+    candles.candles = [CANDLE.model_copy(update={"t": date(2026, 12, d)}) for d in (10, 11, 14)]
+    candles.amounts = [1.0, 2.004, None]
+
+    chart = await service(candles).daily("005930.KS", date(2026, 12, 11), TODAY)
+
+    assert [c.t.day for c in chart.candles] == [11, 14]
+    assert chart.turnover == Turnover(currency="KRW", values=[2.0, None])
+
+
+@pytest.mark.parametrize(
+    ("code", "kind", "currency"),
+    [
+        ("005930.KS", "stock", "KRW"),
+        ("247540.KQ", "stock", "KRW"),
+        ("BRK-B", "stock", "USD"),
+        ("SPY", "etf", "USD"),
+        ("7203.T", "stock", None),  # 통화를 모른다
+        ("^GSPC", "index", None),
+        ("GC=F", "future", None),
+        ("KRW=X", "currency", None),
+    ],
+)
+def test_turnover_currency(code: str, kind: SymbolKind, currency: str | None) -> None:
+    turnover = to_turnover(Symbol(code=code, name="", market="", kind=kind), [1.0])
+    assert (turnover and turnover.currency) == currency
 
 
 @pytest.mark.parametrize(

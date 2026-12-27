@@ -137,6 +137,7 @@ const CHART = {
     macd: null,
     stoch: null,
   },
+  turnover: null,
   lines: [],
 };
 
@@ -652,16 +653,17 @@ describe("ChartView", () => {
   });
 
   describe("고른 날의 시세", () => {
+    const TURNOVER = { currency: "KRW", values: [100_000, 230_000_000, null] };
     const CANDLES = [
       { t: "2026-12-10", o: 100, h: 110, l: 90, c: 100, v: 1000 },
       { t: "2026-12-11", o: 100, h: 130, l: 95, c: 120, v: 2_000_000 },
       { t: "2026-12-14", o: 120, h: 125, l: 100, c: 108, v: null },
     ];
-    const show = async (kind = "stock") => {
+    const show = async (turnover: object | null = TURNOVER) => {
       const chart = {
         ...CHART,
-        symbol: { ...CHART.symbol, kind },
         candles: CANDLES,
+        turnover,
         indicators: { ...CHART.indicators, ma: {}, rsi: null },
       };
       vi.stubGlobal(
@@ -749,8 +751,8 @@ describe("ChartView", () => {
       expect(within(info).getByText("+20.00%").style.color).toContain("rgb(224, 49, 49)");
     });
 
-    it("지수·선물은 거래대금을 어림하지 않는다", async () => {
-      const info = await show("index");
+    it("서버가 거래대금을 주지 않으면 칸을 두지 않는다", async () => {
+      const info = await show(null);
       moveTo("2026-12-11");
       expect(info.textContent).toMatch(/거래량2,000,000$/);
     });

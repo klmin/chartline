@@ -1,6 +1,6 @@
 import { useRef } from "react";
 
-import type { Candle } from "@/lib/api/chart";
+import type { Candle, Chart } from "@/lib/api/chart";
 import { changeAt, turnoverText } from "@/lib/day-info";
 import { TREND_COLORS } from "@/lib/market-overview";
 import { formatPrice } from "@/lib/price-lines";
@@ -11,14 +11,14 @@ export function DayInfo({
   candles,
   index,
   precision,
-  unit,
+  turnover,
   onUnpin,
 }: {
   candles: readonly Candle[];
   index: number;
   precision: number;
-  /** 거래대금의 단위. null 이면 거래대금을 보이지 않는다 */
-  unit: string | null;
+  /** null 이면 거래대금 칸을 두지 않는다 */
+  turnover: Chart["turnover"];
   /** 눌러서 고정한 날일 때만 준다 */
   onUnpin?: () => void;
 }) {
@@ -35,7 +35,7 @@ export function DayInfo({
     ["등락", change?.text ?? "–", color && cssColor(color)],
     ["거래량", day.v == null ? "–" : formatPrice(day.v, 0)],
   ];
-  if (unit) items.push(["거래대금(어림)", turnoverText(day, unit) ?? "–"]);
+  if (turnover) items.push(["거래대금(어림)", turnoverText(turnover, index) ?? "–"]);
   return (
     <div ref={group} className="day-info" role="group" aria-label="고른 날의 시세" tabIndex={-1}>
       <dl>

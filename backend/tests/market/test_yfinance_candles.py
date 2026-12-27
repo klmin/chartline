@@ -295,3 +295,19 @@ async def test_pool_bounds_running_fetches() -> None:
     yf.close()
 
     assert peak <= 2
+
+
+def test_amount_uses_price_before_dividend_adjustment() -> None:
+    index = pd.DatetimeIndex(["2026-12-14", "2026-12-11", "2026-12-15"]).tz_localize("Asia/Seoul")
+    data = {
+        "Open": [100.0, 100.0, 100.0],
+        "High": [120.0, 100.0, 100.0],
+        "Low": [90.0, 100.0, 100.0],
+        "Close": [90.0, 100.0, 100.0],
+        "Adj Close": [45.0, 50.0, 100.0],
+        "Volume": [10.0, 3.0, math.nan],
+    }
+    daily = to_daily(adjust(pd.DataFrame(data, index=index)))
+
+    assert [c.c for c in daily.candles] == [50.0, 45.0, 100.0]
+    assert daily.amounts == [300.0, 1000.0, None]  # 봉과 같은 날짜 순서. 거래량을 모르면 null

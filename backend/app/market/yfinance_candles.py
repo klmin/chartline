@@ -53,7 +53,15 @@ def adjust(frame: pd.DataFrame) -> pd.DataFrame:
         return frame
     ratio = steady((frame["Adj Close"] / frame["Close"]).to_numpy(float)).astype(np.float32)
     prices = ["Open", "High", "Low", "Close"]
-    return frame.assign(**{name: frame[name] * ratio.astype(float) for name in prices})
+    adjusted = {name: frame[name] * ratio.astype(float) for name in prices}
+    return frame.assign(**adjusted, Amount=amount(frame))
+
+
+def amount(frame: pd.DataFrame) -> pd.Series:
+    """거래대금 어림: (고가+저가+종가)÷3 * 거래량. 제공처가 거래대금을 주지 않는다.
+    배당을 반영하기 전 가격을 쓴다 — 거래량은 배당과 상관없어 수정주가를 곱하면 오래된 날일수록 작아진다.
+    분할은 제공처가 가격과 거래량에 함께 반영해 곱이 그대로다"""
+    return (frame["High"] + frame["Low"] + frame["Close"]) / 3 * frame["Volume"]
 
 
 def steady(ratio: NDArray[np.float64]) -> NDArray[np.float64]:
@@ -81,20 +89,30 @@ def to_daily(frame: pd.DataFrame) -> DailyCandles:
         return DailyCandles()
     days = pd.DatetimeIndex(frame.index).date
     volumes = frame["Volume"] if "Volume" in frame else pd.Series([None] * len(frame))
-    candles: dict[date, Candle] = {}
+    amounts = frame["Amount"] if "Amount" in frame else pd.Series([None] * len(frame))
+    candles: dict[date, tuple[Candle, float | None]] = {}
     empty: set[date] = set()
-    for day, *ohlc, volume in zip(
-        days, frame["Open"], frame["High"], frame["Low"], frame["Close"], volumes, strict=True
+    for day, *ohlc, volume, traded in zip(
+        days,
+        frame["Open"],
+        frame["High"],
+        frame["Low"],
+        frame["Close"],
+        volumes,
+        amounts,
+        strict=True,
     ):
         o, h, l, c = (_number(x) for x in ohlc)  # noqa: E741
         if o is None or h is None or l is None or c is None or not (o or h or l or c):
             empty.add(day)
             continue
-        candles[day] = Candle(
-            t=day, o=o, h=h, l=l, c=c, v=None if volume is None else _number(volume)
-        )
+        v = None if volume is None else _number(volume)
+        candle = Candle(t=day, o=o, h=h, l=l, c=c, v=v)
+        candles[day] = candle, None if traded is None else _number(traded)
+    rows = [candles[day] for day in sorted(candles)]
     return DailyCandles(
-        candles=[candles[day] for day in sorted(candles)],
+        candles=[candle for candle, _ in rows],
+        amounts=[traded for _, traded in rows],
         missing=sorted(day for day in empty - candles.keys() if day.weekday() < SATURDAY),
     )
 

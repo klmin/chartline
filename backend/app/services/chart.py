@@ -7,6 +7,7 @@ import asyncio
 from collections.abc import Callable, Sequence
 from datetime import UTC, date, datetime, timedelta
 from hashlib import blake2b
+from typing import Literal
 
 import numpy as np
 
@@ -32,6 +33,7 @@ from app.services.schemas import (
     Rsi,
     StochasticLines,
     SwingOut,
+    Turnover,
     VolumeProfileOut,
 )
 
@@ -58,6 +60,17 @@ def lines_start(end: date, request: LineRequest) -> date:
     """금액선 계산에 쓰는 첫 날짜: 끝일 앞으로 계산식이 요구하는 봉 수(Formula.history_bars)만큼의 거래일.
     요청 시작일과 상관없이 끝일로만 정한다 — 화면 기간을 바꿔도 같은 끝일이면 같은 선이 나온다"""
     return end - to_calendar_days(request.formula.history_bars(request.params))
+
+
+CURRENCIES: dict[str, Literal["KRW", "USD"]] = {"KS": "KRW", "KQ": "KRW", "": "USD"}
+
+
+def to_turnover(symbol: Symbol, amounts: list[float | None]) -> Turnover | None:
+    """통화는 시세 코드의 거래소 접미사로 안다. 접미사가 없으면 미국 종목이다"""
+    currency = CURRENCIES.get(symbol.code.partition(".")[2].upper())
+    if symbol.kind not in ("stock", "etf") or currency is None or not amounts:
+        return None
+    return Turnover(currency=currency, values=[None if a is None else round(a, 2) for a in amounts])
 
 
 def to_ohlcv(candles: list[Candle]) -> Ohlcv:
@@ -246,6 +259,7 @@ class ChartService:
             source=self._candles.name,
             candles=all_candles[keep_from:],
             missing=[day for day in daily.missing if start <= day < today],
+            turnover=to_turnover(symbol, daily.amounts[keep_from:]),
             indicators=compute_indicators(all_candles, request, keep_from)
             if not request.empty
             else Indicators(),

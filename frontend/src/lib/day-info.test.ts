@@ -1,18 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { turnoverUnit } from "./day-info";
+import { turnoverText } from "./day-info";
 
-describe("turnoverUnit", () => {
-  it.each([
-    ["005930.KS", "stock", "원"],
-    ["247540.KQ", "stock", "원"],
-    ["AAPL", "stock", "달러"],
-    ["BRK-B", "stock", "달러"],
-    ["SPY", "etf", "달러"],
-    ["7203.T", "stock", null], // 통화를 모른다
-    ["^GSPC", "index", null],
-    ["GC=F", "future", null],
-  ] as const)("%s", (code, kind, unit) => {
-    expect(turnoverUnit({ code, kind, name: "", market: "" })).toBe(unit);
+describe("turnoverText", () => {
+  it("통화 단위를 붙이고 모르는 날은 null", () => {
+    const values = [2_250_000_000_000, null];
+    expect(turnoverText({ currency: "KRW", values }, 0)).toBe("2.3조원");
+    expect(turnoverText({ currency: "USD", values }, 0)).toBe("2.3조달러");
+    expect(turnoverText({ currency: "KRW", values }, 1)).toBeNull();
   });
 });
