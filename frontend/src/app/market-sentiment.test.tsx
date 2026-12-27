@@ -49,6 +49,16 @@ it("점수와 다섯 값, 참고값이라는 안내를 보인다", async () => {
   expect(screen.getByText(/매매 신호가 아닙니다/)).toBeTruthy();
 });
 
+it.each([
+  [0, "rotate(-90deg)"],
+  [5, "rotate(0deg)"],
+  [10, "rotate(90deg)"],
+])("바늘은 공포 0 이면 왼쪽, 탐욕 10 이면 오른쪽을 가리킨다(%s)", async (score, transform) => {
+  renderCard(() => Response.json({ ...SENTIMENT, score }));
+  await screen.findByText(score.toFixed(1), { selector: "strong" });
+  expect(document.querySelector<SVGGElement>(".dial g")?.style.transform).toBe(transform);
+});
+
 it("받지 못하면 알린다", async () => {
   renderCard(() => Response.json({ detail: "장애" }, { status: 502 }));
   expect((await screen.findByRole("alert")).textContent).toContain("계산하지 못했습니다");

@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
+
+import { recentSymbols } from "@/lib/recent-symbols";
 
 import { TopBar } from "./top-bar";
 
@@ -11,12 +13,19 @@ vi.mock("next/navigation", () => ({ usePathname: () => path }));
 function renderAt(at: string) {
   path = at;
   vi.stubGlobal("matchMedia", () => Object.assign(new EventTarget(), { matches: false }));
-  render(
-    <QueryClientProvider client={new QueryClient()}>
+  const client = new QueryClient();
+  const view = () => (
+    <QueryClientProvider client={client}>
       <TopBar />
-    </QueryClientProvider>,
+    </QueryClientProvider>
   );
+  const { rerender } = render(view());
+  return (next: string) => {
+    path = next;
+    rerender(view());
+  };
 }
+const search = () => screen.getByRole<HTMLInputElement>("combobox", { name: "종목 검색" });
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
@@ -28,16 +37,37 @@ const current = () =>
 it("지금 화면을 메뉴에 표시하고, 첫 화면에서만 검색에 초점을 둔다", () => {
   renderAt("/");
   expect(current().map((link) => link.textContent)).toEqual(["시황"]);
-  expect(document.activeElement).toBe(screen.getByRole("combobox", { name: "종목 검색" }));
+  expect(document.activeElement).toBe(search());
   cleanup();
 
   renderAt("/chart");
   expect(current()).toEqual([]);
-  expect(document.activeElement).not.toBe(screen.getByRole("combobox", { name: "종목 검색" }));
+  expect(document.activeElement).not.toBe(search());
 });
 
 it("비교 화면에는 검색을 두지 않는다. 비교에 넣을 종목을 찾는 칸이 따로 있다", () => {
   renderAt("/compare");
   expect(current().map((link) => link.textContent)).toEqual(["종목 비교"]);
   expect(screen.queryByRole("combobox")).toBeNull();
+});
+
+it("화면을 옮기면 친 글자를 지우고, 첫 화면으로 오면 검색에 초점을 둔다", () => {
+  const go = renderAt("/chart");
+  fireEvent.change(search(), { target: { value: "삼" } });
+  expect(screen.getByText("검색 중…")).toBeTruthy();
+  go("/");
+  expect(screen.queryByText("검색 중…")).toBeNull();
+  expect(search().value).toBe("");
+  expect(document.activeElement).toBe(search());
+});
+
+it("종목을 고르면 초점을 뗀다", () => {
+  recentSymbols.update(() => [{ code: "AAPL", name: "애플" }]);
+  renderAt("/chart");
+  search().focus();
+  fireEvent.click(search());
+  const option = screen.getByRole("option");
+  option.addEventListener("click", (event) => event.preventDefault());
+  fireEvent.click(option);
+  expect(document.activeElement).toBe(document.body);
 });

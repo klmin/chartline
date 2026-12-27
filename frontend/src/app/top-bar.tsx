@@ -11,6 +11,11 @@ const MENU = [
   { href: "/compare", label: "종목 비교" },
 ] as const;
 
+/** 고른 뒤에도 초점이 남으면 휴대폰에서 자판이 차트를 가린다 */
+const leaveInput = () => {
+  if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+};
+
 /** 모든 화면 위의 메뉴와 종목 검색. 비교 화면에는 비교에 넣을 종목을 찾는 칸이 따로 있어 검색을 두지 않는다 */
 export function TopBar() {
   const path = usePathname();
@@ -36,7 +41,8 @@ export function TopBar() {
           </Link>
         ))}
       </nav>
-      {!comparing && <SymbolSearch autoFocus={path === "/"} />}
+      {/* 이 바는 화면을 옮겨도 남는다. 화면마다 새 검색 칸을 두어 친 글자와 열린 목록을 넘기지 않는다 */}
+      {!comparing && <SymbolSearch key={path} autoFocus={path === "/"} onPick={leaveInput} />}
       <ThemeButton />
     </div>
   );

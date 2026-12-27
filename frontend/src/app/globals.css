@@ -25,6 +25,11 @@
   color-scheme: dark;
 }
 
+/* 초점이 간 것과 새로 연 화면의 위쪽이 붙어 있는 메뉴 밑에 가려지지 않게 한다 */
+html {
+  scroll-padding-top: calc(var(--bar) + 8px);
+}
+
 body {
   margin: 0;
   background: var(--bg);
@@ -125,6 +130,12 @@ main.home {
 .top-bar nav a[aria-current="page"] {
   background: var(--accent-soft);
   color: var(--accent);
+}
+
+@media (forced-colors: active) {
+  .top-bar nav a[aria-current="page"] {
+    text-decoration: underline;
+  }
 }
 
 .top-bar .symbol-search {
@@ -737,6 +748,17 @@ a.quote:hover {
   transform: translateX(-50%);
 }
 
+@media (forced-colors: active) {
+  .year-range .track {
+    outline: 1px solid CanvasText;
+  }
+
+  .year-range .track i {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
+}
+
 .year-range {
   display: flex;
   flex-wrap: wrap;
@@ -808,12 +830,18 @@ main:not(.home) > .symbol-search {
 }
 
 .sentiment meter::-webkit-meter-inner-element {
+  position: static;
   display: block;
-  height: 8px;
 }
 
+/* 크롬 기본 스타일은 막대를 위로 반만큼 밀어 둔다 */
 .sentiment meter::-webkit-meter-bar {
-  height: 8px;
+  position: static;
+  inset: auto;
+  margin: 0;
+  transform: none;
+  translate: none;
+  height: 100%;
   border: 0;
   border-radius: 4px;
   background: var(--border);
