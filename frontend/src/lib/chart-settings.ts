@@ -14,6 +14,8 @@ export type ChartSettings = {
   range: ViewRangeKey;
   /** 가격축을 로그 눈금으로 */
   log: boolean;
+  /** 아래쪽 막대를 거래량 대신 거래대금으로 */
+  turnover: boolean;
   toggles: Toggles;
   lineToggles: LineToggles;
   /** 기본값과 다른 파라미터만 둔다. 서버의 기본값이 바뀌면 나머지는 새 기본값을 따른다 */
@@ -23,6 +25,7 @@ export type ChartSettings = {
 export const DEFAULT_SETTINGS: ChartSettings = {
   range: "1y",
   log: false,
+  turnover: false,
   toggles: DEFAULT_TOGGLES,
   lineToggles: DEFAULT_LINE_TOGGLES,
   lineParams: {},
@@ -32,11 +35,12 @@ export const chartSettings = createStoredValue("chartline.chart-settings", parse
 
 /** 다른 버전이 남긴 값일 수 있어 아는 항목 중 형식이 맞는 것만 받는다. 파라미터 범위는 서버가 검사한다 */
 export function parseSettings(stored: unknown): ChartSettings {
-  const { range, log, toggles, lineToggles, lineParams } = record(stored);
+  const { range, log, turnover, toggles, lineToggles, lineParams } = record(stored);
   const params = record(lineParams);
   return {
     range: VIEW_RANGES.find(({ key }) => key === range)?.key ?? DEFAULT_SETTINGS.range,
     log: log === true,
+    turnover: turnover === true,
     toggles: mergeToggles(DEFAULT_TOGGLES, toggles),
     lineToggles: mergeToggles(DEFAULT_LINE_TOGGLES, lineToggles),
     lineParams: Object.fromEntries(

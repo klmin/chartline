@@ -40,6 +40,8 @@ import { VolumeBarsPrimitive } from "./volume-bars-primitive";
 const MIN_BAR_SPACING = 0.01; // 라이브러리 기본값(0.5)은 1,600봉쯤까지만 한 화면에 담는다
 const VOLUME_TOP = 0.8; // 가격 창에서 거래량 막대가 시작하는 높이
 
+type Amounts = NonNullable<Chart["turnover"]>["values"];
+
 /**
  * 메인 창: 캔들 + 금액선(수평선, 매물대는 가로 막대도) + 이동평균·볼린저밴드 + 거래량(아래 20% 겹침, 거래량 이평).
  * 메인 창 지표의 이름은 왼쪽 위 범례에 둔다 — 가격축에는 금액선 이름표만 남긴다.
@@ -50,6 +52,7 @@ export function PriceChart({
   chart,
   view,
   log = false,
+  turnover = false,
   lines = NO_LINES,
   precision = 2,
 }: {
@@ -58,6 +61,8 @@ export function PriceChart({
   view: { from: string };
   /** 가격축을 로그 눈금으로 */
   log?: boolean;
+  /** 아래쪽 막대를 거래대금으로. 거래대금이 없는 종목(지수·환율·선물)은 거래량을 그린다 */
+  turnover?: boolean;
   /** 그릴 금액선. 근거(패널)와 함께 보일 때만 넘긴다 */
   lines?: readonly PriceLine[];
   precision?: number;
@@ -77,6 +82,7 @@ export function PriceChart({
   };
   const theme = useTheme();
   const { candles } = chart;
+  const amounts = turnover ? chart.turnover?.values : undefined;
   const [hovered, setHovered] = useState<string>(); // 십자선이 놓인 날
   const [pinned, setPinned] = useState<string>(); // 눌러서 고정한 날. 마우스가 벗어나도 남는다
   const indexOf = useMemo(() => new Map(candles.map(({ t }, i) => [t, i])), [candles]);
@@ -101,7 +107,7 @@ export function PriceChart({
       timeScale: { borderVisible: false, minBarSpacing: MIN_BAR_SPACING },
       rightPriceScale: { borderVisible: false },
     });
-    draw(api, chart, lines, precision, theme, log);
+    draw(api, chart, lines, precision, theme, log, amounts);
     if (seen.current) {
       const { range, bars } = seen.current;
       show(api, followLast(range, bars, candles.length));
@@ -120,7 +126,7 @@ export function PriceChart({
       api.remove();
       setHovered(undefined); // 새 차트에는 십자선이 없어 벗어났다는 알림이 오지 않는다
     };
-  }, [chart, candles, log, lines, precision, theme]);
+  }, [chart, candles, log, amounts, lines, precision, theme]);
 
   // 위에서 만든 차트를 맞춘다(효과는 적은 순서대로 돈다). 봉이 바뀔 때는 보던 구간을 둔다
   const fit = useEffectEvent(({ from }: { from: string }) => {
@@ -128,7 +134,7 @@ export function PriceChart({
   });
   useEffect(() => fit(view), [view]);
 
-  const legend = overlays(chart.indicators, CHART_COLORS[theme]).filter(({ label }) => label);
+  const legend = shownOverlays(chart, CHART_COLORS[theme], amounts).filter(({ label }) => label);
   return (
     <>
       <DayInfo
@@ -150,10 +156,18 @@ export function PriceChart({
         </ul>
       </div>
       {chart.turnover && (
-        <p className="muted">거래대금은 그날의 평균 가격 × 거래량으로 어림한 값입니다.</p>
+        <p className="muted">
+          거래대금은 그날의 평균 가격 × 거래량으로 어림한 값입니다.
+          {amounts && " 아래쪽 막대는 거래대금이며, 거래량 이평은 거래량 막대에서만 그립니다."}
+        </p>
       )}
     </>
   );
+}
+
+/** 거래대금 막대일 때는 단위가 다른 거래량 이평을 뺀다 */
+function shownOverlays({ indicators }: Chart, colors: ChartColors, amounts?: Amounts) {
+  return overlays(indicators, colors).filter(({ scale }) => !(amounts && scale === "volume"));
 }
 
 /** 봉이 없는 자리나 차트 밖이면 undefined. 시간축에는 YYYY-MM-DD 문자열만 넣는다(toCandleData) */
@@ -168,6 +182,7 @@ function draw(
   precision: number,
   theme: Theme,
   log: boolean,
+  amounts?: Amounts,
 ) {
   const colors = CHART_COLORS[theme];
   const { candles, indicators } = chart;
@@ -230,8 +245,8 @@ function draw(
     priceLineVisible: false,
   });
   volume.priceScale().applyOptions({ scaleMargins: { top: VOLUME_TOP, bottom: 0 } });
-  volume.setData(toVolumeData(candles, colors));
-  for (const { values, color, scale } of overlays(indicators, colors))
+  volume.setData(toVolumeData(candles, colors, amounts));
+  for (const { values, color, scale } of shownOverlays(chart, colors, amounts))
     line(0, values, color, "", scale && { priceScaleId: scale });
 
   let lastPane = 0;

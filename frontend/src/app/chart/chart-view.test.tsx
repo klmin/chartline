@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { chartSettings } from "@/lib/chart-settings";
 import { CHART_COLORS } from "@/lib/chart-colors";
 import { recentSymbols } from "@/lib/recent-symbols";
 
@@ -690,12 +691,12 @@ describe("ChartView", () => {
       { t: "2026-12-11", o: 100, h: 130, l: 95, c: 120, v: 2_000_000 },
       { t: "2026-12-14", o: 120, h: 125, l: 100, c: 108, v: null },
     ];
-    const show = async (turnover: object | null = TURNOVER) => {
+    const show = async (turnover: object | null = TURNOVER, volume_ma: object = {}) => {
       const chart = {
         ...CHART,
         candles: CANDLES,
         turnover,
-        indicators: { ...CHART.indicators, ma: {}, rsi: null },
+        indicators: { ...CHART.indicators, ma: {}, rsi: null, volume_ma },
       };
       vi.stubGlobal(
         "fetch",
@@ -786,6 +787,31 @@ describe("ChartView", () => {
       const info = await show(null);
       moveTo("2026-12-11");
       expect(info.textContent).toMatch(/거래량2,000,000$/);
+    });
+
+    it("아래쪽 막대를 거래대금으로 바꾸고, 단위가 다른 거래량 이평은 뺀다", async () => {
+      await show(TURNOVER, { "20": [null, 1500, 1500] });
+      const below = () => series.filter((s) => s.priceScaleId === "volume").map((s) => s.value);
+      const legend = () => screen.getByRole("list", { name: "차트 범례" }).textContent;
+      const button = screen.getByRole("button", { name: "거래대금 막대" });
+      expect(below()).toEqual([2_000_000, 1500]);
+      expect(legend()).toBe("거래량 MA20");
+
+      fireEvent.click(button);
+      expect(button.getAttribute("aria-pressed")).toBe("true");
+      expect(below()).toEqual([230_000_000]);
+      expect(legend()).toBe("");
+      expect(screen.getByText(/거래량 막대에서만/)).toBeTruthy();
+
+      fireEvent.click(button);
+      expect(below()).toEqual([2_000_000, 1500]);
+    });
+
+    it("거래대금을 켜 두었어도 거래대금이 없는 종목은 거래량을 그리고 단추를 감춘다", async () => {
+      chartSettings.update((s) => ({ ...s, turnover: true }));
+      await show(null, { "20": [null, 1500, 1500] });
+      expect(series.filter((s) => s.priceScaleId === "volume")).toHaveLength(2);
+      expect(screen.queryByRole("button", { name: "거래대금 막대" })).toBeNull();
     });
 
     it("십자선을 움직여도 차트를 다시 만들지 않는다", async () => {

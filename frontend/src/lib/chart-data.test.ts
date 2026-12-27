@@ -35,6 +35,15 @@ describe("chart-data", () => {
     expect(toVolumeData([{ ...candles[0]!, c: 99 }], COLORS)[0]?.color).toBe(COLORS.down);
   });
 
+  it("거래대금을 주면 거래량 대신 그 값으로", () => {
+    expect(
+      toVolumeData(candles, COLORS, [null, 7, 0]).map(({ time, value }) => [time, value]),
+    ).toEqual([
+      ["2026-12-14", 7],
+      ["2026-12-15", 0],
+    ]);
+  });
+
   it("기간은 오늘에서 개월 수만큼 앞, 현지 날짜로", () => {
     expect(rangeFor("1y", new Date(2026, 11, 15))).toEqual({
       from: "2025-12-15",
