@@ -93,7 +93,7 @@ class OverviewService:
         self._source = source
         self._cache = cache
         self._refreshing: asyncio.Task[MarketOverview] | None = None
-        self._last: dict[str, Quote] = {}  # 모두 받은 마지막 갱신의 값
+        self._last: dict[str, Quote] = {}  # 항목마다 마지막으로 받은 값
 
     async def overview(self) -> MarketOverview:
         """받지 못한 항목은 비워 둔다. 하나도 받지 못하면 ProviderError(캐시하지 않는다).
@@ -139,9 +139,9 @@ class OverviewService:
         """일부 묶음만 실패하면 그 항목은 마지막으로 받은 값(기준 시각이 함께 보인다)을 쓰고, 캐시하지 않아
         다음 요청에서 다시 받는다"""
         quotes, complete = await self._quotes()
+        self._last |= quotes
         if not complete:
-            return to_overview(self._source.name, self._last | quotes)
-        self._last = quotes
+            return to_overview(self._source.name, self._last)
         result = to_overview(self._source.name, quotes)
         self._cache.set(self._key, result)
         return result

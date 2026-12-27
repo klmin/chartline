@@ -87,12 +87,12 @@ async def test_nothing_received_is_an_error_and_not_cached() -> None:
 
 async def test_failed_batch_keeps_last_values_and_is_retried() -> None:
     class Batches(FakeQuotes):
-        broken = False
+        broken: str | None = None  # 이 항목이 든 묶음이 실패한다
         price = 100.0
 
         async def quotes(self, codes: Sequence[str]) -> dict[str, Quote]:
             self.calls.append(tuple(codes))
-            if self.broken and "^GSPC" in codes:
+            if self.broken in codes:
                 raise ProviderError("x")
             return {code: quote(code, self.price) for code in codes}
 
@@ -103,16 +103,19 @@ async def test_failed_batch_keeps_last_values_and_is_retried() -> None:
         result = await overview.overview()
         return [i.quote and i.quote.price for g in result.groups for i in g.items]
 
-    source.broken = True
+    source.broken = "^GSPC"
     assert await prices() == [None] * 20 + [100.0] * (len(CODES) - 20)  # 앞서 받은 값이 없다
 
-    source.broken = False
+    source.broken = None
     assert await prices() == [100.0] * len(CODES)  # 캐시하지 않아 바로 다시 받는다
 
-    now[0], source.broken, source.price = 60.0, True, 200.0
+    now[0], source.broken, source.price = 60.0, "^GSPC", 200.0
     assert await prices() == [100.0] * 20 + [200.0] * (len(CODES) - 20)
-    source.broken = False
-    assert await prices() == [200.0] * len(CODES)
+    # 번갈아 실패해도 더 옛 값으로 돌아가지 않는다
+    source.broken, source.price = "ETH-USD", 300.0
+    assert await prices() == [300.0] * 20 + [200.0] * (len(CODES) - 20)
+    source.broken, source.price = "^GSPC", 400.0
+    assert await prices() == [300.0] * 20 + [400.0] * (len(CODES) - 20)
 
 
 class SlowQuotes(FakeQuotes):
