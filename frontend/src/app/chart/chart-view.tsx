@@ -46,7 +46,8 @@ export function ChartView() {
 function SymbolChart({ code }: { code: string }) {
   // 오늘은 이 화면을 열거나 여기서 기간을 고른 순간으로 고정한다(렌더마다 다시 계산하면 자정에 쿼리 키가 바뀐다)
   const [today, setToday] = useState(() => new Date());
-  const [{ range, log, toggles, lineToggles, lineParams }, setSettings] = useChartSettings();
+  const [{ range, log, turnover, toggles, lineToggles, lineParams }, setSettings] =
+    useChartSettings();
   const lineSets = LINE_SETS.filter((s) => lineToggles[s.key]);
   const { data, error, isPending, isFetching, isPlaceholderData } = useQuery({
     ...chartQueries.daily(
@@ -109,6 +110,16 @@ function SymbolChart({ code }: { code: string }) {
           >
             로그 눈금
           </button>
+          {data?.turnover && (
+            <button
+              type="button"
+              aria-pressed={turnover}
+              className="toggle"
+              onClick={() => setSettings((s) => ({ ...s, turnover: !s.turnover }))}
+            >
+              거래대금 막대
+            </button>
+          )}
           <ThemeButton />
         </div>
       </header>
@@ -122,7 +133,14 @@ function SymbolChart({ code }: { code: string }) {
           ) : data.candles.length === 0 ? (
             <p>시세가 없습니다</p>
           ) : (
-            <PriceChart chart={data} view={view} log={log} lines={lines} precision={precision} />
+            <PriceChart
+              chart={data}
+              view={view}
+              log={log}
+              turnover={turnover}
+              lines={lines}
+              precision={precision}
+            />
           )}
           {lines.length > 0 && (
             <p className="muted">

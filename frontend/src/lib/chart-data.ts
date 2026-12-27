@@ -8,14 +8,16 @@ export function toCandleData(candles: readonly Candle[]): CandlestickData[] {
   return candles.map(({ t, o, h, l, c }) => ({ time: t, open: o, high: h, low: l, close: c }));
 }
 
-/** 거래량이 없는 봉(null)은 막대를 그리지 않는다. 색은 그날 캔들 방향을 따른다 */
+/** 아래쪽 막대: 거래량, 또는 봉마다의 다른 값(거래대금). 값이 없는 봉(null)은 막대를 그리지 않는다. 색은 그날 캔들 방향을 따른다 */
 export function toVolumeData(
   candles: readonly Candle[],
   { up, down }: Pick<ChartColors, "up" | "down">,
+  values: readonly (number | null)[] = candles.map(({ v }) => v),
 ): HistogramData[] {
-  return candles.flatMap(({ t, o, c, v }) =>
-    v == null ? [] : [{ time: t, value: v, color: c >= o ? up : down }],
-  );
+  return candles.flatMap(({ t, o, c }, i) => {
+    const value = values[i];
+    return value == null ? [] : [{ time: t, value, color: c >= o ? up : down }];
+  });
 }
 
 export const RANGES = [
