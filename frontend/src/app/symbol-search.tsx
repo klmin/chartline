@@ -2,7 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
-import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
+import { type ComponentProps, type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
 
 import { ApiError } from "@/lib/api/client";
 import { SYMBOL_QUERY_MAX, symbolQueries, type MarketSymbol } from "@/lib/api/symbols";
@@ -26,11 +26,24 @@ const toOption = ({ code, name, market, kind }: MarketSymbol): Option => ({
   note: `${market} · ${KIND_LABEL[kind]}`,
 });
 
+const chartHref = (code: string) => ({ pathname: "/chart", query: { code } });
+
 /**
  * 종목 검색. 입력하는 동안 아래에 후보를 띄우고, 입력이 비어 있으면 최근 본 종목을 띄운다.
  * 초점은 입력 칸에 두고 고른 후보만 바꾼다(WAI-ARIA combobox).
  */
-export function SymbolSearch({ debounceMs = 250 }: { debounceMs?: number }) {
+export function SymbolSearch({
+  debounceMs = 250,
+  hrefOf = chartHref,
+  onPick,
+  autoFocus = true,
+}: {
+  debounceMs?: number;
+  /** 고른 종목으로 갈 주소 */
+  hrefOf?: (code: string) => ComponentProps<typeof Link>["href"];
+  onPick?: () => void;
+  autoFocus?: boolean;
+}) {
   const [input, setInput] = useState("");
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState<string>(); // 방향키로 고른 후보의 코드
@@ -120,7 +133,7 @@ export function SymbolSearch({ debounceMs = 250 }: { debounceMs?: number }) {
         }}
         onClick={() => setOpen(true)}
         onKeyDown={onKeyDown}
-        autoFocus
+        autoFocus={autoFocus}
       />
       {open && (searching || recent.length > 0) && (
         // 누르는 순간 입력 칸의 초점이 빠져 목록이 먼저 닫히지 않게 한다
@@ -149,7 +162,13 @@ export function SymbolSearch({ debounceMs = 250 }: { debounceMs?: number }) {
                 role="option"
                 aria-selected={at === index}
                 tabIndex={-1}
-                href={{ pathname: "/chart", query: { code } }}
+                href={hrefOf(code)}
+                onClick={() => {
+                  // 같은 화면에 머물 수도 있다(종목 비교)
+                  setInput("");
+                  close();
+                  onPick?.();
+                }}
               >
                 <strong>{name}</strong> <span>{code}</span> {note && <small>{note}</small>}
               </Link>

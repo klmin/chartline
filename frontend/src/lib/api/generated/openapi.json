@@ -443,6 +443,82 @@
         "title": "Chart",
         "type": "object"
       },
+      "ComparedSymbol": {
+        "properties": {
+          "max_drawdown": {
+            "description": "기준일 뒤 고점(종가) 대비 가장 크게 내린 폭(양수)",
+            "title": "Max Drawdown",
+            "type": "number"
+          },
+          "points": {
+            "description": "기준일부터의 봉. 거래일은 종목마다 다르다",
+            "items": {
+              "$ref": "#/components/schemas/ReturnPoint"
+            },
+            "title": "Points",
+            "type": "array"
+          },
+          "symbol": {
+            "$ref": "#/components/schemas/Symbol"
+          },
+          "total_return": {
+            "description": "마지막 봉까지의 수익률",
+            "title": "Total Return",
+            "type": "number"
+          }
+        },
+        "required": [
+          "symbol",
+          "total_return",
+          "max_drawdown",
+          "points"
+        ],
+        "title": "ComparedSymbol",
+        "type": "object"
+      },
+      "Comparison": {
+        "description": "unavailable 은 비교하지 못한 종목의 코드: 없는 종목, 기간에 시세가 없는 종목, 기준일 앞에서 시세가 끝난 종목",
+        "properties": {
+          "base_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base Date"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ComparedSymbol"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "unavailable": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Unavailable",
+            "type": "array"
+          }
+        },
+        "required": [
+          "source",
+          "base_date",
+          "items",
+          "unavailable"
+        ],
+        "title": "Comparison",
+        "type": "object"
+      },
       "EntryOut": {
         "description": "매매 방식 계산식의 매수가 근거(ADR 0021~0023). basis 가 ma 면 period 봉 이동평균, high 면 최근 period 봉의 최고가,\nrsi 면 RSI(period)가 과매도 기준(formula.params 의 level)을 다시 넘는 가격이다",
         "properties": {
@@ -1164,6 +1240,26 @@
         "title": "PriceLineOut",
         "type": "object"
       },
+      "ReturnPoint": {
+        "properties": {
+          "t": {
+            "format": "date",
+            "title": "T",
+            "type": "string"
+          },
+          "v": {
+            "description": "기준일 종가 대비 수익률(0.1 = 10%)",
+            "title": "V",
+            "type": "number"
+          }
+        },
+        "required": [
+          "t",
+          "v"
+        ],
+        "title": "ReturnPoint",
+        "type": "object"
+      },
       "Rsi": {
         "properties": {
           "period": {
@@ -1652,6 +1748,93 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/compare": {
+      "get": {
+        "description": "종목마다 기준일(base_date) 종가 대비 수익률. 기준일은 모든 종목에 봉이 생긴 첫날이다.\n수정주가라 배당을 다시 투자한 것과 같고, 환율은 반영하지 않는다",
+        "operationId": "get_comparison_api_compare_get",
+        "parameters": [
+          {
+            "description": "시세 코드를 쉼표로. 5개까지",
+            "in": "query",
+            "name": "codes",
+            "required": true,
+            "schema": {
+              "description": "시세 코드를 쉼표로. 5개까지",
+              "maxLength": 200,
+              "title": "Codes",
+              "type": "string"
+            }
+          },
+          {
+            "description": "시작일(포함). 기본: 끝 1년 전",
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "시작일(포함). 기본: 끝 1년 전",
+              "title": "From"
+            }
+          },
+          {
+            "description": "끝일(포함). 기본: 오늘",
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "끝일(포함). 기본: 오늘",
+              "title": "To"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Comparison"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "502": {
+            "description": "시세 제공처 장애"
+          }
+        },
+        "summary": "Get Comparison",
+        "tags": [
+          "market"
+        ]
+      }
+    },
     "/api/formulas": {
       "get": {
         "operationId": "list_formulas_api_formulas_get",

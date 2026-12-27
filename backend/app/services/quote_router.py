@@ -10,13 +10,13 @@ from app.services.quotes import MAX_CODES, QuoteService, SymbolQuotes
 router = APIRouter(prefix="/api/market", tags=["market"])
 
 
-def parse_codes(text: str) -> list[str]:
+def parse_codes(text: str, limit: int = MAX_CODES) -> list[str]:
     """대문자로 바꾸고 중복을 뺀다. 빈 조각·틀린 형식·개수 초과는 422"""
     codes = list(dict.fromkeys(text.upper().split(",")))
     if not all(re.fullmatch(CODE_PATTERN, code) for code in codes):
         raise HTTPException(422, "codes 는 시세 코드를 쉼표로 이어 쓴다(005930.KS,AAPL)")
-    if len(codes) > MAX_CODES:
-        raise HTTPException(422, f"종목은 {MAX_CODES}개까지다")
+    if len(codes) > limit:
+        raise HTTPException(422, f"종목은 {limit}개까지다")
     return codes
 
 

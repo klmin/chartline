@@ -22,6 +22,8 @@ from app.market.yfinance_candles import YFinanceCandles
 from app.services.backtest import BacktestService
 from app.services.backtest_router import router as backtest_router
 from app.services.chart import ChartService
+from app.services.compare import CompareService
+from app.services.compare_router import router as compare_router
 from app.services.formula_router import router as formula_router
 from app.services.overview import OverviewService
 from app.services.overview_router import router as overview_router
@@ -79,6 +81,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     # 전체 기간이라 하나가 수천~만 봉이다. 많이 두지 않는다
                     TtlCache(ttl_seconds=3600, max_entries=32),
                 )
+            if not hasattr(app.state, "compare_service"):
+                app.state.compare_service = CompareService(app.state.chart_service)
             if not hasattr(app.state, "backtest_service"):
                 app.state.backtest_service = BacktestService(
                     app.state.chart_service, TtlCache(ttl_seconds=3600, max_entries=128)
@@ -114,6 +118,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(overview_router)
     app.include_router(quote_router)
     app.include_router(backtest_router)
+    app.include_router(compare_router)
 
     @app.get("/health", response_model=Health)
     def health() -> Health:

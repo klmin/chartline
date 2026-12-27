@@ -4,6 +4,27 @@
  */
 
 export interface paths {
+    "/api/compare": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Comparison
+         * @description 종목마다 기준일(base_date) 종가 대비 수익률. 기준일은 모든 종목에 봉이 생긴 첫날이다.
+         *     수정주가라 배당을 다시 투자한 것과 같고, 환율은 반영하지 않는다
+         */
+        get: operations["get_comparison_api_compare_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/formulas": {
         parameters: {
             query?: never;
@@ -294,6 +315,39 @@ export interface components {
             /** @description 52주 최고·최저. 봉 종류와 상관없이 일봉으로 구한다. 받은 봉이 52주를 덮지 못하면 null */
             year_range: components["schemas"]["YearRange"] | null;
         };
+        /** ComparedSymbol */
+        ComparedSymbol: {
+            /**
+             * Max Drawdown
+             * @description 기준일 뒤 고점(종가) 대비 가장 크게 내린 폭(양수)
+             */
+            max_drawdown: number;
+            /**
+             * Points
+             * @description 기준일부터의 봉. 거래일은 종목마다 다르다
+             */
+            points: components["schemas"]["ReturnPoint"][];
+            symbol: components["schemas"]["Symbol"];
+            /**
+             * Total Return
+             * @description 마지막 봉까지의 수익률
+             */
+            total_return: number;
+        };
+        /**
+         * Comparison
+         * @description unavailable 은 비교하지 못한 종목의 코드: 없는 종목, 기간에 시세가 없는 종목, 기준일 앞에서 시세가 끝난 종목
+         */
+        Comparison: {
+            /** Base Date */
+            base_date: string | null;
+            /** Items */
+            items: components["schemas"]["ComparedSymbol"][];
+            /** Source */
+            source: string;
+            /** Unavailable */
+            unavailable: string[];
+        };
         /**
          * EntryOut
          * @description 매매 방식 계산식의 매수가 근거(ADR 0021~0023). basis 가 ma 면 period 봉 이동평균, high 면 최근 period 봉의 최고가,
@@ -555,6 +609,19 @@ export interface components {
              */
             valid_from: string;
         };
+        /** ReturnPoint */
+        ReturnPoint: {
+            /**
+             * T
+             * Format: date
+             */
+            t: string;
+            /**
+             * V
+             * @description 기준일 종가 대비 수익률(0.1 = 10%)
+             */
+            v: number;
+        };
         /** Rsi */
         Rsi: {
             /** Period */
@@ -765,6 +832,49 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    get_comparison_api_compare_get: {
+        parameters: {
+            query: {
+                /** @description 시세 코드를 쉼표로. 5개까지 */
+                codes: string;
+                /** @description 시작일(포함). 기본: 끝 1년 전 */
+                from?: string | null;
+                /** @description 끝일(포함). 기본: 오늘 */
+                to?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Comparison"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description 시세 제공처 장애 */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     list_formulas_api_formulas_get: {
         parameters: {
             query?: never;
