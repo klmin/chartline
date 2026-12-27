@@ -7,6 +7,8 @@ import { timeText } from "@/lib/market-overview";
 
 import { Watchlist } from "./watchlist";
 
+vi.mock("@/lib/hooks/use-trends", () => ({ useTrends: () => undefined }));
+
 const KEY = "chartline.watchlist";
 const AT = "2026-12-23T11:05:40Z";
 const quote = (price: number, change_rate: number | null, change: number | null = null) => ({

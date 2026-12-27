@@ -31,6 +31,7 @@ from app.services.overview_router import router as overview_router
 from app.services.quote_router import router as quote_router
 from app.services.quotes import QuoteService
 from app.services.sentiment import SentimentService
+from app.services.trends import TrendService
 
 # HTTP 클라이언트의 요청 로그(INFO)에는 쿼리 문자열의 인증키가 그대로 남는다
 logging.getLogger("httpx2").setLevel(logging.WARNING)
@@ -106,6 +107,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     TtlCache(ttl_seconds=3600),  # 하루 한 번 나온다
                 )
                 app.state.quote_service = QuoteService(quotes, TtlCache(ttl_seconds=60))
+                app.state.trend_service = TrendService(quotes, TtlCache(ttl_seconds=3600))
             try:
                 yield
             finally:

@@ -6,6 +6,7 @@ from fastapi import APIRouter, HTTPException, Query, Request
 from app.market.http import ProviderError
 from app.market.router import CODE_PATTERN
 from app.services.quotes import MAX_CODES, QuoteService, SymbolQuotes
+from app.services.trends import Trends, TrendService
 
 router = APIRouter(prefix="/api/market", tags=["market"])
 
@@ -20,20 +21,25 @@ def parse_codes(text: str, limit: int = MAX_CODES) -> list[str]:
     return codes
 
 
+Codes = Annotated[str, Query(max_length=2000, description=f"시세 코드를 쉼표로. {MAX_CODES}개까지")]
+
+
 @router.get(
     "/quotes",
     response_model=SymbolQuotes,
     responses={502: {"description": "시세 제공처 장애"}},
 )
-async def get_quotes(
-    request: Request,
-    codes: Annotated[
-        str, Query(max_length=2000, description=f"시세 코드를 쉼표로. {MAX_CODES}개까지")
-    ],
-) -> SymbolQuotes:
+async def get_quotes(request: Request, codes: Codes) -> SymbolQuotes:
     """고른 종목들의 현재값과 전 거래일 대비 등락(관심종목, ADR 0018). 응답은 요청한 순서다"""
     service: QuoteService = request.app.state.quote_service
     try:
         return await service.quotes(parse_codes(codes))
     except ProviderError:
         raise HTTPException(502, "시세 제공처에서 받지 못했다. 잠시 뒤 다시 시도한다") from None
+
+
+@router.get("/trends", response_model=Trends)
+async def get_trends(request: Request, codes: Codes) -> Trends:
+    """고른 종목들의 최근 한 달 종가(작은 추세선). 받지 못한 종목은 비어 있다. 응답은 요청한 순서다"""
+    service: TrendService = request.app.state.trend_service
+    return await service.trends(parse_codes(codes))

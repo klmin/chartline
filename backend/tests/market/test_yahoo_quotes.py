@@ -6,7 +6,7 @@ from typing import Any, ClassVar
 import pytest
 
 from app.market.http import ProviderError
-from app.market.yahoo_quotes import YahooQuotes, fetch_quotes, to_quotes
+from app.market.yahoo_quotes import MAX_CODES, YahooQuotes, fetch_quotes, to_quotes
 from app.market.yahoo_session import YahooResponseError
 from app.services.overview import CODES
 
@@ -120,7 +120,7 @@ async def test_retries_bad_responses_then_succeeds() -> None:
     queue: list[Any] = [YahooResponseError("HTTP 503"), {"finance": {}}, body(row())]
     calls: list[tuple[str, ...]] = []
 
-    def fetch(codes: tuple[str, ...], timeout: float) -> Any:
+    def fetch(codes: tuple[str, ...], timeout: float, period: str) -> Any:
         calls.append(codes)
         result = queue.pop(0)
         if isinstance(result, Exception):
@@ -135,7 +135,7 @@ async def test_retries_bad_responses_then_succeeds() -> None:
 
 
 async def test_gives_up_with_provider_error() -> None:
-    def fetch(codes: tuple[str, ...], timeout: float) -> Any:
+    def fetch(codes: tuple[str, ...], timeout: float, period: str) -> Any:
         raise YahooResponseError("HTTP 503")
 
     with pytest.raises(ProviderError, match="yahoo-quote: YahooResponseError"):
@@ -160,7 +160,7 @@ def test_fetch_requests_all_codes_at_once(monkeypatch: pytest.MonkeyPatch) -> No
     monkeypatch.setattr("app.market.yahoo_session.YfData", FakeYfData)
     monkeypatch.setattr(FakeSession, "seen", [])
 
-    assert list(to_quotes(fetch_quotes(("^GSPC", "KRW=X"), 7.0))) == ["^GSPC"]
+    assert list(to_quotes(fetch_quotes(("^GSPC", "KRW=X"), 7.0, "1d"))) == ["^GSPC"]
     params = {"symbols": "^GSPC,KRW=X", "range": "1d", "interval": "1d"}
     # quote 주소는 인증값(crumb)이 필요해 자주 실패한다(ADR 0012)
     assert FakeSession.seen == [
@@ -176,7 +176,7 @@ def test_fetch_rejects_error_status(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(FakeSession, "status", 503)
 
     with pytest.raises(YahooResponseError, match="503"):
-        fetch_quotes(("^GSPC",), 7.0)
+        fetch_quotes(("^GSPC",), 7.0, "1d")
 
 
 def test_only_unknown_codes_is_empty_not_error(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -184,23 +184,47 @@ def test_only_unknown_codes_is_empty_not_error(monkeypatch: pytest.MonkeyPatch) 
     monkeypatch.setattr("app.market.yahoo_session.YfData", FakeYfData)
     monkeypatch.setattr(FakeSession, "status", 404)
     with pytest.raises(ProviderError, match="404"):  # 주소가 없어진 404 는 장애다
-        fetch_quotes(("NOPE",), 7.0)
+        fetch_quotes(("NOPE",), 7.0, "1d")
 
     error = '{"code":"Not Found","description":"No data found for spark symbols"}'
     monkeypatch.setattr(FakeSession, "text", f'{{"spark":{{"result":null,"error":{error}}}}}')
-    assert to_quotes(fetch_quotes(("NOPE",), 7.0)) == {}
+    assert to_quotes(fetch_quotes(("NOPE",), 7.0, "1d")) == {}
 
 
 async def test_permanent_error_is_not_retried() -> None:
     calls: list[tuple[str, ...]] = []
 
-    def fetch(codes: tuple[str, ...], timeout: float) -> Any:
+    def fetch(codes: tuple[str, ...], timeout: float, period: str) -> Any:
         calls.append(codes)
         raise ProviderError("yahoo: HTTP 404")
 
     with pytest.raises(ProviderError, match="404"):
         await YahooQuotes(timeout_seconds=1, retry=NO_WAIT, fetch=fetch).quotes(["AAPL"])
     assert len(calls) == 1
+
+
+def closes(symbol: str, *values: Any) -> dict[str, Any]:
+    return {"symbol": symbol, "response": [{"indicators": {"quote": [{"close": list(values)}]}}]}
+
+
+async def test_month_closes_skips_blank_days_and_broken_rows() -> None:
+    periods: list[str] = []
+
+    def fetch(codes: tuple[str, ...], timeout: float, period: str) -> Any:
+        periods.append(period)
+        no_days = {"symbol": "NEW", "response": [{"indicators": {"quote": [{}]}}]}
+        return body(closes("A", 1, None, 2.5, math.nan), row("B"), no_days, None, closes("C"))
+
+    source = YahooQuotes(timeout_seconds=1, retry=NO_WAIT, fetch=fetch)
+    assert await source.month_closes(["A", "B", "NEW", "C"]) == {"A": [1.0, 2.5], "C": []}
+    assert periods == ["1mo"]
+
+
+@pytest.mark.live
+async def test_live_month_closes() -> None:
+    result = await YahooQuotes(timeout_seconds=10).month_closes(CODES[-MAX_CODES:])
+    assert set(result) == set(CODES[-MAX_CODES:])
+    assert all(len(values) > 10 for values in result.values())
 
 
 @pytest.mark.live
@@ -211,9 +235,9 @@ async def test_live_unknown_code_only() -> None:
 @pytest.mark.live
 async def test_live_quotes() -> None:
     """실제 Yahoo 호출: uv run pytest -m live"""
-    quotes = await YahooQuotes(timeout_seconds=10).quotes(CODES)
+    quotes = await YahooQuotes(timeout_seconds=10).quotes(CODES[:MAX_CODES])
 
-    assert set(quotes) == set(CODES)
+    assert set(quotes) == set(CODES[:MAX_CODES])
     assert all(q.price > 0 for q in quotes.values())
     # 휴장 뒤에는 등락을 모르는 항목이 있을 수 있다(ADR 0026)
     assert any(q.change_rate is not None for q in quotes.values())

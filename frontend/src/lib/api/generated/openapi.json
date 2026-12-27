@@ -1655,6 +1655,49 @@
         "title": "TradeOut",
         "type": "object"
       },
+      "Trend": {
+        "description": "closes 는 날짜순이다. 없는 종목이거나 받지 못했으면 비어 있다",
+        "properties": {
+          "closes": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Closes",
+            "type": "array"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "closes"
+        ],
+        "title": "Trend",
+        "type": "object"
+      },
+      "Trends": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Trend"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "items"
+        ],
+        "title": "Trends",
+        "type": "object"
+      },
       "Turnover": {
         "description": "봉마다 어림한 거래대금((고가+저가+종가)÷3 * 거래량, 배당 반영 전 가격). 순서가 candles 와 같다",
         "properties": {
@@ -2045,6 +2088,52 @@
           }
         },
         "summary": "Get Sentiment",
+        "tags": [
+          "market"
+        ]
+      }
+    },
+    "/api/market/trends": {
+      "get": {
+        "description": "고른 종목들의 최근 한 달 종가(작은 추세선). 받지 못한 종목은 비어 있다. 응답은 요청한 순서다",
+        "operationId": "get_trends_api_market_trends_get",
+        "parameters": [
+          {
+            "description": "시세 코드를 쉼표로. 40개까지",
+            "in": "query",
+            "name": "codes",
+            "required": true,
+            "schema": {
+              "description": "시세 코드를 쉼표로. 40개까지",
+              "maxLength": 2000,
+              "title": "Codes",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Trends"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Trends",
         "tags": [
           "market"
         ]

@@ -3,11 +3,14 @@
 import { useQuery } from "@tanstack/react-query";
 
 import { overviewQueries } from "@/lib/api/overview";
+import { useTrends } from "@/lib/hooks/use-trends";
 
 import { QuoteCard } from "./quote-card";
 
 export function MarketOverview() {
   const { data, error, errorUpdateCount } = useQuery(overviewQueries.market());
+  const items = data?.groups.flatMap((group) => group.items) ?? [];
+  const trends = useTrends(items.filter((item) => item.has_chart).map((item) => item.code));
   // 데이터 없이 다시 시도하는 동안에는 error 가 비워진다 — 안내가 깜빡이지 않게 실패한 적이 있으면 유지한다
   const failed = error !== null || (!data && errorUpdateCount > 0);
   return (
@@ -26,7 +29,7 @@ export function MarketOverview() {
           <ul aria-label={group.name}>
             {group.items.map((item) => (
               <li key={item.code}>
-                <QuoteCard {...item} />
+                <QuoteCard {...item} trend={trends?.get(item.code)} />
               </li>
             ))}
           </ul>
@@ -34,8 +37,9 @@ export function MarketOverview() {
       ))}
       <p>
         <small>
-          야후의 비공식 시세라 늦거나 틀릴 수 있습니다. 등락은 전 거래일 종가 대비이고, 시각은 그
-          값이 나온 때입니다. 미 국채 2년·20년과 금리 차는 미 재무부가 하루 한 번 내는 값입니다.
+          야후의 비공식 시세라 늦거나 틀릴 수 있습니다. 작은 선은 최근 한 달의 종가입니다. 등락은 전
+          거래일 종가 대비이고, 시각은 그 값이 나온 때입니다. 미 국채 2년·20년과 금리 차는 미
+          재무부가 하루 한 번 내는 값입니다.
         </small>
       </p>
     </section>
