@@ -25,6 +25,7 @@ import { SymbolName } from "../symbol-name";
 import { SymbolSearch } from "../symbol-search";
 import { Correlations } from "./correlations";
 import { CompareChart } from "./compare-chart";
+import { QuickPicks } from "./quick-picks";
 
 /** 고른 종목은 주소(?codes=)에 둔다. 기간은 종목 차트와 함께 쓴다 */
 export function CompareView() {
@@ -78,6 +79,7 @@ export function CompareView() {
       ) : (
         <p className="muted">{MAX_COMPARED}개까지 비교합니다. 더 넣으려면 하나를 빼세요.</p>
       )}
+      <QuickPicks codes={codes} onPick={focusTitle} />
       {codes.length === 0 ? (
         <p>비교할 종목을 검색해 넣으세요.</p>
       ) : error ? (
