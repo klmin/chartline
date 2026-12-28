@@ -4,6 +4,7 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { timeText } from "@/lib/market-overview";
+import { myPrices } from "@/lib/my-prices";
 
 import { saveFile } from "@/lib/download";
 
@@ -137,6 +138,33 @@ describe("Watchlist", () => {
     expect(screen.getByRole("status").textContent).toBe("관심종목 1개, 내 가격 1개를 더했습니다.");
     expect(cards().map(([title]) => title)).toEqual(["삼성전자", "Apple"]);
     expect(localStorage.getItem("chartline.my-prices")).toContain("300");
+  });
+
+  it("가져온 가격만 저장하지 못해도 알린다", async () => {
+    renderList();
+    const setItem = Storage.prototype.setItem;
+    const full = vi.spyOn(Storage.prototype, "setItem").mockImplementation(function (
+      this: Storage,
+      key,
+      value,
+    ) {
+      if (key === "chartline.my-prices") throw new DOMException("가득 참", "QuotaExceededError");
+      setItem.call(this, key, value);
+    });
+    const backup = {
+      app: "chartline",
+      version: 1,
+      watchlist: [{ code: "AAPL", name: "Apple" }],
+      my_prices: { AAPL: [{ price: 300, memo: "" }] },
+    };
+    const files = [new File([JSON.stringify(backup)], "backup.json")];
+    fireEvent.change(screen.getByLabelText("백업 파일"), { target: { files } });
+    await vi.waitFor(() => expect(screen.getByText(/이 탭에서만 유지됩니다/)).toBeTruthy());
+    expect(localStorage.getItem(KEY)).toContain("AAPL");
+
+    full.mockRestore();
+    act(() => myPrices.update(() => ({}))); // 저장하지 못한 변경을 다음 테스트로 넘기지 않는다
+    expect(screen.queryByText(/이 탭에서만 유지됩니다/)).toBeNull();
   });
 
   it("다른 파일은 받지 않고 목록을 그대로 둔다", async () => {
