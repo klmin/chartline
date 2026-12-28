@@ -7,7 +7,7 @@ from app.services.schemas import IndicatorRequest, LineRequest
 
 MAX_LINES = 6  # MA·EMA 각각 최대 개수
 PERIOD_MIN, PERIOD_MAX = 2, 250
-# EMA·RSI·MACD 는 기간의 7~14배를 워밍업으로 받는다(IndicatorRequest.warmup_bars) — 받는 봉이 폭주하지 않게 더 낮게 묶는다
+# EMA·RSI·MACD·ATR 은 기간의 7~14배를 워밍업으로 받는다(IndicatorRequest.warmup_bars) — 받는 봉이 폭주하지 않게 더 낮게 묶는다
 RECURSIVE_MAX = 100
 
 
@@ -47,6 +47,7 @@ def parse_indicators(
     volume_ma: int | None = None,
     stoch: str | None = None,
     ichimoku: str | None = None,
+    atr: int | None = None,
 ) -> IndicatorRequest:
     bands = None
     if bb:
@@ -74,7 +75,11 @@ def parse_indicators(
         if not conversion < base < span:
             raise InvalidIndicatorParam("ichimoku: 전환선 < 기준선 < 선행스팬 2 기간")
         cloud = (conversion, base, span)
-    for name, value, upper in (("rsi", rsi, RECURSIVE_MAX), ("volume_ma", volume_ma, PERIOD_MAX)):
+    for name, value, upper in (
+        ("rsi", rsi, RECURSIVE_MAX),
+        ("atr", atr, RECURSIVE_MAX),
+        ("volume_ma", volume_ma, PERIOD_MAX),
+    ):
         if value is not None and not PERIOD_MIN <= value <= upper:
             raise InvalidIndicatorParam(f"{name}: 기간은 {PERIOD_MIN}~{upper}")
     return IndicatorRequest(
@@ -86,6 +91,7 @@ def parse_indicators(
         volume_ma=volume_ma,
         stoch=stochastic,
         ichimoku=cloud,
+        atr=atr,
     )
 
 

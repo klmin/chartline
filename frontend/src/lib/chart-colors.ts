@@ -19,6 +19,7 @@ export type ChartColors = {
   /** 직접 적은 가격 */
   mine: string;
   rsi: string;
+  atr: string;
   /** MACD·%K 와 시그널·%D */
   fast: string;
   slow: string;
@@ -50,6 +51,7 @@ export const CHART_COLORS: Record<Theme, ChartColors> = {
     },
     mine: "#212529",
     rsi: "#7048e8",
+    atr: "#0c8599",
     fast: "#1c7ed6",
     slow: "#f08c00",
     overbought: "#fa5252",
@@ -75,6 +77,7 @@ export const CHART_COLORS: Record<Theme, ChartColors> = {
     },
     mine: "#f1f3f5",
     rsi: "#b197fc",
+    atr: "#3bc9db",
     fast: "#4dabf7",
     slow: "#ffa94d",
     overbought: "#ff8787",

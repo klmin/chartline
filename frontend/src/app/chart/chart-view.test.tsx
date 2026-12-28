@@ -171,6 +171,7 @@ const CHART = {
     rsi: { period: 14, values: [55.5] },
     macd: null,
     stoch: null,
+    atr: null,
     ichimoku: null as object | null,
   },
   turnover: null,
@@ -616,8 +617,9 @@ describe("ChartView", () => {
 
   it("아래 창 지표는 서로 다른 창에 그린다", async () => {
     const macd = { fast: 12, slow: 26, signal: 9, macd: [1], signal_line: [1], histogram: [0] };
+    const atr = { period: 14, values: [0.006123] };
     const stoch = { period: 14, smooth: 3, signal: 3, k: [81.5], d: [70] };
-    const chart = { ...CHART, indicators: { ...CHART.indicators, macd, stoch } };
+    const chart = { ...CHART, indicators: { ...CHART.indicators, macd, stoch, atr } };
     vi.stubGlobal(
       "fetch",
       vi.fn().mockImplementation(() => Promise.resolve(Response.json(chart))),
@@ -631,8 +633,12 @@ describe("ChartView", () => {
       "시그널 9": 2,
       "%K 14,3": 3,
       "%D 3": 3,
+      ATR14: 4,
     });
     expect(setData).toHaveBeenCalledWith([{ time: "2026-12-14", value: 81.5 }]);
+
+    // 변동폭이 작은 종목(환율)도 0.01 로 뭉개지지 않는다
+    expect(series.find((s) => s.pane === 4)?.format?.(0.006123)).toBe("0.006123");
 
     // MACD(히스토그램, MACD, 시그널)는 값이 작아 국내 주식도 소수 둘째 자리까지
     const macdPane = series.filter((s) => s.pane === 2);

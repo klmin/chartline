@@ -27,6 +27,35 @@
         "title": "AnyDayOut",
         "type": "object"
       },
+      "Atr": {
+        "description": "하루(봉) 변동폭의 Wilder 평균. 단위는 가격이다",
+        "properties": {
+          "period": {
+            "title": "Period",
+            "type": "integer"
+          },
+          "values": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Values",
+            "type": "array"
+          }
+        },
+        "required": [
+          "period",
+          "values"
+        ],
+        "title": "Atr",
+        "type": "object"
+      },
       "Backtest": {
         "description": "summary 가 null 이면 그 기간에 계산할 봉이 없다",
         "properties": {
@@ -825,6 +854,16 @@
       "Indicators": {
         "description": "키는 기간(문자열): ma[\"20\"] 은 20일 이동평균. 끈 지표는 빈 객체·null",
         "properties": {
+          "atr": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Atr"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "bb": {
             "anyOf": [
               {
@@ -935,7 +974,8 @@
           "rsi",
           "macd",
           "stoch",
-          "ichimoku"
+          "ichimoku",
+          "atr"
         ],
         "title": "Indicators",
         "type": "object"
@@ -2729,6 +2769,24 @@
               ],
               "description": "일목균형표 전환선,기준선,선행스팬 2 기간(9,26,52)",
               "title": "Ichimoku"
+            }
+          },
+          {
+            "description": "ATR(평균 변동폭) 기간(14)",
+            "in": "query",
+            "name": "atr",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "ATR(평균 변동폭) 기간(14)",
+              "title": "Atr"
             }
           },
           {
