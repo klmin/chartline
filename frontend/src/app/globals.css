@@ -608,6 +608,7 @@ td .reached {
   margin-left: 6px;
 }
 
+.holdings td button,
 .my-prices td button {
   padding: 0 6px;
   border: 0;

@@ -9,6 +9,7 @@ import {
   removeHolding,
   setHolding,
   totals,
+  unitPriceText,
 } from "./holdings";
 
 const own = (code: string, quantity = 10, price = 100): Holding => ({
@@ -32,7 +33,8 @@ describe("저장", () => {
     ];
     expect(parseHoldings(stored)).toEqual([{ ...own("AAPL"), name: "aapl" }]);
     expect(parseHoldings("x")).toEqual([]);
-    expect(parseHoldings([own("BTC-USD", 0.12345678)])[0]?.quantity).toBe(0.123457);
+    const coin = own("SHIB-USD", 0.12345678, 0.0000125); // 자릿수를 깎지 않는다
+    expect(parseHoldings([coin])).toEqual([coin]);
   });
 
   it("있던 종목은 자리를 지키고 바뀌며, 가득 차면 더하지 않는다", () => {
@@ -74,6 +76,15 @@ describe("손익", () => {
     expect(moneyText("BRK-B", -12.5, true)).toBe("-12.50달러");
     expect(moneyText("BTC-USD", 3, true)).toBe("+3.00달러");
     expect(moneyText("BTC-KRW", 3)).toBe("3원");
-    for (const code of ["7203.T", "BTC-EUR", "600519.SS"]) expect(moneyText(code, 3)).toBe("3.00");
+    expect(moneyText("AAM-WTA", 3)).toBe("3.00달러");
+    for (const code of ["7203.T", "BTC-EUR", "600519.SS", "KRW=X", "^KS11", "CL=F"])
+      expect(moneyText(code, 3)).toBe("3.00");
+  });
+
+  it("한 주의 가격은 싸도 0 으로 보이지 않는다", () => {
+    expect(unitPriceText("005930.KS", 71200.4)).toBe("71,200원");
+    expect(unitPriceText("DOGE-KRW", 0.4)).toBe("0.4원");
+    expect(unitPriceText("AAPL", 343.4)).toBe("343.40달러");
+    expect(unitPriceText("SHIB-USD", 0.0000125)).toBe("0.0000125달러");
   });
 });

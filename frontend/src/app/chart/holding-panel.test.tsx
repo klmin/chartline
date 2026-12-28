@@ -19,7 +19,11 @@ describe("HoldingPanel", () => {
     render(<HoldingPanel code="AAPL" name="Apple" close={120} />);
     fill("수량", "2.5");
     fill("산 평균 가격", "100");
-    fireEvent.click(screen.getByRole("button", { name: "저장" }));
+    const save = screen.getByRole("button", { name: "저장" });
+    save.focus();
+    fireEvent.click(save);
+    expect(document.activeElement).toBe(save); // 자판의 초점을 잃지 않는다
+    expect(screen.getByRole("status").textContent).toBe("적었습니다.");
     expect(holdings.current().value).toEqual([
       { code: "AAPL", name: "Apple", quantity: 2.5, price: 100 },
     ]);
@@ -33,6 +37,7 @@ describe("HoldingPanel", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "지우기" }));
     expect(holdings.current().value).toEqual([]);
+    expect(document.activeElement?.textContent).toBe("보유");
     expect(screen.getByRole<HTMLInputElement>("spinbutton", { name: "수량" }).value).toBe("");
   });
 });

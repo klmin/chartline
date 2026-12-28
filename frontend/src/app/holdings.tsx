@@ -4,7 +4,16 @@ import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 
 import { quoteQueries } from "@/lib/api/quotes";
-import { type Holdings as Items, holdings, moneyText, profit, totals } from "@/lib/holdings";
+import {
+  currencyOf,
+  type Holdings as Items,
+  holdings,
+  moneyText,
+  profit,
+  removeHolding,
+  totals,
+  unitPriceText,
+} from "@/lib/holdings";
 import { useStoredValue } from "@/lib/hooks/use-stored-value";
 
 import { Gain } from "./gain";
@@ -25,6 +34,7 @@ function Table({ items }: { items: Items }) {
   const prices = new Map(
     data?.items.flatMap(({ code, quote }) => (quote ? [[code, quote.price] as const] : [])),
   );
+  const unknown = data ? items.filter(({ code }) => currencyOf(code) && !prices.has(code)) : [];
   return (
     <section aria-label="보유 종목" className="card holdings">
       <h2>보유 종목</h2>
@@ -44,6 +54,7 @@ function Table({ items }: { items: Items }) {
               <th scope="col">현재가</th>
               <th scope="col">평가금액</th>
               <th scope="col">손익</th>
+              <td />
             </tr>
           </thead>
           <tbody>
@@ -56,11 +67,21 @@ function Table({ items }: { items: Items }) {
                   <th scope="row">
                     <Link href={{ pathname: "/chart", query: { code } }}>{name}</Link>
                   </th>
-                  <td>{quantity.toLocaleString("ko-KR", { maximumFractionDigits: 6 })}</td>
-                  <td>{moneyText(code, price)}</td>
-                  <td>{now === undefined ? "–" : moneyText(code, now)}</td>
+                  <td>{quantity.toLocaleString("ko-KR", { maximumFractionDigits: 8 })}</td>
+                  <td>{unitPriceText(code, price)}</td>
+                  <td>{now === undefined ? "–" : unitPriceText(code, now)}</td>
                   <td>{result ? moneyText(code, result.value) : "–"}</td>
                   <td>{result ? <Gain code={code} {...result} /> : "–"}</td>
+                  <td>
+                    {/* 상장폐지되면 차트가 열리지 않아 여기서도 지울 수 있어야 한다 */}
+                    <button
+                      type="button"
+                      aria-label={`${name} 보유에서 지우기`}
+                      onClick={() => holdings.update((all) => removeHolding(all, code))}
+                    >
+                      ×
+                    </button>
+                  </td>
                 </tr>
               );
             })}
@@ -74,11 +95,18 @@ function Table({ items }: { items: Items }) {
                 <td>
                   <Gain code={code} gain={gain} ratio={ratio} />
                 </td>
+                <td />
               </tr>
             ))}
           </tfoot>
         </table>
       </div>
+      {unknown.length > 0 && (
+        <p>
+          시세가 없는 종목({unknown.map(({ name }) => name).join(", ")})이 있어 그 통화의 합계를
+          내지 않았습니다.
+        </p>
+      )}
       <p className="muted">
         수량과 가격은 종목 차트의 &quot;보유&quot;에서 고칩니다. 통화마다 따로 합하고 환율은
         반영하지 않습니다. 수수료·세금·배당은 넣지 않습니다.
