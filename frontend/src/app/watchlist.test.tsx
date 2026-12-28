@@ -124,6 +124,8 @@ describe("Watchlist", () => {
   it("내보낸 파일을 다른 브라우저에서 가져오면 있던 것에 더한다", async () => {
     store(["AAPL", "Apple"]);
     localStorage.setItem("chartline.my-prices", '{"AAPL":[{"price":300,"memo":"목표"}]}');
+    const owned = [{ code: "AAPL", name: "Apple", quantity: 3, price: 200 }];
+    localStorage.setItem("chartline.holdings", JSON.stringify(owned));
     renderList();
     fireEvent.click(screen.getByRole("button", { name: "내보내기" }));
     const [file, name] = vi.mocked(saveFile).mock.calls[0]!;
@@ -139,9 +141,12 @@ describe("Watchlist", () => {
       await vi.waitFor(() => expect(screen.getByRole("status")).toBeTruthy());
     };
     await pick(file);
-    expect(screen.getByRole("status").textContent).toBe("관심종목 1개, 내 가격 1개를 더했습니다.");
+    expect(screen.getByRole("status").textContent).toBe(
+      "관심종목 1개, 내 가격 1개, 보유 종목 1개를 더했습니다.",
+    );
     expect(cards().map(([title]) => title)).toEqual(["삼성전자", "Apple"]);
     expect(localStorage.getItem("chartline.my-prices")).toContain("300");
+    expect(JSON.parse(localStorage.getItem("chartline.holdings")!)).toEqual(owned);
   });
 
   it("가져온 가격만 저장하지 못해도 알린다", async () => {

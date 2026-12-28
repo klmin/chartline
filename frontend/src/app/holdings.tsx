@@ -1,0 +1,88 @@
+"use client";
+
+import { useQuery } from "@tanstack/react-query";
+import Link from "next/link";
+
+import { quoteQueries } from "@/lib/api/quotes";
+import { type Holdings as Items, holdings, moneyText, profit, totals } from "@/lib/holdings";
+import { useStoredValue } from "@/lib/hooks/use-stored-value";
+
+import { Gain } from "./gain";
+
+/** 가진 종목의 평가금액과 손익. 적은 것이 없으면 칸을 두지 않는다. 적고 고치는 것은 종목 차트에서 한다 */
+export function Holdings() {
+  const { value: items } = useStoredValue(holdings);
+  return items && items.length > 0 ? <Table items={items} /> : null;
+}
+
+function Table({ items }: { items: Items }) {
+  const codes = items.map(({ code }) => code).toSorted();
+  const { data, error, errorUpdateCount } = useQuery({
+    ...quoteQueries.symbols(codes),
+    placeholderData: (previous) => previous,
+  });
+  const failed = error !== null || (!data && errorUpdateCount > 0);
+  const prices = new Map(
+    data?.items.flatMap(({ code, quote }) => (quote ? [[code, quote.price] as const] : [])),
+  );
+  return (
+    <section aria-label="보유 종목" className="card holdings">
+      <h2>보유 종목</h2>
+      {failed && (
+        <p role="alert">
+          시세를 {data ? "새로 " : ""}받지 못했습니다. 1분마다 다시 시도합니다.
+          {data && " 아래는 마지막으로 받은 값입니다."}
+        </p>
+      )}
+      <div className="scroll" role="region" aria-label="보유 종목 표" tabIndex={0}>
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">종목</th>
+              <th scope="col">수량</th>
+              <th scope="col">산 가격</th>
+              <th scope="col">현재가</th>
+              <th scope="col">평가금액</th>
+              <th scope="col">손익</th>
+            </tr>
+          </thead>
+          <tbody>
+            {items.map((item) => {
+              const { code, name, quantity, price } = item;
+              const now = prices.get(code);
+              const result = now === undefined ? undefined : profit(item, now);
+              return (
+                <tr key={code}>
+                  <th scope="row">
+                    <Link href={{ pathname: "/chart", query: { code } }}>{name}</Link>
+                  </th>
+                  <td>{quantity.toLocaleString("ko-KR", { maximumFractionDigits: 6 })}</td>
+                  <td>{moneyText(code, price)}</td>
+                  <td>{now === undefined ? "–" : moneyText(code, now)}</td>
+                  <td>{result ? moneyText(code, result.value) : "–"}</td>
+                  <td>{result ? <Gain code={code} {...result} /> : "–"}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+          <tfoot>
+            {totals(items, prices).map(({ unit, code, value, gain, ratio }) => (
+              <tr key={unit}>
+                <th scope="row">{unit} 합계</th>
+                <td colSpan={3} />
+                <td>{moneyText(code, value)}</td>
+                <td>
+                  <Gain code={code} gain={gain} ratio={ratio} />
+                </td>
+              </tr>
+            ))}
+          </tfoot>
+        </table>
+      </div>
+      <p className="muted">
+        수량과 가격은 종목 차트의 &quot;보유&quot;에서 고칩니다. 통화마다 따로 합하고 환율은
+        반영하지 않습니다. 수수료·세금·배당은 넣지 않습니다.
+      </p>
+    </section>
+  );
+}

@@ -556,6 +556,39 @@ aside td.basis {
   overflow-wrap: anywhere;
 }
 
+.my-prices form.holding {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.holding label {
+  display: grid;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.holding input {
+  color: var(--text);
+}
+
+.holdings td,
+.holdings th:not(:first-child) {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.holdings table {
+  width: 100%;
+}
+
+/* 옆으로 넘겨도 어느 종목인지 보인다 */
+.holdings tr > :first-child {
+  position: sticky;
+  left: 0;
+  min-width: 6em;
+  background: var(--card);
+}
+
 .reached {
   justify-self: start;
   padding: 1px 6px;

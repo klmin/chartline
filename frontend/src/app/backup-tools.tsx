@@ -3,17 +3,20 @@ import { type ChangeEvent, useRef, useState } from "react";
 import { type Backup, backupText, merge, mergeText, parseBackup } from "@/lib/backup";
 import { isoDate } from "@/lib/chart-data";
 import { saveFile } from "@/lib/download";
+import { holdings } from "@/lib/holdings";
 import { myPrices } from "@/lib/my-prices";
 import { watchlist } from "@/lib/watchlist";
 
 const MAX_BYTES = 1_000_000; // 가득 채워도 수십 KB 다. 엉뚱한 큰 파일을 읽느라 멈추지 않게 한다
 
+const EMPTY: Backup = { watchlist: [], prices: {}, holdings: [] };
 const current = (): Backup => ({
   watchlist: watchlist.current().value,
   prices: myPrices.current().value,
+  holdings: holdings.current().value,
 });
 
-/** 관심종목과 내 가격선을 파일로 내보내고 가져온다. 다른 브라우저나 PC 앱으로 옮길 때도 쓴다 */
+/** 관심종목, 내 가격선, 보유 종목을 파일로 내보내고 가져온다. 다른 브라우저나 PC 앱으로 옮길 때도 쓴다 */
 export function BackupTools() {
   const picker = useRef<HTMLInputElement>(null);
   const [message, setMessage] = useState<string>();
@@ -32,8 +35,9 @@ export function BackupTools() {
       return;
     }
     setMessage(mergeText(current(), added));
-    watchlist.update((list) => merge({ watchlist: list, prices: {} }, added).watchlist);
-    myPrices.update((prices) => merge({ watchlist: [], prices }, added).prices);
+    watchlist.update((list) => merge({ ...EMPTY, watchlist: list }, added).watchlist);
+    myPrices.update((prices) => merge({ ...EMPTY, prices }, added).prices);
+    holdings.update((list) => merge({ ...EMPTY, holdings: list }, added).holdings);
   };
 
   return (

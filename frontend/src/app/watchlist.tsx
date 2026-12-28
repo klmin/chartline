@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { quoteQueries } from "@/lib/api/quotes";
+import { holdings } from "@/lib/holdings";
 import { useStoredValue } from "@/lib/hooks/use-stored-value";
 import { useTrends } from "@/lib/hooks/use-trends";
 import { useWatchlist } from "@/lib/hooks/use-watchlist";
@@ -15,7 +16,9 @@ import { QuoteCard } from "./quote-card";
 
 export function Watchlist() {
   const { items, saved } = useWatchlist();
-  const { saved: pricesSaved } = useStoredValue(myPrices); // 가져오기는 내 가격선도 저장한다
+  // 가져오기는 내 가격선과 보유 종목도 저장한다
+  const { saved: pricesSaved } = useStoredValue(myPrices);
+  const { saved: holdingsSaved } = useStoredValue(holdings);
   const [sorting, setSorting] = useState(false);
   const sortable = (items?.length ?? 0) > 1;
   return (
@@ -40,14 +43,14 @@ export function Watchlist() {
         <p>종목을 검색해 차트를 열고 &quot;관심종목 추가&quot;를 누르면 여기에 모입니다.</p>
       )}
       {items && items.length > 0 && <Cards items={items} sorting={sorting && sortable} />}
-      {!(saved && pricesSaved) && (
+      {!(saved && pricesSaved && holdingsSaved) && (
         <p role="status">브라우저에 저장하지 못했습니다. 이 탭에서만 유지됩니다.</p>
       )}
       <p>
         <small>
           지금 쓰는 브라우저나 앱에만 저장됩니다. 다른 PC 나 브라우저에는 보이지 않고, 인터넷 사용
-          기록을 지우면 사라질 수 있습니다. 내보내기는 관심종목과 내 가격선을 파일로 저장하고,
-          가져오기는 지금 목록을 둔 채 파일의 것을 더합니다.
+          기록을 지우면 사라질 수 있습니다. 내보내기는 관심종목, 내 가격선, 보유 종목을 파일로
+          저장하고, 가져오기는 지금 목록을 둔 채 파일의 것을 더합니다.
         </small>
       </p>
     </section>
