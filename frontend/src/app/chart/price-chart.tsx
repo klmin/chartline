@@ -3,6 +3,7 @@
 import {
   CandlestickSeries,
   createChart,
+  createSeriesMarkers,
   CrosshairMode,
   HistogramSeries,
   LineSeries,
@@ -67,6 +68,8 @@ export type PriceChartHandle = {
   save: () => void;
 };
 
+/** 배당락일이 든 봉의 날짜 → 배당금 */
+type BarDividends = ReadonlyMap<string, number>;
 type Amounts = NonNullable<Chart["turnover"]>["values"];
 
 /**
@@ -80,6 +83,7 @@ export function PriceChart({
   view,
   log = false,
   turnover = false,
+  dividends = false,
   lines = NO_LINES,
   mine = NO_PRICES,
   precision = 2,
@@ -92,6 +96,8 @@ export function PriceChart({
   log?: boolean;
   /** 아래쪽 막대를 거래대금으로. 거래대금이 없는 종목(지수·환율·선물)은 거래량을 그린다 */
   turnover?: boolean;
+  /** 배당락일이 든 봉 아래에 점을 찍고, 고른 날의 시세에 금액을 보인다 */
+  dividends?: boolean;
   /** 그릴 금액선. 근거(패널)와 함께 보일 때만 넘긴다 */
   lines?: readonly PriceLine[];
   /** 직접 적은 가격. 실선으로 그린다 */
@@ -115,6 +121,10 @@ export function PriceChart({
   const theme = useTheme();
   const { candles } = chart;
   const amounts = turnover ? chart.turnover?.values : undefined;
+  const paid = useMemo(
+    () => new Map(dividends ? chart.dividends.map(({ t, amount }) => [t, amount]) : []),
+    [dividends, chart.dividends],
+  );
   const ahead = chart.indicators.ichimoku?.displacement ?? 0; // 마지막 봉 뒤로 이어지는 구름
   const [hovered, setHovered] = useState<string>(); // 십자선이 놓인 날
   const [pinned, setPinned] = useState<string>(); // 눌러서 고정한 날. 마우스가 벗어나도 남는다
@@ -141,7 +151,7 @@ export function PriceChart({
       timeScale: { borderVisible: false, minBarSpacing: MIN_BAR_SPACING },
       rightPriceScale: { borderVisible: false },
     });
-    draw(api, chart, lines, mine, precision, theme, log, amounts);
+    draw(api, chart, lines, mine, precision, theme, log, paid, amounts);
     if (seen.current) {
       const { range, axis } = seen.current;
       show(api, followLast(range, axis, { bars: candles.length, ahead }));
@@ -160,7 +170,7 @@ export function PriceChart({
       api.remove();
       setHovered(undefined); // 새 차트에는 십자선이 없어 벗어났다는 알림이 오지 않는다
     };
-  }, [chart, candles, ahead, log, amounts, lines, mine, precision, theme]);
+  }, [chart, candles, ahead, log, amounts, paid, lines, mine, precision, theme]);
 
   // 위에서 만든 차트를 맞춘다(효과는 적은 순서대로 돈다). 봉이 바뀔 때는 보던 구간을 둔다
   const fit = useEffectEvent(({ from }: { from: string }) => {
@@ -168,7 +178,11 @@ export function PriceChart({
   });
   useEffect(() => fit(view), [view]);
 
-  const legend = shownOverlays(chart, CHART_COLORS[theme], amounts).filter(({ label }) => label);
+  const colors = CHART_COLORS[theme];
+  const legend = [
+    ...shownOverlays(chart, colors, amounts).filter(({ label }) => label),
+    ...(paid.size > 0 ? [{ label: "배당락일", color: colors.dividend }] : []),
+  ];
   useImperativeHandle(ref, () => ({
     save: () => {
       if (!drawn.current || !container.current) return;
@@ -187,13 +201,19 @@ export function PriceChart({
     },
   }));
 
+  const index = find(hovered) ?? pinnedIndex ?? candles.length - 1;
   return (
     <>
       <DayInfo
         candles={candles}
-        index={find(hovered) ?? pinnedIndex ?? candles.length - 1}
+        index={index}
         precision={precision}
         turnover={chart.turnover}
+        dividend={
+          paid.size > 0
+            ? { code: chart.symbol.code, amount: paid.get(candles[index]?.t ?? "") }
+            : undefined
+        }
         dateLabel={intervalOf(chart.interval).date}
         onUnpin={pinnedIndex === undefined ? undefined : () => setPinned(undefined)}
       />
@@ -237,6 +257,7 @@ function draw(
   precision: number,
   theme: Theme,
   log: boolean,
+  paid: BarDividends,
   amounts?: Amounts,
 ) {
   const colors = CHART_COLORS[theme];
@@ -293,6 +314,13 @@ function draw(
     }),
   ]);
   if (drawn.size > 0) price.attachPrimitive(new LineLabelsPrimitive(drawn));
+  if (paid.size > 0) {
+    const mark = { position: "belowBar", shape: "circle", color: colors.dividend } as const;
+    createSeriesMarkers(
+      price,
+      [...paid.keys()].map((time) => ({ time, ...mark })),
+    );
+  }
   const bars = volumeBars(lines);
   if (bars.length > 0) {
     const color = LINE_KINDS.volume_profile.color[theme];

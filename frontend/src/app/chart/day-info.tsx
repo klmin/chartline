@@ -2,6 +2,7 @@ import { useRef } from "react";
 
 import type { Candle, Chart } from "@/lib/api/chart";
 import { changeAt, turnoverText } from "@/lib/day-info";
+import { unitPriceText } from "@/lib/holdings";
 import { TREND_COLORS } from "@/lib/market-overview";
 import { formatPrice } from "@/lib/price-lines";
 import { cssColor } from "@/lib/theme";
@@ -12,6 +13,7 @@ export function DayInfo({
   index,
   precision,
   turnover,
+  dividend,
   dateLabel,
   onUnpin,
 }: {
@@ -20,6 +22,8 @@ export function DayInfo({
   precision: number;
   /** null 이면 거래대금 칸을 두지 않는다 */
   turnover: Chart["turnover"];
+  /** 배당락일을 표시할 때만 준다. amount 가 없으면 그날은 배당이 없다 */
+  dividend?: { code: string; amount?: number };
   dateLabel: string;
   /** 눌러서 고정한 날일 때만 준다 */
   onUnpin?: () => void;
@@ -38,6 +42,10 @@ export function DayInfo({
     ["거래량", day.v == null ? "–" : formatPrice(day.v, 0)],
   ];
   if (turnover) items.push(["거래대금(어림)", turnoverText(turnover, index) ?? "–"]);
+  if (dividend) {
+    const { code, amount } = dividend;
+    items.push(["배당금", amount === undefined ? "–" : unitPriceText(code, amount)]);
+  }
   return (
     <div ref={group} className="day-info" role="group" aria-label="고른 날의 시세" tabIndex={-1}>
       <dl>

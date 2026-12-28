@@ -381,6 +381,11 @@ export interface components {
             adjusted: boolean;
             /** Candles */
             candles: components["schemas"]["Candle"][];
+            /**
+             * Dividends
+             * @description 배당락일이 든 봉의 날짜와 한 주 배당금(그 봉에 든 것의 합)
+             */
+            dividends: components["schemas"]["Dividend"][];
             indicators: components["schemas"]["Indicators"];
             /**
              * Interval

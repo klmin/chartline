@@ -57,7 +57,8 @@ function SymbolChart({ code }: { code: string }) {
   // 오늘은 이 화면을 열거나 여기서 기간을 고른 순간으로 고정한다(렌더마다 다시 계산하면 자정에 쿼리 키가 바뀐다)
   const [today, setToday] = useState(() => new Date());
   const [settings, setSettings] = useChartSettings();
-  const { range, interval, log, turnover, cost, toggles, lineToggles, lineParams } = settings;
+  const { range, interval, log, turnover, cost, dividends, toggles, lineToggles, lineParams } =
+    settings;
   const layout = useRef<HTMLDivElement>(null);
   const priceChart = useRef<PriceChartHandle>(null);
   const lineSets = LINE_SETS.filter((s) => lineToggles[s.key]);
@@ -167,6 +168,16 @@ function SymbolChart({ code }: { code: string }) {
                 거래대금 막대
               </button>
             )}
+            {!!data?.dividends.length && (
+              <button
+                type="button"
+                aria-pressed={dividends}
+                className="toggle"
+                onClick={() => setSettings((s) => ({ ...s, dividends: !s.dividends }))}
+              >
+                배당락일
+              </button>
+            )}
             {paid !== undefined && (
               <button
                 type="button"
@@ -203,6 +214,7 @@ function SymbolChart({ code }: { code: string }) {
                 view={view}
                 log={log}
                 turnover={turnover}
+                dividends={dividends}
                 lines={lines}
                 mine={drawnPrices}
                 precision={precision}

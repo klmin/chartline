@@ -27,6 +27,8 @@ vi.mock("./dividends", () => ({ Dividends: ({ code }: { code: string }) => <p>�
 vi.mock("@/lib/chart-image", () => ({ annotate: vi.fn(), download: vi.fn() }));
 // 캔버스를 쓰는 차트 라이브러리는 jsdom 에서 그릴 수 없다 — 받은 데이터만 확인한다
 const setData = vi.fn();
+/** 점을 찍은 날(배당락일) */
+let marked: string[] = [];
 /** 지금 차트의 선·막대: 창 번호, 옵션, 마지막 값 */
 let series: {
   pane: number;
@@ -118,6 +120,9 @@ vi.mock("lightweight-charts", () => {
     CandlestickSeries: "Candlestick",
     HistogramSeries: "Histogram",
     LineSeries: "Line",
+    createSeriesMarkers: (_series: unknown, marks: { time: string }[]) => {
+      marked = marks.map(({ time }) => time);
+    },
     LineStyle: { Dashed: 2 },
     CrosshairMode: { Normal: 0, Magnet: 1 },
     PriceScaleMode: { Normal: 0, Logarithmic: 1 },
@@ -136,6 +141,7 @@ vi.mock("lightweight-charts", () => {
       visible = null;
       minBarSpacing = options.timeScale.minBarSpacing;
       created += 1;
+      marked = [];
       background = options.layout.background.color;
       drawn.length = 0;
       unlabeled.clear();
@@ -181,6 +187,7 @@ const CHART = {
     ichimoku: null as object | null,
   },
   turnover: null,
+  dividends: [] as { t: string; amount: number }[],
   year_range: null as object | null,
   lines: [],
 };
@@ -1641,6 +1648,36 @@ describe("ChartView", () => {
     fireEvent.click(within(panel).getByRole("button", { name: "지우기" }));
     expect(titles()).not.toContain("산 평균 가격");
     expect(screen.queryByRole("button", { name: "산 가격 선" })).toBeNull();
+  });
+
+  it("배당락일을 켜면 점을 찍고 고른 날의 배당금을 보인다. 배당이 없는 종목에는 단추가 없다", async () => {
+    const [day] = CHART.candles;
+    const candles = [{ ...day, t: "2026-12-11" }, day];
+    const chart = { ...CHART, candles, dividends: [{ t: "2026-12-11", amount: 370 }] };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockImplementation(async () => Response.json(chart)),
+    );
+    renderView();
+    const button = await screen.findByRole("button", { name: "배당락일" });
+    const info = () => screen.getByRole("group", { name: "고른 날의 시세" }).textContent;
+    expect(marked).toEqual([]);
+    expect(info()).not.toContain("배당금");
+    fireEvent.click(button);
+    expect(marked).toEqual(["2026-12-11"]);
+    expect(screen.getByRole("list", { name: "차트 범례" }).textContent).toContain("배당락일");
+    expect(info()).toContain("배당금–");
+    moveTo("2026-12-11");
+    expect(info()).toContain("배당금370원");
+    cleanup();
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockImplementation(async () => Response.json(CHART)),
+    );
+    renderView();
+    await screen.findByRole("img", { name: "가격 차트" });
+    expect(screen.queryByRole("button", { name: "배당락일" })).toBeNull();
   });
 
   it("다른 종목의 가격은 긋지 않고, 차트를 받지 못해도 적은 가격은 지울 수 있다", async () => {

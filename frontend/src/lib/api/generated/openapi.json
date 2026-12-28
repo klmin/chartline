@@ -398,6 +398,14 @@
             "title": "Candles",
             "type": "array"
           },
+          "dividends": {
+            "description": "배당락일이 든 봉의 날짜와 한 주 배당금(그 봉에 든 것의 합)",
+            "items": {
+              "$ref": "#/components/schemas/Dividend"
+            },
+            "title": "Dividends",
+            "type": "array"
+          },
           "indicators": {
             "$ref": "#/components/schemas/Indicators"
           },
@@ -465,6 +473,7 @@
           "candles",
           "missing",
           "turnover",
+          "dividends",
           "year_range",
           "indicators",
           "lines"

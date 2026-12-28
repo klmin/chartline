@@ -7,7 +7,7 @@ from app.analysis import formulas
 from app.core.cache import TtlCache
 from app.market.fixed import FixedSymbolSource
 from app.market.port import CandlesNotFoundError
-from app.market.schemas import Candle, DailyCandles, Symbol, SymbolKind
+from app.market.schemas import Candle, DailyCandles, Dividend, Symbol, SymbolKind
 from app.market.search import SymbolSearch
 from app.services.bars import Interval
 from app.services.chart import ChartService, guess_kind, to_turnover, to_year_range, warmup_start
@@ -230,6 +230,29 @@ async def test_indicators_are_computed_with_warmup_and_cut_to_range() -> None:
     assert chart.indicators.macd is not None
     assert None not in chart.indicators.macd.histogram
     assert chart.indicators.volume_ma["20"] == [100.0] * n
+
+
+async def test_dividends_are_put_on_the_shown_bars() -> None:
+    """워밍업으로 더 받은 앞부분의 배당은 뺀다"""
+
+    class Paying(SeriesCandles):
+        async def daily(self, code: str, start: date, end: date) -> DailyCandles:
+            daily = await super().daily(code, start, end)
+            paid = [Dividend(t=t, amount=1) for t in (date(2026, 11, 27), date(2026, 12, 1))]
+            return daily.model_copy(update={"dividends": paid})
+
+    async def shown(interval: Interval) -> list[date]:
+        chart = await service(Paying()).daily(
+            "A",
+            date(2026, 12, 1),
+            date(2026, 12, 14),
+            IndicatorRequest(ma=(5,)),
+            interval=interval,
+        )
+        return [d.t for d in chart.dividends]
+
+    assert await shown("1d") == [date(2026, 12, 1)]
+    assert await shown("1w") == [date(2026, 12, 4)]
 
 
 async def test_no_indicators_no_warmup() -> None:

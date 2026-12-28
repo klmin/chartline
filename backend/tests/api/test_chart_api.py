@@ -47,6 +47,7 @@ def test_chart(client: TestClient, candles: FakeCandles) -> None:
         "candles": [{"t": "2026-12-14", "o": 1.0, "h": 2.0, "l": 0.5, "c": 1.5, "v": 10.0}],
         "missing": ["2026-12-11"],
         "turnover": None,
+        "dividends": [],
         "year_range": None,
         "indicators": {
             "ma": {},
