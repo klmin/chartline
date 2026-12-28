@@ -1063,6 +1063,37 @@ main:not(.home) > .symbol-search {
   text-align: left;
 }
 
+/* 많으면 이 칸 안에서 넘긴다 */
+.quick-picks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  max-height: 122px; /* 셋째 줄이 반쯤 보여 더 있는 줄 안다 */
+  margin: 0;
+  padding: 2px;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.quick-picks a {
+  position: relative;
+  display: block;
+  padding: 4px 12px 4px 6px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--card);
+  color: inherit;
+  text-decoration: none;
+}
+
+.quick-picks a:hover {
+  border-color: var(--accent);
+}
+
+.quick-picks .symbol-name {
+  --icon: 26px;
+}
+
 .compare td:last-child {
   white-space: nowrap;
 }

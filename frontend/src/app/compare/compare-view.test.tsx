@@ -5,6 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { CHART_COLORS } from "@/lib/chart-colors";
 import { chartSettings } from "@/lib/chart-settings";
+import { holdings } from "@/lib/holdings";
+import { watchlist } from "@/lib/watchlist";
 
 import { CompareView } from "./compare-view";
 
@@ -98,6 +100,44 @@ afterEach(() => {
 });
 
 describe("CompareView", () => {
+  it("관심·보유 종목을 눌러 더한다. 이미 넣은 종목과 겹친 종목은 한 번만 보인다", async () => {
+    watchlist.update(() => [
+      { code: "AAPL", name: "애플" },
+      { code: "BTC-USD", name: "비트코인" },
+      { code: "GOOG", name: "GOOG" }, // 이름을 찾지 못한 채 저장했다
+    ]);
+    holdings.update(() => [
+      { code: "BTC-USD", name: "BTC-USD", quantity: 1, price: 1 },
+      { code: "GOOG", name: "Alphabet", quantity: 1, price: 1 },
+      { code: "000660.KS", name: "SK하이닉스", quantity: 1, price: 1 },
+    ]);
+    const go = renderView("AAPL");
+    const list = screen.getByRole("list", { name: "관심·보유 종목에서 더하기" });
+    const links = within(list).getAllByRole("link");
+    expect(links.map((link) => link.textContent)).toEqual([
+      "비트코인 BTC 더하기",
+      "Alphabet GOOG 더하기",
+      "SK하이닉스 000660 더하기",
+    ]);
+    expect(decodeURIComponent(links[2]!.getAttribute("href")!)).toBe(
+      "/compare?codes=AAPL,000660.KS",
+    );
+    // 두 번 누른 것의 두 번째는 다른 종목을 더하지 않는다
+    expect(fireEvent.click(links[1]!, { detail: 2 })).toBe(false);
+    expect(document.activeElement).toBe(document.body);
+    fireEvent.click(links[0]!, { detail: 1 });
+    expect(document.activeElement).toBe(screen.getByRole("heading", { name: "종목 비교" }));
+
+    go("A,B,C,D,E"); // 다 찼다
+    expect(screen.queryByRole("list", { name: "관심·보유 종목에서 더하기" })).toBeNull();
+    act(() => {
+      watchlist.update(() => []);
+      holdings.update(() => []);
+    });
+    go("AAPL");
+    expect(screen.queryByRole("list", { name: "관심·보유 종목에서 더하기" })).toBeNull();
+  });
+
   it("종목끼리 같이 움직인 정도를 표로 보인다", async () => {
     renderView("005930.KS,AAPL,NOPE");
     const region = await screen.findByRole("region", { name: "상관관계 표" });
