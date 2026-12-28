@@ -18,6 +18,7 @@ import {
 import { useStoredValue } from "@/lib/hooks/use-stored-value";
 
 import { Gain } from "./gain";
+import { SymbolName } from "./symbol-name";
 
 /** 가진 종목의 평가금액과 손익. 적은 것이 없으면 칸을 두지 않는다. 적고 고치는 것은 종목 차트에서 한다 */
 export function Holdings() {
@@ -74,7 +75,9 @@ function Table({ items }: { items: Items }) {
               return (
                 <tr key={code}>
                   <th scope="row">
-                    <Link href={{ pathname: "/chart", query: { code } }}>{name}</Link>
+                    <Link href={{ pathname: "/chart", query: { code } }}>
+                      <SymbolName code={code} name={name} />
+                    </Link>
                   </th>
                   <td>{quantity.toLocaleString("ko-KR", { maximumFractionDigits: 8 })}</td>
                   <td>{unitPriceText(code, price)}</td>

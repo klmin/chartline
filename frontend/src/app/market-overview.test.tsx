@@ -63,7 +63,8 @@ const settle = async (ms = 0) => {
   for (let i = 0; i < 3; i++) await act(() => vi.advanceTimersByTimeAsync(10));
 };
 
-const parts = (link: HTMLElement) => [...link.children].map((c) => c.textContent);
+const parts = (link: HTMLElement) =>
+  [...link.children].map((c) => (c.querySelector(".symbol-name b") ?? c).textContent);
 
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => {
@@ -93,7 +94,7 @@ describe("MarketOverview", () => {
     expect(screen.getByText("+0.97%").style.color).toContain("rgb(224, 49, 49)");
     expect(screen.getByText("-5.2bp").style.color).toContain("rgb(28, 126, 214)");
     // 일봉이 없는 항목은 차트로 연결하지 않는다
-    const spread = screen.getByText("10년-2년 금리 차").parentElement!;
+    const spread = screen.getByText("10년-2년 금리 차").closest<HTMLElement>(".quote")!;
     expect(parts(spread)).toEqual(["10년-2년 금리 차", "-0.190%p", "+2.0bp", "12. 24. 하루 한 번"]);
     expect(spread.closest("a")).toBeNull();
     expect(screen.getByText(/비공식 시세/)).toBeTruthy();
