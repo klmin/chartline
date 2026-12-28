@@ -589,7 +589,7 @@ aside td.basis {
 .holdings tr > :first-child {
   position: sticky;
   left: 0;
-  min-width: 6em;
+  min-width: calc(6em + 38px); /* 그림과 간격만큼 더 */
   background: var(--card);
 }
 
@@ -759,7 +759,7 @@ td {
   cursor: pointer;
 }
 
-.overview li:has(> button) .quote-name {
+.overview li:has(> button) .symbol-name {
   padding-right: 16px;
 }
 
@@ -778,15 +778,68 @@ td {
   font-variant-numeric: tabular-nums;
 }
 
+.quote > .symbol-name {
+  margin-bottom: 4px;
+}
+
 .quote strong {
   font-size: 17px;
   letter-spacing: -0.01em;
 }
 
-.quote-name {
+.symbol-name,
+.symbol-title {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
+  min-width: 0;
+}
+
+.symbol-name {
+  --icon: 30px;
+
+  line-height: 1.25;
+}
+
+.symbol-name > span:last-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.symbol-name b {
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+.symbol-name small,
+.symbol-title small {
+  display: block;
+  color: var(--muted);
+  font-weight: 400;
+  letter-spacing: 0;
+}
+
+.symbol-name small {
+  font-size: 11px;
+}
+
+.symbol-title {
+  --icon: 42px;
+
+  line-height: 1.2;
+}
+
+/* 표 안의 종목 이름은 그림이 있어 밑줄이 없어도 누를 수 있어 보인다 */
+:is(td, th) a:has(> .symbol-name) {
+  display: inline-block;
+  min-width: calc(5em + 38px);
+  vertical-align: middle;
+  color: inherit;
+  text-decoration: none;
+}
+
+:is(td, th) a:hover .symbol-name b {
+  color: var(--accent);
 }
 
 .quote .sparkline {
@@ -808,15 +861,17 @@ td {
   fill: var(--accent-soft);
 }
 
+/* 크기는 쓰는 곳에서 --icon 으로 정한다 */
 .market-icon {
+  position: relative;
   display: inline-grid;
   flex: none;
   place-items: center;
-  width: 20px;
-  height: 20px;
+  width: var(--icon, 30px);
+  height: var(--icon, 30px);
   border-radius: 50%;
   color: #fff;
-  font-size: 11px;
+  font-size: calc(var(--icon, 30px) * 0.46);
   font-weight: 700;
   line-height: 1;
 }
@@ -825,21 +880,29 @@ td {
   content: attr(data-text);
 }
 
-.market-icon[data-text$="Y"] {
-  font-size: 8px;
+.market-icon.maturity {
+  font-size: calc(var(--icon, 30px) * 0.36);
 }
 
-.market-icon svg {
+.market-icon > svg:not(.corner) {
   grid-area: 1 / 1;
-  width: 13px;
-  height: 13px;
+  width: calc(var(--icon, 30px) * 0.6);
+  height: calc(var(--icon, 30px) * 0.6);
 }
 
-.market-icon.flag {
-  width: 21px;
-  height: 14px;
-  border-radius: 2px;
+.market-icon.flag,
+.market-icon .corner {
+  border-radius: 50%;
   box-shadow: 0 0 0 1px var(--border); /* 흰 바탕 국기의 경계 */
+}
+
+.market-icon .corner {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 42%;
+  height: 42%;
+  box-shadow: 0 0 0 1.5px var(--card);
 }
 
 a.quote {
@@ -964,7 +1027,17 @@ main:not(.home) > .symbol-search {
   text-align: left;
 }
 
+.compare td:last-child {
+  white-space: nowrap;
+}
+
+.compare .line-of {
+  display: flex;
+  align-items: center;
+}
+
 .compare i {
+  flex: none;
   forced-color-adjust: none; /* 고대비 모드에서도 선과 같은 색 */
   display: inline-block;
   width: 12px;

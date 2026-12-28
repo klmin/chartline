@@ -10,6 +10,8 @@ import { useDebouncedValue } from "@/lib/hooks/use-debounced-value";
 import { useRecentSymbols } from "@/lib/hooks/use-recent-symbols";
 import { recentSymbols } from "@/lib/recent-symbols";
 
+import { SymbolName } from "./symbol-name";
+
 const KIND_LABEL: Record<MarketSymbol["kind"], string> = {
   stock: "주식",
   etf: "ETF",
@@ -171,7 +173,11 @@ export function SymbolSearch({
                   onPick?.();
                 }}
               >
-                <strong>{name}</strong> <span>{code}</span> {note && <small>{note}</small>}
+                <SymbolName
+                  code={code}
+                  name={name}
+                  note={[code, note].filter(Boolean).join(" · ")}
+                />
               </Link>
             ))}
           </div>

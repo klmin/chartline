@@ -54,7 +54,9 @@ const settle = async (ms = 0) => {
   for (let i = 0; i < 3; i++) await act(() => vi.advanceTimersByTimeAsync(10));
 };
 const cards = () =>
-  screen.getAllByRole("link").map((a) => [...a.children].map((c) => c.textContent));
+  screen
+    .getAllByRole("link")
+    .map((a) => [...a.children].map((c) => (c.querySelector(".symbol-name b") ?? c).textContent));
 const codes = (fetchMock: ReturnType<typeof vi.fn>) =>
   fetchMock.mock.calls.map(([url]) => (url as URL).searchParams.get("codes"));
 

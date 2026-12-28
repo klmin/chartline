@@ -125,8 +125,8 @@ describe("CompareView", () => {
     expect(marks.map((mark) => mark.style.background)).toEqual(lineColors.map(rgb));
     expect(rows()).toEqual([
       "종목수익률최대 낙폭",
-      "삼성전자+50.0%25.0%빼기",
-      "Apple+20.0%25.0%빼기",
+      "삼성전자 005930+50.0%25.0%빼기",
+      "Apple AAPL+20.0%25.0%빼기",
     ]);
     expect(screen.getByText(/2026-01-02 종가를 0%로/)).toBeTruthy();
     expect(screen.getByRole("status").textContent).toContain("뺀 종목");
@@ -141,8 +141,8 @@ describe("CompareView", () => {
     moveTo("2026-01-05");
     expect(rows()).toEqual([
       "종목수익률 (2026-01-05)최대 낙폭",
-      "삼성전자-10.0%25.0%빼기",
-      "Apple0.0%25.0%빼기",
+      "삼성전자 005930-10.0%25.0%빼기",
+      "Apple AAPL0.0%25.0%빼기",
     ]);
     moveTo(undefined);
     expect(rows()[1]).toContain("+50.0%");
@@ -219,7 +219,7 @@ describe("CompareView", () => {
     );
     renderView("AAPL,OLD");
     await screen.findByRole("img", { name: "수익률 비교 차트" });
-    expect(rows()[1]).toBe("Apple+20.0%25.0%빼기");
+    expect(rows()[1]).toBe("Apple AAPL+20.0%25.0%빼기");
     expect(rows()[2]).toContain("2026-03-02까지의 시세");
   });
 

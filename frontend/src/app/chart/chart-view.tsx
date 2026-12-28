@@ -31,6 +31,7 @@ import { Chips } from "./chips";
 import { FullscreenButton } from "./fullscreen-button";
 import { LastPrice } from "./last-price";
 import { LineSettings } from "./line-settings";
+import { MarketIcon } from "../market-icon";
 import { HoldingPanel } from "./holding-panel";
 import { LinesPanel } from "./lines-panel";
 import { MyPricesPanel } from "./my-prices";
@@ -104,8 +105,11 @@ function SymbolChart({ code }: { code: string }) {
   return (
     <>
       <header>
-        <h1>
-          {data?.symbol.name ?? code} {data && data.symbol.name !== code && <small>{code}</small>}
+        <h1 className="symbol-title">
+          <MarketIcon code={symbolCode} name={data?.symbol.name ?? code} />
+          <span>
+            {data?.symbol.name ?? code} {data && data.symbol.name !== code && <small>{code}</small>}
+          </span>
         </h1>
         {data && <LastPrice candles={data.candles} precision={precision} />}
         <WatchButton code={code} symbol={data?.symbol} />

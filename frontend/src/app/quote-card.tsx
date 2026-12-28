@@ -10,8 +10,8 @@ import {
 import { pricePrecision } from "@/lib/price-lines";
 import { cssColor } from "@/lib/theme";
 
-import { MarketIcon } from "./market-icon";
 import { Sparkline } from "./sparkline";
+import { SymbolName } from "./symbol-name";
 
 /** 현재값·등락·기준 시각을 보여 주고 차트로 연결하는 카드. 시세가 없어도 연결은 된다. 일봉이 없는 항목은 연결하지 않는다 */
 export function QuoteCard({
@@ -31,10 +31,7 @@ export function QuoteCard({
   const color = change ? TREND_COLORS[change.trend] : undefined;
   const content = (
     <>
-      <span className="quote-name">
-        <MarketIcon code={code} />
-        {name}
-      </span>
+      <SymbolName code={code} name={name} />
       <strong>{quote ? priceText(unit, quote, pricePrecision(code, quote.price)) : "–"}</strong>
       <span className="change" style={{ color: color && cssColor(color) }}>
         {change?.text ?? "–"}

@@ -46,7 +46,9 @@ const rows = () =>
   within(screen.getByRole("table"))
     .getAllByRole("row")
     .slice(1)
-    .map((row) => [...row.children].map((c) => c.textContent));
+    .map((row) =>
+      [...row.children].map((c) => (c.querySelector(".symbol-name b") ?? c).textContent),
+    );
 
 afterEach(() => {
   cleanup();
