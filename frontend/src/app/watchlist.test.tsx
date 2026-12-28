@@ -121,6 +121,23 @@ describe("Watchlist", () => {
     expect(screen.queryByRole("button", { name: "Apple 뒤로" })).toBeNull();
   });
 
+  it("등락순으로 볼 수 있고, 저장한 내 순서는 그대로 둔다", async () => {
+    store(["NOPE", "없음"], ["AAPL", "Apple"], ["005930.KS", "삼성전자"]);
+    const fetchMock = renderList();
+    await settle();
+    const names = () => cards().map(([name]) => name);
+    const order = screen.getByRole("combobox", { name: "보이는 순서" });
+    fireEvent.change(order, { target: { value: "up" } });
+    expect(names()).toEqual(["삼성전자", "Apple", "없음"]);
+    expect(screen.queryByRole("button", { name: "순서 바꾸기" })).toBeNull();
+    fireEvent.change(order, { target: { value: "down" } });
+    expect(names()).toEqual(["Apple", "삼성전자", "없음"]);
+    expect(localStorage.getItem("chartline.watch-order")).toBe('"down"');
+    fireEvent.change(order, { target: { value: "mine" } });
+    expect(names()).toEqual(["없음", "Apple", "삼성전자"]);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
   it("내보낸 파일을 다른 브라우저에서 가져오면 있던 것에 더한다", async () => {
     store(["AAPL", "Apple"]);
     localStorage.setItem("chartline.my-prices", '{"AAPL":[{"price":300,"memo":"목표"}]}');

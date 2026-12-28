@@ -9,6 +9,7 @@ import { useStoredValue } from "@/lib/hooks/use-stored-value";
 import { useTrends } from "@/lib/hooks/use-trends";
 import { useWatchlist } from "@/lib/hooks/use-watchlist";
 import { myPrices, cardNote, NO_PRICES } from "@/lib/my-prices";
+import { sortByChange, WATCH_ORDERS, type WatchOrder, watchOrder } from "@/lib/watch-order";
 import { moveIn, removeFrom, type Watchlist as Items, watchlist } from "@/lib/watchlist";
 
 import { BackupTools } from "./backup-tools";
@@ -19,13 +20,28 @@ export function Watchlist() {
   // 가져오기는 내 가격선과 보유 종목도 저장한다
   const { saved: pricesSaved } = useStoredValue(myPrices);
   const { saved: holdingsSaved } = useStoredValue(holdings);
+  const { value: order } = useStoredValue(watchOrder);
   const [sorting, setSorting] = useState(false);
-  const sortable = (items?.length ?? 0) > 1;
+  const several = (items?.length ?? 0) > 1;
+  const sortable = several && order === "mine"; // 등락순으로 보는 동안은 옮길 자리가 없다
   return (
     <section aria-label="관심종목" className="card overview">
       <header>
         <h2>관심종목</h2>
         <div className="tools">
+          {several && order && (
+            <select
+              aria-label="보이는 순서"
+              value={order}
+              onChange={(e) => watchOrder.update(() => e.target.value as WatchOrder)}
+            >
+              {WATCH_ORDERS.map(({ key, label }) => (
+                <option key={key} value={key}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          )}
           {sortable && (
             <button
               type="button"
@@ -42,7 +58,9 @@ export function Watchlist() {
       {items?.length === 0 && (
         <p>종목을 검색해 차트를 열고 &quot;관심종목 추가&quot;를 누르면 여기에 모입니다.</p>
       )}
-      {items && items.length > 0 && <Cards items={items} sorting={sorting && sortable} />}
+      {items && items.length > 0 && (
+        <Cards items={items} order={order ?? "mine"} sorting={sorting && sortable} />
+      )}
       {!(saved && pricesSaved && holdingsSaved) && (
         <p role="status">브라우저에 저장하지 못했습니다. 이 탭에서만 유지됩니다.</p>
       )}
@@ -62,7 +80,7 @@ const ORDER = [
   { step: 1, label: "뒤로", mark: "→" },
 ] as const;
 
-function Cards({ items, sorting }: { items: Items; sorting: boolean }) {
+function Cards({ items, order, sorting }: { items: Items; order: WatchOrder; sorting: boolean }) {
   const codes = items.map((item) => item.code).toSorted(); // 순서만 바꿨을 때 다시 받지 않는다
   const { data, error, errorUpdateCount } = useQuery(quoteQueries.symbols(codes));
   const { value: prices } = useStoredValue(myPrices);
@@ -88,7 +106,7 @@ function Cards({ items, sorting }: { items: Items; sorting: boolean }) {
         </p>
       )}
       <ul aria-label="관심종목">
-        {items.map(({ code, name }, i) => (
+        {sortByChange(items, order, (code) => quotes.get(code)?.quote).map(({ code, name }, i) => (
           <li key={code}>
             <QuoteCard
               code={code}
