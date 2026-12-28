@@ -81,7 +81,9 @@ function Table({ items }: { items: Items }) {
                   <td>{quote ? unitPriceText(code, quote.price) : "–"}</td>
                   <td>
                     {result ? moneyText(code, result.value) : "–"}
-                    {result && total && <small> ({shareText(result.value / total.value)})</small>}
+                    {result && total && total.value > 0 && (
+                      <small> ({shareText(result.value / total.value)})</small>
+                    )}
                   </td>
                   <td>{day ? <Gain code={code} {...day} /> : "–"}</td>
                   <td>{result ? <Gain code={code} {...result} /> : "–"}</td>

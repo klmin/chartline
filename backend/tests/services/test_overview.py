@@ -54,9 +54,6 @@ def test_change_from_rate() -> None:
         price=110.0, change=10.0, change_rate=0.1, at=AT
     )
     assert to_overview_quote(quote("X", 90.0, -0.1)).change == -10.0
-    # 등락률이 -2.722% 처럼 반올림돼 와서 생긴 자리는 버린다. 싼 코인의 등락은 0 이 되지 않는다
-    assert to_overview_quote(quote("X", 178_700.0, -0.02722)).change == -5000.0
-    assert to_overview_quote(quote("X", 3.0e-6, 0.01)).change == 2.97e-8
     unknown = to_overview_quote(quote("X", rate=None))
     assert (unknown.change, unknown.change_rate) == (None, None)
 
@@ -256,3 +253,26 @@ async def test_yield_fetch_is_not_repeated_while_quotes_fail() -> None:
         with pytest.raises(ProviderError):
             await overview.overview()
     assert yields.calls == 1
+
+
+@pytest.mark.parametrize(
+    ("code", "price", "before"),
+    [
+        ("005930.KS", 178_700, 183_700),
+        ("005930.KS", 178_200, 170_200),
+        ("000660.KS", 1_878_000, 1_797_000),
+        ("035720.KQ", 1_704, 1_678),
+    ],
+)
+def test_krx_change_is_exact(code: str, price: float, before: float) -> None:
+    rate = round((price / before - 1) * 100, 3) / 100  # 야후가 주는 자릿수
+    assert to_overview_quote(quote(code, price, rate)).change == price - before
+
+
+def test_change_keeps_digits_elsewhere() -> None:
+    """싼 코인의 등락이 0 이 되거나 비싼 주식의 센트가 사라지지 않는다"""
+    assert to_overview_quote(quote("SHIB-USD", 3.0e-6, 0.01)).change == pytest.approx(2.9703e-8)
+    assert to_overview_quote(quote("NVR", 4612.76, -0.00434)).change == pytest.approx(
+        -20.107, abs=1e-3
+    )
+    assert to_overview_quote(quote("X", 0.0, 0.01)).change == 0

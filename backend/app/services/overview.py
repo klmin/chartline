@@ -118,13 +118,20 @@ class MarketOverview(BaseModel):
     groups: list[OverviewGroup]
 
 
-# 야후의 등락률은 % 로 소수 셋째 자리까지다(ADR 0012)
+# 야후의 등락률은 % 로 소수 셋째 자리까지라(ADR 0012) 등락폭이 가격의 5e-6 까지 어긋난다
 RATE_ERROR = 5e-6
+KRX = (".KS", ".KQ")
 
 
-def round_change(change: float, price: float) -> float:
-    """등락률의 오차보다 작은 자리는 버린다. 18만 원대 주식의 -5000.32 는 -5000 이다"""
-    return round(change, floor(-log10(price * RATE_ERROR))) if price > 0 else round(change, 6)
+def round_change(code: str, price: float, change: float) -> float:
+    """오차를 덜어 낸 등락폭. 국내 종목은 호가 단위가 오차보다 훨씬 커서, 오차의 두 배가 넘는 자리로
+    반올림하면 실제 등락폭이 된다(7999.4 → 8000). 그 밖에는 호가를 몰라 자릿수만 줄인다"""
+    if price <= 0:
+        return round(change, 6)
+    error = price * RATE_ERROR
+    return round(
+        change, floor(-log10(2 * error)) if code.endswith(KRX) else 6 + floor(-log10(error))
+    )
 
 
 def to_overview_quote(quote: Quote) -> OverviewQuote:
@@ -132,7 +139,7 @@ def to_overview_quote(quote: Quote) -> OverviewQuote:
     change = None if rate is None else quote.price - quote.price / (1 + rate)
     return OverviewQuote(
         price=quote.price,
-        change=None if change is None else round_change(change, quote.price),
+        change=None if change is None else round_change(quote.code, quote.price, change),
         change_rate=None if rate is None else round(rate, 6),
         at=quote.at,
     )
