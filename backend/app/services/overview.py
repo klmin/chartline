@@ -5,6 +5,7 @@ import logging
 from dataclasses import dataclass
 from datetime import date, datetime
 from itertools import batched
+from math import floor, log10
 from typing import Literal
 
 from pydantic import BaseModel
@@ -117,12 +118,21 @@ class MarketOverview(BaseModel):
     groups: list[OverviewGroup]
 
 
+# 야후의 등락률은 % 로 소수 셋째 자리까지다(ADR 0012)
+RATE_ERROR = 5e-6
+
+
+def round_change(change: float, price: float) -> float:
+    """등락률의 오차보다 작은 자리는 버린다. 18만 원대 주식의 -5000.32 는 -5000 이다"""
+    return round(change, floor(-log10(price * RATE_ERROR))) if price > 0 else round(change, 6)
+
+
 def to_overview_quote(quote: Quote) -> OverviewQuote:
     rate = quote.change_rate
     change = None if rate is None else quote.price - quote.price / (1 + rate)
     return OverviewQuote(
         price=quote.price,
-        change=None if change is None else round(change, 6),
+        change=None if change is None else round_change(change, quote.price),
         change_rate=None if rate is None else round(rate, 6),
         at=quote.at,
     )

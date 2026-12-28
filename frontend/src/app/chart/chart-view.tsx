@@ -22,6 +22,7 @@ import { useChartSettings } from "@/lib/hooks/use-chart-settings";
 import { useVisit } from "@/lib/hooks/use-recent-symbols";
 import { useStoredValue } from "@/lib/hooks/use-stored-value";
 import { basisText, INDICATORS, indicatorQuery } from "@/lib/indicators";
+import { holdings } from "@/lib/holdings";
 import { myPrices, NO_PRICES } from "@/lib/my-prices";
 import { LINE_GROUPS, LINE_SETS, lineQuery, NO_LINES, pricePrecision } from "@/lib/price-lines";
 
@@ -87,6 +88,13 @@ function SymbolChart({ code }: { code: string }) {
   const { value: allPrices, saved } = useStoredValue(myPrices);
   const symbolCode = code.toUpperCase();
   const mine = allPrices?.[symbolCode] ?? NO_PRICES;
+  const { value: owned } = useStoredValue(holdings);
+  const cost = owned?.find((item) => item.code === symbolCode)?.price;
+  // 같은 참조여야 차트를 다시 만들지 않는다
+  const drawnPrices = useMemo(
+    () => (cost === undefined ? mine : [...mine, { price: cost, memo: "산 평균 가격" }]),
+    [mine, cost],
+  );
   const close = data?.candles.at(-1)?.c;
   const precision = pricePrecision(code, close);
   const missing = data?.missing.filter((day) => day >= view.from) ?? []; // 고른 기간의 것만 알린다
@@ -180,10 +188,10 @@ function SymbolChart({ code }: { code: string }) {
                 log={log}
                 turnover={turnover}
                 lines={lines}
-                mine={mine}
+                mine={drawnPrices}
                 precision={precision}
               />
-              {lines.length + mine.length > 0 && (
+              {lines.length + drawnPrices.length > 0 && (
                 <p className="muted">
                   가격축의 이름표는 겹치면 일부만 보입니다. 모든 가격은 표에 있습니다.
                 </p>

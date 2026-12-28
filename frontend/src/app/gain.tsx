@@ -8,7 +8,7 @@ export function Gain({ code, gain, ratio }: { code: string; gain: number; ratio:
   const color = TREND_COLORS[gain > 0 ? "up" : gain < 0 ? "down" : "flat"];
   return (
     <span style={{ color: color && cssColor(color) }}>
-      {moneyText(code, gain, true)} ({returnText(ratio)})
+      {moneyText(code, gain, true)} <small>({returnText(ratio)})</small>
     </span>
   );
 }

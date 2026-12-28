@@ -54,6 +54,9 @@ def test_change_from_rate() -> None:
         price=110.0, change=10.0, change_rate=0.1, at=AT
     )
     assert to_overview_quote(quote("X", 90.0, -0.1)).change == -10.0
+    # 등락률이 -2.722% 처럼 반올림돼 와서 생긴 자리는 버린다. 싼 코인의 등락은 0 이 되지 않는다
+    assert to_overview_quote(quote("X", 178_700.0, -0.02722)).change == -5000.0
+    assert to_overview_quote(quote("X", 3.0e-6, 0.01)).change == 2.97e-8
     unknown = to_overview_quote(quote("X", rate=None))
     assert (unknown.change, unknown.change_rate) == (None, None)
 

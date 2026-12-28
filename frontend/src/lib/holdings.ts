@@ -72,15 +72,32 @@ export function unitPriceText(code: string, price: number): string {
   return price.toLocaleString("ko-KR", { maximumSignificantDigits: 4 }) + unit;
 }
 
+/** change 는 전 거래일 종가 대비 등락폭이고 모르면 null 이다. 서버가 준 값을 그대로 쓴다 */
+export type Quote = { price: number; change: number | null };
+type Change = Pick<Profit, "gain" | "ratio">;
+
+/** 전 거래일보다 늘거나 준 금액. 오늘 산 것도 어제부터 가진 것으로 센다 */
+export function dayChange({ quantity }: Holding, { price, change }: Quote): Change | null {
+  if (change === null || price <= change) return null;
+  return { gain: quantity * change, ratio: change / (price - change) };
+}
+
+export type Total = Profit & { unit: string; code: string; day: Change | null };
+
+const sum = (values: readonly number[]) => values.reduce((total, value) => total + value, 0);
+
 /** 통화마다의 합계. 시세를 모르는 종목이 있으면 그 통화는 합하지 않는다(일부만 더하면 틀린 합계다) */
-export function totals(list: Holdings, prices: ReadonlyMap<string, number>) {
+export function totals(list: Holdings, quotes: ReadonlyMap<string, Quote>): Total[] {
   return CURRENCIES.flatMap(({ unit, code: pattern }) => {
     const items = list.filter(({ code }) => pattern.test(code));
     const first = items[0];
-    if (!first || items.some(({ code }) => !prices.has(code))) return [];
-    const profits = items.map((item) => profit(item, prices.get(item.code)!));
-    const value = profits.reduce((sum, p) => sum + p.value, 0);
-    const gain = profits.reduce((sum, p) => sum + p.gain, 0);
-    return [{ unit, code: first.code, value, gain, ratio: gain / (value - gain) }];
+    if (!first || items.some(({ code }) => !quotes.has(code))) return [];
+    const profits = items.map((item) => profit(item, quotes.get(item.code)!.price));
+    const days = items.map((item) => dayChange(item, quotes.get(item.code)!));
+    const value = sum(profits.map((p) => p.value));
+    const gain = sum(profits.map((p) => p.gain));
+    const moved = sum(days.map((day) => day?.gain ?? 0));
+    const day = days.includes(null) ? null : { gain: moved, ratio: moved / (value - moved) };
+    return [{ unit, code: first.code, value, gain, ratio: gain / (value - gain), day }];
   });
 }

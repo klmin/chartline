@@ -2,9 +2,11 @@ import { describe, expect, it } from "vitest";
 
 import {
   type Holding,
+  dayChange,
   HOLDINGS_MAX,
   moneyText,
   parseHoldings,
+  type Quote,
   profit,
   removeHolding,
   setHolding,
@@ -60,15 +62,30 @@ describe("손익", () => {
 
   it("통화마다 합하고, 시세를 모르는 종목이 있거나 통화를 모르면 합하지 않는다", () => {
     const list = [own("005930.KS", 10, 100), own("AAPL"), own("035720.KQ", 1, 1000), own("7203.T")];
-    const prices = new Map([
-      ["005930.KS", 150],
-      ["035720.KQ", 900],
-      ["7203.T", 1],
+    const prices = new Map<string, Quote>([
+      ["005930.KS", { price: 150, change: 30 }],
+      ["035720.KQ", { price: 900, change: -100 }],
+      ["7203.T", { price: 1, change: 0 }],
     ]);
     expect(totals(list, prices)).toEqual([
-      { unit: "원", code: "005930.KS", value: 2400, gain: 400, ratio: 0.2 },
+      {
+        unit: "원",
+        code: "005930.KS",
+        value: 2400,
+        gain: 400,
+        ratio: 0.2,
+        day: { gain: 200, ratio: 200 / 2200 },
+      },
     ]);
-    expect(totals(list, prices.set("AAPL", 90)).map(({ unit }) => unit)).toEqual(["원", "달러"]);
+    expect(
+      totals(list, prices.set("AAPL", { price: 90, change: null })).map(({ unit }) => unit),
+    ).toEqual(["원", "달러"]);
+  });
+
+  it("전 거래일보다 얼마나 늘었는지 낸다. 등락을 모르면 비운다", () => {
+    const change = dayChange(own("A", 10), { price: 110, change: 10 });
+    expect(change).toEqual({ gain: 100, ratio: 0.1 });
+    expect(dayChange(own("A"), { price: 110, change: null })).toBeNull();
   });
 
   it("통화를 붙인다", () => {

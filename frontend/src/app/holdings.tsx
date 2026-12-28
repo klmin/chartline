@@ -6,6 +6,7 @@ import Link from "next/link";
 import { quoteQueries } from "@/lib/api/quotes";
 import {
   currencyOf,
+  dayChange,
   type Holdings as Items,
   holdings,
   moneyText,
@@ -24,6 +25,8 @@ export function Holdings() {
   return items && items.length > 0 ? <Table items={items} /> : null;
 }
 
+const shareText = (share: number) => `${(share * 100).toFixed(1)}%`;
+
 function Table({ items }: { items: Items }) {
   const codes = items.map(({ code }) => code).toSorted();
   const { data, error, errorUpdateCount } = useQuery({
@@ -31,10 +34,11 @@ function Table({ items }: { items: Items }) {
     placeholderData: (previous) => previous,
   });
   const failed = error !== null || (!data && errorUpdateCount > 0);
-  const prices = new Map(
-    data?.items.flatMap(({ code, quote }) => (quote ? [[code, quote.price] as const] : [])),
+  const quotes = new Map(
+    data?.items.flatMap(({ code, quote }) => (quote ? [[code, quote] as const] : [])),
   );
-  const unknown = data ? items.filter(({ code }) => currencyOf(code) && !prices.has(code)) : [];
+  const sums = totals(items, quotes);
+  const unknown = data ? items.filter(({ code }) => currencyOf(code) && !quotes.has(code)) : [];
   return (
     <section aria-label="보유 종목" className="card holdings">
       <h2>보유 종목</h2>
@@ -52,7 +56,10 @@ function Table({ items }: { items: Items }) {
               <th scope="col">수량</th>
               <th scope="col">산 가격</th>
               <th scope="col">현재가</th>
-              <th scope="col">평가금액</th>
+              <th scope="col">
+                평가금액 <small>(비중)</small>
+              </th>
+              <th scope="col">전 거래일 대비</th>
               <th scope="col">손익</th>
               <td />
             </tr>
@@ -60,8 +67,10 @@ function Table({ items }: { items: Items }) {
           <tbody>
             {items.map((item) => {
               const { code, name, quantity, price } = item;
-              const now = prices.get(code);
-              const result = now === undefined ? undefined : profit(item, now);
+              const quote = quotes.get(code);
+              const result = quote && profit(item, quote.price);
+              const day = quote && dayChange(item, quote);
+              const total = sums.find(({ unit }) => unit === currencyOf(code)?.unit);
               return (
                 <tr key={code}>
                   <th scope="row">
@@ -69,8 +78,12 @@ function Table({ items }: { items: Items }) {
                   </th>
                   <td>{quantity.toLocaleString("ko-KR", { maximumFractionDigits: 8 })}</td>
                   <td>{unitPriceText(code, price)}</td>
-                  <td>{now === undefined ? "–" : unitPriceText(code, now)}</td>
-                  <td>{result ? moneyText(code, result.value) : "–"}</td>
+                  <td>{quote ? unitPriceText(code, quote.price) : "–"}</td>
+                  <td>
+                    {result ? moneyText(code, result.value) : "–"}
+                    {result && total && <small> ({shareText(result.value / total.value)})</small>}
+                  </td>
+                  <td>{day ? <Gain code={code} {...day} /> : "–"}</td>
                   <td>{result ? <Gain code={code} {...result} /> : "–"}</td>
                   <td>
                     {/* 상장폐지되면 차트가 열리지 않아 여기서도 지울 수 있어야 한다 */}
@@ -87,11 +100,12 @@ function Table({ items }: { items: Items }) {
             })}
           </tbody>
           <tfoot>
-            {totals(items, prices).map(({ unit, code, value, gain, ratio }) => (
+            {sums.map(({ unit, code, value, gain, ratio, day }) => (
               <tr key={unit}>
                 <th scope="row">{unit} 합계</th>
                 <td colSpan={3} />
                 <td>{moneyText(code, value)}</td>
+                <td>{day ? <Gain code={code} {...day} /> : "–"}</td>
                 <td>
                   <Gain code={code} gain={gain} ratio={ratio} />
                 </td>
@@ -108,8 +122,9 @@ function Table({ items }: { items: Items }) {
         </p>
       )}
       <p className="muted">
-        수량과 가격은 종목 차트의 &quot;보유&quot;에서 고칩니다. 통화마다 따로 합하고 환율은
-        반영하지 않습니다. 수수료·세금·배당은 넣지 않습니다.
+        수량과 가격은 종목 차트의 &quot;보유&quot;에서 고칩니다. 합계와 비중은 통화마다 따로 내고
+        환율은 반영하지 않습니다. 전 거래일 대비는 오늘 산 것도 어제부터 가진 것으로 셉니다.
+        수수료·세금·배당은 넣지 않습니다.
       </p>
     </section>
   );

@@ -1625,6 +1625,17 @@ describe("ChartView", () => {
     expect(within(panel).queryByRole("table")).toBeNull();
   });
 
+  it("보유에 적은 산 평균 가격을 차트에 긋고, 지우면 뺀다", async () => {
+    const own = { code: "005930.KS", name: "삼성전자", quantity: 10, price: 65000 };
+    localStorage.setItem("chartline.holdings", JSON.stringify([own]));
+    vi.stubGlobal("fetch", serve());
+    renderView();
+    const panel = await screen.findByRole("region", { name: "보유" });
+    expect(drawn.map(({ price, title }) => [title, price])).toContainEqual(["산 평균 가격", 65000]);
+    fireEvent.click(within(panel).getByRole("button", { name: "지우기" }));
+    expect(drawn.map(({ title }) => title)).not.toContain("산 평균 가격");
+  });
+
   it("다른 종목의 가격은 긋지 않고, 차트를 받지 못해도 적은 가격은 지울 수 있다", async () => {
     const stored = { AAPL: [{ price: 1, memo: "남" }], "005930.KS": [{ price: 9, memo: "나" }] };
     localStorage.setItem("chartline.my-prices", JSON.stringify(stored));
