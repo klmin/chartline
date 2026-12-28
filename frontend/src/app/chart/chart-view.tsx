@@ -30,12 +30,16 @@ import { Chips } from "./chips";
 import { FullscreenButton } from "./fullscreen-button";
 import { LastPrice } from "./last-price";
 import { LineSettings } from "./line-settings";
+import { HoldingPanel } from "./holding-panel";
 import { LinesPanel } from "./lines-panel";
 import { MyPricesPanel } from "./my-prices";
 import { MonthlyReturns } from "./monthly-returns";
 import { PriceChart, type PriceChartHandle } from "./price-chart";
 import { WatchButton } from "./watch-button";
 import { YearRange } from "./year-range";
+
+/** 가질 수 있는 종류. 지수·환율·선물은 한 주의 값이 아니다 */
+const HOLDABLE: ReadonlySet<string> = new Set(["stock", "etf", "crypto"]);
 
 /** 정적 내보내기라 종목은 경로가 아니라 쿼리(?code=)로 받는다(ADR 0006) */
 export function ChartView() {
@@ -217,6 +221,9 @@ function SymbolChart({ code }: { code: string }) {
             ))}
           </div>
           <MyPricesPanel code={symbolCode} prices={mine} saved={saved} close={close} />
+          {data && close !== undefined && HOLDABLE.has(data.symbol.kind) && (
+            <HoldingPanel code={symbolCode} name={data.symbol.name} close={close} />
+          )}
           {hasLines && interval !== "1d" && (
             <p className="muted">금액선은 봉을 바꿔도 일봉으로 계산합니다.</p>
           )}
