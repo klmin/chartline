@@ -1032,7 +1032,7 @@ main:not(.home) > .symbol-search {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  max-height: 100px;
+  max-height: 122px; /* 셋째 줄이 반쯤 보여 더 있는 줄 안다 */
   margin: 0;
   padding: 2px;
   overflow-y: auto;
@@ -1040,6 +1040,7 @@ main:not(.home) > .symbol-search {
 }
 
 .quick-picks a {
+  position: relative;
   display: block;
   padding: 4px 12px 4px 6px;
   border: 1px solid var(--border);

@@ -11,17 +11,27 @@ import { SymbolName } from "../symbol-name";
 export function QuickPicks({ codes, onPick }: { codes: readonly string[]; onPick: () => void }) {
   const { items: watched } = useWatchlist();
   const { value: held } = useStoredValue(holdings);
-  const names = new Map(
-    [...(watched ?? []), ...(held ?? [])].map(({ code, name }) => [code, name]),
-  );
+  const names = new Map<string, string>();
+  for (const { code, name } of [...(watched ?? []), ...(held ?? [])]) {
+    // 이름을 찾지 못한 채 저장한 종목은 이름 자리에 코드가 있다
+    if ((names.get(code) ?? code) === code) names.set(code, name);
+  }
   const rest = [...names].filter(([code]) => !codes.includes(code));
   if (rest.length === 0 || codes.length >= MAX_COMPARED) return null;
   return (
     <ul aria-label="관심·보유 종목에서 더하기" className="quick-picks">
       {rest.map(([code, name]) => (
         <li key={code}>
-          <Link href={compareHref([...codes, code])} aria-label={`${name} 더하기`} onClick={onPick}>
-            <SymbolName code={code} name={name} />
+          <Link
+            href={compareHref([...codes, code])}
+            onClick={(event) => {
+              // 두 번 누르면 첫 번째에 당겨진 옆 종목이 두 번째를 받는다
+              if (event.detail > 1) event.preventDefault();
+              else onPick();
+            }}
+          >
+            <SymbolName code={code} name={name} />{" "}
+            <span className="visually-hidden">더하기</span>
           </Link>
         </li>
       ))}

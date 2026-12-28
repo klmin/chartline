@@ -104,20 +104,26 @@ describe("CompareView", () => {
     watchlist.update(() => [
       { code: "AAPL", name: "애플" },
       { code: "BTC-USD", name: "비트코인" },
+      { code: "GOOG", name: "GOOG" }, // 이름을 찾지 못한 채 저장했다
     ]);
     holdings.update(() => [
-      { code: "BTC-USD", name: "비트코인", quantity: 1, price: 1 },
+      { code: "BTC-USD", name: "BTC-USD", quantity: 1, price: 1 },
+      { code: "GOOG", name: "Alphabet", quantity: 1, price: 1 },
       { code: "000660.KS", name: "SK하이닉스", quantity: 1, price: 1 },
     ]);
     const go = renderView("AAPL");
     const list = screen.getByRole("list", { name: "관심·보유 종목에서 더하기" });
     const links = within(list).getAllByRole("link");
-    expect(links.map((link) => link.getAttribute("aria-label"))).toEqual([
-      "비트코인 더하기",
-      "SK하이닉스 더하기",
+    expect(links.map((link) => link.textContent)).toEqual([
+      "비트코인 BTC 더하기",
+      "Alphabet GOOG 더하기",
+      "SK하이닉스 000660 더하기",
     ]);
-    expect(hrefOf("SK하이닉스 더하기")).toBe("/compare?codes=AAPL,000660.KS");
-    fireEvent.click(links[0]!);
+    expect(hrefOf("SK하이닉스 000660 더하기")).toBe("/compare?codes=AAPL,000660.KS");
+    // 두 번 누른 것의 두 번째는 다른 종목을 더하지 않는다
+    expect(fireEvent.click(links[1]!, { detail: 2 })).toBe(false);
+    expect(document.activeElement).toBe(document.body);
+    fireEvent.click(links[0]!, { detail: 1 });
     expect(document.activeElement).toBe(screen.getByRole("heading", { name: "종목 비교" }));
 
     go("A,B,C,D,E"); // 다 찼다
