@@ -104,6 +104,7 @@ async def get_chart(
         str | None,
         Query(max_length=20, description="일목균형표 전환선,기준선,선행스팬 2 기간(9,26,52)"),
     ] = None,
+    atr: Annotated[int | None, Query(description="ATR(평균 변동폭) 기간(14)")] = None,
     sr: Annotated[bool, Query(description="지지선·저항선(계산식 support_resistance) 켜기")] = False,
     sr_params: Annotated[
         str | None,
@@ -180,6 +181,7 @@ async def get_chart(
             volume_ma=volume_ma,
             stoch=stoch,
             ichimoku=ichimoku,
+            atr=atr,
         )
         lines = [
             line

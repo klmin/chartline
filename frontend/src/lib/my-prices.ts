@@ -3,7 +3,12 @@ import { createStoredValue } from "@/lib/stored-value";
 import { SYMBOL_CODE } from "@/lib/watchlist";
 
 /** 사용자가 직접 적은 가격(산 가격, 목표가 등). 계산한 금액선과 달리 근거가 없다 */
-export type MyPrice = { price: number; memo: string };
+export type MyPrice = {
+  price: number;
+  memo: string;
+  /** 적을 때의 종가. 어느 쪽에서 다가가는지 알아야 닿았는지 판단한다. 예전에 적은 것에는 없다 */
+  from?: number;
+};
 /** 종목 코드(대문자) → 높은 가격부터 */
 export type MyPrices = Readonly<Record<string, readonly MyPrice[]>>;
 
@@ -29,10 +34,14 @@ export function parseMyPrices(stored: unknown): MyPrices {
 
 function parsePrices(items: unknown[]): MyPrice[] {
   const prices = new Map<number, MyPrice>();
-  for (const { price: raw, memo } of items.map(Object)) {
+  for (const { price: raw, memo, from } of items.map(Object)) {
     const price = Number.isFinite(raw) ? Number(raw.toFixed(DIGITS)) : 0;
     if (price <= 0 || typeof memo !== "string") continue;
-    prices.set(price, { price, memo: memo.trim().slice(0, MEMO_MAX) });
+    prices.set(price, {
+      price,
+      memo: memo.trim().slice(0, MEMO_MAX),
+      ...(Number.isFinite(from) && { from }),
+    });
   }
   return [...prices.values()].slice(0, MY_PRICES_MAX).sort((a, b) => b.price - a.price);
 }
@@ -78,17 +87,30 @@ export function gapText({ price }: MyPrice, current: number): string {
   return current > 0 ? GAP.format(price / current - 1) : "–";
 }
 
-/** 카드에 적을 가장 가까운 가격: "목표 80,000까지 +4.2%" */
-export function nearestText(
+/** 시세는 float32 라 342.43 이 342.429993 으로 온다. 그 오차(약 6e-8)는 같은 가격으로 본다 */
+const isSame = (a: number, b: number) => Math.abs(a - b) <= Math.abs(b) * 1e-6;
+
+/** 적을 때의 종가에서 그 가격까지 왔거나 지나쳤는지. 지금 가격만 보므로 잠깐 닿았다 돌아온 것은 모른다 */
+export function isReached({ price, from }: MyPrice, current: number): boolean {
+  if (from === undefined || isSame(from, price)) return false;
+  return isSame(current, price) || from < price === current > price;
+}
+
+/** 카드에 적을 가격 하나. 닿은 것이 먼저고, 그다음은 가까운 순이다: "목표 80,000 도달", "목표 80,000까지 +4.2%" */
+export function cardNote(
   prices: readonly MyPrice[],
   current: number,
   code: string,
-): string | undefined {
-  const [nearest] = prices.toSorted(
-    (a, b) => Math.abs(a.price - current) - Math.abs(b.price - current),
-  );
-  if (!nearest) return undefined;
-  return `${myPriceTitle(nearest)} ${myPriceText(nearest, code)}까지 ${gapText(nearest, current)}`;
+): { text: string; reached: boolean } | undefined {
+  const distance = (p: MyPrice) => Math.abs(p.price - current);
+  const byDistance = prices.toSorted((a, b) => distance(a) - distance(b));
+  const hit = byDistance.find((p) => isReached(p, current));
+  const shown = hit ?? byDistance[0];
+  if (!shown) return undefined;
+  const name = `${myPriceTitle(shown)} ${myPriceText(shown, code)}`;
+  return hit
+    ? { text: `${name} 도달`, reached: true }
+    : { text: `${name}까지 ${gapText(shown, current)}`, reached: false };
 }
 
 /** 저장한 그림에 적을 줄 */

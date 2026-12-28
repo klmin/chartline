@@ -175,6 +175,7 @@ const CHART = {
     rsi: { period: 14, values: [55.5] },
     macd: null,
     stoch: null,
+    atr: null,
     ichimoku: null as object | null,
   },
   turnover: null,
@@ -621,8 +622,9 @@ describe("ChartView", () => {
 
   it("아래 창 지표는 서로 다른 창에 그린다", async () => {
     const macd = { fast: 12, slow: 26, signal: 9, macd: [1], signal_line: [1], histogram: [0] };
+    const atr = { period: 14, values: [0.1234, 0.000001] };
     const stoch = { period: 14, smooth: 3, signal: 3, k: [81.5], d: [70] };
-    const chart = { ...CHART, indicators: { ...CHART.indicators, macd, stoch } };
+    const chart = { ...CHART, indicators: { ...CHART.indicators, macd, stoch, atr } };
     vi.stubGlobal(
       "fetch",
       vi.fn().mockImplementation(() => Promise.resolve(Response.json(chart))),
@@ -636,8 +638,12 @@ describe("ChartView", () => {
       "시그널 9": 2,
       "%K 14,3": 3,
       "%D 3": 3,
+      ATR14: 4,
     });
     expect(setData).toHaveBeenCalledWith([{ time: "2026-12-14", value: 81.5 }]);
+
+    // 자릿수는 가장 큰 값으로 정한다. 작은 종목(환율)이 0.12 로 뭉개지지 않고, 거래정지로 0 에 가까워져도 길어지지 않는다
+    expect(series.find((s) => s.pane === 4)?.format?.(0.1234)).toBe("0.1234");
 
     // MACD(히스토그램, MACD, 시그널)는 값이 작아 국내 주식도 소수 둘째 자리까지
     const macdPane = series.filter((s) => s.pane === 2);
@@ -1611,7 +1617,7 @@ describe("ChartView", () => {
     expect(within(panel).getByRole("rowheader").textContent).toBe("목표");
     expect(within(panel).getByRole<HTMLInputElement>("spinbutton").value).toBe("");
     expect(JSON.parse(localStorage.getItem("chartline.my-prices")!)).toEqual({
-      "005930.KS": [{ price: 80000, memo: "목표" }],
+      "005930.KS": [{ price: 80000, memo: "목표", from: 70000 }],
     });
 
     fireEvent.click(within(panel).getByRole("button", { name: "목표 80,000 지우기" }));

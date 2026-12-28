@@ -3,6 +3,7 @@ import type { FormEvent } from "react";
 import {
   addPrice,
   gapText,
+  isReached,
   MEMO_MAX,
   MY_PRICES_MAX,
   MIN_PRICE,
@@ -32,7 +33,9 @@ export function MyPricesPanel({
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     const price = Number(form.get("price"));
-    myPrices.update((all) => addPrice(all, code, { price, memo: String(form.get("memo")) }));
+    myPrices.update((all) =>
+      addPrice(all, code, { price, memo: String(form.get("memo")), from: close }),
+    );
     event.currentTarget.reset();
   };
   return (
@@ -55,7 +58,12 @@ export function MyPricesPanel({
                 <tr key={item.price}>
                   <th scope="row">{myPriceTitle(item)}</th>
                   <td>{price}</td>
-                  <td>{close === undefined ? "–" : gapText(item, close)}</td>
+                  <td>
+                    {close === undefined ? "–" : gapText(item, close)}
+                    {close !== undefined && isReached(item, close) && (
+                      <b className="reached">도달</b>
+                    )}
+                  </td>
                   <td>
                     <button
                       type="button"

@@ -27,6 +27,7 @@ class IndicatorRequest:
     volume_ma: int | None = None
     stoch: tuple[int, int, int] | None = None
     ichimoku: tuple[int, int, int] | None = None
+    atr: int | None = None
 
     @property
     def stoch_window(self) -> int:
@@ -51,6 +52,7 @@ class IndicatorRequest:
             self.volume_ma or 0,
             self.stoch_window,
             self.ichimoku_window,
+            self.atr + 1 if self.atr else 0,  # 첫 봉은 전일 종가가 없다
         ]
         if self.bb:
             periods.append(self.bb[0])
@@ -62,7 +64,7 @@ class IndicatorRequest:
     def warmup_bars(self) -> int:
         """기준 도구(전체 이력)와 값이 같아지려면 앞에 더 받아야 하는 봉 수.
         SMA·BB·거래량 MA·스토캐스틱·일목균형표는 창만 채우면 정확하다. 지수 평활은 시작점 영향이 (1-a)^k 로만 줄어,
-        영향이 e^-SEED_DECAY(≈1e-6) 아래가 되는 k = SEED_DECAY/a 를 받는다. EMA 는 a=2/(n+1), Wilder RSI 는 a=1/n"""
+        영향이 e^-SEED_DECAY(≈1e-6) 아래가 되는 k = SEED_DECAY/a 를 받는다. EMA 는 a=2/(n+1), Wilder(RSI·ATR)는 a=1/n"""
         windows = [
             *self.ma,
             self.volume_ma or 0,
@@ -72,8 +74,7 @@ class IndicatorRequest:
         ]
         emas = [*self.ema, *(self.macd[1:] if self.macd else ())]
         decays = [ceil(SEED_DECAY * (n + 1) / 2) for n in emas]
-        if self.rsi:
-            decays.append(SEED_DECAY * self.rsi)
+        decays += [SEED_DECAY * n for n in (self.rsi, self.atr) if n]
         return max([*windows, *decays], default=0)
 
     @property
@@ -90,6 +91,13 @@ class BollingerBands(BaseModel):
 
 
 class Rsi(BaseModel):
+    period: int
+    values: Values
+
+
+class Atr(BaseModel):
+    """하루(봉) 변동폭의 Wilder 평균. 단위는 가격이다"""
+
     period: int
     values: Values
 
@@ -143,6 +151,7 @@ class Indicators(BaseModel):
     macd: MacdLines | None = None
     stoch: StochasticLines | None = None
     ichimoku: IchimokuLines | None = None
+    atr: Atr | None = None
 
 
 @dataclass(frozen=True)

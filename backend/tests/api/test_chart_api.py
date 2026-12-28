@@ -57,6 +57,7 @@ def test_chart(client: TestClient, candles: FakeCandles) -> None:
             "macd": None,
             "stoch": None,
             "ichimoku": None,
+            "atr": None,
         },
         "lines": [],
     }
@@ -136,6 +137,7 @@ def test_chart_with_indicators(client: TestClient, candles: FakeCandles) -> None
             "volume_ma": 20,
             "stoch": "14,3,2",
             "ichimoku": "2,3,4",
+            "atr": 14,
         },
     )
 
@@ -152,6 +154,7 @@ def test_chart_with_indicators(client: TestClient, candles: FakeCandles) -> None
         "k": [None],
         "d": [None],
     }
+    assert body["indicators"]["atr"] == {"period": 14, "values": [None]}
     assert body["indicators"]["ichimoku"] == {
         "periods": [2, 3, 4],
         "displacement": 2,
@@ -174,6 +177,8 @@ def test_chart_with_indicators(client: TestClient, candles: FakeCandles) -> None
         {"bb": "20,9"},
         {"rsi": 1},
         {"rsi": 101},
+        {"atr": 1},
+        {"atr": 101},
         {"ema": "20,101"},
         {"macd": "12,101,9"},
         {"macd": "26,12,9"},
