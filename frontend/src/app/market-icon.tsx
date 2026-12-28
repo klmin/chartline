@@ -30,6 +30,15 @@ const shape = (svg: ReactElement, color: string) => (
 const badge = (text: string, color: string) => (
   <span aria-hidden className="market-icon" style={{ background: color }} data-text={text} />
 );
+/** 두세 글자라 작게 적는다 */
+const maturity = (text: string) => (
+  <span
+    aria-hidden
+    className="market-icon maturity"
+    style={{ background: "#475569" }}
+    data-text={text}
+  />
+);
 
 /** 국기는 이모지로 쓰지 않는다 — 윈도우는 국기 이모지 대신 "US" 같은 글자를 그린다 */
 const ICONS = new Map<string, ReactElement>([
@@ -44,10 +53,10 @@ const ICONS = new Map<string, ReactElement>([
   ["^HSI", flag(HK)],
   ["KRW=X", badge("₩", "#0f766e")],
   ["DX-Y.NYB", badge("$", "#15803d")],
-  ["US2Y", badge("2Y", "#475569")],
-  ["^TNX", badge("10Y", "#475569")],
-  ["US20Y", badge("20Y", "#475569")],
-  ["^TYX", badge("30Y", "#475569")],
+  ["US2Y", maturity("2Y")],
+  ["^TNX", maturity("10Y")],
+  ["US20Y", maturity("20Y")],
+  ["^TYX", maturity("30Y")],
   ["US10Y-US2Y", badge("Δ", "#475569")],
   ["CL=F", shape(droplet, "#475569")],
   ["BZ=F", shape(droplet, "#0f766e")],

@@ -132,10 +132,12 @@ function Result({
                   return (
                     <tr key={code}>
                       <td>
-                        <i style={{ background: colors[i] }} />
-                        <Link href={{ pathname: "/chart", query: { code } }}>
-                          <SymbolName code={code} name={name} />
-                        </Link>
+                        <span className="line-of">
+                          <i style={{ background: colors[i] }} />
+                          <Link href={{ pathname: "/chart", query: { code } }}>
+                            <SymbolName code={code} name={name} />
+                          </Link>
+                        </span>
                         {ended.has(code) && <small> {ended.get(code)}까지의 시세</small>}
                       </td>
                       <td>{value === undefined ? "–" : returnText(value)}</td>
