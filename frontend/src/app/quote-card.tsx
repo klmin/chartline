@@ -25,7 +25,7 @@ export function QuoteCard({
 }: Omit<OverviewItem, "has_chart"> & {
   has_chart?: boolean;
   trend?: readonly number[];
-  note?: string;
+  note?: { text: string; reached: boolean };
 }) {
   const change = quote && changeText(unit, quote);
   const color = change ? TREND_COLORS[change.trend] : undefined;
@@ -44,7 +44,7 @@ export function QuoteCard({
           <time dateTime={quote.at}>{timeText(quote.at)}</time>
         </small>
       )}
-      {note && <small>{note}</small>}
+      {note && (note.reached ? <b className="reached">{note.text}</b> : <small>{note.text}</small>)}
       {trend && <Sparkline values={trend} />}
     </>
   );

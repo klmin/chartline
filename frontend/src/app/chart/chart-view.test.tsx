@@ -1606,7 +1606,7 @@ describe("ChartView", () => {
     expect(within(panel).getByRole("rowheader").textContent).toBe("목표");
     expect(within(panel).getByRole<HTMLInputElement>("spinbutton").value).toBe("");
     expect(JSON.parse(localStorage.getItem("chartline.my-prices")!)).toEqual({
-      "005930.KS": [{ price: 80000, memo: "목표" }],
+      "005930.KS": [{ price: 80000, memo: "목표", from: 70000 }],
     });
 
     fireEvent.click(within(panel).getByRole("button", { name: "목표 80,000 지우기" }));

@@ -90,11 +90,15 @@ describe("Watchlist", () => {
       { price: 300000, memo: "" },
       { price: 200000, memo: "목표" },
     ];
-    localStorage.setItem("chartline.my-prices", JSON.stringify({ "005930.KS": prices }));
+    const reached = [{ price: 340, memo: "목표", from: 300 }];
+    localStorage.setItem(
+      "chartline.my-prices",
+      JSON.stringify({ "005930.KS": prices, AAPL: reached }),
+    );
     renderList();
     await settle();
     expect(cards()[0]).toContain("목표 200,000까지 +8.9%");
-    expect(cards()[1]).toHaveLength(4);
+    expect(cards()[1]).toContain("목표 340.00 도달"); // 지금 342.43
   });
 
   it("순서를 바꿔도 시세를 다시 받지 않는다", async () => {

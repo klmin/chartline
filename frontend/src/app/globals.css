@@ -556,6 +556,19 @@ aside td.basis {
   overflow-wrap: anywhere;
 }
 
+.reached {
+  justify-self: start;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 12px;
+}
+
+td .reached {
+  margin-left: 6px;
+}
+
 .my-prices td button {
   padding: 0 6px;
   border: 0;

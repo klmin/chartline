@@ -2,11 +2,12 @@ import { describe, expect, it } from "vitest";
 
 import {
   addPrice,
+  cardNote,
   gapText,
+  isReached,
   MY_PRICES_MAX,
   myPriceNotes,
   myPriceText,
-  nearestText,
   parseMyPrices,
   removePrice,
 } from "./my-prices";
@@ -77,9 +78,32 @@ describe("표시", () => {
 
   it("가장 가까운 가격을 고른다", () => {
     const prices = [at(80000, "목표"), at(60000)];
-    expect(nearestText(prices, 75000, "005930.KS")).toBe("목표 80,000까지 +6.7%");
-    expect(nearestText(prices, 61000, "005930.KS")).toBe("내 가격 60,000까지 -1.6%");
-    expect(nearestText([], 61000, "005930.KS")).toBeUndefined();
+    expect(cardNote(prices, 75000, "005930.KS")?.text).toBe("목표 80,000까지 +6.7%");
+    expect(cardNote(prices, 61000, "005930.KS")?.text).toBe("내 가격 60,000까지 -1.6%");
+    expect(cardNote([], 61000, "005930.KS")).toBeUndefined();
+  });
+
+  it("적을 때의 종가에서 다가가 닿거나 지나치면 도달이다", () => {
+    const up = { ...at(110), from: 100 };
+    expect([109.99, 110, 120].map((now) => isReached(up, now))).toEqual([false, true, true]);
+    const down = { ...at(90), from: 100 };
+    expect([90.01, 90, 80].map((now) => isReached(down, now))).toEqual([false, true, true]);
+    expect(isReached(at(110), 120)).toBe(false); // 예전에 적어 방향을 모른다
+    expect(isReached({ ...at(100), from: 100 }, 100)).toBe(false); // 적은 날의 종가 그대로
+  });
+
+  it("카드에는 더 멀어도 닿은 가격을 먼저 적는다", () => {
+    const prices = [
+      { ...at(110, "목표"), from: 100 },
+      { ...at(121), from: 100 },
+    ];
+    expect(cardNote(prices, 120, "AAPL")).toEqual({ text: "목표 110.00 도달", reached: true });
+    expect(cardNote(prices, 105, "AAPL")?.reached).toBe(false);
+  });
+
+  it("적을 때의 종가를 저장하고, 틀린 값이면 그것만 버린다", () => {
+    const items = [{ ...at(3), from: 2 }, { ...at(2), from: "x" }, at(1)];
+    expect(parseMyPrices({ A: items }).A).toEqual([{ ...at(3), from: 2 }, at(2), at(1)]);
   });
 
   it("그림에는 직접 적은 값이라고 적는다", () => {

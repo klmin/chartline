@@ -7,7 +7,7 @@ import { quoteQueries } from "@/lib/api/quotes";
 import { useStoredValue } from "@/lib/hooks/use-stored-value";
 import { useTrends } from "@/lib/hooks/use-trends";
 import { useWatchlist } from "@/lib/hooks/use-watchlist";
-import { myPrices, nearestText, NO_PRICES } from "@/lib/my-prices";
+import { myPrices, cardNote, NO_PRICES } from "@/lib/my-prices";
 import { moveIn, removeFrom, type Watchlist as Items, watchlist } from "@/lib/watchlist";
 
 import { BackupTools } from "./backup-tools";
@@ -66,7 +66,7 @@ function Cards({ items, sorting }: { items: Items; sorting: boolean }) {
   const note = (code: string) => {
     const price = quotes.get(code)?.quote?.price;
     if (price === undefined) return undefined;
-    return nearestText(prices?.[code] ?? NO_PRICES, price, code);
+    return cardNote(prices?.[code] ?? NO_PRICES, price, code);
   };
   const trends = useTrends(codes);
   // 종목을 넣고 빼면 새 요청이라 data 가 빈다. 받을 때까지, 실패해도 나머지 시세를 그대로 둔다
