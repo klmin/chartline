@@ -30,8 +30,7 @@ export function QuickPicks({ codes, onPick }: { codes: readonly string[]; onPick
               else onPick();
             }}
           >
-            <SymbolName code={code} name={name} />{" "}
-            <span className="visually-hidden">더하기</span>
+            <SymbolName code={code} name={name} /> <span className="visually-hidden">더하기</span>
           </Link>
         </li>
       ))}

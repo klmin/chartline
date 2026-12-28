@@ -119,7 +119,9 @@ describe("CompareView", () => {
       "Alphabet GOOG 더하기",
       "SK하이닉스 000660 더하기",
     ]);
-    expect(hrefOf("SK하이닉스 000660 더하기")).toBe("/compare?codes=AAPL,000660.KS");
+    expect(decodeURIComponent(links[2]!.getAttribute("href")!)).toBe(
+      "/compare?codes=AAPL,000660.KS",
+    );
     // 두 번 누른 것의 두 번째는 다른 종목을 더하지 않는다
     expect(fireEvent.click(links[1]!, { detail: 2 })).toBe(false);
     expect(document.activeElement).toBe(document.body);
