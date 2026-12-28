@@ -506,14 +506,14 @@ button:disabled {
 @media (min-width: 1100px) {
   .chart-layout {
     grid-template-columns: minmax(0, 1fr) 440px;
-    grid-template-rows: auto 1fr;
+    grid-template-rows: auto auto 1fr;
     align-items: start;
   }
 
   .chart-layout aside {
     position: sticky;
     top: calc(var(--bar) + 12px);
-    grid-row: 1 / span 2;
+    grid-row: 1 / span 3;
     grid-column: 2;
     max-height: calc(100vh - var(--bar) - 24px);
     overflow-y: auto;
@@ -616,6 +616,39 @@ td {
   padding: 0.2rem 0.75rem 0.2rem 0;
   text-align: left;
   font-variant-numeric: tabular-nums;
+}
+
+.monthly table {
+  width: 100%;
+  border-spacing: 2px;
+}
+
+.monthly th,
+.monthly td {
+  padding: 4px 6px;
+  border-radius: 4px;
+  font-size: 12px;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.monthly th:first-child {
+  position: sticky;
+  left: 0;
+  border-radius: 0;
+  background: var(--card);
+}
+
+.monthly tbody th {
+  font-weight: normal;
+}
+
+.monthly td:last-child {
+  font-weight: 600;
+}
+
+.monthly .ongoing {
+  font-style: italic;
 }
 
 .backtest form {

@@ -1,0 +1,107 @@
+import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
+
+import { errorMessage } from "@/lib/api/error-message";
+import { monthlyQueries } from "@/lib/api/monthly";
+import { signedPercent } from "@/lib/backtest";
+import { TREND_COLORS } from "@/lib/market-overview";
+import { cssColor } from "@/lib/theme";
+
+const SHOWN_YEARS = 10;
+const FULL_COLOR = 0.2; // 이만큼 오르내리면 가장 진하다
+const MAX_SHARE = 45; // 배경에 섞는 비율(%). 더 진하면 글자가 읽히지 않는다
+
+/** 연도별·월별 수익률. 계산은 서버가 한다 */
+export function MonthlyReturns({ code, to }: { code: string; to: string }) {
+  const { data, error } = useQuery(monthlyQueries.returns(code, to));
+  const [all, setAll] = useState(false);
+  const years = data?.years ?? [];
+  const oldest = years.at(-1)?.year;
+  return (
+    <section aria-label="월별 수익률" className="card monthly">
+      <h2>월별 수익률</h2>
+      {error ? (
+        <p role="alert">{errorMessage(error, "월별 수익률을 불러오지 못했습니다")}</p>
+      ) : !data ? (
+        <p>불러오는 중…</p>
+      ) : years.length === 0 ? (
+        <p>두 달 이상의 시세가 있어야 계산할 수 있습니다.</p>
+      ) : (
+        <>
+          <div className="scroll" role="region" aria-label="월별 수익률 표" tabIndex={0}>
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">연도</th>
+                  {data.summary.map((_, i) => (
+                    <th key={i} scope="col">
+                      {i + 1}월
+                    </th>
+                  ))}
+                  <th scope="col">연간</th>
+                </tr>
+              </thead>
+              <tbody>
+                {(all ? years : years.slice(0, SHOWN_YEARS)).map(({ year, months, total }) => (
+                  <tr key={year}>
+                    <th scope="row">{year}</th>
+                    {months.map((value, i) => (
+                      <Cell key={i} value={value} ongoing={isMonth(data.ongoing, year, i + 1)} />
+                    ))}
+                    <Cell value={total} ongoing={data.ongoing?.startsWith(`${year}-`)} />
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot>
+                <tr>
+                  <th scope="row">평균</th>
+                  {data.summary.map(({ mean }, i) => (
+                    <Cell key={i} value={mean} />
+                  ))}
+                  <td />
+                </tr>
+                <tr>
+                  <th scope="row">오른 해</th>
+                  {data.summary.map(({ up_ratio, count }, i) => (
+                    <td key={i}>
+                      {up_ratio === null ? "–" : `${Math.round(up_ratio * count)}/${count}`}
+                    </td>
+                  ))}
+                  <td />
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+          {years.length > SHOWN_YEARS && (
+            <button type="button" aria-expanded={all} onClick={() => setAll((on) => !on)}>
+              {all ? `최근 ${SHOWN_YEARS}년만 보기` : `${oldest}년부터 모두 보기`}
+            </button>
+          )}
+          <p className="muted">
+            단위 %. 앞 달 마지막 종가 대비이고 수정주가 기준입니다.
+            {data.ongoing && ` 기울인 값은 ${data.ongoing} 까지의 값입니다.`} 평균과 오른 해는{" "}
+            {oldest}년부터 끝난 달만 모은 것입니다. 해마다 값이 하나뿐이라 표본이 적고, 앞으로도
+            그렇다는 뜻이 아닙니다.
+          </p>
+        </>
+      )}
+    </section>
+  );
+}
+
+const isMonth = (day: string | null, year: number, month: number) =>
+  day?.startsWith(`${year}-${String(month).padStart(2, "0")}`) ?? false;
+
+function Cell({ value, ongoing = false }: { value: number | null; ongoing?: boolean }) {
+  if (value === null) return <td>–</td>;
+  const color = TREND_COLORS[value > 0 ? "up" : "down"]!;
+  const share = Math.round(Math.min(Math.abs(value) / FULL_COLOR, 1) * MAX_SHARE);
+  return (
+    <td
+      className={ongoing ? "ongoing" : undefined}
+      style={{ background: `color-mix(in srgb, ${cssColor(color)} ${share}%, transparent)` }}
+    >
+      {signedPercent(value, "")}
+    </td>
+  );
+}

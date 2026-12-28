@@ -32,6 +32,7 @@ import { LastPrice } from "./last-price";
 import { LineSettings } from "./line-settings";
 import { LinesPanel } from "./lines-panel";
 import { MyPricesPanel } from "./my-prices";
+import { MonthlyReturns } from "./monthly-returns";
 import { PriceChart, type PriceChartHandle } from "./price-chart";
 import { WatchButton } from "./watch-button";
 import { YearRange } from "./year-range";
@@ -252,6 +253,8 @@ function SymbolChart({ code }: { code: string }) {
             lineParams={Object.fromEntries(lineSets.map(({ key }) => [key, lineParams[key]]))}
           />
         )}
+        {/* 차트를 받은 뒤에 부른다 — 서버가 받아 둔 일봉을 함께 써 제공처를 다시 부르지 않는다 */}
+        {close !== undefined && <MonthlyReturns code={symbolCode} to={isoDate(today)} />}
       </div>
     </>
   );
