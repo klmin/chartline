@@ -87,10 +87,13 @@ export function gapText({ price }: MyPrice, current: number): string {
   return current > 0 ? GAP.format(price / current - 1) : "–";
 }
 
+/** 시세는 float32 라 342.43 이 342.429993 으로 온다. 그 오차(약 6e-8)는 같은 가격으로 본다 */
+const isSame = (a: number, b: number) => Math.abs(a - b) <= Math.abs(b) * 1e-6;
+
 /** 적을 때의 종가에서 그 가격까지 왔거나 지나쳤는지. 지금 가격만 보므로 잠깐 닿았다 돌아온 것은 모른다 */
 export function isReached({ price, from }: MyPrice, current: number): boolean {
-  if (from === undefined || from === price) return false;
-  return from < price ? current >= price : current <= price;
+  if (from === undefined || isSame(from, price)) return false;
+  return isSame(current, price) || from < price === current > price;
 }
 
 /** 카드에 적을 가격 하나. 닿은 것이 먼저고, 그다음은 가까운 순이다: "목표 80,000 도달", "목표 80,000까지 +4.2%" */

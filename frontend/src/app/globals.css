@@ -565,6 +565,12 @@ aside td.basis {
   font-size: 12px;
 }
 
+.quote .reached,
+.quote > small {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 td .reached {
   margin-left: 6px;
 }

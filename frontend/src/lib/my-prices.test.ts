@@ -90,6 +90,10 @@ describe("표시", () => {
     expect([90.01, 90, 80].map((now) => isReached(down, now))).toEqual([false, true, true]);
     expect(isReached(at(110), 120)).toBe(false); // 예전에 적어 방향을 모른다
     expect(isReached({ ...at(100), from: 100 }, 100)).toBe(false); // 적은 날의 종가 그대로
+    // float32 오차: 지금 종가를 적은 것은 다가간 것이 아니고, 오차만큼 모자라도 닿은 것이다
+    expect(isReached({ ...at(342.43), from: 342.429993 }, 342.43)).toBe(false);
+    expect(isReached({ ...at(340.01), from: 340.01001 }, 339)).toBe(false);
+    expect(isReached({ ...at(342.43), from: 300 }, 342.429993)).toBe(true);
   });
 
   it("카드에는 더 멀어도 닿은 가격을 먼저 적는다", () => {
