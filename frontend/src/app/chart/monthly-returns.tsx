@@ -12,8 +12,8 @@ const FULL_COLOR = 0.2; // 이만큼 오르내리면 가장 진하다
 const MAX_SHARE = 45; // 배경에 섞는 비율(%). 더 진하면 글자가 읽히지 않는다
 
 /** 연도별·월별 수익률. 계산은 서버가 한다 */
-export function MonthlyReturns({ code }: { code: string }) {
-  const { data, error } = useQuery(monthlyQueries.returns(code));
+export function MonthlyReturns({ code, to }: { code: string; to: string }) {
+  const { data, error } = useQuery(monthlyQueries.returns(code, to));
   const [all, setAll] = useState(false);
   const years = data?.years ?? [];
   const oldest = years.at(-1)?.year;
@@ -28,7 +28,7 @@ export function MonthlyReturns({ code }: { code: string }) {
         <p>두 달 이상의 시세가 있어야 계산할 수 있습니다.</p>
       ) : (
         <>
-          <div className="scroll">
+          <div className="scroll" role="region" aria-label="월별 수익률 표" tabIndex={0}>
             <table>
               <thead>
                 <tr>

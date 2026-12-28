@@ -254,7 +254,7 @@ function SymbolChart({ code }: { code: string }) {
           />
         )}
         {/* 차트를 받은 뒤에 부른다 — 서버가 받아 둔 일봉을 함께 써 제공처를 다시 부르지 않는다 */}
-        {close !== undefined && <MonthlyReturns code={symbolCode} />}
+        {close !== undefined && <MonthlyReturns code={symbolCode} to={isoDate(today)} />}
       </div>
     </>
   );

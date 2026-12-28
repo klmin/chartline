@@ -632,6 +632,13 @@ td {
   white-space: nowrap;
 }
 
+.monthly th:first-child {
+  position: sticky;
+  left: 0;
+  border-radius: 0;
+  background: var(--card);
+}
+
 .monthly tbody th {
   font-weight: normal;
 }

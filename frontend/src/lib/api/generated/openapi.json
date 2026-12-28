@@ -2157,7 +2157,7 @@
                 "type": "null"
               }
             ],
-            "description": "지난해 마지막 종가 대비. 상장한 해는 null",
+            "description": "지난해 12월 마지막 종가 대비. 없으면(상장한 해) null",
             "title": "Total"
           },
           "year": {
@@ -3206,6 +3206,25 @@
               "pattern": "^[A-Za-z0-9.\\-=^]{1,20}$",
               "title": "Code",
               "type": "string"
+            }
+          },
+          {
+            "description": "기본은 오늘",
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "기본은 오늘",
+              "title": "To"
             }
           }
         ],

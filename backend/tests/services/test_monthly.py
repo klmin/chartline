@@ -48,6 +48,15 @@ async def test_month_ends_by_exchange_date() -> None:
     assert (await returns(now, code="AAPL")).ongoing == date(2026, 2, 10)
 
 
+async def test_month_started_before_new_york_is_ongoing() -> None:
+    """뉴욕은 3월 31일인데 환율의 4월 1일 봉이 이미 있다"""
+    days = {date(2026, 2, 27): 100, date(2026, 3, 31): 110, date(2026, 4, 1): 99}
+    bars = [bar(day, close) for day, close in days.items()]
+    result = await returns(datetime(2026, 4, 1, 2, tzinfo=UTC), bars, "KRW=X")
+    assert result.ongoing == date(2026, 4, 1)
+    assert [s.count for s in result.summary] == [0, 0, 1] + [0] * 9  # 3월은 끝났다
+
+
 @pytest.mark.parametrize("bars", [[], BARS[:1]])
 async def test_too_short(bars: list[Candle]) -> None:
     result = await returns(datetime(2026, 3, 2, tzinfo=UTC), bars)

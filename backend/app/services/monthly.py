@@ -16,7 +16,7 @@ MONTHS = range(1, 13)
 class YearReturns(BaseModel):
     year: int
     months: list[float | None] = Field(description="1~12월. 0.1 = 10%")
-    total: float | None = Field(description="지난해 마지막 종가 대비. 상장한 해는 null")
+    total: float | None = Field(description="지난해 12월 마지막 종가 대비. 없으면(상장한 해) null")
 
 
 class MonthSummary(BaseModel):
@@ -54,9 +54,10 @@ class MonthlyService:
         returns = {m: r for m in closes if (r := month_return(closes, m)) is not None}
         last = candles[-1].t if candles else None
         today = exchange_today(code, self._now())
-        this_month = (today.year, today.month)
+        # 환율·중국 종목은 뉴욕 날짜로 보므로 다음 달 봉이 먼저 나올 수 있다. 그러면 그 달이 이번 달이다
+        this_month = max([(today.year, today.month), *closes])
         ongoing = last if last and (last.year, last.month) == this_month else None
-        done = {m: r for m, r in returns.items() if m != this_month}
+        done = {m: r for m, r in returns.items() if m < this_month}
         stats = [month_stats(done, number) for number in MONTHS]
         return MonthlyReturns(
             source=self._charts.source,

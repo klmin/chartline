@@ -21,7 +21,7 @@ function show(response: () => Response) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
-      <MonthlyReturns code="^GSPC" />
+      <MonthlyReturns code="^GSPC" to="2026-01-15" />
     </QueryClientProvider>,
   );
   return fetchMock;
@@ -40,9 +40,8 @@ describe("MonthlyReturns", () => {
       Response.json({ source: "fake", years, summary, ongoing: "2026-01-15" }),
     );
     await screen.findByRole("table");
-    expect((fetchMock.mock.calls[0]?.[0] as URL).pathname).toBe(
-      "/api/symbols/%5EGSPC/monthly-returns",
-    );
+    const url = fetchMock.mock.calls[0]?.[0] as URL;
+    expect(url.pathname + url.search).toBe("/api/symbols/%5EGSPC/monthly-returns?to=2026-01-15");
 
     const [, first, second, mean, up] = screen.getAllByRole("row");
     expect(texts(first!)).toEqual(["2026", "+5.1", ...Array(11).fill("–"), "-3.1"]);

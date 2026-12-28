@@ -1029,7 +1029,7 @@ export interface components {
             months: (number | null)[];
             /**
              * Total
-             * @description 지난해 마지막 종가 대비. 상장한 해는 null
+             * @description 지난해 12월 마지막 종가 대비. 없으면(상장한 해) null
              */
             total: number | null;
             /** Year */
@@ -1431,7 +1431,10 @@ export interface operations {
     };
     get_monthly_returns_api_symbols__code__monthly_returns_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description 기본은 오늘 */
+                to?: string | null;
+            };
             header?: never;
             path: {
                 /** @description 시세 코드(005930.KS, AAPL) */
