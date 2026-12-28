@@ -970,6 +970,29 @@ a.quote:hover {
   position: relative;
 }
 
+/* 자판이 있는 기기에서만, 찾고 있지 않을 때만 단축키를 알린다 */
+.symbol-search kbd {
+  position: absolute;
+  top: 50%;
+  right: 12px;
+  display: none;
+  padding: 1px 7px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--card);
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .symbol-search input:placeholder-shown:not(:focus) + kbd {
+    display: block;
+  }
+}
+
 .symbol-search .popup {
   position: absolute;
   z-index: 10;
