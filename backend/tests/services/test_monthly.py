@@ -20,9 +20,11 @@ BARS = [
 ]
 
 
-async def returns(now: datetime, bars: list[Candle] = BARS, code: str = "A") -> MonthlyReturns:
+async def returns(
+    now: datetime, bars: list[Candle] = BARS, code: str = "A", end: date | None = None
+) -> MonthlyReturns:
     service = MonthlyService(chart_service(Histories({code: bars})), now=lambda: now)
-    return await service.returns(code, now.date())
+    return await service.returns(code, end or now.date())
 
 
 async def test_ongoing_month_is_shown_but_not_averaged() -> None:
@@ -39,6 +41,15 @@ async def test_finished_month_is_averaged() -> None:
     result = await returns(datetime(2026, 3, 2, 15, tzinfo=UTC))
     assert result.ongoing is None
     assert result.summary[1].model_dump() == {"count": 1, "mean": -0.5, "up_ratio": 0}
+
+
+@pytest.mark.parametrize(
+    ("end", "ongoing"), [(date(2026, 2, 27), date(2026, 2, 10)), (date(2026, 2, 28), None)]
+)
+async def test_month_cut_by_end_is_not_averaged(end: date, ongoing: date | None) -> None:
+    result = await returns(datetime(2026, 5, 2, 15, tzinfo=UTC), end=end)
+    assert result.ongoing == ongoing
+    assert result.summary[1].count == (0 if ongoing else 1)
 
 
 async def test_month_ends_by_exchange_date() -> None:

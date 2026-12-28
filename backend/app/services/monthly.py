@@ -1,7 +1,7 @@
 """종목의 월별 수익률(수정주가, 그 종목의 통화 기준). 차트가 받아 둔 전체 일봉을 함께 쓴다."""
 
 from collections.abc import Callable
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -53,7 +53,8 @@ class MonthlyService:
         closes: dict[Month, float] = {(c.t.year, c.t.month): c.c for c in candles}
         returns = {m: r for m in closes if (r := month_return(closes, m)) is not None}
         last = candles[-1].t if candles else None
-        today = exchange_today(code, self._now())
+        # end 가 달 가운데면 그 달은 잘린 것이라 끝나지 않은 달로 본다
+        today = min(exchange_today(code, self._now()), end + timedelta(days=1))
         # 환율·중국 종목은 뉴욕 날짜로 보므로 다음 달 봉이 먼저 나올 수 있다. 그러면 그 달이 이번 달이다
         this_month = max([(today.year, today.month), *closes])
         ongoing = last if last and (last.year, last.month) == this_month else None
