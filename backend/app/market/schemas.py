@@ -30,9 +30,19 @@ class Candle(BaseModel):
     v: float | None
 
 
+class Dividend(BaseModel):
+    """한 주에 준 배당금(분할 반영, 세전). t 는 배당락일이라 돈을 받는 날보다 앞선다"""
+
+    model_config = ConfigDict(frozen=True)
+
+    t: date
+    amount: float
+
+
 class DailyCandles(BaseModel):
     """일봉과, 제공처가 값 없이 준 평일(휴장일일 수도 있다. 둘 다 날짜 오름차순). missing 인 날은 candles 에 없다.
     amounts 는 봉마다 어림한 거래대금(배당 반영 전 평균 가격 * 거래량)이고 순서가 candles 와 같다. 모르면 비운다.
+    dividends 는 배당락일 오름차순이고 candles 를 묶어 만든 주봉·월봉에는 없다.
     cut 이면 첫 봉 앞에도 시세가 있지만 수정주가를 알 수 없어 뺐다"""
 
     model_config = ConfigDict(frozen=True)
@@ -40,6 +50,7 @@ class DailyCandles(BaseModel):
     candles: list[Candle] = []
     missing: list[date] = []
     amounts: list[float | None] = []
+    dividends: list[Dividend] = []
     cut: bool = False
 
 

@@ -25,6 +25,8 @@ from app.services.backtest_router import router as backtest_router
 from app.services.chart import ChartService
 from app.services.compare import CompareService
 from app.services.compare_router import router as compare_router
+from app.services.dividends import DividendService
+from app.services.dividends_router import router as dividends_router
 from app.services.formula_router import router as formula_router
 from app.services.monthly import MonthlyService
 from app.services.monthly_router import router as monthly_router
@@ -90,6 +92,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 app.state.compare_service = CompareService(app.state.chart_service)
             if not hasattr(app.state, "monthly_service"):
                 app.state.monthly_service = MonthlyService(app.state.chart_service)
+            if not hasattr(app.state, "dividend_service"):
+                app.state.dividend_service = DividendService(app.state.chart_service)
             if not hasattr(app.state, "sentiment_service"):
                 app.state.sentiment_service = SentimentService(
                     app.state.chart_service, TtlCache(ttl_seconds=3600)
@@ -146,6 +150,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(backtest_router)
     app.include_router(compare_router)
     app.include_router(monthly_router)
+    app.include_router(dividends_router)
 
     @app.get("/health", response_model=Health)
     def health() -> Health:
