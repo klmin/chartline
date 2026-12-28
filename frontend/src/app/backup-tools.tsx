@@ -1,0 +1,58 @@
+import { type ChangeEvent, useRef, useState } from "react";
+
+import { type Backup, backupText, merge, mergeText, parseBackup } from "@/lib/backup";
+import { isoDate } from "@/lib/chart-data";
+import { saveFile } from "@/lib/download";
+import { myPrices } from "@/lib/my-prices";
+import { watchlist } from "@/lib/watchlist";
+
+const MAX_BYTES = 1_000_000; // 가득 채워도 수십 KB 다. 엉뚱한 큰 파일을 읽느라 멈추지 않게 한다
+
+const current = (): Backup => ({
+  watchlist: watchlist.current().value,
+  prices: myPrices.current().value,
+});
+
+/** 관심종목과 내 가격선을 파일로 내보내고 가져온다. 다른 브라우저나 PC 앱으로 옮길 때도 쓴다 */
+export function BackupTools() {
+  const picker = useRef<HTMLInputElement>(null);
+  const [message, setMessage] = useState<string>();
+
+  const save = () => {
+    const file = new Blob([backupText(current())], { type: "application/json" });
+    saveFile(file, `chartline-${isoDate(new Date())}.json`);
+  };
+  const load = async ({ currentTarget: input }: ChangeEvent<HTMLInputElement>) => {
+    const [file] = input.files ?? [];
+    if (!file) return;
+    const added = file.size <= MAX_BYTES ? parseBackup(await file.text().catch(() => "")) : null;
+    input.value = ""; // 같은 파일을 다시 골라도 알림이 온다
+    if (!added) {
+      setMessage("chartline 에서 내보낸 파일이 아닙니다.");
+      return;
+    }
+    setMessage(mergeText(current(), added));
+    watchlist.update((list) => merge({ watchlist: list, prices: {} }, added).watchlist);
+    myPrices.update((prices) => merge({ watchlist: [], prices }, added).prices);
+  };
+
+  return (
+    <>
+      <button type="button" onClick={save}>
+        내보내기
+      </button>
+      <button type="button" onClick={() => picker.current?.click()}>
+        가져오기
+      </button>
+      <input
+        ref={picker}
+        type="file"
+        accept=".json,application/json"
+        aria-label="백업 파일"
+        hidden
+        onChange={load}
+      />
+      {message && <span role="status">{message}</span>}
+    </>
+  );
+}

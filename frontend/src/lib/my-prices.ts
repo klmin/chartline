@@ -45,6 +45,15 @@ export function removePrice(all: MyPrices, code: string, price: number): MyPrice
   return parseMyPrices({ ...all, [code]: (all[code] ?? []).filter((p) => p.price !== price) });
 }
 
+/** all 은 그대로 두고 added 에만 있는 가격을 더한다 */
+export function mergePrices(all: MyPrices, added: MyPrices): MyPrices {
+  const merged = Object.entries(added).map(([code, items]) => {
+    const own = all[code] ?? [];
+    return [code, [...own, ...items.filter(({ price }) => !own.some((p) => p.price === price))]];
+  });
+  return parseMyPrices({ ...all, ...Object.fromEntries(merged) });
+}
+
 export function myPriceTitle({ memo }: MyPrice): string {
   return memo || "내 가격";
 }

@@ -1,4 +1,5 @@
 import { CHART_FONT, type ChartColors } from "@/lib/chart-colors";
+import { saveFile } from "@/lib/download";
 
 const MARGIN = 12;
 const TITLE_HEIGHT = 32; // CSS 픽셀
@@ -83,13 +84,5 @@ export function annotate(
 }
 
 export function download(image: HTMLCanvasElement, name: string) {
-  image.toBlob((blob) => {
-    if (!blob) return;
-    const link = document.createElement("a");
-    link.href = URL.createObjectURL(blob);
-    link.download = name;
-    link.click();
-    // 바로 지우면 저장을 시작하기 전에 사라지는 브라우저가 있다
-    setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
-  }, "image/png");
+  image.toBlob((blob) => blob && saveFile(blob, name), "image/png");
 }
