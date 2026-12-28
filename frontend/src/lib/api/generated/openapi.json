@@ -557,6 +557,98 @@
         "title": "Comparison",
         "type": "object"
       },
+      "Dividend": {
+        "description": "한 주에 준 배당금(분할 반영, 세전). t 는 배당락일이라 돈을 받는 날보다 앞선다",
+        "properties": {
+          "amount": {
+            "title": "Amount",
+            "type": "number"
+          },
+          "t": {
+            "format": "date",
+            "title": "T",
+            "type": "string"
+          }
+        },
+        "required": [
+          "t",
+          "amount"
+        ],
+        "title": "Dividend",
+        "type": "object"
+      },
+      "Dividends": {
+        "description": "배당이 없는 종목은 years 와 recent 가 비고 나머지는 null 이다",
+        "properties": {
+          "last": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "마지막 봉의 날짜",
+            "title": "Last"
+          },
+          "recent": {
+            "description": "최근 8번. 최근 것부터",
+            "items": {
+              "$ref": "#/components/schemas/Dividend"
+            },
+            "title": "Recent",
+            "type": "array"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "trailing": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "마지막 봉까지 1년 동안의 합",
+            "title": "Trailing"
+          },
+          "trailing_yield": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "trailing ÷ 마지막 종가. 0.02 = 2%",
+            "title": "Trailing Yield"
+          },
+          "years": {
+            "description": "배당락일이 든 해의 합. 최근 해부터",
+            "items": {
+              "$ref": "#/components/schemas/YearDividends"
+            },
+            "title": "Years",
+            "type": "array"
+          }
+        },
+        "required": [
+          "source",
+          "years",
+          "recent",
+          "last",
+          "trailing",
+          "trailing_yield"
+        ],
+        "title": "Dividends",
+        "type": "object"
+      },
       "EntryOut": {
         "description": "매매 방식 계산식의 매수가 근거(ADR 0021~0023). basis 가 ma 면 period 봉 이동평균, high 면 최근 period 봉의 최고가,\nrsi 면 RSI(period)가 과매도 기준(formula.params 의 level)을 다시 넘는 가격이다",
         "properties": {
@@ -2217,6 +2309,29 @@
         "title": "VolumeProfileOut",
         "type": "object"
       },
+      "YearDividends": {
+        "properties": {
+          "amount": {
+            "title": "Amount",
+            "type": "number"
+          },
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "year",
+          "amount",
+          "count"
+        ],
+        "title": "YearDividends",
+        "type": "object"
+      },
       "YearRange": {
         "description": "마지막 봉까지 52주의 최고가·최저가(장중 고가·저가, 수정주가). 같은 가격이면 최근 날짜다.\nfrom_high·from_low 는 마지막 종가가 그 가격보다 얼마나 떨어져 있는지다(-0.2 = 20% 아래). 가격이 0 이하면 null",
         "properties": {
@@ -3327,6 +3442,77 @@
           }
         },
         "summary": "Get Chart",
+        "tags": [
+          "market"
+        ]
+      }
+    },
+    "/api/symbols/{code}/dividends": {
+      "get": {
+        "description": "한 주에 준 배당금을 배당락일 기준으로 모은다. 받을 수 있는 전체 기간이다",
+        "operationId": "get_dividends_api_symbols__code__dividends_get",
+        "parameters": [
+          {
+            "description": "시세 코드(005930.KS, AAPL)",
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "description": "시세 코드(005930.KS, AAPL)",
+              "pattern": "^[A-Za-z0-9.\\-=^]{1,20}$",
+              "title": "Code",
+              "type": "string"
+            }
+          },
+          {
+            "description": "기본은 오늘",
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "기본은 오늘",
+              "title": "To"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Dividends"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "종목이 없다"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "502": {
+            "description": "시세 제공처 장애"
+          }
+        },
+        "summary": "Get Dividends",
         "tags": [
           "market"
         ]

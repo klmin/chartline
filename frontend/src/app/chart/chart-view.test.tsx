@@ -22,6 +22,7 @@ vi.mock("next/navigation", () => ({
 vi.mock("./monthly-returns", () => ({
   MonthlyReturns: ({ code }: { code: string }) => <p>월별 {code}</p>,
 }));
+vi.mock("./dividends", () => ({ Dividends: () => null }));
 vi.mock("@/lib/chart-image", () => ({ annotate: vi.fn(), download: vi.fn() }));
 // 캔버스를 쓰는 차트 라이브러리는 jsdom 에서 그릴 수 없다 — 받은 데이터만 확인한다
 const setData = vi.fn();

@@ -11,7 +11,7 @@ import yfinance.exceptions as yfe
 
 from app.market.http import ProviderError
 from app.market.port import CandlesNotFoundError
-from app.market.schemas import DailyCandles
+from app.market.schemas import DailyCandles, Dividend
 from app.market.yfinance_candles import (
     YFinanceCandles,
     adjust,
@@ -57,6 +57,14 @@ def test_to_candles_sorts_and_keeps_last_of_duplicate_days() -> None:
     candles = to_daily(pd.DataFrame({**data, "Volume": [1, 2, 3]}, index=index)).candles
 
     assert [(c.t, c.c) for c in candles] == [(date(2026, 12, 11), 2.0), (date(2026, 12, 14), 3.0)]
+
+
+def test_dividends_are_kept_even_without_a_candle() -> None:
+    """빈 값·0 은 빼고, 겹친 날은 한 번만 센다"""
+    data = frame().assign(Dividends=[0.0, 370.0, math.nan])
+    doubled = pd.concat([data, data.iloc[[1]]])
+    assert to_daily(doubled).dividends == [Dividend(t=date(2026, 12, 12), amount=370.0)]
+    assert to_daily(frame()).dividends == []
 
 
 def test_to_candles_empty() -> None:
@@ -275,7 +283,7 @@ def test_fetch_history_passes_adjusted_inclusive_range(monkeypatch: pytest.Monke
         "end": "2026-12-15",
         "interval": "1d",
         "auto_adjust": False,
-        "actions": False,
+        "actions": True,
         "keepna": True,
         "timeout": 7.0,
     }

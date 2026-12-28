@@ -13,7 +13,7 @@ from numpy.typing import NDArray
 from app.market.calendar import is_crypto
 from app.market.http import DEFAULT_RETRY, ProviderError, RetryPolicy
 from app.market.port import CandlesNotFoundError
-from app.market.schemas import Candle, DailyCandles
+from app.market.schemas import Candle, DailyCandles, Dividend
 from app.market.threaded import ThreadedCaller
 
 # yfinance 는 기본으로 오류를 로그만 남기고 빈 표를 돌려준다. 예외로 받아야 재시도·404 를 가를 수 있다
@@ -36,7 +36,7 @@ def fetch_history(code: str, start: date, end: date, timeout: float) -> pd.DataF
         end=(end + timedelta(days=1)).isoformat(),
         interval="1d",
         auto_adjust=False,
-        actions=False,
+        actions=True,  # 배당금. 가격은 adjust 가 직접 조정한다
         keepna=True,
         timeout=timeout,
     )
@@ -102,6 +102,17 @@ def _number(value: Any) -> float | None:
     return number if math.isfinite(number) else None
 
 
+def to_dividends(frame: pd.DataFrame) -> list[Dividend]:
+    if "Dividends" not in frame:
+        return []
+    paid = {
+        day: amount
+        for day, value in zip(pd.DatetimeIndex(frame.index).date, frame["Dividends"], strict=True)
+        if (amount := _number(value)) is not None and amount > 0
+    }
+    return [Dividend(t=day, amount=paid[day]) for day in sorted(paid)]
+
+
 def to_daily(frame: pd.DataFrame, *, weekends: bool = False) -> DailyCandles:
     """인덱스는 거래소 시간대의 자정이라 .date 가 곧 현지 거래일이다. OHLC 가 비거나 무한대이거나 모두 0 인 행은
     봉으로 쓰지 않고(NaN 을 응답에 넣지 않는다) missing 에 날짜만 남긴다. 주말의 빈 행은 거래일이 아니라 뺀다(달러인덱스는 일요일마다 온다). 쉬지 않는 코인은 weekends 로 남긴다.
@@ -137,6 +148,7 @@ def to_daily(frame: pd.DataFrame, *, weekends: bool = False) -> DailyCandles:
         missing=sorted(
             day for day in empty - candles.keys() if weekends or day.weekday() < SATURDAY
         ),
+        dividends=to_dividends(frame),
         cut=bool(frame.attrs.get("cut")),
     )
 

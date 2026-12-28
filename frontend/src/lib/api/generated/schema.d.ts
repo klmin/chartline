@@ -183,6 +183,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/symbols/{code}/dividends": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Dividends
+         * @description 한 주에 준 배당금을 배당락일 기준으로 모은다. 받을 수 있는 전체 기간이다
+         */
+        get: operations["get_dividends_api_symbols__code__dividends_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/symbols/{code}/monthly-returns": {
         parameters: {
             query?: never;
@@ -422,6 +442,52 @@ export interface components {
             source: string;
             /** Unavailable */
             unavailable: string[];
+        };
+        /**
+         * Dividend
+         * @description 한 주에 준 배당금(분할 반영, 세전). t 는 배당락일이라 돈을 받는 날보다 앞선다
+         */
+        Dividend: {
+            /** Amount */
+            amount: number;
+            /**
+             * T
+             * Format: date
+             */
+            t: string;
+        };
+        /**
+         * Dividends
+         * @description 배당이 없는 종목은 years 와 recent 가 비고 나머지는 null 이다
+         */
+        Dividends: {
+            /**
+             * Last
+             * @description 마지막 봉의 날짜
+             */
+            last: string | null;
+            /**
+             * Recent
+             * @description 최근 8번. 최근 것부터
+             */
+            recent: components["schemas"]["Dividend"][];
+            /** Source */
+            source: string;
+            /**
+             * Trailing
+             * @description 마지막 봉까지 1년 동안의 합
+             */
+            trailing: number | null;
+            /**
+             * Trailing Yield
+             * @description trailing ÷ 마지막 종가. 0.02 = 2%
+             */
+            trailing_yield: number | null;
+            /**
+             * Years
+             * @description 배당락일이 든 해의 합. 최근 해부터
+             */
+            years: components["schemas"]["YearDividends"][];
         };
         /**
          * EntryOut
@@ -1052,6 +1118,15 @@ export interface components {
             /** Value Area Share */
             value_area_share: number;
         };
+        /** YearDividends */
+        YearDividends: {
+            /** Amount */
+            amount: number;
+            /** Count */
+            count: number;
+            /** Year */
+            year: number;
+        };
         /**
          * YearRange
          * @description 마지막 봉까지 52주의 최고가·최저가(장중 고가·저가, 수정주가). 같은 가격이면 최근 날짜다.
@@ -1459,6 +1534,55 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Chart"];
+                };
+            };
+            /** @description 종목이 없다 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description 시세 제공처 장애 */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_dividends_api_symbols__code__dividends_get: {
+        parameters: {
+            query?: {
+                /** @description 기본은 오늘 */
+                to?: string | null;
+            };
+            header?: never;
+            path: {
+                /** @description 시세 코드(005930.KS, AAPL) */
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Dividends"];
                 };
             };
             /** @description 종목이 없다 */
