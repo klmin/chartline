@@ -91,9 +91,41 @@ async def test_symbols_that_cannot_be_compared_are_reported() -> None:
     assert result.unavailable == ["ENDED", "OLD", "NEGATIVE"]
 
 
+async def test_correlation_uses_weekly_closes_from_base_date() -> None:
+    first = date(2026, 6, 1)  # 월요일
+    up = [1.05, 0.97, 1.02, 0.99] * 7 + [1.05]
+
+    def history(ratios: list[float], noise: float) -> list[Candle]:
+        close, out = 100.0, []
+        for week, ratio in enumerate(ratios):
+            close *= ratio
+            for day, c in ((2, close * noise), (4, close)):  # 주 가운데 값은 쓰지 않는다
+                t = first + timedelta(days=7 * week + day)
+                out.append(Candle(t=t, o=c, h=c, l=c, c=c, v=1))
+        return out
+
+    source = Histories(
+        {"A": history(up, 1.3), "B": history(up, 0.8), "NEW": bars({14: 10, 15: 11})}
+    )
+    service = CompareService(chart_service(source))
+    result = await service.compare(["A", "B"], first, END)
+    assert [c.model_dump() for c in result.correlations] == [
+        {"a": "A", "b": "B", "value": 1.0, "weeks": 28}
+    ]
+    # 늦게 상장한 종목이 들어오면 모두 그날부터라 주가 모자란다
+    short = await service.compare(["A", "NOPE", "B", "NEW"], first, END)
+    assert short.unavailable == ["NOPE"]
+    assert [(c.a, c.b, c.value) for c in short.correlations] == [
+        ("A", "B", None),
+        ("A", "NEW", None),
+        ("B", "NEW", None),
+    ]
+
+
 async def test_nothing_to_compare() -> None:
     result = await compare(Histories({"OLD": bars({-9: 10})}))
     assert (result.base_date, result.items, result.unavailable) == (None, [], ["OLD"])
+    assert result.correlations == []
 
 
 async def test_ranges_and_full_chart_share_one_fetch() -> None:

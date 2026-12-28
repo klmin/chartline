@@ -520,6 +520,14 @@
             ],
             "title": "Base Date"
           },
+          "correlations": {
+            "description": "items 의 모든 짝. a 가 앞 종목",
+            "items": {
+              "$ref": "#/components/schemas/PairCorrelation"
+            },
+            "title": "Correlations",
+            "type": "array"
+          },
           "items": {
             "items": {
               "$ref": "#/components/schemas/ComparedSymbol"
@@ -543,6 +551,7 @@
           "source",
           "base_date",
           "items",
+          "correlations",
           "unavailable"
         ],
         "title": "Comparison",
@@ -1321,6 +1330,43 @@
           "at"
         ],
         "title": "OverviewQuote",
+        "type": "object"
+      },
+      "PairCorrelation": {
+        "properties": {
+          "a": {
+            "title": "A",
+            "type": "string"
+          },
+          "b": {
+            "title": "B",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "기준일부터 주간 수익률의 상관계수(-1~1). 함께 거래한 이어진 주가 모자라거나 가격이 그대로면 null",
+            "title": "Value"
+          },
+          "weeks": {
+            "description": "계산에 쓴 주간 수익률의 수",
+            "title": "Weeks",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "a",
+          "b",
+          "value",
+          "weeks"
+        ],
+        "title": "PairCorrelation",
         "type": "object"
       },
       "PerformanceOut": {

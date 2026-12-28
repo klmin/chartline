@@ -22,6 +22,7 @@ import { useTheme } from "@/lib/hooks/use-theme";
 import { formatPercent } from "@/lib/price-lines";
 
 import { SymbolSearch } from "../symbol-search";
+import { Correlations } from "./correlations";
 import { CompareChart } from "./compare-chart";
 
 /** 고른 종목은 주소(?codes=)에 둔다. 기간은 종목 차트와 함께 쓴다 */
@@ -150,6 +151,7 @@ function Result({
             종목에 시세가 있는 첫날입니다. 수정주가 기준이고 환율은 반영하지 않습니다. 최대 낙폭은
             기간 안의 고점(종가)에서 가장 크게 내린 폭입니다. 출처 {data.source}
           </p>
+          <Correlations items={data.items} pairs={data.correlations} />
         </>
       )}
     </section>

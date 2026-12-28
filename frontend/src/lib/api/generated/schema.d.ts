@@ -411,6 +411,11 @@ export interface components {
         Comparison: {
             /** Base Date */
             base_date: string | null;
+            /**
+             * Correlations
+             * @description items 의 모든 짝. a 가 앞 종목
+             */
+            correlations: components["schemas"]["PairCorrelation"][];
             /** Items */
             items: components["schemas"]["ComparedSymbol"][];
             /** Source */
@@ -676,6 +681,23 @@ export interface components {
             change_rate: number | null;
             /** Price */
             price: number;
+        };
+        /** PairCorrelation */
+        PairCorrelation: {
+            /** A */
+            a: string;
+            /** B */
+            b: string;
+            /**
+             * Value
+             * @description 기준일부터 주간 수익률의 상관계수(-1~1). 함께 거래한 이어진 주가 모자라거나 가격이 그대로면 null
+             */
+            value: number | null;
+            /**
+             * Weeks
+             * @description 계산에 쓴 주간 수익률의 수
+             */
+            weeks: number;
         };
         /**
          * PerformanceOut
