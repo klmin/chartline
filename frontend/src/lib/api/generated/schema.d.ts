@@ -479,13 +479,18 @@ export interface components {
              */
             trailing: number | null;
             /**
+             * Trailing Count
+             * @description trailing 에 든 배당의 횟수
+             */
+            trailing_count: number | null;
+            /**
              * Trailing Yield
-             * @description trailing ÷ 마지막 종가. 0.02 = 2%
+             * @description trailing ÷ 마지막 종가. 0.02 = 2%. 지난 날짜까지만 물으면 null
              */
             trailing_yield: number | null;
             /**
              * Years
-             * @description 배당락일이 든 해의 합. 최근 해부터
+             * @description 배당락일이 든 해의 합. 마지막 봉의 해부터
              */
             years: components["schemas"]["YearDividends"][];
         };

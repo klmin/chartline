@@ -23,14 +23,14 @@ export function Dividends({ code, to }: { code: string; to: string }) {
 }
 
 function Paid({ code, data }: { code: string; data: Data }) {
-  const { trailing, trailing_yield, last, recent } = data;
+  const { trailing, trailing_count, trailing_yield, last, recent } = data;
   const years = data.years.slice(0, SHOWN_YEARS);
   const most = Math.max(...years.map(({ amount }) => amount));
   return (
     <>
       {!!trailing && (
         <p>
-          최근 1년 <strong>{unitPriceText(code, trailing)}</strong>
+          최근 1년 {trailing_count}번 <strong>{unitPriceText(code, trailing)}</strong>
           {trailing_yield !== null && (
             <>
               , {last} 종가의 <strong>{(trailing_yield * 100).toFixed(2)}%</strong>
@@ -73,8 +73,8 @@ function Paid({ code, data }: { code: string; data: Data }) {
       </details>
       <p className="muted">
         배당락일 기준이고 세금을 떼기 전입니다. 실제로 받는 날은 더 뒤입니다. 액면분할을 반영한
-        금액이고 특별배당도 들어 있습니다. {years[0]?.year}년은 {last} 까지의 합이며, 앞으로도 같은
-        금액을 준다는 뜻이 아닙니다. 출처 {data.source}
+        금액이고 특별배당도 들어 있습니다. {last?.slice(0, 4)}년은 {last} 까지의 합입니다. 앞으로도
+        같은 금액을 준다는 뜻이 아닙니다. 출처 {data.source}
       </p>
     </>
   );

@@ -168,6 +168,12 @@ def test_adjust_leaves_missing_bars_missing() -> None:
     assert daily.missing == [date(2026, 12, 2), date(2026, 12, 4)]
 
 
+def test_dividend_that_broke_the_ratio_is_dropped() -> None:
+    """분할 전 단위의 배당(SK하이닉스 2002-12-27)은 잘라낸 뒤의 첫 봉에 남는다"""
+    data = raw(close=[100, 100, 100], adjusted=[-5, 90, 100]).assign(Dividends=[0, 105, 10])
+    assert [d.amount for d in to_daily(adjust(data)).dividends] == [10]
+
+
 def test_bars_before_unknown_ratio_are_reported_as_cut() -> None:
     cut = to_daily(adjust(raw(close=[100, 100, 100], adjusted=[-5, 90, 100])))
     assert (len(cut.candles), cut.cut) == (2, True)

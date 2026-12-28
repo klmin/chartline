@@ -617,6 +617,18 @@
             "description": "마지막 봉까지 1년 동안의 합",
             "title": "Trailing"
           },
+          "trailing_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "trailing 에 든 배당의 횟수",
+            "title": "Trailing Count"
+          },
           "trailing_yield": {
             "anyOf": [
               {
@@ -626,11 +638,11 @@
                 "type": "null"
               }
             ],
-            "description": "trailing ÷ 마지막 종가. 0.02 = 2%",
+            "description": "trailing ÷ 마지막 종가. 0.02 = 2%. 지난 날짜까지만 물으면 null",
             "title": "Trailing Yield"
           },
           "years": {
-            "description": "배당락일이 든 해의 합. 최근 해부터",
+            "description": "배당락일이 든 해의 합. 마지막 봉의 해부터",
             "items": {
               "$ref": "#/components/schemas/YearDividends"
             },
@@ -644,6 +656,7 @@
           "recent",
           "last",
           "trailing",
+          "trailing_count",
           "trailing_yield"
         ],
         "title": "Dividends",

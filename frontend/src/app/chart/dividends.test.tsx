@@ -15,6 +15,7 @@ const PAID = {
   recent: [{ t: "2026-08-10", amount: 0.27 }],
   last: "2026-12-11",
   trailing: 0.8,
+  trailing_count: 3,
   trailing_yield: 0.00234,
 };
 const NONE = {
@@ -23,6 +24,7 @@ const NONE = {
   recent: [],
   last: null,
   trailing: null,
+  trailing_count: null,
   trailing_yield: null,
 };
 
@@ -49,14 +51,14 @@ describe("Dividends", () => {
     const section = await screen.findByRole("region", { name: "배당" });
     const url = fetchMock.mock.calls[0]?.[0] as URL;
     expect(url.pathname + url.search).toBe("/api/symbols/AAPL/dividends?to=2026-12-28");
-    expect(section.textContent).toContain("최근 1년 0.8달러, 2026-12-11 종가의 0.23%");
+    expect(section.textContent).toContain("최근 1년 3번 0.8달러, 2026-12-11 종가의 0.23%");
     const rows = within(section).getAllByRole("row").slice(1);
     expect(rows.map((row) => row.textContent)).toEqual(["20260.8달러3", "2025–0", "20241.60달러4"]);
     expect(rows.map((row) => row.querySelector("i")?.style.width)).toEqual(["50%", "0%", "100%"]);
   });
 
   it("끊긴 배당은 최근 1년이 없다고 적는다", async () => {
-    show(() => Response.json({ ...PAID, trailing: 0, trailing_yield: 0 }));
+    show(() => Response.json({ ...PAID, trailing: 0, trailing_count: 0, trailing_yield: 0 }));
     expect(await screen.findByText("최근 1년 동안은 배당이 없습니다.")).toBeTruthy();
   });
 

@@ -11,6 +11,8 @@ from app.market.schemas import Candle, DailyCandles, Dividend
 from app.services.dividends import DividendService
 from tests.services.test_chart import FakeCandles, service
 
+TODAY = date(2026, 12, 15)
+
 
 class Paying(FakeCandles):
     def __init__(self, paid: list[Dividend], close: float = 200) -> None:
@@ -22,11 +24,11 @@ class Paying(FakeCandles):
         return DailyCandles(candles=[bar], dividends=self.paid)
 
 
-def get(source: FakeCandles, code: str = "aapl") -> Response:
+def get(source: FakeCandles, to: str = "2026-12-15") -> Response:
     app = create_app()
-    app.state.dividend_service = DividendService(service(source))
+    app.state.dividend_service = DividendService(service(source), today=lambda: TODAY)
     # lifespan 을 켜지 않아 외부를 부르지 않는다
-    return TestClient(app).get(f"/api/symbols/{code}/dividends")
+    return TestClient(app).get(f"/api/symbols/aapl/dividends?to={to}")
 
 
 def test_sums_and_yield() -> None:
@@ -36,7 +38,16 @@ def test_sums_and_yield() -> None:
         {"year": year, "amount": 0.4, "count": 4} for year in (2026, 2025, 2024)
     ]
     assert [d["t"] for d in body["recent"]] == [t.isoformat() for t in days[:3:-1]]
-    assert (body["last"], body["trailing"], body["trailing_yield"]) == ("2026-12-11", 0.4, 0.002)
+    assert body["last"] == "2026-12-11"
+    assert (body["trailing"], body["trailing_count"], body["trailing_yield"]) == (0.4, 4, 0.002)
+
+
+def test_past_end_has_no_yield() -> None:
+    """지난 끝일의 수정주가는 그 뒤의 배당까지 빠져 있다"""
+    paid = Paying([Dividend(t=date(2026, 10, 5), amount=1)])
+    assert get(paid, to="2026-12-08").json()["trailing_yield"] == 0.005
+    body = get(paid, to="2026-12-07").json()
+    assert (body["trailing"], body["trailing_yield"]) == (1, None)
 
 
 def test_stopped_dividend_and_non_positive_close() -> None:

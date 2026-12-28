@@ -105,6 +105,8 @@ def _number(value: Any) -> float | None:
 def to_dividends(frame: pd.DataFrame) -> list[Dividend]:
     if "Dividends" not in frame:
         return []
+    if frame.attrs.get("cut"):  # 첫 봉의 배당이 앞의 수정 비율을 깨뜨린 것이라 단위가 다르다
+        frame = frame.iloc[1:]
     paid = {
         day: amount
         for day, value in zip(pd.DatetimeIndex(frame.index).date, frame["Dividends"], strict=True)
