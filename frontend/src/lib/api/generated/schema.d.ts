@@ -730,6 +730,11 @@ export interface components {
              */
             max_drawdown: number | null;
             /**
+             * Monthly Buy
+             * @description 기간 동안 달마다 같은 금액을 샀을 때 넣은 돈 대비 수익률. 1년 이상의 기간에만 있다
+             */
+            monthly_buy: number | null;
+            /**
              * Months
              * @description 거스른 개월 수. null 은 마지막 봉이 든 해(그 전해 마지막 종가부터)
              */

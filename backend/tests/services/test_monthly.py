@@ -93,3 +93,13 @@ async def test_annual_is_only_for_longer_than_a_year() -> None:
     got = {p.months: p for p in result.periods}
     assert (got[12].total, got[12].annual) == (0.728, None)
     assert (got[36].total, got[36].annual) == (0.728, 0.2)  # 1.2³ = 1.728
+
+
+async def test_monthly_buy_is_only_for_a_year_or_longer() -> None:
+    # 달마다 10일에 100, 마지막 봉만 120
+    months = [(2024 + (m // 12), m % 12 + 1) for m in range(1, 26)]
+    bars = [bar(date(year, month, 10), 100) for year, month in months]
+    bars[-1] = bar(bars[-1].t, 120)
+    result = await returns(datetime(2026, 2, 11, 15, tzinfo=UTC), bars)
+    got = {p.months: p.monthly_buy for p in result.periods}
+    assert got == {1: None, 3: None, 6: None, 12: 0.2, 36: None, 60: None, 120: None, None: None}
