@@ -328,6 +328,7 @@ class ChartService:
             candles=all_candles[keep_from:],
             missing=[day for day in daily.missing if start <= day < today],
             turnover=to_turnover(symbol, bars.amounts[keep_from:]),
+            dividends=[d for d in daily.dividends if d.t >= start],
             year_range=to_year_range(daily, fetch_from),
             indicators=compute_indicators(all_candles, request, keep_from)
             if not request.empty

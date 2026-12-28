@@ -18,6 +18,8 @@ export type ChartColors = {
   ichimoku: Record<"conversion" | "base" | "spanA" | "spanB" | "lagging", string>;
   /** 직접 적은 가격 */
   mine: string;
+  /** 배당락일의 점 */
+  dividend: string;
   rsi: string;
   atr: string;
   /** MACD·%K 와 시그널·%D */
@@ -50,6 +52,7 @@ export const CHART_COLORS: Record<Theme, ChartColors> = {
       lagging: "#66a80f",
     },
     mine: "#212529",
+    dividend: "#9c36b5",
     rsi: "#7048e8",
     atr: "#0c8599",
     fast: "#1c7ed6",
@@ -76,6 +79,7 @@ export const CHART_COLORS: Record<Theme, ChartColors> = {
       lagging: "#a9e34b",
     },
     mine: "#f1f3f5",
+    dividend: "#da77f2",
     rsi: "#b197fc",
     atr: "#3bc9db",
     fast: "#4dabf7",

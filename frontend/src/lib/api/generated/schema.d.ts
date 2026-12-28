@@ -381,6 +381,11 @@ export interface components {
             adjusted: boolean;
             /** Candles */
             candles: components["schemas"]["Candle"][];
+            /**
+             * Dividends
+             * @description 요청 기간의 배당락일과 한 주 배당금. 봉을 묶어도 날짜는 그대로다
+             */
+            dividends: components["schemas"]["Dividend"][];
             indicators: components["schemas"]["Indicators"];
             /**
              * Interval

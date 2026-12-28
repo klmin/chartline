@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.analysis.formulas import BuySource, EntryBasis, Formula, Kind, PivotLevel, ProfileLevel
 from app.analysis.indicators import SEED_DECAY
-from app.market.schemas import Candle, Symbol
+from app.market.schemas import Candle, Dividend, Symbol
 from app.services.bars import Interval
 
 Values = list[float | None]
@@ -301,6 +301,10 @@ class Chart(BaseModel):
     turnover: Turnover | None = Field(
         default=None,
         description="거래대금. 가격 * 거래량이 금액이 아닌 지수·선물·환율과 통화를 모르는 종목은 null",
+    )
+    dividends: list[Dividend] = Field(
+        default_factory=list,
+        description="요청 기간의 배당락일과 한 주 배당금. 봉을 묶어도 날짜는 그대로다",
     )
     year_range: YearRange | None = Field(
         default=None,
