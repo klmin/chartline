@@ -304,7 +304,7 @@ class Chart(BaseModel):
     )
     dividends: list[Dividend] = Field(
         default_factory=list,
-        description="요청 기간의 배당락일과 한 주 배당금. 봉을 묶어도 날짜는 그대로다",
+        description="배당락일이 든 봉의 날짜와 한 주 배당금(그 봉에 든 것의 합)",
     )
     year_range: YearRange | None = Field(
         default=None,

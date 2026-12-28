@@ -383,7 +383,7 @@ export interface components {
             candles: components["schemas"]["Candle"][];
             /**
              * Dividends
-             * @description 요청 기간의 배당락일과 한 주 배당금. 봉을 묶어도 날짜는 그대로다
+             * @description 배당락일이 든 봉의 날짜와 한 주 배당금(그 봉에 든 것의 합)
              */
             dividends: components["schemas"]["Dividend"][];
             indicators: components["schemas"]["Indicators"];

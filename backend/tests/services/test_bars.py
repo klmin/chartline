@@ -2,8 +2,8 @@ from datetime import date
 
 import pytest
 
-from app.market.schemas import Candle, DailyCandles
-from app.services.bars import period_start, resample
+from app.market.schemas import Candle, DailyCandles, Dividend
+from app.services.bars import dividends_by_bar, period_start, resample
 
 
 def candle(day: str, o: float, h: float, low: float, c: float, v: float | None = 10) -> Candle:
@@ -63,3 +63,20 @@ def test_period_start(day: date, week: date, month: date) -> None:
     assert period_start(day, "1w") == week
     assert period_start(day, "1mo") == month
     assert period_start(day, "1d") == day
+
+
+def test_dividends_go_to_the_bar_of_their_period() -> None:
+    def paid(*days: str) -> list[Dividend]:
+        return [Dividend(t=date.fromisoformat(day), amount=0.1) for day in days]
+
+    def bars(*days: str) -> list[Candle]:
+        return [Candle(t=date.fromisoformat(day), o=1, h=1, l=1, c=1, v=1) for day in days]
+
+    # 12-11 에는 봉이 없다. 다음 거래일에 붙이지 않는다
+    assert dividends_by_bar(bars("2026-12-10", "2026-12-14"), paid("2026-12-11"), "1d") == []
+    monthly = bars("2026-11-30", "2026-12-14")
+    days = paid("2026-10-30", "2026-11-02", "2026-11-20", "2026-11-28", "2026-12-15")
+    assert [(d.t.isoformat(), d.amount) for d in dividends_by_bar(monthly, days, "1mo")] == [
+        ("2026-11-30", 0.3),
+        ("2026-12-14", 0.1),
+    ]

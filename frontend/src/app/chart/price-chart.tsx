@@ -39,7 +39,6 @@ import {
   toVolumeData,
 } from "@/lib/chart-data";
 import { annotate, download } from "@/lib/chart-image";
-import { barDividends, type BarDividends, NO_DIVIDENDS } from "@/lib/dividend-marks";
 import { useTheme } from "@/lib/hooks/use-theme";
 import { type MyPrice, myPriceNotes, myPriceTitle, NO_PRICES } from "@/lib/my-prices";
 import { overlays, toLineData } from "@/lib/indicators";
@@ -69,6 +68,8 @@ export type PriceChartHandle = {
   save: () => void;
 };
 
+/** 배당락일이 든 봉의 날짜 → 배당금 */
+type BarDividends = ReadonlyMap<string, number>;
 type Amounts = NonNullable<Chart["turnover"]>["values"];
 
 /**
@@ -121,8 +122,8 @@ export function PriceChart({
   const { candles } = chart;
   const amounts = turnover ? chart.turnover?.values : undefined;
   const paid = useMemo(
-    () => (dividends ? barDividends(candles, chart.dividends) : NO_DIVIDENDS),
-    [dividends, candles, chart.dividends],
+    () => new Map(dividends ? chart.dividends.map(({ t, amount }) => [t, amount]) : []),
+    [dividends, chart.dividends],
   );
   const ahead = chart.indicators.ichimoku?.displacement ?? 0; // 마지막 봉 뒤로 이어지는 구름
   const [hovered, setHovered] = useState<string>(); // 십자선이 놓인 날

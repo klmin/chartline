@@ -18,7 +18,7 @@ from app.market.calendar import exchange_today, is_crypto
 from app.market.port import CandleSource
 from app.market.schemas import Candle, DailyCandles, Symbol, SymbolKind
 from app.market.search import SymbolSearch
-from app.services.bars import TRADING_DAYS, Interval, period_start, resample
+from app.services.bars import TRADING_DAYS, Interval, dividends_by_bar, period_start, resample
 from app.services.schemas import (
     Atr,
     BollingerBands,
@@ -328,7 +328,7 @@ class ChartService:
             candles=all_candles[keep_from:],
             missing=[day for day in daily.missing if start <= day < today],
             turnover=to_turnover(symbol, bars.amounts[keep_from:]),
-            dividends=[d for d in daily.dividends if d.t >= start],
+            dividends=dividends_by_bar(all_candles[keep_from:], daily.dividends, interval),
             year_range=to_year_range(daily, fetch_from),
             indicators=compute_indicators(all_candles, request, keep_from)
             if not request.empty

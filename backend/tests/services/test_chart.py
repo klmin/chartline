@@ -232,21 +232,27 @@ async def test_indicators_are_computed_with_warmup_and_cut_to_range() -> None:
     assert chart.indicators.volume_ma["20"] == [100.0] * n
 
 
-async def test_dividends_are_cut_to_range_and_keep_their_dates() -> None:
-    """워밍업으로 더 받은 앞부분의 배당은 빼고, 주봉으로 묶어도 배당락일을 그대로 준다"""
+async def test_dividends_are_put_on_the_shown_bars() -> None:
+    """워밍업으로 더 받은 앞부분의 배당은 뺀다"""
 
     class Paying(SeriesCandles):
         async def daily(self, code: str, start: date, end: date) -> DailyCandles:
             daily = await super().daily(code, start, end)
-            paid = [Dividend(t=t, amount=1) for t in (date(2026, 11, 30), date(2026, 12, 1))]
+            paid = [Dividend(t=t, amount=1) for t in (date(2026, 11, 27), date(2026, 12, 1))]
             return daily.model_copy(update={"dividends": paid})
 
-    request = IndicatorRequest(ma=(5,))
-    for interval in ("1d", "1w"):
+    async def shown(interval: Interval) -> list[date]:
         chart = await service(Paying()).daily(
-            "A", date(2026, 12, 1), date(2026, 12, 14), request, interval=interval
+            "A",
+            date(2026, 12, 1),
+            date(2026, 12, 14),
+            IndicatorRequest(ma=(5,)),
+            interval=interval,
         )
-        assert [d.t for d in chart.dividends] == [date(2026, 12, 1)]
+        return [d.t for d in chart.dividends]
+
+    assert await shown("1d") == [date(2026, 12, 1)]
+    assert await shown("1w") == [date(2026, 12, 4)]
 
 
 async def test_no_indicators_no_warmup() -> None:

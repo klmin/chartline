@@ -7,7 +7,7 @@ from datetime import date, timedelta
 from itertools import groupby
 from typing import Literal
 
-from app.market.schemas import Candle, DailyCandles
+from app.market.schemas import Candle, DailyCandles, Dividend
 
 Interval = Literal["1d", "1w", "1mo"]
 TRADING_DAYS: dict[Interval, int] = {"1d": 1, "1w": 5, "1mo": 23}  # 봉 하나에 든 거래일의 상한
@@ -35,6 +35,18 @@ def _merge(days: list[Candle]) -> Candle:
         c=days[-1].c,
         v=_total(c.v for c in days),
     )
+
+
+def dividends_by_bar(
+    bars: Iterable[Candle], dividends: Iterable[Dividend], interval: Interval
+) -> list[Dividend]:
+    """봉마다 그 봉에 든 배당락일의 배당금 합. t 는 봉의 날짜다. 봉이 없는 날의 배당은 다른 봉에 붙이지 않고 뺀다"""
+    bar_of = {period_start(bar.t, interval): bar.t for bar in bars}
+    sums: dict[date, float] = {}
+    for dividend in dividends:
+        if (bar := bar_of.get(period_start(dividend.t, interval))) is not None:
+            sums[bar] = sums.get(bar, 0) + dividend.amount
+    return [Dividend(t=t, amount=round(amount, 6)) for t, amount in sums.items()]
 
 
 def resample(daily: DailyCandles, interval: Interval) -> DailyCandles:
