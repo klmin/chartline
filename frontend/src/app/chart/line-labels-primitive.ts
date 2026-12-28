@@ -5,15 +5,14 @@ import type {
   Time,
 } from "lightweight-charts";
 
-import { labeledLines } from "@/lib/line-labels";
-import type { PriceLine } from "@/lib/price-lines";
+import { type DrawnLine, labeledLines } from "@/lib/line-labels";
 
 /** 겹치는 금액선 이름표를 감춘다(선은 그대로). 확대·이동·크기 변경으로 좌표가 바뀔 때마다 다시 고른다 */
 export class LineLabelsPrimitive implements ISeriesPrimitive<Time> {
   private series: SeriesAttachedParameter<Time>["series"] | null = null;
-  private readonly hidden = new Set<PriceLine>();
+  private readonly hidden = new Set<DrawnLine>();
 
-  constructor(private readonly drawn: ReadonlyMap<PriceLine, IPriceLine>) {}
+  constructor(private readonly drawn: ReadonlyMap<DrawnLine, IPriceLine>) {}
 
   attached({ series }: SeriesAttachedParameter<Time>) {
     this.series = series;

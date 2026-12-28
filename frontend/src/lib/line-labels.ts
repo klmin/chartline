@@ -1,4 +1,7 @@
-import { LINE_SETS, type PriceLine } from "./price-lines";
+import { LINE_SETS } from "./price-lines";
+
+/** 차트에 그은 수평선. 직접 적은 가격은 계산식이 없다 */
+export type DrawnLine = { price: number; formula?: { name: string } };
 
 /** 가격축 이름표 하나의 높이(픽셀). 이보다 가까우면 라이브러리가 이름표를 밀어내 선과 어긋난다 */
 export const LABEL_HEIGHT = 17;
@@ -13,19 +16,20 @@ function labelY(y: number | null, height: number) {
 }
 
 /**
- * 높이가 height 인 창에서 겹치지 않게 이름표를 붙일 선. 매매 방식의 선이 먼저이고, 그다음은 종가에 가까운 순이다.
+ * 높이가 height 인 창에서 겹치지 않게 이름표를 붙일 선. 직접 적은 가격, 매매 방식의 선 차례이고, 그다음은 종가에 가까운 순이다.
  * close 는 화면에 보이는 마지막 봉의 종가다. 라이브러리가 종가 이름표를 붙이는 곳이라 그 자리는 비워 둔다.
  */
 export function labeledLines(
-  lines: readonly PriceLine[],
+  lines: readonly DrawnLine[],
   close: number,
   toY: (price: number) => number | null,
   height: number,
-): ReadonlySet<PriceLine> {
+): ReadonlySet<DrawnLine> {
   const place = (price: number) => labelY(toY(price), height);
   const taken = [place(close)].filter((y) => y !== null);
-  const rank = (line: PriceLine) => (TRADE_FORMULAS.has(line.formula.name) ? 0 : 1);
-  const distance = (line: PriceLine) => Math.abs(line.price - close);
+  const rank = ({ formula }: DrawnLine) =>
+    !formula ? 0 : TRADE_FORMULAS.has(formula.name) ? 1 : 2;
+  const distance = (line: DrawnLine) => Math.abs(line.price - close);
   return new Set(
     lines
       .toSorted((a, b) => rank(a) - rank(b) || distance(a) - distance(b))

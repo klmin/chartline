@@ -10,6 +10,7 @@ import {
   PriceScaleMode,
   type AutoscaleInfo,
   type IChartApi,
+  type IPriceLine,
   type PriceFormatCustom,
   type ISeriesApi,
   type MouseEventParams,
@@ -38,7 +39,9 @@ import {
 } from "@/lib/chart-data";
 import { annotate, download } from "@/lib/chart-image";
 import { useTheme } from "@/lib/hooks/use-theme";
+import { type MyPrice, myPriceNotes, myPriceTitle, NO_PRICES } from "@/lib/my-prices";
 import { overlays, toLineData } from "@/lib/indicators";
+import type { DrawnLine } from "@/lib/line-labels";
 import {
   basisNotes,
   formatPrice,
@@ -78,6 +81,7 @@ export function PriceChart({
   log = false,
   turnover = false,
   lines = NO_LINES,
+  mine = NO_PRICES,
   precision = 2,
   ref,
 }: {
@@ -90,6 +94,8 @@ export function PriceChart({
   turnover?: boolean;
   /** 그릴 금액선. 근거(패널)와 함께 보일 때만 넘긴다 */
   lines?: readonly PriceLine[];
+  /** 직접 적은 가격. 실선으로 그린다 */
+  mine?: readonly MyPrice[];
   precision?: number;
   ref?: Ref<PriceChartHandle>;
 }) {
@@ -135,7 +141,7 @@ export function PriceChart({
       timeScale: { borderVisible: false, minBarSpacing: MIN_BAR_SPACING },
       rightPriceScale: { borderVisible: false },
     });
-    draw(api, chart, lines, precision, theme, log, amounts);
+    draw(api, chart, lines, mine, precision, theme, log, amounts);
     if (seen.current) {
       const { range, axis } = seen.current;
       show(api, followLast(range, axis, { bars: candles.length, ahead }));
@@ -154,7 +160,7 @@ export function PriceChart({
       api.remove();
       setHovered(undefined); // 새 차트에는 십자선이 없어 벗어났다는 알림이 오지 않는다
     };
-  }, [chart, candles, ahead, log, amounts, lines, precision, theme]);
+  }, [chart, candles, ahead, log, amounts, lines, mine, precision, theme]);
 
   // 위에서 만든 차트를 맞춘다(효과는 적은 순서대로 돈다). 봉이 바뀔 때는 보던 구간을 둔다
   const fit = useEffectEvent(({ from }: { from: string }) => {
@@ -173,7 +179,7 @@ export function PriceChart({
       const picture = drawn.current.takeScreenshot(true); // 금액선 이름표와 매물대까지
       const image = annotate(
         picture,
-        { title, legend, notes: basisNotes(lines) },
+        { title, legend, notes: [...myPriceNotes(mine, symbol.code), ...basisNotes(lines)] },
         CHART_COLORS[theme],
         picture.width / container.current.clientWidth, // devicePixelRatio 와 다를 때가 있다
       );
@@ -227,6 +233,7 @@ function draw(
   api: IChartApi,
   chart: Chart,
   lines: readonly PriceLine[],
+  mine: readonly MyPrice[],
   precision: number,
   theme: Theme,
   log: boolean,
@@ -260,25 +267,31 @@ function draw(
     autoscaleInfoProvider: (original: () => AutoscaleInfo | null) => {
       const base = original();
       return base?.priceRange
-        ? { ...base, priceRange: priceRangeWith(base.priceRange, lines) }
+        ? { ...base, priceRange: priceRangeWith(base.priceRange, [...lines, ...mine]) }
         : base;
     },
   });
   price.priceScale().applyOptions({ scaleMargins: { top: 0.05, bottom: 0.25 } });
   price.setData(toCandleData(candles));
-  const drawn = new Map(
-    lines.map((line) => [
-      line,
-      price.createPriceLine({
-        price: line.price,
-        color: LINE_KINDS[line.kind].color[theme],
-        lineWidth: 1,
-        lineStyle: LineStyle.Dashed,
-        axisLabelVisible: true,
-        title: lineTitle(line),
-      }),
-    ]),
-  );
+  const drawLine = (at: number, title: string, color: string, lineStyle: LineStyle) =>
+    price.createPriceLine({
+      price: at,
+      color,
+      lineWidth: 1,
+      lineStyle,
+      axisLabelVisible: true,
+      title,
+    });
+  const drawn = new Map<DrawnLine, IPriceLine>([
+    ...lines.map((line) => {
+      const color = LINE_KINDS[line.kind].color[theme];
+      return [line, drawLine(line.price, lineTitle(line), color, LineStyle.Dashed)] as const;
+    }),
+    ...mine.map((item) => {
+      const title = myPriceTitle(item);
+      return [item, drawLine(item.price, title, colors.mine, LineStyle.Solid)] as const;
+    }),
+  ]);
   if (drawn.size > 0) price.attachPrimitive(new LineLabelsPrimitive(drawn));
   const bars = volumeBars(lines);
   if (bars.length > 0) {

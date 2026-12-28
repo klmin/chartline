@@ -80,6 +80,19 @@ describe("Watchlist", () => {
     expect(screen.getByText(/지금 쓰는 브라우저나 앱에만 저장됩니다/)).toBeTruthy();
   });
 
+  it("직접 적은 가격 중 가장 가까운 것까지 얼마나 남았는지 적는다", async () => {
+    store(["005930.KS", "삼성전자"], ["AAPL", "Apple"]);
+    const prices = [
+      { price: 300000, memo: "" },
+      { price: 200000, memo: "목표" },
+    ];
+    localStorage.setItem("chartline.my-prices", JSON.stringify({ "005930.KS": prices }));
+    renderList();
+    await settle();
+    expect(cards()[0]).toContain("목표 200,000까지 +8.9%");
+    expect(cards()[1]).toHaveLength(4);
+  });
+
   it("비어 있으면 요청하지 않고 추가하는 방법을 알린다", async () => {
     const fetchMock = renderList();
     await settle(60_000);

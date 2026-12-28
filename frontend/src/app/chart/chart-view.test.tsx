@@ -1589,6 +1589,49 @@ describe("ChartView", () => {
     });
   });
 
+  it("직접 적은 가격을 이 종목의 차트에 긋고, 지우면 뺀다", async () => {
+    vi.stubGlobal("fetch", serve());
+    params.code = "005930.ks"; // 주소에 소문자로 와도 같은 종목이다
+    renderView();
+    const panel = await screen.findByRole("region", { name: "내 가격선" });
+    fireEvent.change(await within(panel).findByRole("spinbutton", { name: "가격" }), {
+      target: { value: "80000" },
+    });
+    fireEvent.change(within(panel).getByRole("textbox", { name: "메모" }), {
+      target: { value: "목표" },
+    });
+    fireEvent.click(within(panel).getByRole("button", { name: "추가" }));
+
+    expect(drawn.map(({ price, title }) => [title, price])).toContainEqual(["목표", 80000]);
+    expect(within(panel).getByRole("rowheader").textContent).toBe("목표");
+    expect(within(panel).getByRole<HTMLInputElement>("spinbutton").value).toBe("");
+    expect(JSON.parse(localStorage.getItem("chartline.my-prices")!)).toEqual({
+      "005930.KS": [{ price: 80000, memo: "목표" }],
+    });
+
+    fireEvent.click(within(panel).getByRole("button", { name: "목표 80,000 지우기" }));
+    expect(drawn.map(({ title }) => title)).not.toContain("목표");
+    expect(within(panel).queryByRole("table")).toBeNull();
+  });
+
+  it("다른 종목의 가격은 긋지 않고, 차트를 받지 못해도 적은 가격은 지울 수 있다", async () => {
+    const stored = { AAPL: [{ price: 1, memo: "남" }], "005930.KS": [{ price: 9, memo: "나" }] };
+    localStorage.setItem("chartline.my-prices", JSON.stringify(stored));
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("", { status: 502 })));
+    renderView();
+    const panel = screen.getByRole("region", { name: "내 가격선" });
+    expect(
+      within(panel)
+        .getAllByRole("rowheader")
+        .map((th) => th.textContent),
+    ).toEqual(["나"]);
+    expect(within(panel).queryByRole("spinbutton")).toBeNull();
+    await screen.findByRole("alert");
+    expect(screen.queryByText(/가격축의 이름표/)).toBeNull();
+    fireEvent.click(within(panel).getByRole("button", { name: "나 9 지우기" }));
+    expect(within(panel).queryByRole("rowheader")).toBeNull();
+  });
+
   it("날이 바뀌어도 기간을 다시 누를 때까지 같은 날짜로 받는다", async () => {
     vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 11, 15, 23, 59) });
     const fetchMock = serve();

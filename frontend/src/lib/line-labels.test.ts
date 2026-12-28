@@ -22,6 +22,11 @@ describe("labeledLines", () => {
     expect(prices([line(610, "split_buy"), line(620, "oversold")])).toEqual([610]);
   });
 
+  it("직접 적은 가격은 매매 방식의 선보다 먼저다", () => {
+    const labeled = labeledLines([line(600, "breakout"), { price: 610 }], 500, y, 1000);
+    expect([...labeled]).toEqual([{ price: 610 }]);
+  });
+
   it("마지막 종가의 자리는 비워 둔다", () => {
     expect(prices([line(505, "pullback"), line(520)])).toEqual([520]);
   });

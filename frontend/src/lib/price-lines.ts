@@ -118,7 +118,7 @@ export function requestedRef(formula: Formula, params: LineParams = {}): Formula
 /** 수평선도 가격축 범위에 넣는다 — 짧은 기간을 볼 때 먼 선이 화면 밖으로 빠지지 않게 */
 export function priceRangeWith(
   range: { minValue: number; maxValue: number },
-  lines: readonly PriceLine[],
+  lines: readonly { price: number }[],
 ): { minValue: number; maxValue: number } {
   return lines.reduce(
     (r, l) => ({
