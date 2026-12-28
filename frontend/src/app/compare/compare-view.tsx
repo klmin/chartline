@@ -21,6 +21,7 @@ import { useChartSettings } from "@/lib/hooks/use-chart-settings";
 import { useTheme } from "@/lib/hooks/use-theme";
 import { formatPercent } from "@/lib/price-lines";
 
+import { SymbolName } from "../symbol-name";
 import { SymbolSearch } from "../symbol-search";
 import { Correlations } from "./correlations";
 import { CompareChart } from "./compare-chart";
@@ -132,7 +133,9 @@ function Result({
                     <tr key={code}>
                       <td>
                         <i style={{ background: colors[i] }} />
-                        <Link href={{ pathname: "/chart", query: { code } }}>{name}</Link>
+                        <Link href={{ pathname: "/chart", query: { code } }}>
+                          <SymbolName code={code} name={name} />
+                        </Link>
                         {ended.has(code) && <small> {ended.get(code)}까지의 시세</small>}
                       </td>
                       <td>{value === undefined ? "–" : returnText(value)}</td>

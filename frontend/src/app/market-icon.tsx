@@ -1,5 +1,7 @@
-import { HK, JP, KR, US } from "country-flag-icons/react/3x2";
+import { HK, JP, KR, US } from "country-flag-icons/react/1x1";
 import type { ReactElement } from "react";
+
+import { countryOf } from "@/lib/symbol-name";
 
 const droplet = (
   <svg viewBox="0 0 24 24" fill="currentColor">
@@ -59,7 +61,40 @@ const ICONS = new Map<string, ReactElement>([
   ["XRP-USD", badge("X", "#475569")],
 ]);
 
-/** 시황 항목의 그림. 모르는 종목은 그리지 않는다 */
-export function MarketIcon({ code }: { code: string }) {
-  return ICONS.get(code) ?? null;
+const CORNERS = {
+  KR: <KR className="corner" />,
+  US: <US className="corner" />,
+  JP: <JP className="corner" />,
+  HK: <HK className="corner" />,
+};
+// 흰 글자가 읽히는 색만 둔다(명암비 4.5 이상)
+const COLORS = [
+  "#3b5bdb",
+  "#0f766e",
+  "#9a3412",
+  "#7c3aed",
+  "#be185d",
+  "#15803d",
+  "#475569",
+  "#a16207",
+] as const;
+/** 같은 종목은 어디서나 같은 색이다 */
+const colorOf = (code: string) =>
+  COLORS[[...code].reduce((sum, c) => (sum * 31 + c.charCodeAt(0)) % 9973, 7) % COLORS.length];
+
+/** 종목의 그림. 시황 항목은 국기나 기호, 그 밖에는 이름의 첫 글자와 상장한 나라의 국기다 */
+export function MarketIcon({ code, name }: { code: string; name: string }) {
+  const known = ICONS.get(code);
+  if (known) return known;
+  const country = countryOf(code);
+  return (
+    <span
+      aria-hidden
+      className="market-icon"
+      style={{ background: colorOf(code) }}
+      data-text={[...name][0]?.toUpperCase()}
+    >
+      {country && CORNERS[country]}
+    </span>
+  );
 }
