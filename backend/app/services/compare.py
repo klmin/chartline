@@ -7,12 +7,15 @@ import asyncio
 from bisect import bisect_right
 from collections.abc import Sequence
 from datetime import date
+from itertools import combinations
 
 from pydantic import BaseModel, Field
 
 from app.analysis.backtest import performance
+from app.analysis.correlation import return_correlation
 from app.market.port import CandlesNotFoundError
 from app.market.schemas import Candle, Symbol
+from app.services.bars import period_start
 from app.services.chart import EARLIEST, ChartService
 
 MAX_COMPARED = 5
@@ -30,12 +33,22 @@ class ComparedSymbol(BaseModel):
     points: list[ReturnPoint] = Field(description="기준일부터의 봉. 거래일은 종목마다 다르다")
 
 
+class PairCorrelation(BaseModel):
+    a: str
+    b: str
+    value: float | None = Field(
+        description="기준일부터 주간 수익률의 상관계수(-1~1). 함께 거래한 주가 모자라거나 가격이 그대로면 null"
+    )
+    weeks: int = Field(description="계산에 쓴 주간 수익률의 수")
+
+
 class Comparison(BaseModel):
     """unavailable 은 비교하지 못한 종목의 코드: 없는 종목, 기간에 시세가 없는 종목, 기준일 앞에서 시세가 끝난 종목"""
 
     source: str
     base_date: date | None
     items: list[ComparedSymbol]
+    correlations: list[PairCorrelation] = Field(description="items 의 모든 짝. a 가 앞 종목")
     unavailable: list[str]
 
 
@@ -66,6 +79,22 @@ def compare_to(
     )
 
 
+def weekly_closes(candles: list[Candle], base: date) -> dict[date, float]:
+    """주의 월요일 → 그 주의 마지막 종가. base 가 든 주부터"""
+    return {period_start(c.t, "1w"): c.c for c in candles if c.t >= base}
+
+
+def correlations(histories: dict[str, list[Candle]], base: date) -> list[PairCorrelation]:
+    weekly = {code: weekly_closes(candles, base) for code, candles in histories.items()}
+    pairs = [(a, b, return_correlation(weekly[a], weekly[b])) for a, b in combinations(weekly, 2)]
+    return [
+        PairCorrelation(
+            a=a, b=b, value=None if c.value is None else round(c.value, 4), weeks=c.count
+        )
+        for a, b, c in pairs
+    ]
+
+
 class CompareService:
     def __init__(self, charts: ChartService) -> None:
         self._charts = charts
@@ -81,10 +110,16 @@ class CompareService:
             base and compare_to(symbol, candles, start, base)
             for symbol, candles in zip(symbols, histories, strict=True)
         ]
+        compared = {
+            code: candles
+            for code, candles, item in zip(codes, histories, found, strict=True)
+            if item
+        }
         return Comparison(
             source=self._charts.source,
             base_date=base,
             items=[item for item in found if item],
+            correlations=correlations(compared, base) if base else [],
             unavailable=[code for code, item in zip(codes, found, strict=True) if not item],
         )
 

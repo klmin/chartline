@@ -913,6 +913,19 @@ main:not(.home) > .symbol-search {
 .compare-chart {
   height: min(60vh, 520px);
 }
+.correlations th,
+.correlations td {
+  min-width: 72px;
+  text-align: center;
+}
+
+.correlations tbody th {
+  position: sticky;
+  left: 0;
+  background: var(--card);
+  text-align: left;
+}
+
 .compare i {
   forced-color-adjust: none; /* 고대비 모드에서도 선과 같은 색 */
   display: inline-block;

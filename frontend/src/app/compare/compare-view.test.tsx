@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { CHART_COLORS } from "@/lib/chart-colors";
@@ -51,6 +51,7 @@ const RESULT = {
     item("005930.KS", "삼성전자", { "2026-01-02": 0, "2026-01-05": -0.1, "2026-12-14": 0.5 }),
     item("AAPL", "Apple", { "2026-01-02": 0, "2026-12-14": 0.2 }),
   ],
+  correlations: [{ a: "005930.KS", b: "AAPL", value: -0.4321, weeks: 49 }],
   unavailable: ["NOPE"],
 };
 
@@ -79,7 +80,11 @@ function rgb(color?: string) {
   probe.style.background = color ?? "";
   return probe.style.background;
 }
-const rows = () => screen.getAllByRole("row").map((row) => row.textContent);
+const rowsOf = (table?: HTMLElement) =>
+  within(table!)
+    .getAllByRole("row")
+    .map((row) => row.textContent);
+const rows = () => rowsOf(screen.getAllByRole("table")[0]);
 
 beforeEach(() => {
   fetchMock.mockReset().mockImplementation(async () => Response.json(RESULT));
@@ -93,6 +98,21 @@ afterEach(() => {
 });
 
 describe("CompareView", () => {
+  it("종목끼리 같이 움직인 정도를 표로 보인다", async () => {
+    renderView("005930.KS,AAPL,NOPE");
+    const region = await screen.findByRole("region", { name: "상관관계 표" });
+    expect(rowsOf(region)).toEqual(["삼성전자Apple", "삼성전자–-0.43", "Apple-0.43–"]);
+    expect(screen.getByText(/함께 거래한 49주로/)).toBeTruthy();
+  });
+
+  it("종목이 하나면 같이 움직인 정도를 보이지 않는다", async () => {
+    const one = { ...RESULT, items: RESULT.items.slice(0, 1), correlations: [] };
+    fetchMock.mockImplementation(async () => Response.json(one));
+    renderView("005930.KS");
+    await screen.findByRole("table");
+    expect(screen.queryByText("같이 움직인 정도")).toBeNull();
+  });
+
   it("종목마다 선을 그리고 수익률과 근거를 보인다", async () => {
     renderView("005930.KS,AAPL,NOPE");
 
