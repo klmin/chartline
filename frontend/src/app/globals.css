@@ -1027,6 +1027,10 @@ main:not(.home) > .symbol-search {
   text-align: left;
 }
 
+.compare td:last-child {
+  white-space: nowrap;
+}
+
 .compare .line-of {
   display: flex;
   align-items: center;
