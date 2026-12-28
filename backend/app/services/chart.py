@@ -20,6 +20,7 @@ from app.market.schemas import Candle, DailyCandles, Symbol, SymbolKind
 from app.market.search import SymbolSearch
 from app.services.bars import TRADING_DAYS, Interval, period_start, resample
 from app.services.schemas import (
+    Atr,
     BollingerBands,
     BuyStepOut,
     Chart,
@@ -226,6 +227,8 @@ def compute_indicators(
         )
     if request.rsi:
         out.rsi = Rsi(period=request.rsi, values=cut(ind.rsi(close, request.rsi)))
+    if request.atr:
+        out.atr = Atr(period=request.atr, values=cut(ind.atr(high, low, close, request.atr)))
     if request.macd:
         fast, slow, signal = request.macd
         m = ind.macd(close, fast, slow, signal)

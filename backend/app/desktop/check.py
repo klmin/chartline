@@ -21,6 +21,7 @@ ALL_INDICATORS = IndicatorRequest(
     volume_ma=20,
     stoch=(14, 3, 3),
     ichimoku=(9, 26, 52),
+    atr=14,
 )
 
 

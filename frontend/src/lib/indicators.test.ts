@@ -42,7 +42,7 @@ it("거래량 이평만 거래량 축에 그린다", () => {
   const lines = ["a", "b", "c", "d", "e", "f"];
   const colors = { ...CHART_COLORS.light, lines, band: "band", volumeAverage: "volume" };
   const indicators = { ma: { "5": [1], "20": [2] }, ema: { "12": [3] }, volume_ma: { "20": [4] } };
-  const none = { bb: null, rsi: null, macd: null, stoch: null, ichimoku: null };
+  const none = { bb: null, rsi: null, macd: null, stoch: null, atr: null, ichimoku: null };
   expect(overlays({ candles: [], indicators: { ...indicators, ...none } }, colors)).toEqual([
     { label: "MA5", color: "a", values: [1] },
     { label: "MA20", color: "b", values: [2] },
@@ -53,7 +53,15 @@ it("거래량 이평만 거래량 축에 그린다", () => {
 
 it("기본 이동평균 4개와 지수이평 2개는 색이 겹치지 않는다", () => {
   const ma = { "5": [1], "20": [1], "60": [1], "120": [1] };
-  const none = { bb: null, volume_ma: {}, rsi: null, macd: null, stoch: null, ichimoku: null };
+  const none = {
+    bb: null,
+    volume_ma: {},
+    rsi: null,
+    macd: null,
+    stoch: null,
+    atr: null,
+    ichimoku: null,
+  };
   const indicators = { ma, ema: { "12": [1], "26": [1] }, ...none };
   const lines = overlays({ candles: [], indicators }, CHART_COLORS.light);
   expect(new Set(lines.map((line) => line.color)).size).toBe(6);
@@ -69,7 +77,16 @@ it("일목균형표의 후행스팬은 displacement 봉 뒤의 종가이고, 마
     displacement: 2,
     ...{ conversion: [1], base: [2], span_a: [3], span_b: [4], ahead_a: [5], ahead_b: [6] },
   };
-  const none = { ma: {}, ema: {}, volume_ma: {}, bb: null, rsi: null, macd: null, stoch: null };
+  const none = {
+    ma: {},
+    ema: {},
+    volume_ma: {},
+    bb: null,
+    rsi: null,
+    macd: null,
+    stoch: null,
+    atr: null,
+  };
   const lines = overlays({ candles, indicators: { ...none, ichimoku } }, CHART_COLORS.light);
   expect(lines.map(({ label, values }) => [label, values])).toEqual([
     ["전환선 2", [1]],

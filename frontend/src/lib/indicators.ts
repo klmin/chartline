@@ -4,7 +4,7 @@ import type { Candle, Chart } from "@/lib/api/chart";
 import type { ChartColors } from "@/lib/chart-colors";
 
 export type IndicatorKey =
-  "ma" | "ema" | "bb" | "volume_ma" | "rsi" | "macd" | "stoch" | "ichimoku";
+  "ma" | "ema" | "bb" | "volume_ma" | "rsi" | "macd" | "stoch" | "atr" | "ichimoku";
 export type Toggles = Record<IndicatorKey, boolean>;
 
 /** 기본 파라미터(phase1-chart.md). 화면에 계산 근거로 함께 보여 준다 */
@@ -26,6 +26,7 @@ export const INDICATORS: readonly {
     param: "14,3,3",
     basis: "스토캐스틱 %K 14(평활 3)·%D 3",
   },
+  { key: "atr", label: "ATR", param: "14", basis: "ATR 14(Wilder, 봉 하나의 평균 변동폭)" },
   {
     key: "ichimoku",
     label: "일목균형표",
@@ -43,6 +44,7 @@ export const DEFAULT_TOGGLES: Toggles = {
   rsi: true,
   macd: true,
   stoch: false,
+  atr: false,
   ichimoku: false,
 };
 

@@ -72,7 +72,7 @@ type Amounts = NonNullable<Chart["turnover"]>["values"];
 /**
  * 메인 창: 캔들 + 금액선(수평선, 매물대는 가로 막대도) + 이동평균·볼린저밴드·일목균형표 + 거래량(아래 20% 겹침, 거래량 이평).
  * 메인 창 지표의 이름은 왼쪽 위 범례에 둔다 — 가격축에는 금액선 이름표만 남긴다.
- * RSI·MACD·스토캐스틱은 아래 창(pane)으로 — 같은 차트라 시간축이 함께 움직인다.
+ * RSI·MACD·스토캐스틱·ATR 은 아래 창(pane)으로 — 같은 차트라 시간축이 함께 움직인다.
  * 데이터나 화면 색이 바뀌면 차트를 다시 만든다(지표 조합이 바뀌면 창 구성도 바뀐다). 보던 구간은 그대로 둔다.
  */
 export function PriceChart({
@@ -348,10 +348,22 @@ function draw(
     drawGuides(line(pane, s.k, colors.fast, `%K ${s.period},${s.smooth}`), 80, 20, colors);
     line(pane, s.d, colors.slow, `%D ${s.signal}`);
   }
+  if (indicators.atr) {
+    const { period, values } = indicators.atr;
+    // 마지막 값으로 정하면 거래정지로 0 에 가까워졌을 때 축이 1,000.000000 처럼 길어진다
+    const highest = values.reduce<number>((max, v) => Math.max(max, v ?? 0), 0);
+    const priceFormat = axisFormat(significantDigits(highest));
+    line(newPane(), values, colors.atr, `ATR${period}`, { priceFormat });
+  }
   const panes = api.panes();
   panes.slice(1).forEach((p) => p.setStretchFactor(0.35));
   // 메인 창만 로그로 한다. 여기서 준 값은 뒤에 만드는 창이 물려받으므로 창을 모두 만든 뒤에 건다(MACD 는 0 을 오르내린다)
   if (log) price.priceScale().applyOptions({ mode: PriceScaleMode.Logarithmic });
+}
+
+/** 소수 둘째 자리까지. 환율·싼 코인처럼 1 보다 훨씬 작으면 유효숫자 네 자리가 보이게 늘린다 */
+function significantDigits(value: number): number {
+  return value > 0 ? Math.min(6, Math.max(2, 3 - Math.floor(Math.log10(value)))) : 2;
 }
 
 /** 축의 숫자를 표와 같은 모양(쉼표)으로 적는다 */

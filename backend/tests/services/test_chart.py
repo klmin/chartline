@@ -251,6 +251,8 @@ def test_lookback_and_warmup_start() -> None:
     assert (stoch.lookback, stoch.warmup_bars, stoch.empty) == (348, 348, False)
     cloud = IndicatorRequest(ichimoku=(9, 200, 250))
     assert (cloud.lookback, cloud.warmup_bars, cloud.empty) == (449, 449, False)
+    atr = IndicatorRequest(atr=100)
+    assert (atr.lookback, atr.warmup_bars, atr.empty) == (101, 1400, False)
     assert warmup_start(date(2026, 12, 1), IndicatorRequest(ma=(5,))) == date(
         2026, 12, 1
     ) - timedelta(days=410)
@@ -321,6 +323,19 @@ async def test_stochastic_equals_reference_over_full_history() -> None:
     assert got.d == pytest.approx(d[-len(got.d) :], abs=1e-6)
 
 
+async def test_atr_equals_reference_over_full_history() -> None:
+    """재귀 평활이라 앞의 봉이 모자라면 값이 다르다. 하한(250봉)보다 긴 워밍업으로 확인한다"""
+    candles = WalkCandles()
+    request = IndicatorRequest(atr=100)
+    got = (await service(candles).daily("A", date(2026, 6, 1), TODAY, request)).indicators.atr
+    bars = candles.bars
+    want = ref.atr([b.h for b in bars], [b.l for b in bars], [b.c for b in bars], 100)
+
+    assert got is not None
+    assert got.period == 100
+    assert got.values == pytest.approx(want[-len(got.values) :], abs=1e-5)
+
+
 async def test_ichimoku_equals_reference_over_full_history() -> None:
     """앞에 그린 구름까지 전체 이력으로 계산한 값과 같다. 하한(250봉)보다 긴 창으로 워밍업 부족을 드러낸다"""
     params, candles = (100, 200, 250), WalkCandles()
@@ -381,6 +396,7 @@ async def test_empty_candles_with_all_indicators() -> None:
         volume_ma=20,
         stoch=(14, 3, 3),
         ichimoku=(9, 26, 52),
+        atr=14,
     )
     chart = await service(Empty()).daily("A", date(2026, 1, 1), date(2026, 1, 2), request)
     assert chart.candles == []

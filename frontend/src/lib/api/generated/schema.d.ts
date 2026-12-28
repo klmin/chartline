@@ -215,6 +215,16 @@ export interface components {
             trade_count: number;
         };
         /**
+         * Atr
+         * @description 하루(봉) 변동폭의 Wilder 평균. 단위는 가격이다
+         */
+        Atr: {
+            /** Period */
+            period: number;
+            /** Values */
+            values: (number | null)[];
+        };
+        /**
          * Backtest
          * @description summary 가 null 이면 그 기간에 계산할 봉이 없다
          */
@@ -505,6 +515,7 @@ export interface components {
          * @description 키는 기간(문자열): ma["20"] 은 20일 이동평균. 끈 지표는 빈 객체·null
          */
         Indicators: {
+            atr: components["schemas"]["Atr"] | null;
             bb: components["schemas"]["BollingerBands"] | null;
             /** Ema */
             ema: {
@@ -1270,6 +1281,8 @@ export interface operations {
                 stoch?: string | null;
                 /** @description 일목균형표 전환선,기준선,선행스팬 2 기간(9,26,52) */
                 ichimoku?: string | null;
+                /** @description ATR(평균 변동폭) 기간(14) */
+                atr?: number | null;
                 /** @description 지지선·저항선(계산식 support_resistance) 켜기 */
                 sr?: boolean;
                 /** @description 지지·저항 파라미터 '이름:값' 쉼표 목록(left:5,right:5,tol:0.5). 이름·범위는 /api/formulas */
