@@ -5,6 +5,7 @@ import logging
 from dataclasses import dataclass
 from datetime import date, datetime
 from itertools import batched
+from math import floor, log10
 from typing import Literal
 
 from pydantic import BaseModel
@@ -117,12 +118,28 @@ class MarketOverview(BaseModel):
     groups: list[OverviewGroup]
 
 
+# 야후의 등락률은 % 로 소수 셋째 자리까지라(ADR 0012) 등락폭이 가격의 5e-6 까지 어긋난다
+RATE_ERROR = 5e-6
+KRX = (".KS", ".KQ")
+
+
+def round_change(code: str, price: float, change: float) -> float:
+    """오차를 덜어 낸 등락폭. 국내 종목은 10만 원 미만이면 1원, 그 이상이면 주식과 ETF 모두 5원의 배수로만
+    움직이므로, 거기에 맞추면 50만 원 미만은 거의 실제 등락폭이 된다. 그 밖에는 호가를 몰라 자릿수만 줄인다"""
+    if price <= 0:
+        return round(change, 6)
+    if code.endswith(KRX):
+        tick = 1 if price < 100_000 else 5
+        return float(round(change / tick) * tick)
+    return round(change, 6 + floor(-log10(price * RATE_ERROR)))
+
+
 def to_overview_quote(quote: Quote) -> OverviewQuote:
     rate = quote.change_rate
     change = None if rate is None else quote.price - quote.price / (1 + rate)
     return OverviewQuote(
         price=quote.price,
-        change=None if change is None else round(change, 6),
+        change=None if change is None else round_change(quote.code, quote.price, change),
         change_rate=None if rate is None else round(rate, 6),
         at=quote.at,
     )

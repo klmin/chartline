@@ -7,7 +7,8 @@ import { holdings } from "@/lib/holdings";
 
 import { Holdings } from "./holdings";
 
-const PRICES: Record<string, number> = { "005930.KS": 120, AAPL: 90 };
+const PRICES: Record<string, number> = { "005930.KS": 120, "035720.KQ": 600, AAPL: 90 };
+const CHANGES: Record<string, number> = { "005930.KS": 20, AAPL: -10 };
 const respond = async (url: URL) =>
   Response.json({
     source: "yahoo-quote",
@@ -18,7 +19,12 @@ const respond = async (url: URL) =>
         code,
         unit: "price",
         quote: PRICES[code]
-          ? { price: PRICES[code], change: null, change_rate: 0, at: "2026-12-23T11:05:40Z" }
+          ? {
+              price: PRICES[code],
+              change: CHANGES[code] ?? null,
+              change_rate: 0,
+              at: "2026-12-23T11:05:40Z",
+            }
           : null,
       })),
   });
@@ -51,27 +57,61 @@ afterEach(() => {
 describe("Holdings", () => {
   it("평가금액과 손익, 통화마다의 합계를 보인다", async () => {
     own("005930.KS", "삼성전자", 10, 100);
-    own("AAPL", "Apple", 2, 100);
+    own("AAPL", "Apple", 2, 80);
     own("NOPE.T", "없음", 1, 5);
     const fetchMock = show();
     await screen.findByText("원 합계");
     expect(rows()).toEqual([
-      ["삼성전자", "10", "100원", "120원", "1,200원", "+200원 (+20.0%)", X],
-      ["Apple", "2", "100.00달러", "90.00달러", "180.00달러", "-20.00달러 (-10.0%)", X],
-      ["없음", "1", "5.00", "–", "–", "–", X],
-      ["원 합계", "", "1,200원", "+200원 (+20.0%)", ""],
-      ["달러 합계", "", "180.00달러", "-20.00달러 (-10.0%)", ""],
+      [
+        "삼성전자",
+        "10",
+        "100원",
+        "120원",
+        "1,200원 (100.0%)",
+        "+200원 (+20.0%)",
+        "+200원 (+20.0%)",
+        X,
+      ],
+      [
+        "Apple",
+        "2",
+        "80.00달러",
+        "90.00달러",
+        "180.00달러 (100.0%)",
+        "-20.00달러 (-10.0%)",
+        "+20.00달러 (+12.5%)",
+        X,
+      ],
+      ["없음", "1", "5.00", "–", "–", "–", "–", X],
+      ["원 합계", "", "1,200원", "+200원 (+20.0%)", "+200원 (+20.0%)", ""],
+      ["달러 합계", "", "180.00달러", "-20.00달러 (-10.0%)", "+20.00달러 (+12.5%)", ""],
     ]);
     // 수량과 산 가격은 보내지 않는다
     const url = fetchMock.mock.calls[0]?.[0] as URL;
     expect([...url.searchParams.keys()]).toEqual(["codes"]);
   });
 
+  it("비중은 같은 통화 안에서 낸다. 등락을 모르는 종목이 있으면 전 거래일 대비 합계는 비운다", async () => {
+    own("005930.KS", "삼성전자", 10, 100);
+    own("035720.KQ", "카카오", 3, 600);
+    own("AAPL", "Apple", 2, 100);
+    show();
+    await screen.findByText("원 합계");
+    expect(rows().map((row) => row[4])).toEqual([
+      "1,200원 (40.0%)",
+      "1,800원 (60.0%)",
+      "180.00달러 (100.0%)",
+      "+200원 (+7.1%)",
+      "-20.00달러 (-10.0%)",
+    ]);
+    expect(rows()[3]).toEqual(["원 합계", "", "3,000원", "–", "+200원 (+7.1%)", ""]);
+  });
+
   it("시세를 받지 못해도 적은 것은 보이고 알린다", async () => {
     own("AAPL", "Apple", 2, 100);
     show(vi.fn().mockImplementation(async () => new Response("", { status: 502 })));
     expect((await screen.findByRole("alert")).textContent).toContain("받지 못했습니다");
-    expect(rows()).toEqual([["Apple", "2", "100.00달러", "–", "–", "–", X]]);
+    expect(rows()).toEqual([["Apple", "2", "100.00달러", "–", "–", "–", "–", X]]);
   });
 
   it("시세가 없어진 종목 때문에 합계를 비우면 알리고, 여기서 지울 수 있다", async () => {

@@ -577,6 +577,10 @@ aside td.basis {
   white-space: nowrap;
 }
 
+.holdings small {
+  display: block;
+}
+
 .holdings table {
   width: 100%;
 }

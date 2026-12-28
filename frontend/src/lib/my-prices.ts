@@ -71,7 +71,7 @@ export function myPriceTitle({ memo }: MyPrice): string {
 export function myPriceText({ price }: MyPrice, code: string): string {
   return price.toLocaleString("ko-KR", {
     minimumFractionDigits: pricePrecision(code),
-    maximumFractionDigits: DIGITS,
+    maximumFractionDigits: 12, // 보유에 적은 산 가격은 자릿수를 깎지 않는다
   });
 }
 

@@ -22,6 +22,7 @@ import { useChartSettings } from "@/lib/hooks/use-chart-settings";
 import { useVisit } from "@/lib/hooks/use-recent-symbols";
 import { useStoredValue } from "@/lib/hooks/use-stored-value";
 import { basisText, INDICATORS, indicatorQuery } from "@/lib/indicators";
+import { holdings } from "@/lib/holdings";
 import { myPrices, NO_PRICES } from "@/lib/my-prices";
 import { LINE_GROUPS, LINE_SETS, lineQuery, NO_LINES, pricePrecision } from "@/lib/price-lines";
 
@@ -53,7 +54,7 @@ function SymbolChart({ code }: { code: string }) {
   // 오늘은 이 화면을 열거나 여기서 기간을 고른 순간으로 고정한다(렌더마다 다시 계산하면 자정에 쿼리 키가 바뀐다)
   const [today, setToday] = useState(() => new Date());
   const [settings, setSettings] = useChartSettings();
-  const { range, interval, log, turnover, toggles, lineToggles, lineParams } = settings;
+  const { range, interval, log, turnover, cost, toggles, lineToggles, lineParams } = settings;
   const layout = useRef<HTMLDivElement>(null);
   const priceChart = useRef<PriceChartHandle>(null);
   const lineSets = LINE_SETS.filter((s) => lineToggles[s.key]);
@@ -87,6 +88,13 @@ function SymbolChart({ code }: { code: string }) {
   const { value: allPrices, saved } = useStoredValue(myPrices);
   const symbolCode = code.toUpperCase();
   const mine = allPrices?.[symbolCode] ?? NO_PRICES;
+  const { value: owned } = useStoredValue(holdings);
+  const paid = owned?.find((item) => item.code === symbolCode)?.price;
+  // 같은 참조여야 차트를 다시 만들지 않는다
+  const drawnPrices = useMemo(
+    () => (cost && paid !== undefined ? [...mine, { price: paid, memo: "산 평균 가격" }] : mine),
+    [mine, cost, paid],
+  );
   const close = data?.candles.at(-1)?.c;
   const precision = pricePrecision(code, close);
   const missing = data?.missing.filter((day) => day >= view.from) ?? []; // 고른 기간의 것만 알린다
@@ -153,6 +161,16 @@ function SymbolChart({ code }: { code: string }) {
                 거래대금 막대
               </button>
             )}
+            {paid !== undefined && (
+              <button
+                type="button"
+                aria-pressed={cost}
+                className="toggle"
+                onClick={() => setSettings((s) => ({ ...s, cost: !s.cost }))}
+              >
+                산 가격 선
+              </button>
+            )}
             {!error && data && data.candles.length > 0 && (
               <button type="button" onClick={() => priceChart.current?.save()}>
                 이미지 저장
@@ -180,12 +198,12 @@ function SymbolChart({ code }: { code: string }) {
                 log={log}
                 turnover={turnover}
                 lines={lines}
-                mine={mine}
+                mine={drawnPrices}
                 precision={precision}
               />
-              {lines.length + mine.length > 0 && (
+              {lines.length + drawnPrices.length > 0 && (
                 <p className="muted">
-                  가격축의 이름표는 겹치면 일부만 보입니다. 모든 가격은 표에 있습니다.
+                  가격축의 이름표는 겹치면 일부만 보입니다. 모든 가격은 표와 보유 칸에 있습니다.
                 </p>
               )}
             </>
