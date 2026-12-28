@@ -8,15 +8,17 @@ export const NOTE_MAX = 500; // 글자
 export const NOTES_MAX = 200; // 종목
 
 /** 관심종목처럼 브라우저에 두고 서버로 보내지 않는다(ADR 0018) */
-export const notes = createStoredValue("chartline.notes", parseNotes);
+export const notes = createStoredValue("chartline.notes", (stored) => parseNotes(stored));
 
-/** 형식이 틀리거나 빈 것을 버리고 앞의 NOTES_MAX 개만 */
-export function parseNotes(stored: unknown): Notes {
+export const cleanNote = (text: string) => text.trim().slice(0, NOTE_MAX);
+
+/** 형식이 틀리거나 빈 것을 버리고 앞의 max 개만 */
+export function parseNotes(stored: unknown, max = NOTES_MAX): Notes {
   const items = Object.entries(Object(stored)).flatMap(([code, raw]) => {
-    const text = typeof raw === "string" ? raw.trim().slice(0, NOTE_MAX) : "";
+    const text = typeof raw === "string" ? cleanNote(raw) : "";
     return SYMBOL_CODE.test(code) && text ? [[code, text] as const] : [];
   });
-  return Object.fromEntries(items.slice(0, NOTES_MAX));
+  return Object.fromEntries(items.slice(0, max));
 }
 
 /** 비우면 지운다 */

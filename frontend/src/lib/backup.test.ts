@@ -85,5 +85,9 @@ describe("backup", () => {
     expect(mergeText(full, added)).toBe(
       "새로 더할 것이 없습니다. 자리가 모자라 4개는 넣지 못했습니다.",
     );
+    // 파일에만 200개가 넘게 들었어도 넣지 못한 것을 센다
+    const notes = { ...full.notes, NEW: "x" };
+    const file = parseBackup(JSON.stringify({ app: "chartline", version: 1, notes }))!;
+    expect(mergeText(EMPTY, file)).toContain("자리가 모자라 1개는 넣지 못했습니다.");
   });
 });

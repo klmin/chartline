@@ -8,7 +8,7 @@ import { myPrices } from "@/lib/my-prices";
 import { notes } from "@/lib/notes";
 import { watchlist } from "@/lib/watchlist";
 
-const MAX_BYTES = 1_000_000; // 가득 채워도 수십 KB 다. 엉뚱한 큰 파일을 읽느라 멈추지 않게 한다
+const MAX_BYTES = 1_000_000; // 가득 채워도 수백 KB 다. 엉뚱한 큰 파일을 읽느라 멈추지 않게 한다
 
 const EMPTY: Backup = { watchlist: [], prices: {}, holdings: [], notes: {} };
 const current = (): Backup => ({

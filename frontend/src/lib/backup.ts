@@ -22,7 +22,7 @@ export function parseBackup(text: string): Backup | null {
       prices: parseMyPrices(my_prices),
       // 예전 파일에는 없다
       holdings: parseHoldings(holdings, Infinity),
-      notes: parseNotes(notes),
+      notes: parseNotes(notes, Infinity),
     };
   } catch {
     return null;

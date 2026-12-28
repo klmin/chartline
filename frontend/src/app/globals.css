@@ -620,12 +620,6 @@ td .reached {
   background: none;
 }
 
-.note form {
-  display: grid;
-  gap: 8px;
-  justify-items: start;
-}
-
 .note textarea {
   box-sizing: border-box;
   width: 100%;
