@@ -6,8 +6,8 @@
 - 종목 검색(이름·코드 자동완성), WTI·금·은 고정 항목
   - 국내외 자주 찾는 종목 약 190개는 한글 이름을 코드에 둔다(`market/popular.py`). 야후 검색이 한글을 받지 않아 인증키 없이는 "삼성전자"도, 키가 있어도 "엔비디아"는 찾을 수 없었다. 국내 전체를 한글로 찾으려면 여전히 `DATA_GO_KR_SERVICE_KEY` 가 필요하다(ADR 0007, 0025)
 - 일봉 OHLCV(기간 지정, 수정주가)
-- 지표: 이동평균(SMA 5·20·60·120, EMA 선택), 거래량 + 거래량 이평, 볼린저밴드(20, 2), RSI(14), MACD(12, 26, 9), 스토캐스틱(14, 3, 3)
-- 화면: 캔들 + MA·BB + 거래량 막대(메인 창), RSI 창, MACD 창(MACD·시그널·히스토그램), 스토캐스틱 창(%K·%D). 지표 켜기·끄기, 기간 설정
+- 지표: 이동평균(SMA 5·20·60·120, EMA 선택), 거래량 + 거래량 이평, 볼린저밴드(20, 2), RSI(14), MACD(12, 26, 9), 스토캐스틱(14, 3, 3), ATR(14), 일목균형표(9, 26, 52)
+- 화면: 캔들 + MA·BB + 거래량 막대(메인 창), RSI 창, MACD 창(MACD·시그널·히스토그램), 스토캐스틱 창(%K·%D), ATR 창. 지표 켜기·끄기, 기간 설정
 
 하지 않음: 매매 주문, 분봉·실시간(나중에).
 
@@ -25,7 +25,7 @@ backend/
       router.py             GET /api/symbols, GET /api/symbols/{code}/chart
       schemas.py            응답 DTO(Pydantic)
     analysis/
-      indicators.py         TA-Lib 래퍼: sma, ema, bbands, rsi, macd, stochastic, volume_ma (Series → Series)
+      indicators.py         TA-Lib 래퍼: sma, ema, bbands, rsi, macd, stochastic, atr, ichimoku, volume_ma (Series → Series)
     services/chart.py       캔들 조회 + 워밍업 + 지표 계산 + 기간 자르기
   tests/
     analysis/test_indicators.py   골든 테스트

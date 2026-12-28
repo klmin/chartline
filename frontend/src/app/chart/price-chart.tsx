@@ -350,7 +350,9 @@ function draw(
   }
   if (indicators.atr) {
     const { period, values } = indicators.atr;
-    const priceFormat = axisFormat(significantDigits(values.findLast((v) => v !== null)));
+    // 마지막 값으로 정하면 거래정지로 0 에 가까워졌을 때 축이 1,000.000000 처럼 길어진다
+    const highest = values.reduce<number>((max, v) => Math.max(max, v ?? 0), 0);
+    const priceFormat = axisFormat(significantDigits(highest));
     line(newPane(), values, colors.atr, `ATR${period}`, { priceFormat });
   }
   const panes = api.panes();
@@ -360,8 +362,8 @@ function draw(
 }
 
 /** 소수 둘째 자리까지. 환율·싼 코인처럼 1 보다 훨씬 작으면 유효숫자 네 자리가 보이게 늘린다 */
-function significantDigits(value: number | null | undefined): number {
-  return value ? Math.min(6, Math.max(2, 3 - Math.floor(Math.log10(value)))) : 2;
+function significantDigits(value: number): number {
+  return value > 0 ? Math.min(6, Math.max(2, 3 - Math.floor(Math.log10(value)))) : 2;
 }
 
 /** 축의 숫자를 표와 같은 모양(쉼표)으로 적는다 */
