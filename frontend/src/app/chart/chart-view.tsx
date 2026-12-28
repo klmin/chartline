@@ -31,6 +31,7 @@ import { Chips } from "./chips";
 import { FullscreenButton } from "./fullscreen-button";
 import { LastPrice } from "./last-price";
 import { LineSettings } from "./line-settings";
+import { Dividends } from "./dividends";
 import { MarketIcon } from "../market-icon";
 import { HoldingPanel } from "./holding-panel";
 import { LinesPanel } from "./lines-panel";
@@ -283,7 +284,12 @@ function SymbolChart({ code }: { code: string }) {
           />
         )}
         {/* 차트를 받은 뒤에 부른다 — 서버가 받아 둔 일봉을 함께 써 제공처를 다시 부르지 않는다 */}
-        {close !== undefined && <MonthlyReturns code={symbolCode} to={isoDate(today)} />}
+        {close !== undefined && (
+          <>
+            <MonthlyReturns code={symbolCode} to={isoDate(today)} />
+            <Dividends code={symbolCode} to={isoDate(today)} />
+          </>
+        )}
       </div>
     </>
   );

@@ -11,7 +11,7 @@ import yfinance.exceptions as yfe
 
 from app.market.http import ProviderError
 from app.market.port import CandlesNotFoundError
-from app.market.schemas import DailyCandles
+from app.market.schemas import DailyCandles, Dividend
 from app.market.yfinance_candles import (
     YFinanceCandles,
     adjust,
@@ -57,6 +57,14 @@ def test_to_candles_sorts_and_keeps_last_of_duplicate_days() -> None:
     candles = to_daily(pd.DataFrame({**data, "Volume": [1, 2, 3]}, index=index)).candles
 
     assert [(c.t, c.c) for c in candles] == [(date(2026, 12, 11), 2.0), (date(2026, 12, 14), 3.0)]
+
+
+def test_dividends_are_kept_even_without_a_candle() -> None:
+    """빈 값·0 은 빼고, 겹친 날은 한 번만 센다"""
+    data = frame().assign(Dividends=[0.0, 370.0, math.nan])
+    doubled = pd.concat([data, data.iloc[[1]]])
+    assert to_daily(doubled).dividends == [Dividend(t=date(2026, 12, 12), amount=370.0)]
+    assert to_daily(frame()).dividends == []
 
 
 def test_to_candles_empty() -> None:
@@ -158,6 +166,12 @@ def test_adjust_leaves_missing_bars_missing() -> None:
 
     assert [c.c for c in daily.candles] == pytest.approx([90, 90, 90])
     assert daily.missing == [date(2026, 12, 2), date(2026, 12, 4)]
+
+
+def test_dividend_that_broke_the_ratio_is_dropped() -> None:
+    """분할 전 단위의 배당(SK하이닉스 2002-12-27)은 잘라낸 뒤의 첫 봉에 남는다"""
+    data = raw(close=[100, 100, 100], adjusted=[-5, 90, 100]).assign(Dividends=[0, 105, 10])
+    assert [d.amount for d in to_daily(adjust(data)).dividends] == [10]
 
 
 def test_bars_before_unknown_ratio_are_reported_as_cut() -> None:
@@ -275,7 +289,7 @@ def test_fetch_history_passes_adjusted_inclusive_range(monkeypatch: pytest.Monke
         "end": "2026-12-15",
         "interval": "1d",
         "auto_adjust": False,
-        "actions": False,
+        "actions": True,
         "keepna": True,
         "timeout": 7.0,
     }

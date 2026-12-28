@@ -506,14 +506,14 @@ button:disabled {
 @media (min-width: 1100px) {
   .chart-layout {
     grid-template-columns: minmax(0, 1fr) 440px;
-    grid-template-rows: auto auto 1fr;
+    grid-template-rows: auto auto auto 1fr;
     align-items: start;
   }
 
   .chart-layout aside {
     position: sticky;
     top: calc(var(--bar) + 12px);
-    grid-row: 1 / span 3;
+    grid-row: 1 / span 4;
     grid-column: 2;
     max-height: calc(100vh - var(--bar) - 24px);
     overflow-y: auto;
@@ -683,6 +683,42 @@ td {
 
 .monthly td:last-child {
   font-weight: 600;
+}
+
+.dividends th,
+.dividends td {
+  padding: 3px 12px 3px 0;
+  font-size: 13px;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.dividends th:first-child {
+  text-align: left;
+}
+
+.dividends tbody th {
+  font-weight: normal;
+}
+
+.dividends table,
+.dividends .bar {
+  width: 100%;
+}
+
+.dividends .bar i {
+  display: block;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--accent);
+}
+
+.dividends ul {
+  margin: 4px 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
 }
 
 .monthly .ongoing {
