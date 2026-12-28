@@ -538,6 +538,24 @@ aside td.basis {
   }
 }
 
+/* 이름표 없는 입력 칸 둘과 단추를 한 줄에 둔다 */
+.my-prices form {
+  display: grid;
+  grid-template-columns: 8em minmax(0, 1fr) auto;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.my-prices input {
+  min-width: 0;
+}
+
+.my-prices td button {
+  padding: 0 6px;
+  border: 0;
+  background: none;
+}
+
 .line-settings {
   margin-top: 8px;
 }

@@ -20,7 +20,9 @@ import {
 import { compareHref } from "@/lib/compare";
 import { useChartSettings } from "@/lib/hooks/use-chart-settings";
 import { useVisit } from "@/lib/hooks/use-recent-symbols";
+import { useStoredValue } from "@/lib/hooks/use-stored-value";
 import { basisText, INDICATORS, indicatorQuery } from "@/lib/indicators";
+import { myPrices, NO_PRICES } from "@/lib/my-prices";
 import { LINE_GROUPS, LINE_SETS, lineQuery, NO_LINES, pricePrecision } from "@/lib/price-lines";
 
 import { BacktestPanel } from "./backtest-panel";
@@ -29,6 +31,7 @@ import { FullscreenButton } from "./fullscreen-button";
 import { LastPrice } from "./last-price";
 import { LineSettings } from "./line-settings";
 import { LinesPanel } from "./lines-panel";
+import { MyPricesPanel } from "./my-prices";
 import { PriceChart, type PriceChartHandle } from "./price-chart";
 import { WatchButton } from "./watch-button";
 import { YearRange } from "./year-range";
@@ -76,7 +79,11 @@ function SymbolChart({ code }: { code: string }) {
 
   useVisit(data?.symbol);
 
-  const precision = pricePrecision(code, data?.candles.at(-1)?.c);
+  const { value: allPrices, saved } = useStoredValue(myPrices);
+  const symbolCode = code.toUpperCase();
+  const mine = allPrices?.[symbolCode] ?? NO_PRICES;
+  const close = data?.candles.at(-1)?.c;
+  const precision = pricePrecision(code, close);
   const missing = data?.missing.filter((day) => day >= view.from) ?? []; // 고른 기간의 것만 알린다
   const hasLines = lineSets.length > 0;
   // 이전 응답을 잠시 보여 주는 동안은 선을 그리지 않는다 — 근거(패널)와 같은 응답의 선만 보인다
@@ -159,11 +166,7 @@ function SymbolChart({ code }: { code: string }) {
           ) : (
             <>
               {data.year_range && (
-                <YearRange
-                  range={data.year_range}
-                  close={data.candles.at(-1)?.c}
-                  precision={precision}
-                />
+                <YearRange range={data.year_range} close={close} precision={precision} />
               )}
               <PriceChart
                 ref={priceChart}
@@ -172,13 +175,14 @@ function SymbolChart({ code }: { code: string }) {
                 log={log}
                 turnover={turnover}
                 lines={lines}
+                mine={mine}
                 precision={precision}
               />
             </>
           )}
-          {lines.length > 0 && (
+          {lines.length + mine.length > 0 && (
             <p className="muted">
-              가격축의 이름표는 겹치면 일부만 보입니다. 모든 가격은 금액선 표에 있습니다.
+              가격축의 이름표는 겹치면 일부만 보입니다. 모든 가격은 표에 있습니다.
             </p>
           )}
           {/* 금액선·지표는 참고값이다 — 계산 근거를 함께 보여 준다(AGENTS.md) */}
@@ -211,6 +215,13 @@ function SymbolChart({ code }: { code: string }) {
               />
             ))}
           </div>
+          <MyPricesPanel
+            code={symbolCode}
+            prices={mine}
+            saved={saved}
+            close={close}
+            precision={precision}
+          />
           {hasLines && interval !== "1d" && (
             <p className="muted">금액선은 봉을 바꿔도 일봉으로 계산합니다.</p>
           )}

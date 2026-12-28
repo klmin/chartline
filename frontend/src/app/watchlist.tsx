@@ -4,8 +4,11 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { quoteQueries } from "@/lib/api/quotes";
+import { useStoredValue } from "@/lib/hooks/use-stored-value";
 import { useTrends } from "@/lib/hooks/use-trends";
 import { useWatchlist } from "@/lib/hooks/use-watchlist";
+import { myPrices, nearestText, NO_PRICES } from "@/lib/my-prices";
+import { pricePrecision } from "@/lib/price-lines";
 import { removeFrom, type Watchlist as Items, watchlist } from "@/lib/watchlist";
 
 import { QuoteCard } from "./quote-card";
@@ -34,6 +37,12 @@ function Cards({ items }: { items: Items }) {
   const { data, error, errorUpdateCount } = useQuery(
     quoteQueries.symbols(items.map((item) => item.code)),
   );
+  const { value: prices } = useStoredValue(myPrices);
+  const note = (code: string) => {
+    const price = quotes.get(code)?.quote?.price;
+    if (price === undefined) return undefined;
+    return nearestText(prices?.[code] ?? NO_PRICES, price, pricePrecision(code, price));
+  };
   const trends = useTrends(items.map((item) => item.code));
   // 종목을 넣고 빼면 새 요청이라 data 가 빈다. 받을 때까지, 실패해도 나머지 시세를 그대로 둔다
   const [last, setLast] = useState(data);
@@ -59,6 +68,7 @@ function Cards({ items }: { items: Items }) {
               unit={quotes.get(code)?.unit ?? "price"}
               quote={quotes.get(code)?.quote ?? null}
               trend={trends?.get(code)}
+              note={note(code)}
             />
             <button
               type="button"
