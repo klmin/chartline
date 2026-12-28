@@ -29,6 +29,9 @@ const toOption = ({ code, name, market, kind }: MarketSymbol): Option => ({
   note: `${market} · ${KIND_LABEL[kind]}`,
 });
 
+/** 키를 누르면 글자가 들어가거나 값이 골라지는 곳. 지표 단추(checkbox)는 아니다 */
+const TYPING = "input:not([type=checkbox], [type=radio]), textarea, select, [contenteditable]";
+
 const chartHref = (code: string) => ({ pathname: "/chart", query: { code } });
 
 /**
@@ -90,6 +93,20 @@ export function SymbolSearch({
     document.addEventListener("pointerdown", onPress);
     return () => document.removeEventListener("pointerdown", onPress);
   }, [open]);
+  // "/" 로 바로 찾는다. 글자를 넣는 칸에서는 그냥 글자다
+  useEffect(() => {
+    const onSlash = (event: globalThis.KeyboardEvent) => {
+      if (event.key !== "/" || event.ctrlKey || event.metaKey || event.altKey) return;
+      if (event.isComposing || (event.target instanceof Element && event.target.matches(TYPING)))
+        return;
+      if (document.fullscreenElement) return; // 차트만 보이고 검색 칸은 가려져 있다
+      event.preventDefault();
+      inputRef.current?.focus();
+      setOpen(true);
+    };
+    document.addEventListener("keydown", onSlash);
+    return () => document.removeEventListener("keydown", onSlash);
+  }, []);
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.nativeEvent.isComposing) return; // 한글을 조합하는 중의 엔터는 글자를 확정하는 것이다
     if (event.key === "ArrowDown") move(1);
@@ -121,6 +138,7 @@ export function SymbolSearch({
         type="search"
         role="combobox"
         aria-label="종목 검색"
+        aria-keyshortcuts="/"
         aria-autocomplete="list"
         aria-expanded={open && options.length > 0}
         aria-controls={id}
@@ -138,6 +156,7 @@ export function SymbolSearch({
         onKeyDown={onKeyDown}
         autoFocus={autoFocus}
       />
+      <kbd aria-hidden>/</kbd>
       {open && (searching || recent.length > 0) && (
         // 누르는 순간 입력 칸의 초점이 빠져 목록이 먼저 닫히지 않게 한다
         <div className="popup" onMouseDown={(event) => event.preventDefault()}>
