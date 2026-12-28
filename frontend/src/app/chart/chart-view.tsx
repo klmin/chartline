@@ -24,6 +24,7 @@ import { useStoredValue } from "@/lib/hooks/use-stored-value";
 import { basisText, INDICATORS, indicatorQuery } from "@/lib/indicators";
 import { holdings } from "@/lib/holdings";
 import { myPrices, NO_PRICES } from "@/lib/my-prices";
+import { notes } from "@/lib/notes";
 import { LINE_GROUPS, LINE_SETS, lineQuery, NO_LINES, pricePrecision } from "@/lib/price-lines";
 
 import { BacktestPanel } from "./backtest-panel";
@@ -91,6 +92,7 @@ function SymbolChart({ code }: { code: string }) {
   const { value: allPrices, saved } = useStoredValue(myPrices);
   const symbolCode = code.toUpperCase();
   const mine = allPrices?.[symbolCode] ?? NO_PRICES;
+  const written = useStoredValue(notes).value?.[symbolCode];
   const { value: owned } = useStoredValue(holdings);
   const paid = owned?.find((item) => item.code === symbolCode)?.price;
   // 같은 참조여야 차트를 다시 만들지 않는다
@@ -248,7 +250,8 @@ function SymbolChart({ code }: { code: string }) {
           {data && close !== undefined && HOLDABLE.has(data.symbol.kind) && (
             <HoldingPanel code={symbolCode} name={data.symbol.name} close={close} />
           )}
-          {close !== undefined && <NotePanel code={symbolCode} />}
+          {/* 시세를 받지 못해도(상장폐지, 장애) 적어 둔 메모는 읽고 지울 수 있다 */}
+          {(close !== undefined || written) && <NotePanel code={symbolCode} />}
           {hasLines && interval !== "1d" && (
             <p className="muted">금액선은 봉을 바꿔도 일봉으로 계산합니다.</p>
           )}

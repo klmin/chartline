@@ -18,5 +18,8 @@ it("적고, 고치고, 비우면 지운다", () => {
 it("합칠 때 지금 것을 남기고, 가득 차면 더하지 않는다", () => {
   expect(mergeNotes({ A: "지금" }, { A: "파일", B: "새것" })).toEqual({ A: "지금", B: "새것" });
   const full = Object.fromEntries(Array.from({ length: NOTES_MAX }, (_, i) => [`S${i}`, "x"]));
-  expect(mergeNotes(full, { NEW: "x" })).toEqual(full);
+  for (const code of ["NEW", "1234"]) {
+    expect(mergeNotes(full, { [code]: "x" })).toEqual(full);
+    expect(setNote(full, code, "x")).toEqual(full);
+  }
 });

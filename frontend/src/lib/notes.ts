@@ -21,11 +21,15 @@ export function parseNotes(stored: unknown): Notes {
 
 /** 비우면 지운다 */
 export function setNote(all: Notes, code: string, text: string): Notes {
-  return parseNotes({ ...all, [code]: text });
+  return Object.hasOwn(all, code)
+    ? parseNotes({ ...all, [code]: text })
+    : mergeNotes(all, { [code]: text });
 }
 
-/** all 은 그대로 두고 added 에만 있는 종목을 더한다 */
+/** all 은 그대로 두고 added 에만 있는 종목을 남은 자리만큼 더한다. 숫자뿐인 코드는 객체에서 늘 앞에 오므로 합친 뒤에 자르면 지금 것이 밀려난다 */
 export function mergeNotes(all: Notes, added: Notes): Notes {
-  const rest = Object.entries(added).filter(([code]) => !Object.hasOwn(all, code));
+  const rest = Object.entries(added)
+    .filter(([code]) => !Object.hasOwn(all, code))
+    .slice(0, NOTES_MAX - Object.keys(all).length);
   return parseNotes({ ...all, ...Object.fromEntries(rest) });
 }
