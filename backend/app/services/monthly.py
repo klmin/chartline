@@ -6,7 +6,13 @@ from datetime import UTC, date, datetime, timedelta
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.analysis.monthly import Month, month_return, month_stats, year_return
-from app.analysis.periods import PeriodReturn, annualized, months_before, return_since
+from app.analysis.periods import (
+    PeriodReturn,
+    annualized,
+    monthly_buy_return,
+    months_before,
+    return_since,
+)
 from app.market.calendar import exchange_today
 from app.market.schemas import Candle
 from app.services.bars import resample
@@ -39,6 +45,9 @@ class PeriodReturns(BaseModel):
     base: date | None = Field(description="견준 종가의 날짜")
     total: float | None
     annual: float | None = Field(description="연평균(복리). 1년을 넘는 기간에만 있다")
+    monthly_buy: float | None = Field(
+        description="기간 동안 달마다 같은 금액을 샀을 때 넣은 돈 대비 수익률. 1년 이상의 기간에만 있다"
+    )
     max_drawdown: float | None = Field(description="기간 안의 고점(종가) 대비 가장 크게 내린 폭")
 
 
@@ -56,15 +65,20 @@ def _round(value: float | None) -> float | None:
     return None if value is None else round(value, 6)
 
 
-def _period(months: int | None, found: PeriodReturn | None) -> PeriodReturns:
+def _period(
+    months: int | None, found: PeriodReturn | None, monthly_buy: float | None
+) -> PeriodReturns:
     if found is None:
-        return PeriodReturns(months=months, base=None, total=None, annual=None, max_drawdown=None)
+        return PeriodReturns(
+            months=months, base=None, total=None, annual=None, monthly_buy=None, max_drawdown=None
+        )
     years = (months or 0) // 12
     return PeriodReturns(
         months=months,
         base=found.base,
         total=round(found.total, 6),
         annual=round(annualized(found.total, years), 6) if years > 1 else None,
+        monthly_buy=_round(monthly_buy),
         max_drawdown=round(found.max_drawdown, 6),
     )
 
@@ -76,8 +90,12 @@ def period_returns(candles: list[Candle]) -> list[PeriodReturns]:
     last = days[-1]
     starts = {months: months_before(last, months) for months in PERIODS}
     this_year = date(last.year - 1, 12, 31)
+
+    def monthly_buy(months: int | None) -> float | None:
+        return monthly_buy_return(days, closes, months) if months and months >= 12 else None
+
     return [
-        _period(months, return_since(days, closes, start))
+        _period(months, return_since(days, closes, start), monthly_buy(months))
         for months, start in [*starts.items(), (None, this_year)]
     ]
 

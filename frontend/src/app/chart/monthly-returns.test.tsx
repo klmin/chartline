@@ -15,14 +15,25 @@ const summary = [
   ...Array.from({ length: 11 }, () => ({ count: 0, mean: null, up_ratio: null })),
 ];
 
-const period = (months: number | null, total: number | null, annual: number | null = null) => ({
+const period = (
+  months: number | null,
+  total: number | null,
+  annual: number | null = null,
+  monthly_buy: number | null = null,
+) => ({
   months,
   base: total === null ? null : "2025-12-30",
   total,
   annual,
+  monthly_buy,
   max_drawdown: total === null ? null : 0.255,
 });
-const periods = [period(1, 0.05), period(36, 0.728, 0.2), period(60, null), period(null, -0.1)];
+const periods = [
+  period(1, 0.05),
+  period(36, 0.728, 0.2, 0.31),
+  period(60, null),
+  period(null, -0.1),
+];
 
 function show(response: () => Response) {
   const fetchMock = vi.fn().mockImplementation(async () => response());
@@ -72,6 +83,7 @@ describe("MonthlyReturns", () => {
       ["기간", "1개월", "3년", "2026년 들어"],
       ["수익률", "+5.0", "+72.8", "-10.0"],
       ["연평균", "–", "+20.0", "–"],
+      ["적립식", "–", "+31.0", "–"],
       ["최대 낙폭", "25.5", "25.5", "25.5"],
     ]);
   });

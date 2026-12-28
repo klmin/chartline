@@ -1428,6 +1428,18 @@
             "description": "기간 안의 고점(종가) 대비 가장 크게 내린 폭",
             "title": "Max Drawdown"
           },
+          "monthly_buy": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "기간 동안 달마다 같은 금액을 샀을 때 넣은 돈 대비 수익률. 1년 이상의 기간에만 있다",
+            "title": "Monthly Buy"
+          },
           "months": {
             "anyOf": [
               {
@@ -1457,6 +1469,7 @@
           "base",
           "total",
           "annual",
+          "monthly_buy",
           "max_drawdown"
         ],
         "title": "PeriodReturns",

@@ -2,7 +2,7 @@ from datetime import date
 
 import pytest
 
-from app.analysis.periods import annualized, months_before, return_since
+from app.analysis.periods import annualized, monthly_buy_return, months_before, return_since
 
 
 @pytest.mark.parametrize(
@@ -46,6 +46,19 @@ def test_close_before_long_halt_is_not_a_base() -> None:
     days = [date(2026, 1, 2), date(2026, 3, 2)]
     assert return_since(days, [100, 50], date(2026, 1, 16)) is not None  # 14일
     assert return_since(days, [100, 50], date(2026, 1, 17)) is None
+
+
+def test_monthly_buy_return() -> None:
+    days = [date(2025, 12, 9), date(2026, 1, 7), date(2026, 2, 10), date(2026, 3, 10)]
+    closes = [50.0, 100.0, 200.0, 100.0]
+    # 12월 10일(9일 종가 50), 1월 10일(7일 종가 100), 2월 10일(200)에 같은 금액: 2배, 1배, 0.5배
+    assert monthly_buy_return(days, closes, 3) == pytest.approx(3.5 / 3 - 1)
+    assert monthly_buy_return(days, closes, 4) is None  # 첫 달에 봉이 없다
+    assert monthly_buy_return(days, [50.0, -1.0, 200.0, 100.0], 3) is None
+    assert monthly_buy_return(days, [50.0, 100.0, 200.0, 0.0], 3) is None
+    halted = [days[0], *days[2:]]
+    assert monthly_buy_return(halted, [50.0, 200.0, 100.0], 3) is None  # 1월에 살 수 없었다
+    assert monthly_buy_return([], [], 12) is None
 
 
 def test_annualized() -> None:

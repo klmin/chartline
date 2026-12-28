@@ -5,6 +5,7 @@ from calendar import monthrange
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date
+from statistics import fmean
 
 from app.analysis.backtest import performance
 
@@ -24,13 +25,32 @@ class PeriodReturn:
     max_drawdown: float  # 양수
 
 
+def _last_until(days: Sequence[date], start: date) -> int | None:
+    """start 까지의 마지막 봉. 없거나(상장 전) 너무 앞서면(거래정지) None"""
+    at = bisect_right(days, start) - 1
+    return None if at < 0 or (start - days[at]).days > MAX_GAP_DAYS else at
+
+
 def return_since(days: Sequence[date], closes: Sequence[float], start: date) -> PeriodReturn | None:
     """start 까지의 마지막 종가 대비. 그때 봉이 없거나(상장 전, 거래정지) 기간 안에 0 이하의 종가가 있으면 값이 없다"""
-    at = bisect_right(days, start) - 1
-    if at < 0 or (start - days[at]).days > MAX_GAP_DAYS or min(closes[at:]) <= 0:
+    at = _last_until(days, start)
+    if at is None or min(closes[at:]) <= 0:
         return None
     result = performance([close / closes[at] for close in closes[at:]])
     return PeriodReturn(days[at], result.total_return, result.max_drawdown)
+
+
+def monthly_buy_return(days: Sequence[date], closes: Sequence[float], months: int) -> float | None:
+    """months 달 전부터 달마다 같은 금액을 그날까지의 마지막 종가로 샀을 때, 넣은 돈 대비 수익률.
+
+    산 날마다의 수익률을 평균한 것과 같다. 사지 못한 달(상장 전, 거래정지)이나 0 이하의 종가가 있으면 값이 없다"""
+    if not days or closes[-1] <= 0:
+        return None
+    bought = [_last_until(days, months_before(days[-1], ago)) for ago in range(months, 0, -1)]
+    prices = [closes[at] for at in bought if at is not None]
+    if len(prices) < months or min(prices) <= 0:
+        return None
+    return fmean(closes[-1] / price for price in prices) - 1
 
 
 def annualized(total: float, years: int) -> float:

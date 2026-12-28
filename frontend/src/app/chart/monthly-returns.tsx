@@ -132,6 +132,12 @@ function Periods({ periods }: { periods: Data["periods"] }) {
               ))}
             </tr>
             <tr>
+              <th scope="row">적립식</th>
+              {known.map(({ months, monthly_buy }) => (
+                <Cell key={months} value={monthly_buy} />
+              ))}
+            </tr>
+            <tr>
               <th scope="row">최대 낙폭</th>
               {known.map(({ months, max_drawdown }) => (
                 <td key={months}>{((max_drawdown ?? 0) * 100).toFixed(1)}</td>
@@ -142,7 +148,8 @@ function Periods({ periods }: { periods: Data["periods"] }) {
       </div>
       <p className="muted">
         단위 %. 마지막 봉에서 그만큼 거슬러 간 날까지의 마지막 종가 대비이고 수정주가 기준입니다.
-        해는 그 전해 마지막 종가부터입니다. 최대 낙폭은 기간 안의 고점(종가)에서 가장 크게 내린
+        해는 그 전해 마지막 종가부터입니다. 적립식은 그날부터 달마다 같은 금액을 샀을 때 넣은 돈
+        대비 수익률이고, 수수료는 넣지 않습니다. 최대 낙폭은 기간 안의 고점(종가)에서 가장 크게 내린
         폭입니다.
       </p>
     </>
