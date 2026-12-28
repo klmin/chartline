@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { chartSettings } from "@/lib/chart-settings";
 import { CHART_COLORS } from "@/lib/chart-colors";
 import { annotate, download } from "@/lib/chart-image";
+import { notes } from "@/lib/notes";
 import { recentSymbols } from "@/lib/recent-symbols";
 
 import { ThemeButton } from "../theme-button";
@@ -1693,6 +1694,9 @@ describe("ChartView", () => {
     expect(within(panel).queryByRole("spinbutton")).toBeNull();
     await screen.findByRole("alert");
     expect(screen.queryByText(/가격축의 이름표/)).toBeNull();
+    expect(screen.queryByRole("region", { name: "메모" })).toBeNull();
+    act(() => notes.update(() => ({ "005930.KS": "산 이유" })));
+    expect(screen.getByRole("textbox", { name: "이 종목의 메모" })).toBeTruthy();
     fireEvent.click(within(panel).getByRole("button", { name: "나 9 지우기" }));
     expect(within(panel).queryByRole("rowheader")).toBeNull();
   });

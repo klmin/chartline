@@ -71,3 +71,39 @@ it("종목을 고르면 초점을 뗀다", () => {
   fireEvent.click(option);
   expect(document.activeElement).toBe(document.body);
 });
+
+it('"/" 를 누르면 검색으로 간다. 글자를 넣는 칸, 조합 키, 전체 화면에서는 두지 않는다', () => {
+  recentSymbols.update(() => [{ code: "AAPL", name: "애플" }]);
+  renderAt("/chart");
+  const press = (target: Element, init = {}) => fireEvent.keyDown(target, { key: "/", ...init });
+  const field = document.body.appendChild(document.createElement("input"));
+  const chip = document.body.appendChild(document.createElement("input"));
+  chip.type = "checkbox";
+
+  field.focus();
+  expect(press(field)).toBe(true); // 글자가 그대로 들어간다
+  expect(document.activeElement).toBe(field);
+  for (const init of [
+    { ctrlKey: true },
+    { metaKey: true },
+    { altKey: true },
+    { isComposing: true },
+  ])
+    expect(press(document.body, init)).toBe(true);
+  for (const tag of ["textarea", "select"]) {
+    const other = document.body.appendChild(document.createElement(tag));
+    expect(press(other)).toBe(true);
+    other.remove();
+  }
+  Object.defineProperty(document, "fullscreenElement", { value: field, configurable: true });
+  expect(press(document.body)).toBe(true);
+  Object.defineProperty(document, "fullscreenElement", { value: null, configurable: true });
+  expect(document.activeElement).toBe(field);
+
+  chip.focus();
+  expect(press(chip)).toBe(false); // 검색 칸에 "/" 가 들어가지 않는다
+  expect(document.activeElement).toBe(search());
+  expect(screen.getByRole("option").textContent).toContain("애플"); // 최근 본 종목을 연다
+  field.remove();
+  chip.remove();
+});

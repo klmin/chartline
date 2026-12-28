@@ -284,6 +284,7 @@ small {
 button,
 input,
 select,
+textarea,
 a.button {
   padding: 5px 12px;
   border: 1px solid var(--border);
@@ -617,6 +618,12 @@ td .reached {
   padding: 0 6px;
   border: 0;
   background: none;
+}
+
+.note textarea {
+  box-sizing: border-box;
+  width: 100%;
+  resize: vertical;
 }
 
 .line-settings {
@@ -961,6 +968,29 @@ a.quote:hover {
 
 .symbol-search {
   position: relative;
+}
+
+/* 자판이 있는 기기에서만, 찾고 있지 않을 때만 단축키를 알린다 */
+.symbol-search kbd {
+  position: absolute;
+  top: 50%;
+  right: 12px;
+  display: none;
+  padding: 1px 7px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--card);
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .symbol-search input:placeholder-shown:not(:focus) + kbd {
+    display: block;
+  }
 }
 
 .symbol-search .popup {

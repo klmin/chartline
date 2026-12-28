@@ -37,6 +37,7 @@ import { HoldingPanel } from "./holding-panel";
 import { LinesPanel } from "./lines-panel";
 import { MyPricesPanel } from "./my-prices";
 import { MonthlyReturns } from "./monthly-returns";
+import { NotePanel } from "./note-panel";
 import { PriceChart, type PriceChartHandle } from "./price-chart";
 import { WatchButton } from "./watch-button";
 import { YearRange } from "./year-range";
@@ -259,6 +260,7 @@ function SymbolChart({ code }: { code: string }) {
           {data && close !== undefined && HOLDABLE.has(data.symbol.kind) && (
             <HoldingPanel code={symbolCode} name={data.symbol.name} close={close} />
           )}
+          <NotePanel key={`note-${symbolCode}`} code={symbolCode} known={close !== undefined} />
           {hasLines && interval !== "1d" && (
             <p className="muted">금액선은 봉을 바꿔도 일봉으로 계산합니다.</p>
           )}
