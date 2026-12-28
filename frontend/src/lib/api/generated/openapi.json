@@ -1167,6 +1167,13 @@
             "description": "마지막 달이 끝나지 않았으면 그 마지막 봉의 날짜",
             "title": "Ongoing"
           },
+          "periods": {
+            "items": {
+              "$ref": "#/components/schemas/PeriodReturns"
+            },
+            "title": "Periods",
+            "type": "array"
+          },
           "source": {
             "title": "Source",
             "type": "string"
@@ -1192,6 +1199,7 @@
           "source",
           "years",
           "summary",
+          "periods",
           "ongoing"
         ],
         "title": "MonthlyReturns",
@@ -1332,6 +1340,80 @@
           "max_drawdown"
         ],
         "title": "PerformanceOut",
+        "type": "object"
+      },
+      "PeriodReturns": {
+        "description": "마지막 봉에서 거슬러 잰 수익률. 그만큼의 시세가 없으면 값이 모두 null",
+        "properties": {
+          "annual": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "연평균(복리). 1년을 넘는 기간에만 있다",
+            "title": "Annual"
+          },
+          "base": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "견준 종가의 날짜",
+            "title": "Base"
+          },
+          "max_drawdown": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "기간 안의 고점(종가) 대비 가장 크게 내린 폭",
+            "title": "Max Drawdown"
+          },
+          "months": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "거스른 개월 수. null 은 마지막 봉이 든 해(그 전해 마지막 종가부터)",
+            "title": "Months"
+          },
+          "total": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total"
+          }
+        },
+        "required": [
+          "months",
+          "base",
+          "total",
+          "annual",
+          "max_drawdown"
+        ],
+        "title": "PeriodReturns",
         "type": "object"
       },
       "PivotPeriodOut": {

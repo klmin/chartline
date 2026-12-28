@@ -72,4 +72,24 @@ async def test_month_started_before_new_york_is_ongoing() -> None:
 async def test_too_short(bars: list[Candle]) -> None:
     result = await returns(datetime(2026, 3, 2, tzinfo=UTC), bars)
     assert result.years == []
+    assert all(p.total is None for p in result.periods)
     assert all(s.mean is None for s in result.summary)
+
+
+async def test_periods_from_last_bar() -> None:
+    result = await returns(datetime(2026, 2, 11, 15, tzinfo=UTC))
+    got = {p.months: p for p in result.periods}
+    assert list(got) == [1, 3, 6, 12, 36, 60, 120, None]
+    one = got[1]  # 1월 10일까지의 마지막 종가는 12월 30일의 110
+    assert (one.base, one.total) == (date(2025, 12, 30), -0.45)
+    assert one.max_drawdown == 0.5  # 121 → 60.5
+    assert got[None].total == -0.45
+    assert (got[3].base, got[3].total, got[3].annual) == (None, None, None)  # 11월 28일이 첫 봉
+
+
+async def test_annual_is_only_for_longer_than_a_year() -> None:
+    bars = [bar(date(2023, 2, 10), 100), bar(date(2025, 2, 10), 100), bar(date(2026, 2, 10), 172.8)]
+    result = await returns(datetime(2026, 2, 11, 15, tzinfo=UTC), bars)
+    got = {p.months: p for p in result.periods}
+    assert (got[12].total, got[12].annual) == (0.728, None)
+    assert (got[36].total, got[36].annual) == (0.728, 0.2)  # 1.2³ = 1.728
