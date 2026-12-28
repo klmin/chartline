@@ -179,7 +179,7 @@ export function PriceChart({
       const picture = drawn.current.takeScreenshot(true); // 금액선 이름표와 매물대까지
       const image = annotate(
         picture,
-        { title, legend, notes: [...myPriceNotes(mine, precision), ...basisNotes(lines)] },
+        { title, legend, notes: [...myPriceNotes(mine, symbol.code), ...basisNotes(lines)] },
         CHART_COLORS[theme],
         picture.width / container.current.clientWidth, // devicePixelRatio 와 다를 때가 있다
       );

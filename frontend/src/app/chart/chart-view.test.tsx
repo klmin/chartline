@@ -1595,7 +1595,7 @@ describe("ChartView", () => {
     renderView();
     const panel = await screen.findByRole("region", { name: "내 가격선" });
     fireEvent.change(await within(panel).findByRole("spinbutton", { name: "가격" }), {
-      target: { value: "80000.4" },
+      target: { value: "80000" },
     });
     fireEvent.change(within(panel).getByRole("textbox", { name: "메모" }), {
       target: { value: "목표" },
@@ -1626,6 +1626,8 @@ describe("ChartView", () => {
         .map((th) => th.textContent),
     ).toEqual(["나"]);
     expect(within(panel).queryByRole("spinbutton")).toBeNull();
+    await screen.findByRole("alert");
+    expect(screen.queryByText(/가격축의 이름표/)).toBeNull();
     fireEvent.click(within(panel).getByRole("button", { name: "나 9 지우기" }));
     expect(within(panel).queryByRole("rowheader")).toBeNull();
   });

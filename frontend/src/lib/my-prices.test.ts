@@ -5,6 +5,7 @@ import {
   gapText,
   MY_PRICES_MAX,
   myPriceNotes,
+  myPriceText,
   nearestText,
   parseMyPrices,
   removePrice,
@@ -33,6 +34,13 @@ describe("parseMyPrices", () => {
   });
 });
 
+it("소수 여섯째 자리까지 두고, 가까운 가격을 하나로 합치지 않는다", () => {
+  const all = addPrice(addPrice({}, "X", at(1.0891)), "X", at(1.0862));
+  expect(all.X).toEqual([at(1.0891), at(1.0862)]);
+  expect(addPrice({}, "X", at(0.1 + 0.2)).X).toEqual([at(0.3)]);
+  expect(addPrice({}, "X", at(1e-7))).toEqual({});
+});
+
 describe("addPrice·removePrice", () => {
   it("같은 가격은 메모만 바꾸고, 다른 종목은 그대로 둔다", () => {
     const all = addPrice({ MSFT: [at(1)] }, "AAPL", at(100, "산 가격"));
@@ -59,17 +67,25 @@ describe("표시", () => {
     expect(gapText(at(10), -37)).toBe("–");
   });
 
+  it("적은 자릿수를 그대로 보인다", () => {
+    expect(myPriceText(at(70000), "005930.KS")).toBe("70,000");
+    expect(myPriceText(at(70000.5), "005930.KS")).toBe("70,000.5"); // 여러 번 산 평균
+    expect(myPriceText(at(400), "AAPL")).toBe("400.00");
+    expect(myPriceText(at(1.0891), "EURUSD=X")).toBe("1.0891");
+    expect(myPriceText(at(0.000015), "SHIB-USD")).toBe("0.000015");
+  });
+
   it("가장 가까운 가격을 고른다", () => {
     const prices = [at(80000, "목표"), at(60000)];
-    expect(nearestText(prices, 75000, 0)).toBe("목표 80,000까지 +6.7%");
-    expect(nearestText(prices, 61000, 0)).toBe("내 가격 60,000까지 -1.6%");
-    expect(nearestText([], 61000, 0)).toBeUndefined();
+    expect(nearestText(prices, 75000, "005930.KS")).toBe("목표 80,000까지 +6.7%");
+    expect(nearestText(prices, 61000, "005930.KS")).toBe("내 가격 60,000까지 -1.6%");
+    expect(nearestText([], 61000, "005930.KS")).toBeUndefined();
   });
 
   it("그림에는 직접 적은 값이라고 적는다", () => {
-    expect(myPriceNotes([at(80000, "목표"), at(60000)], 0)).toEqual([
+    expect(myPriceNotes([at(80000, "목표"), at(60000)], "005930.KS")).toEqual([
       "내 가격선(직접 적은 값): 목표 80,000, 내 가격 60,000",
     ]);
-    expect(myPriceNotes([], 0)).toEqual([]);
+    expect(myPriceNotes([], "AAPL")).toEqual([]);
   });
 });

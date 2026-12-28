@@ -178,12 +178,12 @@ function SymbolChart({ code }: { code: string }) {
                 mine={mine}
                 precision={precision}
               />
+              {lines.length + mine.length > 0 && (
+                <p className="muted">
+                  가격축의 이름표는 겹치면 일부만 보입니다. 모든 가격은 표에 있습니다.
+                </p>
+              )}
             </>
-          )}
-          {lines.length + mine.length > 0 && (
-            <p className="muted">
-              가격축의 이름표는 겹치면 일부만 보입니다. 모든 가격은 표에 있습니다.
-            </p>
           )}
           {/* 금액선·지표는 참고값이다 — 계산 근거를 함께 보여 준다(AGENTS.md) */}
           {basisText(toggles) && (
@@ -215,13 +215,7 @@ function SymbolChart({ code }: { code: string }) {
               />
             ))}
           </div>
-          <MyPricesPanel
-            code={symbolCode}
-            prices={mine}
-            saved={saved}
-            close={close}
-            precision={precision}
-          />
+          <MyPricesPanel code={symbolCode} prices={mine} saved={saved} close={close} />
           {hasLines && interval !== "1d" && (
             <p className="muted">금액선은 봉을 바꿔도 일봉으로 계산합니다.</p>
           )}

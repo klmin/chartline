@@ -550,6 +550,12 @@ aside td.basis {
   min-width: 0;
 }
 
+/* 띄어 쓰지 않은 긴 메모가 좁은 화면을 넘지 않게 한다 */
+.my-prices tbody th {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 .my-prices td button {
   padding: 0 6px;
   border: 0;

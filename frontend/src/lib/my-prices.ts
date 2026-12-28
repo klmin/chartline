@@ -1,4 +1,4 @@
-import { formatPrice } from "@/lib/price-lines";
+import { pricePrecision } from "@/lib/price-lines";
 import { createStoredValue } from "@/lib/stored-value";
 import { SYMBOL_CODE } from "@/lib/watchlist";
 
@@ -9,6 +9,8 @@ export type MyPrices = Readonly<Record<string, readonly MyPrice[]>>;
 
 export const MY_PRICES_MAX = 10; // 종목마다
 export const MEMO_MAX = 20;
+const DIGITS = 6; // 서버가 주는 시세도 소수 여섯째 자리까지다
+export const MIN_PRICE = 10 ** -DIGITS;
 /** 적은 가격이 없을 때(같은 참조라 차트를 다시 만들지 않는다) */
 export const NO_PRICES: readonly MyPrice[] = [];
 
@@ -27,8 +29,9 @@ export function parseMyPrices(stored: unknown): MyPrices {
 
 function parsePrices(items: unknown[]): MyPrice[] {
   const prices = new Map<number, MyPrice>();
-  for (const { price, memo } of items.map(Object)) {
-    if (!Number.isFinite(price) || price <= 0 || typeof memo !== "string") continue;
+  for (const { price: raw, memo } of items.map(Object)) {
+    const price = Number.isFinite(raw) ? Number(raw.toFixed(DIGITS)) : 0;
+    if (price <= 0 || typeof memo !== "string") continue;
     prices.set(price, { price, memo: memo.trim().slice(0, MEMO_MAX) });
   }
   return [...prices.values()].slice(0, MY_PRICES_MAX).sort((a, b) => b.price - a.price);
@@ -44,6 +47,14 @@ export function removePrice(all: MyPrices, code: string, price: number): MyPrice
 
 export function myPriceTitle({ memo }: MyPrice): string {
   return memo || "내 가격";
+}
+
+/** 적은 대로 보인다. 시세의 자릿수로 줄이면 환율·금리·싼 코인에서 다른 가격이 같아 보인다 */
+export function myPriceText({ price }: MyPrice, code: string): string {
+  return price.toLocaleString("ko-KR", {
+    minimumFractionDigits: pricePrecision(code),
+    maximumFractionDigits: DIGITS,
+  });
 }
 
 const GAP = new Intl.NumberFormat("ko-KR", {
@@ -62,18 +73,18 @@ export function gapText({ price }: MyPrice, current: number): string {
 export function nearestText(
   prices: readonly MyPrice[],
   current: number,
-  precision: number,
+  code: string,
 ): string | undefined {
   const [nearest] = prices.toSorted(
     (a, b) => Math.abs(a.price - current) - Math.abs(b.price - current),
   );
   if (!nearest) return undefined;
-  return `${myPriceTitle(nearest)} ${formatPrice(nearest.price, precision)}까지 ${gapText(nearest, current)}`;
+  return `${myPriceTitle(nearest)} ${myPriceText(nearest, code)}까지 ${gapText(nearest, current)}`;
 }
 
 /** 저장한 그림에 적을 줄 */
-export function myPriceNotes(prices: readonly MyPrice[], precision: number): string[] {
+export function myPriceNotes(prices: readonly MyPrice[], code: string): string[] {
   if (prices.length === 0) return [];
-  const items = prices.map((p) => `${myPriceTitle(p)} ${formatPrice(p.price, precision)}`);
+  const items = prices.map((p) => `${myPriceTitle(p)} ${myPriceText(p, code)}`);
   return [`내 가격선(직접 적은 값): ${items.join(", ")}`];
 }

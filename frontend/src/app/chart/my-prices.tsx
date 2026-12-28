@@ -5,20 +5,20 @@ import {
   gapText,
   MEMO_MAX,
   MY_PRICES_MAX,
+  MIN_PRICE,
   type MyPrice,
   myPrices,
+  myPriceText,
   myPriceTitle,
   removePrice,
 } from "@/lib/my-prices";
-import { formatPrice } from "@/lib/price-lines";
 
-/** 직접 적은 가격의 목록과 입력 칸. 추가는 이 종목의 차트를 받은 뒤에만 할 수 있다(자릿수를 알아야 한다) */
+/** 직접 적은 가격의 목록과 입력 칸. 추가는 이 종목의 차트를 받은 뒤에만 할 수 있다(없는 종목에 남지 않게) */
 export function MyPricesPanel({
   code,
   prices,
   saved,
   close,
-  precision,
 }: {
   /** 대문자 */
   code: string;
@@ -26,13 +26,12 @@ export function MyPricesPanel({
   saved: boolean;
   /** 차트의 마지막 종가 */
   close?: number;
-  precision: number;
 }) {
   const full = prices.length >= MY_PRICES_MAX;
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
-    const price = Number(Number(form.get("price")).toFixed(precision));
+    const price = Number(form.get("price"));
     myPrices.update((all) => addPrice(all, code, { price, memo: String(form.get("memo")) }));
     event.currentTarget.reset();
   };
@@ -51,7 +50,7 @@ export function MyPricesPanel({
           </thead>
           <tbody>
             {prices.map((item) => {
-              const price = formatPrice(item.price, precision);
+              const price = myPriceText(item, code);
               return (
                 <tr key={item.price}>
                   <th scope="row">{myPriceTitle(item)}</th>
@@ -79,7 +78,7 @@ export function MyPricesPanel({
             type="number"
             inputMode="decimal"
             required
-            min={10 ** -precision}
+            min={MIN_PRICE}
             step="any"
             aria-label="가격"
             placeholder="가격"
