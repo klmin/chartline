@@ -124,14 +124,14 @@ KRX = (".KS", ".KQ")
 
 
 def round_change(code: str, price: float, change: float) -> float:
-    """오차를 덜어 낸 등락폭. 국내 종목은 호가 단위가 오차보다 훨씬 커서, 오차의 두 배가 넘는 자리로
-    반올림하면 실제 등락폭이 된다(7999.4 → 8000). 그 밖에는 호가를 몰라 자릿수만 줄인다"""
+    """오차를 덜어 낸 등락폭. 국내 종목은 10만 원 미만이면 1원, 그 이상이면 주식과 ETF 모두 5원의 배수로만
+    움직이므로, 거기에 맞추면 50만 원 미만은 거의 실제 등락폭이 된다. 그 밖에는 호가를 몰라 자릿수만 줄인다"""
     if price <= 0:
         return round(change, 6)
-    error = price * RATE_ERROR
-    return round(
-        change, floor(-log10(2 * error)) if code.endswith(KRX) else 6 + floor(-log10(error))
-    )
+    if code.endswith(KRX):
+        tick = 1 if price < 100_000 else 5
+        return float(round(change / tick) * tick)
+    return round(change, 6 + floor(-log10(price * RATE_ERROR)))
 
 
 def to_overview_quote(quote: Quote) -> OverviewQuote:
