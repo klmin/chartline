@@ -8,6 +8,8 @@ from datetime import date
 
 from app.analysis.backtest import performance
 
+MAX_GAP_DAYS = 14  # 긴 연휴보다 길다. 거래정지 앞의 종가를 한 달 전 값처럼 쓰지 않는다
+
 
 def months_before(day: date, months: int) -> date:
     """같은 날짜가 없는 달이면 그 달의 마지막 날(3월 31일의 한 달 전은 2월 28일)"""
@@ -23,9 +25,9 @@ class PeriodReturn:
 
 
 def return_since(days: Sequence[date], closes: Sequence[float], start: date) -> PeriodReturn | None:
-    """start 까지의 마지막 종가 대비. 그때 봉이 없거나 기간 안에 0 이하의 종가가 있으면 값이 없다"""
+    """start 까지의 마지막 종가 대비. 그때 봉이 없거나(상장 전, 거래정지) 기간 안에 0 이하의 종가가 있으면 값이 없다"""
     at = bisect_right(days, start) - 1
-    if at < 0 or min(closes[at:]) <= 0:
+    if at < 0 or (start - days[at]).days > MAX_GAP_DAYS or min(closes[at:]) <= 0:
         return None
     result = performance([close / closes[at] for close in closes[at:]])
     return PeriodReturn(days[at], result.total_return, result.max_drawdown)

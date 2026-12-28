@@ -91,8 +91,13 @@ export function MonthlyReturns({ code, to }: { code: string; to: string }) {
   );
 }
 
-const periodName = (months: number | null) =>
-  months === null ? "올해" : months < 12 ? `${months}개월` : `${months / 12}년`;
+/** 해는 숫자로 적는다. 새해 첫 거래일 전에는 "올해"가 지난해의 값이 된다 */
+const periodName = ({ months, base }: Data["periods"][number]) =>
+  months === null
+    ? `${Number(base?.slice(0, 4)) + 1}년 들어`
+    : months < 12
+      ? `${months}개월`
+      : `${months / 12}년`;
 
 /** 시세가 모자란 기간은 빼고 보인다 */
 function Periods({ periods }: { periods: Data["periods"] }) {
@@ -106,9 +111,9 @@ function Periods({ periods }: { periods: Data["periods"] }) {
           <thead>
             <tr>
               <th scope="col">기간</th>
-              {known.map(({ months, base }) => (
-                <th key={months} scope="col" title={`${base} 종가부터`}>
-                  {periodName(months)}
+              {known.map((period) => (
+                <th key={period.months} scope="col" title={`${period.base} 종가부터`}>
+                  {periodName(period)}
                 </th>
               ))}
             </tr>
@@ -137,7 +142,7 @@ function Periods({ periods }: { periods: Data["periods"] }) {
       </div>
       <p className="muted">
         단위 %. 마지막 봉에서 그만큼 거슬러 간 날까지의 마지막 종가 대비이고 수정주가 기준입니다.
-        올해는 지난해 마지막 종가부터입니다. 최대 낙폭은 기간 안의 고점(종가)에서 가장 크게 내린
+        해는 그 전해 마지막 종가부터입니다. 최대 낙폭은 기간 안의 고점(종가)에서 가장 크게 내린
         폭입니다.
       </p>
     </>

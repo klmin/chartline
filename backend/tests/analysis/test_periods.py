@@ -42,6 +42,12 @@ def test_no_value() -> None:
     assert return_since([], [], date(2026, 1, 1)) is None
 
 
+def test_close_before_long_halt_is_not_a_base() -> None:
+    days = [date(2026, 1, 2), date(2026, 3, 2)]
+    assert return_since(days, [100, 50], date(2026, 1, 16)) is not None  # 14일
+    assert return_since(days, [100, 50], date(2026, 1, 17)) is None
+
+
 def test_annualized() -> None:
     assert annualized(0.21, 2) == pytest.approx(0.1)
     assert annualized(-0.19, 2) == pytest.approx(-0.1)

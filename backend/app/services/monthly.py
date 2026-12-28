@@ -33,7 +33,9 @@ class MonthSummary(BaseModel):
 class PeriodReturns(BaseModel):
     """마지막 봉에서 거슬러 잰 수익률. 그만큼의 시세가 없으면 값이 모두 null"""
 
-    months: int | None = Field(description="거스른 개월 수. null 은 올해(지난해 마지막 종가부터)")
+    months: int | None = Field(
+        description="거스른 개월 수. null 은 마지막 봉이 든 해(그 전해 마지막 종가부터)"
+    )
     base: date | None = Field(description="견준 종가의 날짜")
     total: float | None
     annual: float | None = Field(description="연평균(복리). 1년을 넘는 기간에만 있다")

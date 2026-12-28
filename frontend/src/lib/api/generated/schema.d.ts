@@ -709,7 +709,7 @@ export interface components {
             max_drawdown: number | null;
             /**
              * Months
-             * @description 거스른 개월 수. null 은 올해(지난해 마지막 종가부터)
+             * @description 거스른 개월 수. null 은 마지막 봉이 든 해(그 전해 마지막 종가부터)
              */
             months: number | null;
             /** Total */

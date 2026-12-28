@@ -69,7 +69,7 @@ describe("MonthlyReturns", () => {
     );
     const table = await screen.findByRole("region", { name: "기간별 수익률 표" });
     expect(within(table).getAllByRole("row").map(texts)).toEqual([
-      ["기간", "1개월", "3년", "올해"],
+      ["기간", "1개월", "3년", "2026년 들어"],
       ["수익률", "+5.0", "+72.8", "-10.0"],
       ["연평균", "–", "+20.0", "–"],
       ["최대 낙폭", "25.5", "25.5", "25.5"],
