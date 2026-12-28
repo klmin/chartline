@@ -20,7 +20,7 @@ export function Watchlist() {
   // 가져오기는 내 가격선과 보유 종목도 저장한다
   const { saved: pricesSaved } = useStoredValue(myPrices);
   const { saved: holdingsSaved } = useStoredValue(holdings);
-  const { value: order } = useStoredValue(watchOrder);
+  const { value: order, saved: orderSaved } = useStoredValue(watchOrder);
   const [sorting, setSorting] = useState(false);
   const several = (items?.length ?? 0) > 1;
   const sortable = several && order === "mine"; // 등락순으로 보는 동안은 옮길 자리가 없다
@@ -61,7 +61,7 @@ export function Watchlist() {
       {items && items.length > 0 && (
         <Cards items={items} order={order ?? "mine"} sorting={sorting && sortable} />
       )}
-      {!(saved && pricesSaved && holdingsSaved) && (
+      {!(saved && orderSaved && pricesSaved && holdingsSaved) && (
         <p role="status">브라우저에 저장하지 못했습니다. 이 탭에서만 유지됩니다.</p>
       )}
       <p>
@@ -106,7 +106,7 @@ function Cards({ items, order, sorting }: { items: Items; order: WatchOrder; sor
         </p>
       )}
       <ul aria-label="관심종목">
-        {sortByChange(items, order, (code) => quotes.get(code)?.quote).map(({ code, name }, i) => (
+        {sortByChange(items, order, quotes).map(({ code, name }, i) => (
           <li key={code}>
             <QuoteCard
               code={code}
