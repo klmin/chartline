@@ -1073,6 +1073,90 @@
         "title": "MarketSentiment",
         "type": "object"
       },
+      "MonthSummary": {
+        "description": "해마다의 같은 달을 모은 값. 아직 끝나지 않은 달은 넣지 않는다",
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "mean": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mean"
+          },
+          "up_ratio": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "오른 해의 비율",
+            "title": "Up Ratio"
+          }
+        },
+        "required": [
+          "count",
+          "mean",
+          "up_ratio"
+        ],
+        "title": "MonthSummary",
+        "type": "object"
+      },
+      "MonthlyReturns": {
+        "properties": {
+          "ongoing": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "마지막 달이 끝나지 않았으면 그 마지막 봉의 날짜",
+            "title": "Ongoing"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "summary": {
+            "description": "1~12월",
+            "items": {
+              "$ref": "#/components/schemas/MonthSummary"
+            },
+            "title": "Summary",
+            "type": "array"
+          },
+          "years": {
+            "description": "최근 해부터",
+            "items": {
+              "$ref": "#/components/schemas/YearReturns"
+            },
+            "title": "Years",
+            "type": "array"
+          }
+        },
+        "required": [
+          "source",
+          "years",
+          "summary",
+          "ongoing"
+        ],
+        "title": "MonthlyReturns",
+        "type": "object"
+      },
       "OverviewGroup": {
         "properties": {
           "items": {
@@ -2005,6 +2089,48 @@
           "from_low"
         ],
         "title": "YearRange",
+        "type": "object"
+      },
+      "YearReturns": {
+        "properties": {
+          "months": {
+            "description": "1~12월. 0.1 = 10%",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Months",
+            "type": "array"
+          },
+          "total": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "지난해 마지막 종가 대비. 상장한 해는 null",
+            "title": "Total"
+          },
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "year",
+          "months",
+          "total"
+        ],
+        "title": "YearReturns",
         "type": "object"
       }
     }
@@ -3002,6 +3128,58 @@
           }
         },
         "summary": "Get Chart",
+        "tags": [
+          "market"
+        ]
+      }
+    },
+    "/api/symbols/{code}/monthly-returns": {
+      "get": {
+        "description": "달마다 앞 달 마지막 종가 대비 수익률. 받을 수 있는 전체 기간이다",
+        "operationId": "get_monthly_returns_api_symbols__code__monthly_returns_get",
+        "parameters": [
+          {
+            "description": "시세 코드(005930.KS, AAPL)",
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "description": "시세 코드(005930.KS, AAPL)",
+              "pattern": "^[A-Za-z0-9.\\-=^]{1,20}$",
+              "title": "Code",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MonthlyReturns"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "종목이 없다"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "502": {
+            "description": "시세 제공처 장애"
+          }
+        },
+        "summary": "Get Monthly Returns",
         "tags": [
           "market"
         ]

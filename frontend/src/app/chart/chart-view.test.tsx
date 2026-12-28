@@ -18,6 +18,10 @@ const params = { code: "005930.KS" as string | null };
 vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(params.code ? { code: params.code } : {}),
 }));
+// 따로 요청하는 칸이라 여기서는 어느 종목인지만 본다(monthly-returns.test.tsx)
+vi.mock("./monthly-returns", () => ({
+  MonthlyReturns: ({ code }: { code: string }) => <p>월별 {code}</p>,
+}));
 vi.mock("@/lib/chart-image", () => ({ annotate: vi.fn(), download: vi.fn() }));
 // 캔버스를 쓰는 차트 라이브러리는 jsdom 에서 그릴 수 없다 — 받은 데이터만 확인한다
 const setData = vi.fn();
@@ -543,6 +547,7 @@ describe("ChartView", () => {
 
     // 토글마다 키가 바뀌어 다시 받는다. 마지막 요청이 두 토글을 모두 반영한다
     await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3));
+    expect(screen.getByText("월별 005930.KS")).toBeTruthy();
     const second = (fetchMock.mock.calls[2]?.[0] as URL).searchParams;
     expect([second.get("bb"), second.get("macd")]).toEqual(["20,2", null]);
   });

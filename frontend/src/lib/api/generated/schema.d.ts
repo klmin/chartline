@@ -183,6 +183,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/symbols/{code}/monthly-returns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Monthly Returns
+         * @description 달마다 앞 달 마지막 종가 대비 수익률. 받을 수 있는 전체 기간이다
+         */
+        get: operations["get_monthly_returns_api_symbols__code__monthly_returns_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -569,6 +589,41 @@ export interface components {
             /** Week Ago */
             week_ago: number;
         };
+        /**
+         * MonthSummary
+         * @description 해마다의 같은 달을 모은 값. 아직 끝나지 않은 달은 넣지 않는다
+         */
+        MonthSummary: {
+            /** Count */
+            count: number;
+            /** Mean */
+            mean: number | null;
+            /**
+             * Up Ratio
+             * @description 오른 해의 비율
+             */
+            up_ratio: number | null;
+        };
+        /** MonthlyReturns */
+        MonthlyReturns: {
+            /**
+             * Ongoing
+             * @description 마지막 달이 끝나지 않았으면 그 마지막 봉의 날짜
+             */
+            ongoing: string | null;
+            /** Source */
+            source: string;
+            /**
+             * Summary
+             * @description 1~12월
+             */
+            summary: components["schemas"]["MonthSummary"][];
+            /**
+             * Years
+             * @description 최근 해부터
+             */
+            years: components["schemas"]["YearReturns"][];
+        };
         /** OverviewGroup */
         OverviewGroup: {
             /** Items */
@@ -954,6 +1009,21 @@ export interface components {
              */
             low_date: string;
         };
+        /** YearReturns */
+        YearReturns: {
+            /**
+             * Months
+             * @description 1~12월. 0.1 = 10%
+             */
+            months: (number | null)[];
+            /**
+             * Total
+             * @description 지난해 마지막 종가 대비. 상장한 해는 null
+             */
+            total: number | null;
+            /** Year */
+            year: number;
+        };
     };
     responses: never;
     parameters: never;
@@ -1319,6 +1389,52 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Chart"];
+                };
+            };
+            /** @description 종목이 없다 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description 시세 제공처 장애 */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_monthly_returns_api_symbols__code__monthly_returns_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 시세 코드(005930.KS, AAPL) */
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonthlyReturns"];
                 };
             };
             /** @description 종목이 없다 */
