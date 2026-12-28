@@ -9,6 +9,7 @@ import { useStoredValue } from "@/lib/hooks/use-stored-value";
 import { useTrends } from "@/lib/hooks/use-trends";
 import { useWatchlist } from "@/lib/hooks/use-watchlist";
 import { myPrices, cardNote, NO_PRICES } from "@/lib/my-prices";
+import { notes } from "@/lib/notes";
 import { sortByChange, WATCH_ORDERS, type WatchOrder, watchOrder } from "@/lib/watch-order";
 import { moveIn, removeFrom, type Watchlist as Items, watchlist } from "@/lib/watchlist";
 
@@ -17,9 +18,10 @@ import { QuoteCard } from "./quote-card";
 
 export function Watchlist() {
   const { items, saved } = useWatchlist();
-  // 가져오기는 내 가격선과 보유 종목도 저장한다
+  // 가져오기는 내 가격선, 보유 종목, 메모도 저장한다
   const { saved: pricesSaved } = useStoredValue(myPrices);
   const { saved: holdingsSaved } = useStoredValue(holdings);
+  const { saved: notesSaved } = useStoredValue(notes);
   const { value: order, saved: orderSaved } = useStoredValue(watchOrder);
   const [sorting, setSorting] = useState(false);
   const several = (items?.length ?? 0) > 1;
@@ -61,13 +63,13 @@ export function Watchlist() {
       {items && items.length > 0 && (
         <Cards items={items} order={order ?? "mine"} sorting={sorting && sortable} />
       )}
-      {!(saved && orderSaved && pricesSaved && holdingsSaved) && (
+      {!(saved && orderSaved && pricesSaved && holdingsSaved && notesSaved) && (
         <p role="status">브라우저에 저장하지 못했습니다. 이 탭에서만 유지됩니다.</p>
       )}
       <p>
         <small>
           지금 쓰는 브라우저나 앱에만 저장됩니다. 다른 PC 나 브라우저에는 보이지 않고, 인터넷 사용
-          기록을 지우면 사라질 수 있습니다. 내보내기는 관심종목, 내 가격선, 보유 종목을 파일로
+          기록을 지우면 사라질 수 있습니다. 내보내기는 관심종목, 내 가격선, 보유 종목, 메모를 파일로
           저장하고, 가져오기는 지금 목록을 둔 채 파일의 것을 더합니다.
         </small>
       </p>

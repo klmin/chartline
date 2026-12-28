@@ -284,6 +284,7 @@ small {
 button,
 input,
 select,
+textarea,
 a.button {
   padding: 5px 12px;
   border: 1px solid var(--border);
@@ -617,6 +618,12 @@ td .reached {
   padding: 0 6px;
   border: 0;
   background: none;
+}
+
+.note textarea {
+  box-sizing: border-box;
+  width: 100%;
+  resize: vertical;
 }
 
 .line-settings {
