@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { errorMessage } from "@/lib/api/error-message";
-import { monthlyQueries } from "@/lib/api/monthly";
+import { type MonthlyReturns as Data, monthlyQueries } from "@/lib/api/monthly";
 import { signedPercent } from "@/lib/backtest";
 import { TREND_COLORS } from "@/lib/market-overview";
 import { cssColor } from "@/lib/theme";
@@ -11,23 +11,25 @@ const SHOWN_YEARS = 10;
 const FULL_COLOR = 0.2; // 이만큼 오르내리면 가장 진하다
 const MAX_SHARE = 45; // 배경에 섞는 비율(%). 더 진하면 글자가 읽히지 않는다
 
-/** 연도별·월별 수익률. 계산은 서버가 한다 */
+/** 기간별 수익률과 연도별·월별 수익률. 계산은 서버가 한다 */
 export function MonthlyReturns({ code, to }: { code: string; to: string }) {
   const { data, error } = useQuery(monthlyQueries.returns(code, to));
   const [all, setAll] = useState(false);
   const years = data?.years ?? [];
   const oldest = years.at(-1)?.year;
   return (
-    <section aria-label="월별 수익률" className="card monthly">
-      <h2>월별 수익률</h2>
+    <section aria-label="수익률" className="card monthly">
+      <h2>수익률</h2>
       {error ? (
-        <p role="alert">{errorMessage(error, "월별 수익률을 불러오지 못했습니다")}</p>
+        <p role="alert">{errorMessage(error, "수익률을 불러오지 못했습니다")}</p>
       ) : !data ? (
         <p>불러오는 중…</p>
       ) : years.length === 0 ? (
         <p>두 달 이상의 시세가 있어야 계산할 수 있습니다.</p>
       ) : (
         <>
+          <Periods periods={data.periods} />
+          <h3>월별 수익률</h3>
           <div className="scroll" role="region" aria-label="월별 수익률 표" tabIndex={0}>
             <table>
               <thead>
@@ -86,6 +88,59 @@ export function MonthlyReturns({ code, to }: { code: string; to: string }) {
         </>
       )}
     </section>
+  );
+}
+
+const periodName = (months: number | null) =>
+  months === null ? "올해" : months < 12 ? `${months}개월` : `${months / 12}년`;
+
+/** 시세가 모자란 기간은 빼고 보인다 */
+function Periods({ periods }: { periods: Data["periods"] }) {
+  const known = periods.filter(({ total }) => total !== null);
+  if (known.length === 0) return null;
+  return (
+    <>
+      <h3>기간별 수익률</h3>
+      <div className="scroll" role="region" aria-label="기간별 수익률 표" tabIndex={0}>
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">기간</th>
+              {known.map(({ months, base }) => (
+                <th key={months} scope="col" title={`${base} 종가부터`}>
+                  {periodName(months)}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row">수익률</th>
+              {known.map(({ months, total }) => (
+                <Cell key={months} value={total} />
+              ))}
+            </tr>
+            <tr>
+              <th scope="row">연평균</th>
+              {known.map(({ months, annual }) => (
+                <Cell key={months} value={annual} />
+              ))}
+            </tr>
+            <tr>
+              <th scope="row">최대 낙폭</th>
+              {known.map(({ months, max_drawdown }) => (
+                <td key={months}>{((max_drawdown ?? 0) * 100).toFixed(1)}</td>
+              ))}
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p className="muted">
+        단위 %. 마지막 봉에서 그만큼 거슬러 간 날까지의 마지막 종가 대비이고 수정주가 기준입니다.
+        올해는 지난해 마지막 종가부터입니다. 최대 낙폭은 기간 안의 고점(종가)에서 가장 크게 내린
+        폭입니다.
+      </p>
+    </>
   );
 }
 

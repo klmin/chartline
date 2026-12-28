@@ -622,6 +622,8 @@ export interface components {
              * @description 마지막 달이 끝나지 않았으면 그 마지막 봉의 날짜
              */
             ongoing: string | null;
+            /** Periods */
+            periods: components["schemas"]["PeriodReturns"][];
             /** Source */
             source: string;
             /**
@@ -684,6 +686,34 @@ export interface components {
             max_drawdown: number;
             /** Total Return */
             total_return: number;
+        };
+        /**
+         * PeriodReturns
+         * @description 마지막 봉에서 거슬러 잰 수익률. 그만큼의 시세가 없으면 값이 모두 null
+         */
+        PeriodReturns: {
+            /**
+             * Annual
+             * @description 연평균(복리). 1년을 넘는 기간에만 있다
+             */
+            annual: number | null;
+            /**
+             * Base
+             * @description 견준 종가의 날짜
+             */
+            base: string | null;
+            /**
+             * Max Drawdown
+             * @description 기간 안의 고점(종가) 대비 가장 크게 내린 폭
+             */
+            max_drawdown: number | null;
+            /**
+             * Months
+             * @description 거스른 개월 수. null 은 올해(지난해 마지막 종가부터)
+             */
+            months: number | null;
+            /** Total */
+            total: number | null;
         };
         /**
          * PivotPeriodOut

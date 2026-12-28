@@ -15,6 +15,15 @@ const summary = [
   ...Array.from({ length: 11 }, () => ({ count: 0, mean: null, up_ratio: null })),
 ];
 
+const period = (months: number | null, total: number | null, annual: number | null = null) => ({
+  months,
+  base: total === null ? null : "2025-12-30",
+  total,
+  annual,
+  max_drawdown: total === null ? null : 0.255,
+});
+const periods = [period(1, 0.05), period(36, 0.728, 0.2), period(60, null), period(null, -0.1)];
+
 function show(response: () => Response) {
   const fetchMock = vi.fn().mockImplementation(async () => response());
   vi.stubGlobal("fetch", fetchMock);
@@ -37,13 +46,13 @@ describe("MonthlyReturns", () => {
   it("달마다 부호와 함께 적고, 끝나지 않은 달과 해를 구분한다", async () => {
     const years = [year(2026, 0.0512, -0.031), year(2025, -0.2)];
     const fetchMock = show(() =>
-      Response.json({ source: "fake", years, summary, ongoing: "2026-01-15" }),
+      Response.json({ source: "fake", periods, years, summary, ongoing: "2026-01-15" }),
     );
-    await screen.findByRole("table");
+    const table = await screen.findByRole("region", { name: "월별 수익률 표" });
     const url = fetchMock.mock.calls[0]?.[0] as URL;
     expect(url.pathname + url.search).toBe("/api/symbols/%5EGSPC/monthly-returns?to=2026-01-15");
 
-    const [, first, second, mean, up] = screen.getAllByRole("row");
+    const [, first, second, mean, up] = within(table).getAllByRole("row");
     expect(texts(first!)).toEqual(["2026", "+5.1", ...Array(11).fill("–"), "-3.1"]);
     expect(texts(second!).slice(0, 2)).toEqual(["2025", "-20.0"]);
     expect(texts(mean!).slice(0, 3)).toEqual(["평균", "+1.2", "–"]);
@@ -54,10 +63,26 @@ describe("MonthlyReturns", () => {
     expect(screen.queryByRole("button")).toBeNull();
   });
 
+  it("기간별 수익률은 시세가 있는 기간만 보인다", async () => {
+    show(() =>
+      Response.json({ source: "fake", periods, years: [year(2026, 0)], summary, ongoing: null }),
+    );
+    const table = await screen.findByRole("region", { name: "기간별 수익률 표" });
+    expect(within(table).getAllByRole("row").map(texts)).toEqual([
+      ["기간", "1개월", "3년", "올해"],
+      ["수익률", "+5.0", "+72.8", "-10.0"],
+      ["연평균", "–", "+20.0", "–"],
+      ["최대 낙폭", "25.5", "25.5", "25.5"],
+    ]);
+  });
+
   it("오래된 해는 눌러야 보인다", async () => {
     const years = Array.from({ length: 12 }, (_, i) => year(2026 - i, 0.01));
-    show(() => Response.json({ source: "fake", years, summary, ongoing: null }));
-    const body = () => within(screen.getAllByRole("rowgroup")[1]!).getAllByRole("row").length;
+    show(() => Response.json({ source: "fake", periods, years, summary, ongoing: null }));
+    const body = () =>
+      within(
+        within(screen.getByRole("region", { name: "월별 수익률 표" })).getAllByRole("rowgroup")[1]!,
+      ).getAllByRole("row").length;
     const button = await screen.findByRole("button", { name: "2015년부터 모두 보기" });
     expect(body()).toBe(10);
     fireEvent.click(button);
@@ -67,7 +92,7 @@ describe("MonthlyReturns", () => {
   });
 
   it("값이 없거나 받지 못하면 알린다", async () => {
-    show(() => Response.json({ source: "fake", years: [], summary, ongoing: null }));
+    show(() => Response.json({ source: "fake", periods, years: [], summary, ongoing: null }));
     expect(await screen.findByText(/두 달 이상의 시세/)).toBeTruthy();
     cleanup();
     show(() => new Response("", { status: 502 }));
