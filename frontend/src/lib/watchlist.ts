@@ -32,6 +32,13 @@ export function removeFrom(list: Watchlist, code: string): Watchlist {
   return list.filter((item) => item.code !== code);
 }
 
+/** 한 자리 앞(-1)이나 뒤(1)로 옮긴다. 끝에서는 그대로다 */
+export function moveIn(list: Watchlist, code: string, step: -1 | 1): Watchlist {
+  const from = list.findIndex((item) => item.code === code);
+  const [item, other] = [list[from], list[from + step]];
+  return item && other ? list.with(from, other).with(from + step, item) : list;
+}
+
 /** 이름을 몰라 코드로 저장한 항목의 이름을 채운다 */
 export function fillName(list: Watchlist, { code, name }: WatchItem): Watchlist {
   return list.map((item) => (item.code === code && item.name === code ? { code, name } : item));

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { addTo, fillName, parseWatchlist, removeFrom, WATCHLIST_MAX } from "./watchlist";
+import { addTo, fillName, moveIn, parseWatchlist, removeFrom, WATCHLIST_MAX } from "./watchlist";
 
 const item = (code: string, name = code) => ({ code, name });
 const many = (count: number) => Array.from({ length: count }, (_, i) => item(`S${i}`));
@@ -31,6 +31,16 @@ describe("watchlist", () => {
   it("40개까지만", () => {
     expect(parseWatchlist(many(50))).toEqual(many(WATCHLIST_MAX));
     expect(addTo(many(WATCHLIST_MAX), item("NEW"))).toEqual(many(WATCHLIST_MAX));
+  });
+
+  it("한 자리씩 옮기고 끝에서는 그대로 둔다", () => {
+    const codes = (list: ReturnType<typeof moveIn>) => list.map(({ code }) => code).join("");
+    const list = [item("A"), item("B"), item("C")];
+    expect(codes(moveIn(list, "B", -1))).toBe("BAC");
+    expect(codes(moveIn(list, "B", 1))).toBe("ACB");
+    expect(moveIn(list, "A", -1)).toBe(list);
+    expect(moveIn(list, "C", 1)).toBe(list);
+    for (const step of [-1, 1] as const) expect(moveIn(list, "없음", step)).toBe(list);
   });
 
   it("추가는 맨 뒤, 빼기는 그 종목만", () => {

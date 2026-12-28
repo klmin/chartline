@@ -5,8 +5,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { timeText } from "@/lib/market-overview";
 
+import { saveFile } from "@/lib/download";
+
 import { Watchlist } from "./watchlist";
 
+vi.mock("@/lib/download", () => ({ saveFile: vi.fn() }));
 vi.mock("@/lib/hooks/use-trends", () => ({ useTrends: () => undefined }));
 
 const KEY = "chartline.watchlist";
@@ -93,6 +96,60 @@ describe("Watchlist", () => {
     expect(cards()[1]).toHaveLength(4);
   });
 
+  it("순서를 바꿔도 시세를 다시 받지 않는다", async () => {
+    store(["005930.KS", "삼성전자"], ["AAPL", "Apple"]);
+    const fetchMock = renderList();
+    await settle();
+    const names = () => cards().map(([name]) => name);
+    fireEvent.click(screen.getByRole("button", { name: "순서 바꾸기" }));
+    const forward = screen.getByRole("button", { name: "Apple 앞으로" });
+    expect(forward.getAttribute("aria-disabled")).toBe("false");
+    fireEvent.click(forward);
+    expect(names()).toEqual(["Apple", "삼성전자"]);
+    fireEvent.click(forward); // 맨 앞에서는 그대로다
+    expect(names()).toEqual(["Apple", "삼성전자"]);
+    expect(forward.getAttribute("aria-disabled")).toBe("true");
+    await settle();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole("button", { name: "순서 바꾸기" }));
+    expect(screen.queryByRole("button", { name: "Apple 뒤로" })).toBeNull();
+  });
+
+  it("내보낸 파일을 다른 브라우저에서 가져오면 있던 것에 더한다", async () => {
+    store(["AAPL", "Apple"]);
+    localStorage.setItem("chartline.my-prices", '{"AAPL":[{"price":300,"memo":"목표"}]}');
+    renderList();
+    fireEvent.click(screen.getByRole("button", { name: "내보내기" }));
+    const [file, name] = vi.mocked(saveFile).mock.calls[0]!;
+    expect(name).toMatch(/^chartline-\d{4}-\d{2}-\d{2}\.json$/);
+    cleanup();
+
+    localStorage.clear();
+    store(["005930.KS", "삼성전자"]);
+    renderList();
+    const pick = async (content: Blob) => {
+      const files = [new File([content], "backup.json")];
+      fireEvent.change(screen.getByLabelText("백업 파일"), { target: { files } });
+      await vi.waitFor(() => expect(screen.getByRole("status")).toBeTruthy());
+    };
+    await pick(file);
+    expect(screen.getByRole("status").textContent).toBe("관심종목 1개, 내 가격 1개를 더했습니다.");
+    expect(cards().map(([title]) => title)).toEqual(["삼성전자", "Apple"]);
+    expect(localStorage.getItem("chartline.my-prices")).toContain("300");
+  });
+
+  it("다른 파일은 받지 않고 목록을 그대로 둔다", async () => {
+    store(["AAPL", "Apple"]);
+    renderList();
+    const files = [new File(['{"watchlist":[]}'], "other.json")];
+    fireEvent.change(screen.getByLabelText("백업 파일"), { target: { files } });
+    await vi.waitFor(() =>
+      expect(screen.getByRole("status").textContent).toBe("chartline 에서 내보낸 파일이 아닙니다."),
+    );
+    expect(cards()).toHaveLength(1);
+  });
+
   it("비어 있으면 요청하지 않고 추가하는 방법을 알린다", async () => {
     const fetchMock = renderList();
     await settle(60_000);
@@ -156,6 +213,6 @@ describe("Watchlist", () => {
     act(() => void window.dispatchEvent(new StorageEvent("storage", { key: KEY })));
     await settle();
     expect(within(screen.getByRole("list")).getAllByRole("link")).toHaveLength(2);
-    expect(codes(fetchMock)[1]).toBe("AAPL,005930.KS");
+    expect(codes(fetchMock)[1]).toBe("005930.KS,AAPL");
   });
 });

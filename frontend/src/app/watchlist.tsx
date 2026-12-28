@@ -8,41 +8,64 @@ import { useStoredValue } from "@/lib/hooks/use-stored-value";
 import { useTrends } from "@/lib/hooks/use-trends";
 import { useWatchlist } from "@/lib/hooks/use-watchlist";
 import { myPrices, nearestText, NO_PRICES } from "@/lib/my-prices";
-import { removeFrom, type Watchlist as Items, watchlist } from "@/lib/watchlist";
+import { moveIn, removeFrom, type Watchlist as Items, watchlist } from "@/lib/watchlist";
 
+import { BackupTools } from "./backup-tools";
 import { QuoteCard } from "./quote-card";
 
 export function Watchlist() {
   const { items, saved } = useWatchlist();
+  const [sorting, setSorting] = useState(false);
+  const sortable = (items?.length ?? 0) > 1;
   return (
     <section aria-label="관심종목" className="card overview">
-      <h2>관심종목</h2>
+      <header>
+        <h2>관심종목</h2>
+        <div className="tools">
+          {sortable && (
+            <button
+              type="button"
+              className="toggle"
+              aria-pressed={sorting}
+              onClick={() => setSorting((on) => !on)}
+            >
+              순서 바꾸기
+            </button>
+          )}
+          <BackupTools />
+        </div>
+      </header>
       {items?.length === 0 && (
         <p>종목을 검색해 차트를 열고 &quot;관심종목 추가&quot;를 누르면 여기에 모입니다.</p>
       )}
-      {items && items.length > 0 && <Cards items={items} />}
+      {items && items.length > 0 && <Cards items={items} sorting={sorting && sortable} />}
       {!saved && <p role="status">브라우저에 저장하지 못했습니다. 이 탭에서만 유지됩니다.</p>}
       <p>
         <small>
           지금 쓰는 브라우저나 앱에만 저장됩니다. 다른 PC 나 브라우저에는 보이지 않고, 인터넷 사용
-          기록을 지우면 사라질 수 있습니다.
+          기록을 지우면 사라질 수 있습니다. 내보내기는 관심종목과 내 가격선을 파일로 저장하고,
+          가져오기는 지금 목록을 둔 채 파일의 것을 더합니다.
         </small>
       </p>
     </section>
   );
 }
 
-function Cards({ items }: { items: Items }) {
-  const { data, error, errorUpdateCount } = useQuery(
-    quoteQueries.symbols(items.map((item) => item.code)),
-  );
+const ORDER = [
+  { step: -1, label: "앞으로", mark: "←" },
+  { step: 1, label: "뒤로", mark: "→" },
+] as const;
+
+function Cards({ items, sorting }: { items: Items; sorting: boolean }) {
+  const codes = items.map((item) => item.code).toSorted(); // 순서만 바꿨을 때 다시 받지 않는다
+  const { data, error, errorUpdateCount } = useQuery(quoteQueries.symbols(codes));
   const { value: prices } = useStoredValue(myPrices);
   const note = (code: string) => {
     const price = quotes.get(code)?.quote?.price;
     if (price === undefined) return undefined;
     return nearestText(prices?.[code] ?? NO_PRICES, price, code);
   };
-  const trends = useTrends(items.map((item) => item.code));
+  const trends = useTrends(codes);
   // 종목을 넣고 빼면 새 요청이라 data 가 빈다. 받을 때까지, 실패해도 나머지 시세를 그대로 둔다
   const [last, setLast] = useState(data);
   if (data && data !== last) setLast(data);
@@ -59,7 +82,7 @@ function Cards({ items }: { items: Items }) {
         </p>
       )}
       <ul aria-label="관심종목">
-        {items.map(({ code, name }) => (
+        {items.map(({ code, name }, i) => (
           <li key={code}>
             <QuoteCard
               code={code}
@@ -76,6 +99,22 @@ function Cards({ items }: { items: Items }) {
             >
               ×
             </button>
+            {sorting && (
+              <div className="order">
+                {ORDER.map(({ step, label, mark }) => (
+                  <button
+                    key={step}
+                    type="button"
+                    aria-label={`${name} ${label}`}
+                    // disabled 로 막으면 끝에 닿을 때 자판의 초점을 잃는다
+                    aria-disabled={!items[i + step]}
+                    onClick={() => watchlist.update((list) => moveIn(list, code, step))}
+                  >
+                    {mark}
+                  </button>
+                ))}
+              </div>
+            )}
           </li>
         ))}
       </ul>

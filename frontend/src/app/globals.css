@@ -625,9 +625,40 @@ td {
 
 .overview li {
   position: relative;
+  display: flex;
+  flex-direction: column;
 }
 
-.overview li button {
+.overview > header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.overview > header h2 {
+  margin: 0;
+}
+
+.overview > header button {
+  padding: 3px 10px;
+  font-size: 12px;
+}
+
+.overview .order {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  margin-top: 4px;
+}
+
+.order button[aria-disabled="true"] {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.overview li > button {
   position: absolute;
   top: 4px;
   right: 4px;
@@ -638,7 +669,7 @@ td {
   cursor: pointer;
 }
 
-.overview li:has(button) .quote-name {
+.overview li:has(> button) .quote-name {
   padding-right: 16px;
 }
 
@@ -646,7 +677,7 @@ td {
   display: grid;
   gap: 2px;
   align-content: start;
-  height: 100%;
+  flex: 1;
   box-sizing: border-box;
   padding: 10px 12px;
   border: 1px solid var(--border);
