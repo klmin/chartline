@@ -72,6 +72,14 @@ def test_same_dividend_of_two_years_is_counted_once(
     assert len(trailing_year([(day, 1.0) for day in days], last)) == count
 
 
+def test_special_dividend_near_the_anniversary_is_not_a_repeat() -> None:
+    paid = [(date(2025, 1, 10), 100.0), (date(2025, 7, 10), 100.0), (date(2026, 1, 5), 5.0)]
+    assert trailing_year(paid, date(2026, 1, 5)) == paid
+    # 정기배당이 뒤따라 나오면 작년 것만 빠진다
+    regular = (date(2026, 1, 8), 110.0)
+    assert trailing_year([*paid, regular], date(2026, 1, 8)) == [*paid[1:], regular]
+
+
 @pytest.mark.parametrize(("every", "low", "high"), [(7, 52, 53), (30, 12, 13), (91, 4, 5)])
 def test_regular_dividends_keep_their_count(every: int, low: int, high: int) -> None:
     days = [date(2024, 1, 3) + timedelta(days=every * i) for i in range(800 // every)]
