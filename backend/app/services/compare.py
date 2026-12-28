@@ -37,7 +37,7 @@ class PairCorrelation(BaseModel):
     a: str
     b: str
     value: float | None = Field(
-        description="기준일부터 주간 수익률의 상관계수(-1~1). 함께 거래한 주가 모자라거나 가격이 그대로면 null"
+        description="기준일부터 주간 수익률의 상관계수(-1~1). 함께 거래한 이어진 주가 모자라거나 가격이 그대로면 null"
     )
     weeks: int = Field(description="계산에 쓴 주간 수익률의 수")
 
@@ -79,9 +79,9 @@ def compare_to(
     )
 
 
-def weekly_closes(candles: list[Candle], base: date) -> dict[date, float]:
-    """주의 월요일 → 그 주의 마지막 종가. base 가 든 주부터"""
-    return {period_start(c.t, "1w"): c.c for c in candles if c.t >= base}
+def weekly_closes(candles: list[Candle], base: date) -> dict[int, float]:
+    """주 번호 → 그 주의 마지막 종가. base 가 든 주부터"""
+    return {period_start(c.t, "1w").toordinal() // 7: c.c for c in candles if c.t >= base}
 
 
 def correlations(histories: dict[str, list[Candle]], base: date) -> list[PairCorrelation]:

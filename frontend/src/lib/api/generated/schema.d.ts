@@ -688,7 +688,7 @@ export interface components {
             b: string;
             /**
              * Value
-             * @description 기준일부터 주간 수익률의 상관계수(-1~1). 함께 거래한 주가 모자라거나 가격이 그대로면 null
+             * @description 기준일부터 주간 수익률의 상관계수(-1~1). 함께 거래한 이어진 주가 모자라거나 가격이 그대로면 null
              */
             value: number | null;
             /**

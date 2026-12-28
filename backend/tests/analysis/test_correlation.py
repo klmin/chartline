@@ -29,12 +29,15 @@ def test_equals_definition() -> None:
     assert return_correlation(prices(WAVE), prices(other)).value == pytest.approx(cov / norm)
 
 
-def test_missing_period_is_skipped_for_both() -> None:
-    """한쪽이 쉰 주는 두 종목 모두 건너뛰어 같은 구간의 수익률을 견준다"""
-    a, b = prices(WAVE), prices(WAVE)
-    del b[10]
+def test_returns_over_a_gap_are_not_used() -> None:
+    """한쪽이 쉰 동안 함께 크게 올라도 그 등락을 한 주의 값으로 넣지 않는다"""
+    a, b = prices(WAVE), prices([-r for r in WAVE])
+    for series in (a, b):
+        for week in range(15, 31):
+            series[week] *= 3
+    del b[14]
     result = return_correlation(a, b)
-    assert (result.value, result.count) == (pytest.approx(1), 29)
+    assert (result.value, result.count) == (pytest.approx(-1), 28)
 
 
 def test_no_value() -> None:
