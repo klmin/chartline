@@ -23,6 +23,8 @@ export type ChartSettings = {
   cost: boolean;
   /** 배당락일을 점으로 찍는다 */
   dividends: boolean;
+  /** 실적 발표일을 점으로 찍는다 */
+  earnings: boolean;
   toggles: Toggles;
   lineToggles: LineToggles;
   /** 기본값과 다른 파라미터만 둔다. 서버의 기본값이 바뀌면 나머지는 새 기본값을 따른다 */
@@ -36,6 +38,7 @@ export const DEFAULT_SETTINGS: ChartSettings = {
   turnover: false,
   cost: false,
   dividends: false,
+  earnings: false,
   toggles: DEFAULT_TOGGLES,
   lineToggles: DEFAULT_LINE_TOGGLES,
   lineParams: {},
@@ -45,9 +48,9 @@ export const chartSettings = createStoredValue("chartline.chart-settings", parse
 
 /** 다른 버전이 남긴 값일 수 있어 아는 항목 중 형식이 맞는 것만 받는다. 파라미터 범위는 서버가 검사한다 */
 export function parseSettings(stored: unknown): ChartSettings {
-  const { range, interval, log, turnover, cost, dividends, toggles, lineToggles, lineParams } =
-    record(stored);
-  const params = record(lineParams);
+  const own = record(stored);
+  const { range, interval, log, turnover, cost, dividends, earnings, toggles, lineToggles } = own;
+  const params = record(own.lineParams);
   return {
     range: VIEW_RANGES.find(({ key }) => key === range)?.key ?? DEFAULT_SETTINGS.range,
     interval: INTERVALS.find(({ key }) => key === interval)?.key ?? DEFAULT_SETTINGS.interval,
@@ -55,6 +58,7 @@ export function parseSettings(stored: unknown): ChartSettings {
     turnover: turnover === true,
     cost: cost === true,
     dividends: dividends === true,
+    earnings: earnings === true,
     toggles: mergeToggles(DEFAULT_TOGGLES, toggles),
     lineToggles: mergeToggles(DEFAULT_LINE_TOGGLES, lineToggles),
     lineParams: Object.fromEntries(
