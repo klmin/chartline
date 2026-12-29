@@ -96,6 +96,26 @@ describe("EarningsSchedule", () => {
     expect(screen.queryByText("예정된 실적 발표가 없습니다.")).toBeNull();
   });
 
+  it("한 번 받은 뒤에 실패해도 5분 뒤에 다시 받고, 그동안 받은 것을 남긴다", async () => {
+    vi.useFakeTimers();
+    try {
+      const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+      days = { AAPL: 1 };
+      const fetchMock = show("AAPL");
+      await wait(100);
+      fetchMock.mockRejectedValueOnce(new TypeError("down"));
+      await wait(3_600_000);
+      expect(screen.getByText(/^실적 발표일을 받지 못했습니다/)).toBeTruthy();
+      expect(links()).toHaveLength(1);
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      await wait(300_100);
+      expect(fetchMock).toHaveBeenCalledTimes(3);
+      expect(screen.queryByText(/받지 못했습니다/)).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("종목을 빼는 동안 나머지를 그대로 두고, 상장 종목이 없으면 그리지 않는다", async () => {
     days = { AAPL: 1, TSLA: 2 };
     show("AAPL", "TSLA");

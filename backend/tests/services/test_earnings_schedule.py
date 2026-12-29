@@ -90,6 +90,39 @@ async def test_stops_asking_when_provider_is_down_then_reaches_the_rest() -> Non
     assert await left(schedule, *codes) == [None] * 3 + [1, 2, 3]
 
 
+async def test_received_ones_stay_while_others_keep_failing() -> None:
+    """실패 캐시가 풀려 앞 종목을 다시 부르다 멈춰도, 받아 둔 종목은 사라지지 않는다"""
+    codes = [f"A{i}" for i in range(12)]
+    source, clock = Source(set(codes[:4]), **dict.fromkeys(codes[4:], 9)), Clock()
+    schedule = service(source, clock)
+    await schedule.schedule(codes)
+    await schedule.schedule(codes)
+    for now in (RETRY_SECONDS + 1, RETRY_SECONDS + 301, 2 * RETRY_SECONDS + 2):
+        clock.now = now
+        assert await left(schedule, *codes) == ["failed"] * 4 + [9] * 8
+
+
+async def test_received_ones_do_not_hide_an_outage() -> None:
+    codes = [f"A{i}" for i in range(20)]
+    source = Source(**dict.fromkeys(codes[::3], 9))
+    schedule = service(source, concurrency=1)
+    await schedule.schedule(codes[::3])
+    source.down, source.calls = set(codes), []
+    found = await left(schedule, *codes)
+    assert len(source.calls) == MAX_FAILURES
+    assert found[::3] == [9] * 7
+
+
+async def test_uses_what_the_chart_received() -> None:
+    source = Source({"AAPL"}, AAPL=3)
+    earnings = EarningsService(source, TtlCache(ttl_seconds=60), now=lambda: NOW)
+    schedule = EarningsScheduleService(earnings, TtlCache(ttl_seconds=600), concurrency=1)
+    assert await left(schedule, "AAPL") == ["failed"]
+    source.down = set()
+    await earnings.earnings("AAPL")
+    assert await left(schedule, "AAPL") == [3]
+
+
 async def test_scattered_failures_do_not_stop() -> None:
     down = {"A0", "A2", "A4", "A6"}
     source = Source(down)

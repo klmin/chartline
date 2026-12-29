@@ -42,7 +42,18 @@ class EarningsService:
 
     async def earnings(self, code: str) -> Earnings:
         """code 는 대문자. 제공처 장애면 ProviderError(캐시하지 않는다)"""
-        dates = await self._dates(code)
+        dates = self._known_dates(code)
+        if dates is None:
+            dates = await self._source.dates(code)
+            self._cache.set(code, dates)
+        return self._split(code, dates)
+
+    def known(self, code: str) -> Earnings | None:
+        """제공처를 부르지 않고 아는 것만. 받아 두지 않았으면 None"""
+        dates = self._known_dates(code)
+        return None if dates is None else self._split(code, dates)
+
+    def _split(self, code: str, dates: EarningsDates) -> Earnings:
         today = exchange_today(code, self._now())  # 캐시가 남은 동안에도 날짜는 바뀐다
         coming = next((day for day in dates.days if day >= today), None)
         return Earnings(
@@ -56,14 +67,10 @@ class EarningsService:
             ),
         )
 
-    async def _dates(self, code: str) -> EarningsDates:
+    def _known_dates(self, code: str) -> EarningsDates | None:
         if is_crypto(code) or "^" in code or "=" in code:  # 회사가 아니다
             return EarningsDates()
-        cached = self._cache.get(code)
-        if cached is None:
-            cached = await self._source.dates(code)
-            self._cache.set(code, cached)
-        return cached
+        return self._cache.get(code)
 
 
 def is_confirmed(day: date, confirmed: list[date]) -> bool:

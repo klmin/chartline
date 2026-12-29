@@ -39,11 +39,15 @@ class EarningsScheduleService:
 
     async def schedule(self, codes: Sequence[str]) -> EarningsSchedule:
         """codes 는 중복 없는 대문자 코드. 응답은 요청한 순서다"""
-        failures = 0  # 잇달아 실패한 수
+        failures = 0  # 제공처를 불러 잇달아 실패한 수
 
         async def load(code: str) -> ScheduledEarnings:
             nonlocal failures
+            if known := self._earnings.known(code):
+                return ScheduledEarnings(code=code, next=known.next, failed=False)
             async with self._slots:
+                if known := self._earnings.known(code):  # 기다리는 동안 다른 요청이 받았다
+                    return ScheduledEarnings(code=code, next=known.next, failed=False)
                 if failures >= MAX_FAILURES or self._failed.get(code):
                     return ScheduledEarnings(code=code, next=None, failed=True)
                 try:
