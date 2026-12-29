@@ -14,6 +14,8 @@ import {
   removePrice,
 } from "@/lib/my-prices";
 
+import { AlertSwitch } from "./alert-switch";
+
 /** 직접 적은 가격의 목록과 입력 칸. 추가는 이 종목의 차트를 받은 뒤에만 할 수 있다(없는 종목에 남지 않게) */
 export function MyPricesPanel({
   code,
@@ -101,6 +103,7 @@ export function MyPricesPanel({
         </form>
       )}
       {full && <p>종목마다 {MY_PRICES_MAX}개까지입니다. 하나를 지우고 추가하세요.</p>}
+      <AlertSwitch />
       {!saved && <p role="status">브라우저에 저장하지 못했습니다. 이 탭에서만 유지됩니다.</p>}
       <p className="muted">
         직접 적은 가격을 차트에 실선으로 그립니다. 지금 쓰는 브라우저나 앱에만 저장됩니다.
