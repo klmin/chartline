@@ -17,6 +17,8 @@ import {
 import { cssColor } from "@/lib/theme";
 import { longestShare } from "@/lib/volume-bars";
 
+import { BuySize } from "./buy-size";
+
 type TableProps = {
   lines: readonly PriceLine[];
   precision: number;
@@ -126,8 +128,15 @@ export function LinesPanel({
   formula,
   params,
   lines,
+  sizeFor,
   ...rest
-}: { set: LineSetKey; formula: string; params?: LineParams } & TableProps) {
+}: {
+  set: LineSetKey;
+  formula: string;
+  params?: LineParams;
+  /** 살 수량을 셀 종목 코드. 한 주씩 살 수 없는 종목(지수·선물·환율)에는 주지 않는다 */
+  sizeFor?: string;
+} & TableProps) {
   const { title, note, caution, Table } = PANELS[set];
   const own = linesOf(lines, formula);
   const basis = own[0];
@@ -143,6 +152,7 @@ export function LinesPanel({
             {basis.as_of} 종가까지 확정된 봉 기준(장중인 오늘 봉은 뺀다) · 계산{" "}
             {formulaText(basis.formula)}
           </p>
+          {sizeFor && <BuySize code={sizeFor} lines={own} />}
         </>
       ) : (
         <p>

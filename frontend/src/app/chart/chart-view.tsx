@@ -102,6 +102,7 @@ function SymbolChart({ code }: { code: string }) {
     [mine, cost, paid],
   );
   const close = data?.candles.at(-1)?.c;
+  const holdable = !!data && HOLDABLE.has(data.symbol.kind);
   const { earnings, failed: earningsFailed } = useEarnings(
     symbolCode,
     close !== undefined && data?.symbol.kind === "stock",
@@ -285,7 +286,7 @@ function SymbolChart({ code }: { code: string }) {
             ))}
           </div>
           <MyPricesPanel code={symbolCode} prices={mine} saved={saved} close={close} />
-          {data && close !== undefined && HOLDABLE.has(data.symbol.kind) && (
+          {holdable && close !== undefined && (
             <HoldingPanel code={symbolCode} name={data.symbol.name} close={close} />
           )}
           <NotePanel key={`note-${symbolCode}`} code={symbolCode} known={close !== undefined} />
@@ -301,6 +302,7 @@ function SymbolChart({ code }: { code: string }) {
                   formula={formula}
                   params={lineParams[key]}
                   lines={data.lines}
+                  sizeFor={holdable ? symbolCode : undefined}
                   precision={precision}
                 />
               )}
