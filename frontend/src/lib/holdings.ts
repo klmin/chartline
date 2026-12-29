@@ -89,6 +89,10 @@ export function unitPriceText(code: string, price: number): string {
   return price.toLocaleString("ko-KR", { maximumSignificantDigits: 4 }) + unit;
 }
 
+/** 반올림하지 않은 한 주의 가격. 다시 적어 되돌릴 때 쓴다: "70,333.333333333원" */
+export const exactPriceText = (code: string, price: number) =>
+  price.toLocaleString("ko-KR", { maximumSignificantDigits: 15 }) + (currencyOf(code)?.unit ?? "");
+
 /** change 는 전 거래일 종가 대비 등락폭이고 모르면 null 이다. 서버가 준 값을 그대로 쓴다 */
 export type Quote = { price: number; change: number | null };
 type Change = Pick<Profit, "gain" | "ratio">;

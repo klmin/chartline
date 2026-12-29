@@ -2,6 +2,7 @@ import { type FormEvent, useRef, useState } from "react";
 
 import {
   buyMore,
+  exactPriceText,
   type Holding,
   holdings,
   HOLDINGS_MAX,
@@ -86,8 +87,8 @@ export function HoldingPanel({
   );
 }
 
-const ownText = ({ code, quantity, price }: Holding) =>
-  `${quantity.toLocaleString("ko-KR", { maximumFractionDigits: 12 })}${isCoin(code) ? "개" : "주"}, 산 평균 가격 ${unitPriceText(code, price)}`;
+const ownText = ({ code, quantity, price }: Holding, priceText = unitPriceText) =>
+  `${quantity.toLocaleString("ko-KR", { maximumFractionDigits: 12 })}${isCoin(code) ? "개" : "주"}, 산 평균 가격 ${priceText(code, price)}`;
 
 /** 더 사거나 판 것을 적으면 수량과 산 평균 가격을 고친다. 거래 내역은 남기지 않는다 */
 function Trade({ own, onDone }: { own: Holding; onDone: (message: string) => void }) {
@@ -103,7 +104,7 @@ function Trade({ own, onDone }: { own: Holding; onDone: (message: string) => voi
     holdings.update((all) => (next ? setHolding(all, next) : removeHolding(all, own.code)));
     setQuantity("");
     setPrice("");
-    onDone(`${done} 고치기 전: ${ownText(own)}`);
+    onDone(`${done} 고치기 전: ${ownText(own, exactPriceText)}`);
   };
   return (
     <details className="trade">

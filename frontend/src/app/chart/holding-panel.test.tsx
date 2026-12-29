@@ -15,6 +15,16 @@ afterEach(() => {
 });
 
 describe("HoldingPanel", () => {
+  it("고치기 전 가격은 반올림하지 않아 그대로 되돌릴 수 있다", () => {
+    const own = { code: "005930.KS", name: "삼성전자", quantity: 3, price: 70333.333333333 };
+    holdings.update(() => [own]);
+    render(<HoldingPanel code={own.code} name={own.name} close={71000} />);
+    fill("사고판 수량", "1");
+    fill("사고판 가격", "71000");
+    fireEvent.click(screen.getByText("샀어요"));
+    expect(screen.getByRole("status").textContent).toContain("산 평균 가격 70,333.333333333원");
+  });
+
   it("더 산 것과 판 것을 반영하고, 고치기 전 값을 알린다", () => {
     holdings.update(() => [{ code: "AAPL", name: "Apple", quantity: 10, price: 100 }]);
     render(<HoldingPanel code="AAPL" name="Apple" close={120} />);
@@ -31,7 +41,7 @@ describe("HoldingPanel", () => {
     fireEvent.click(button("샀어요"));
     expect(holdings.current().value[0]).toMatchObject({ quantity: 15, price: 90 });
     expect(screen.getByRole("status").textContent).toBe(
-      "산 것을 더했습니다. 고치기 전: 10주, 산 평균 가격 100.00달러",
+      "산 것을 더했습니다. 고치기 전: 10주, 산 평균 가격 100달러",
     );
     expect(screen.getByRole<HTMLInputElement>("spinbutton", { name: "수량" }).value).toBe("15");
     expect(document.activeElement?.textContent).toBe("보유");

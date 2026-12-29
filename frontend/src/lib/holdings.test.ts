@@ -13,6 +13,7 @@ import {
   totals,
   unitPriceText,
   buyMore,
+  exactPriceText,
   sellSome,
 } from "./holdings";
 
@@ -105,6 +106,14 @@ describe("손익", () => {
     expect(unitPriceText("DOGE-KRW", 0.4)).toBe("0.4원");
     expect(unitPriceText("AAPL", 343.4)).toBe("343.40달러");
     expect(unitPriceText("SHIB-USD", 0.0000125)).toBe("0.0000125달러");
+  });
+});
+
+describe("exactPriceText", () => {
+  it("저장된 값을 그대로 적는다", () => {
+    expect(exactPriceText("005930.KS", 100.4)).toBe("100.4원");
+    expect(exactPriceText("AAPL", 1.0049)).toBe("1.0049달러");
+    expect(exactPriceText("SHIB-USD", 0.000012345678)).toBe("0.000012345678달러");
   });
 });
 
