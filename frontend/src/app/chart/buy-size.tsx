@@ -5,7 +5,7 @@ import { currencyOf, moneyText } from "@/lib/holdings";
 import { useStoredValue } from "@/lib/hooks/use-stored-value";
 import { lineTitle, type PriceLine } from "@/lib/price-lines";
 
-/** 손절할 때 잃어도 되는 금액을 적으면 매수선마다 살 수량을 보인다. 손절선이 없으면 그리지 않는다 */
+/** 손절할 때 잃어도 되는 금액을 적으면 매수선마다 살 수량을 보인다. 수량을 낼 수 없으면 그리지 않는다 */
 export function BuySize({ code, lines }: { code: string; lines: readonly PriceLine[] }) {
   const { value: limits, saved } = useStoredValue(lossLimits);
   const [draft, setDraft] = useState<string>();
@@ -45,7 +45,7 @@ export function BuySize({ code, lines }: { code: string; lines: readonly PriceLi
           </thead>
           <tbody>
             {sizes.map(({ line, quantity, cost }) => (
-              <tr key={line.price}>
+              <tr key={lineTitle(line)}>
                 <th scope="row">{lineTitle(line)}</th>
                 <td>{quantityText(code, quantity)}</td>
                 <td>{moneyText(code, cost)}</td>

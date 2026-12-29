@@ -1,3 +1,5 @@
+from dataclasses import replace
+
 import pytest
 
 from app.analysis.formulas import PriceLine
@@ -41,3 +43,16 @@ def test_none_without_stop() -> None:
     assert quantities_per_loss([buy]) == [None]
     assert quantities_per_loss([support]) == [None]
     assert quantities_per_loss([]) == []
+
+
+@pytest.mark.parametrize(("price", "known"), [(3e-6, False), (1e-3, False), (0.01, True)])
+def test_none_if_stop_is_lost_in_rounding(price: float, known: bool) -> None:
+    """2026-12 SHIB-USD 는 약 3e-6 이다. 응답의 가격은 소수 여섯째 자리라 매수가와 손절가가 같아 보인다"""
+    params = SPLIT_BUY.resolve()
+    lines = ladder([], end=0, atr_end=price * 0.03, close_end=price, params=params)
+    quantities = quantities_per_loss(lines)
+    assert len(quantities) == 4
+    assert any(quantities) is known
+    if known:
+        rounded = [replace(line, price=round(line.price, 6)) for line in lines]
+        assert loss_at_stop(rounded, quantities, 3) == pytest.approx(1, abs=0.01)
