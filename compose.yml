@@ -1,4 +1,4 @@
-# 로컬 개발용. 값은 .env.example 의 DATABASE_URL 과 맞춘다(로컬 전용 계정, 운영에 쓰지 않는다).
+# 로컬 개발용. 아직 쓰는 코드가 없어 켜지 않아도 된다(ADR 0013, 0018). 값은 .env.example 의 DATABASE_URL 과 맞춘다(로컬 전용 계정, 운영에 쓰지 않는다).
 services:
   postgres:
     image: postgres:17-alpine
