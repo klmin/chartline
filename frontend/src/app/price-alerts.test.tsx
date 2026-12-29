@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { myPrices } from "@/lib/my-prices";
+import { addPrice, myPrices, removePrice } from "@/lib/my-prices";
 import { alertsOn } from "@/lib/price-alerts";
 
 import { AlertSwitch } from "./chart/alert-switch";
@@ -29,8 +29,10 @@ const respond = async (url: URL) =>
 function show() {
   const fetchMock = vi.fn().mockImplementation(respond);
   vi.stubGlobal("fetch", fetchMock);
+  // providers.tsx 와 같은 기본값
+  const client = new QueryClient({ defaultOptions: { queries: { staleTime: 60_000, retry: 1 } } });
   render(
-    <QueryClientProvider client={new QueryClient()}>
+    <QueryClientProvider client={client}>
       <PriceAlerts />
       <AlertSwitch />
     </QueryClientProvider>,
@@ -86,6 +88,43 @@ describe("PriceAlerts", () => {
     show();
     await settle(60_000);
     expect(links()).toEqual([]);
+  });
+
+  it("창이 가려진 동안 한 번 받지 못해도 계속 지켜본다", async () => {
+    alertsOn.update(() => true);
+    vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+    const fetchMock = show();
+    await settle();
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 503 }));
+    await settle(60_000);
+    price = 351;
+    await settle(60_000);
+    expect(links()).toEqual(["AAPL 목표 350.00 도달"]);
+  });
+
+  it("가격을 적기 전에 받은 시세로 알리지 않는다", async () => {
+    alertsOn.update(() => true);
+    price = 351;
+    show();
+    await settle();
+    fireEvent.click(screen.getByRole("button", { name: "AAPL 목표 350.00 도달 알림 닫기" }));
+
+    price = 345;
+    const again = { price: 350, memo: "다시", from: 345 };
+    act(() => myPrices.update((all) => removePrice(all, "AAPL", 350)));
+    await settle(60_000);
+    act(() => myPrices.update((all) => addPrice(all, "AAPL", again)));
+    await settle();
+    expect(links()).toEqual([]);
+    // 지켜보던 종목에 가격을 더해도 그 뒤에 받은 시세로 본다
+    price = 341;
+    act(() => myPrices.update((all) => addPrice(all, "AAPL", { ...again, price: 343, from: 341 })));
+    await settle();
+    expect(links()).toEqual([]);
+
+    price = 351;
+    await settle(60_000);
+    expect(links()).toEqual(["AAPL 다시 350.00 도달", "AAPL 다시 343.00 도달"]);
   });
 });
 

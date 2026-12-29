@@ -38,7 +38,11 @@ export function PriceAlerts() {
   );
   const { data } = useQuery({
     ...quoteQueries.symbols(codes),
+    // 가격을 적기 전에 받은 시세로 판단하지 않는다. 적은 가격이 바뀌면 새로 받고, 전에 받은 것은 남기지 않는다
+    queryKey: ["price-alerts", codes.map((code) => [code, prices?.[code]])],
+    gcTime: 0,
     enabled: codes.length > 0,
+    retry: false, // 창이 가려져 있으면 재시도가 멈춰 다음 갱신도 막는다. 1분 뒤에 다시 받는다
     refetchIntervalInBackground: true, // 다른 창을 보는 동안에 필요한 알림이다
   });
 
@@ -51,7 +55,7 @@ export function PriceAlerts() {
   });
   useEffect(() => {
     if (data) void check(data.items);
-  }, [data, prices]);
+  }, [data]);
 
   const open = openHits(prices ?? {});
   return (
