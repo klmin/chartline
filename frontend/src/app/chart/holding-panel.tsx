@@ -1,5 +1,6 @@
 import { type FormEvent, useRef, useState } from "react";
 
+import { isoDate } from "@/lib/chart-data";
 import {
   buyMore,
   exactPriceText,
@@ -17,7 +18,7 @@ import {
   unitPriceText,
 } from "@/lib/holdings";
 import { useStoredValue } from "@/lib/hooks/use-stored-value";
-
+import { addSale, isDay, newSale, sales, SALES_MAX } from "@/lib/sales";
 import { isCoin } from "@/lib/symbol-name";
 
 import { Gain } from "../gain";
@@ -92,26 +93,38 @@ export function HoldingPanel({
 const ownText = ({ code, quantity, price }: Holding, priceText = unitPriceText) =>
   `${quantity.toLocaleString("ko-KR", { maximumFractionDigits: 12 })}${isCoin(code) ? "개" : "주"}, 산 평균 가격 ${priceText(code, price)}`;
 
-/** 더 사거나 판 것을 적으면 수량과 산 평균 가격을 고친다. 거래 내역은 남기지 않는다 */
+/** 더 사거나 판 것을 적으면 수량과 산 평균 가격을 고친다. 판 것은 기록으로 남긴다 */
 function Trade({ own, onDone }: { own: Holding; onDone: (message: string) => void }) {
   const [quantity, setQuantity] = useState("");
   const [price, setPrice] = useState("");
+  const today = isoDate(new Date());
+  const [picked, setPicked] = useState<string>(); // 고르지 않았으면 켜 둔 채 자정이 지나도 오늘이다
+  const day = picked ?? today;
+  const { value: sold, saved } = useStoredValue(sales);
+  const full = (sold?.length ?? 0) >= SALES_MAX;
+  const dated = isDay(day) && day <= today;
   const [amount, paid] = [Number(quantity), Number(price)];
   const ready = amount > 0 && paid > 0;
   const bought = ready ? buyMore(own, amount, paid) : undefined;
   const left = ready ? sellSome(own, amount) : undefined;
-  const sold = profit({ ...own, quantity: amount }, paid);
+  const result = profit({ ...own, quantity: amount }, paid);
 
   // 화면의 own 은 다른 탭에서 막 바꾼 것보다 옛 값일 수 있다 → 저장된 값에서 고친다
-  const apply = (trade: (own: Holding) => Traded, done: string) => {
+  const apply = (
+    trade: (own: Holding) => Traded,
+    done: string,
+    record?: (before: Holding) => void,
+  ) => {
     const latest = holdings.current().value.find(({ code }) => code === own.code);
     if (!latest || trade(latest) === undefined) {
       onDone("다른 창에서 보유가 바뀌어 반영하지 않았습니다. 지금 수량을 확인하세요.");
       return;
     }
     holdings.update((all) => tradeHolding(all, own.code, trade));
+    record?.(latest);
     setQuantity("");
     setPrice("");
+    setPicked(undefined);
     onDone(`${done} 고치기 전: ${ownText(latest, exactPriceText)}`);
   };
   return (
@@ -140,6 +153,10 @@ function Trade({ own, onDone }: { own: Holding; onDone: (message: string) => voi
             onChange={(e) => setPrice(e.target.value)}
           />
         </label>
+        <label className="wide">
+          판 날
+          <input type="date" max={today} value={day} onChange={(e) => setPicked(e.target.value)} />
+        </label>
         <button
           type="button"
           disabled={!bought}
@@ -149,8 +166,19 @@ function Trade({ own, onDone }: { own: Holding; onDone: (message: string) => voi
         </button>
         <button
           type="button"
-          disabled={left === undefined}
-          onClick={() => apply((now) => sellSome(now, amount), "판 것을 뺐습니다.")}
+          disabled={left === undefined || !dated}
+          onClick={() =>
+            apply(
+              (now) => sellSome(now, amount),
+              full
+                ? "판 것을 뺐습니다. 판 기록이 가득 차 남기지 못했습니다."
+                : "판 것을 빼고 첫 화면의 판 기록에 남겼습니다. 잘못 눌렀으면 그 기록도 지우세요.",
+              (before) => {
+                const sale = newSale(before, amount, paid, day);
+                sales.update((all) => addSale(all, sale));
+              },
+            )
+          }
         >
           팔았어요
         </button>
@@ -161,12 +189,16 @@ function Trade({ own, onDone }: { own: Holding; onDone: (message: string) => voi
           <p>가진 것보다 많이 팔 수는 없습니다.</p>
         ) : (
           <p>
-            팔면 손익 <Gain code={own.code} gain={sold.gain} ratio={sold.ratio} />
+            팔면 손익 <Gain code={own.code} gain={result.gain} ratio={result.ratio} />
             {left ? `, 남는 것 ${ownText(left)}` : ". 다 팔아 보유에서 지웁니다."}
           </p>
         ))}
+      {ready && !dated && <p>판 날은 오늘까지의 날짜로 적으세요.</p>}
+      {full && <p>판 기록은 {SALES_MAX}개까지입니다. 더 남기려면 첫 화면에서 지우세요.</p>}
+      {!saved && <p role="status">판 기록을 저장하지 못했습니다. 이 탭에서만 유지됩니다.</p>}
       <p className="muted">
-        판 손익은 산 평균 가격으로 셉니다. 거래 내역은 저장하지 않으므로 남기려면 메모에 적으세요.
+        판 손익은 산 평균 가격으로 셉니다. 판 것은 첫 화면의 &quot;판 기록&quot;에 모입니다. 산 것은
+        따로 남기지 않습니다.
       </p>
     </details>
   );

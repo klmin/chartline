@@ -2,6 +2,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
+import { sales } from "@/lib/sales";
 import { holdings } from "@/lib/holdings";
 
 import { HoldingPanel } from "./holding-panel";
@@ -43,6 +44,7 @@ describe("HoldingPanel", () => {
     otherTab(3);
     fireEvent.click(screen.getByText("팔았어요"));
     expect(holdings.current().value[0]!.quantity).toBe(3);
+    expect(sales.current().value).toEqual([]);
     expect(screen.getByRole("status").textContent).toMatch(/^다른 창에서 보유가 바뀌어/);
   });
 
@@ -72,9 +74,19 @@ describe("HoldingPanel", () => {
     expect(button("팔았어요").disabled).toBe(true);
     expect(screen.getByText("가진 것보다 많이 팔 수는 없습니다.")).toBeTruthy();
     fill("사고판 수량", "15");
+    fireEvent.change(screen.getByLabelText("판 날"), { target: { value: "2999-01-01" } });
+    expect(button("팔았어요").disabled).toBe(true);
+    expect(screen.getByText("판 날은 오늘까지의 날짜로 적으세요.")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("판 날"), { target: { value: "2025-12-30" } });
+    expect(sales.current().value).toEqual([]); // 산 것은 남기지 않는다
     fireEvent.click(button("팔았어요"));
     expect(holdings.current().value).toEqual([]);
-    expect(screen.getByRole("status").textContent).toMatch(/^판 것을 뺐습니다. 고치기 전: 15주/);
+    expect(sales.current().value).toMatchObject([
+      { code: "AAPL", name: "Apple", date: "2025-12-30", quantity: 15, cost: 90, price: 120 },
+    ]);
+    expect(screen.getByRole("status").textContent).toMatch(
+      /^판 것을 빼고 첫 화면의 판 기록에 남겼습니다.*고치기 전: 15주/,
+    );
   });
 
   it("적고, 고치고, 지운다", () => {

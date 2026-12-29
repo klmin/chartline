@@ -65,7 +65,7 @@ main.home {
   }
 
   main.home > .sentiment {
-    grid-row: 1 / span 4;
+    grid-row: 1 / span 5;
     grid-column: 2;
   }
 }
@@ -1289,6 +1289,10 @@ main:not(.home) > .symbol-search {
 
 .trade {
   margin-top: 12px;
+}
+
+.trade .wide {
+  grid-column: 1 / -1;
 }
 
 .schedule ul {

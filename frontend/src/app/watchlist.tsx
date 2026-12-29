@@ -19,7 +19,7 @@ import { QuoteCard } from "./quote-card";
 
 export function Watchlist() {
   const { items, saved } = useWatchlist();
-  // 가져오기는 내 가격선, 보유 종목, 메모도 저장한다
+  // 가져오기는 내 가격선, 보유 종목, 메모, 판 기록도 저장한다
   const { saved: pricesSaved } = useStoredValue(myPrices);
   const { saved: holdingsSaved } = useStoredValue(holdings);
   const { saved: notesSaved } = useStoredValue(notes);
@@ -88,8 +88,8 @@ export function Watchlist() {
       <p>
         <small>
           지금 쓰는 브라우저나 앱에만 저장됩니다. 다른 PC 나 브라우저에는 보이지 않고, 인터넷 사용
-          기록을 지우면 사라질 수 있습니다. 내보내기는 관심종목, 내 가격선, 보유 종목, 메모를 파일로
-          저장하고, 가져오기는 지금 목록을 둔 채 파일의 것을 더합니다.
+          기록을 지우면 사라질 수 있습니다. 내보내기는 관심종목, 내 가격선, 보유 종목, 메모, 판
+          기록을 파일로 저장하고, 가져오기는 지금 목록을 둔 채 파일의 것을 더합니다.
         </small>
       </p>
     </section>

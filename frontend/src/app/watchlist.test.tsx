@@ -196,7 +196,7 @@ describe("Watchlist", () => {
     };
     await pick(file);
     expect(screen.getByRole("status").textContent).toBe(
-      "관심종목 1개, 내 가격 1개, 보유 종목 1개, 메모 1개를 더했습니다.",
+      "관심종목 1개, 내 가격 1개, 보유 종목 1개, 메모 1개, 판 기록 0개를 더했습니다.",
     );
     expect(cards().map(([title]) => title)).toEqual(["삼성전자", "Apple"]);
     expect(localStorage.getItem("chartline.my-prices")).toContain("300");
