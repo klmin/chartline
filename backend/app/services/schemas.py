@@ -259,6 +259,11 @@ class PriceLineOut(BaseModel):
     entry: EntryOut | None = None
     loss_rate: float | None = None
     gain_rate: float | None = None
+    quantity_per_loss: float | None = Field(
+        default=None,
+        description="매수선의 수량. 이 계산식의 매수선을 모두 사서 손절가에 팔면 손실의 합이 1(그 종목의 통화)이다."
+        " 손절선이 없으면 null",
+    )
     swing: SwingOut | None = None
     pivot: PivotPeriodOut | None = None
     profile: VolumeProfileOut | None = None

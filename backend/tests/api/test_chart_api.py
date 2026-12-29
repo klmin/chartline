@@ -234,12 +234,13 @@ def test_chart_with_support_resistance(wave_client: TestClient) -> None:
         "entry",
         "loss_rate",
         "gain_rate",
+        "quantity_per_loss",
         "swing",
         "pivot",
         "profile",
     }
-    extras = ("buy", "entry", "loss_rate", "gain_rate", "swing", "pivot", "profile")
-    assert [first[k] for k in extras] == [None] * 7
+    extras = ("buy", "entry", "loss_rate", "gain_rate", "quantity_per_loss", "swing", "pivot")
+    assert [first[k] for k in (*extras, "profile")] == [None] * 8
     assert first["formula"]["name"] == "support_resistance"
     assert first["formula"]["params"]["tol"] == 0.4
 
@@ -285,6 +286,9 @@ def test_chart_with_split_buy_after_support_resistance(wave_client: TestClient) 
     assert second["price"] < second["buy"]["average_price"] < first["price"]
     assert stop["buy"] is stop["touches"] is stop["first_touch"] is None
     assert 0 < stop["loss_rate"] < 1
+    lost = [x["quantity_per_loss"] * (x["price"] - stop["price"]) for x in (first, second)]
+    assert sum(lost) == pytest.approx(1, abs=1e-4)
+    assert stop["quantity_per_loss"] is None
     assert stop["valid_from"] == stop["as_of"]
     assert stop["formula"]["name"] == "split_buy"
 

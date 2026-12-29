@@ -1818,6 +1818,18 @@
               }
             ]
           },
+          "quantity_per_loss": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "매수선의 수량. 이 계산식의 매수선을 모두 사서 손절가에 팔면 손실의 합이 1(그 종목의 통화)이다. 손절선이 없으면 null",
+            "title": "Quantity Per Loss"
+          },
           "swing": {
             "anyOf": [
               {
@@ -1858,6 +1870,7 @@
           "entry",
           "loss_rate",
           "gain_rate",
+          "quantity_per_loss",
           "swing",
           "pivot",
           "profile",

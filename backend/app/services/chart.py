@@ -13,6 +13,7 @@ import numpy as np
 
 from app.analysis import indicators as ind
 from app.analysis.formulas import Ohlcv
+from app.analysis.position import quantities_per_loss
 from app.core.cache import TtlCache
 from app.market.calendar import exchange_today, is_crypto
 from app.market.port import CandleSource
@@ -142,6 +143,7 @@ def compute_lines(candles: list[Candle], request: LineRequest) -> list[PriceLine
     def day(bar: int | None) -> date | None:
         return None if bar is None else candles[bar].t
 
+    lines = formula.compute(to_ohlcv(candles), request.params)
     return [
         PriceLineOut(
             price=round(line.price, 6),
@@ -162,6 +164,7 @@ def compute_lines(candles: list[Candle], request: LineRequest) -> list[PriceLine
             entry=line.entry and EntryOut(basis=line.entry.basis, period=line.entry.period),
             loss_rate=None if line.loss_rate is None else round(line.loss_rate, 6),
             gain_rate=None if line.gain_rate is None else round(line.gain_rate, 6),
+            quantity_per_loss=quantity,
             swing=line.swing
             and SwingOut(
                 ratio=line.swing.ratio,
@@ -192,7 +195,7 @@ def compute_lines(candles: list[Candle], request: LineRequest) -> list[PriceLine
             ),
             formula=ref,
         )
-        for line in formula.compute(to_ohlcv(candles), request.params)
+        for line, quantity in zip(lines, quantities_per_loss(lines), strict=True)
     ]
 
 

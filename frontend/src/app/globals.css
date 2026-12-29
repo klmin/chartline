@@ -601,17 +601,21 @@ aside td.basis {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
-.holding label {
+.holding label,
+.buy-size label {
   display: grid;
   gap: 4px;
   color: var(--muted);
   font-size: 12px;
 }
 
-.holding input {
+.holding input,
+.buy-size input {
   color: var(--text);
 }
 
+.buy-size td,
+.buy-size th:not(:first-child),
 .holdings td,
 .holdings th:not(:first-child) {
   text-align: right;

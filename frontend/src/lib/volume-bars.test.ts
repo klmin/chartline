@@ -21,6 +21,7 @@ const profileLines = (
     entry: null,
     loss_rate: null,
     gain_rate: null,
+    quantity_per_loss: null,
     swing: null,
     pivot: null,
     profile: {

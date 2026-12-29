@@ -1190,6 +1190,36 @@ describe("ChartView", () => {
     expect(within(panel).getByText(/투자 권유가 아닙니다.*근거는 찾지 못했습니다/)).toBeTruthy();
   });
 
+  it("살 수량은 한 주씩 살 수 있는 종목에만 둔다", async () => {
+    const sized = PULLBACK_LINES.map((line) => ({
+      ...line,
+      quantity_per_loss: line.kind === "buy" ? 1 / 3000 : null,
+    }));
+    for (const [kind, count] of [
+      ["stock", 1],
+      ["index", 0],
+    ] as const) {
+      vi.stubGlobal(
+        "fetch",
+        vi
+          .fn()
+          .mockImplementation(async (url: URL) =>
+            Response.json(
+              url.pathname === "/api/formulas"
+                ? FORMULAS
+                : { ...CHART, symbol: { ...CHART.symbol, kind }, lines: sized },
+            ),
+          ),
+      );
+      renderView();
+      fireEvent.click(await screen.findByRole("checkbox", { name: "눌림목" }));
+      const panel = await screen.findByRole("region", { name: "눌림목 매수" });
+      expect(within(panel).queryAllByRole("region", { name: "살 수량" })).toHaveLength(count);
+      cleanup();
+      localStorage.clear();
+    }
+  });
+
   it("참고값 안내와 계산 근거는 펼치지 않아도 보인다", async () => {
     vi.stubGlobal("fetch", serve());
     renderView();
