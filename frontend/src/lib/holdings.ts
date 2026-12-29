@@ -138,6 +138,28 @@ export function totals(list: Holdings, quotes: ReadonlyMap<string, Quote>): Tota
   });
 }
 
+export const WON_PER_DOLLAR = "KRW=X"; // 1달러의 원화 가격
+
+export const hasDollar = (list: Holdings) =>
+  list.some(({ code }) => currencyOf(code)?.unit === "달러");
+
+/** 원화로 바꾼 금액. 원과 달러가 아니면 null */
+export function toWon(code: string, value: number, wonPerDollar: number): number | null {
+  const unit = currencyOf(code)?.unit;
+  return unit === "원" ? value : unit === "달러" ? value * wonPerDollar : null;
+}
+
+/** 통화마다의 합계를 원화로 합친 평가금액(ADR 0034). 합계를 내지 못한 통화가 있으면 null */
+export function wonTotal(
+  list: Holdings,
+  sums: readonly Total[],
+  wonPerDollar: number,
+): number | null {
+  const units = new Set(list.flatMap(({ code }) => currencyOf(code)?.unit ?? []));
+  if (sums.length === 0 || sums.length < units.size) return null;
+  return sum(sums.map(({ code, value }) => toWon(code, value, wonPerDollar) ?? 0));
+}
+
 /** 종목 → 최근 1년의 한 주 배당금. 배당이 없으면 0, 모르면 null 이거나 없다 */
 export type TrailingDividends = ReadonlyMap<string, number | null>;
 

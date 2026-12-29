@@ -7,16 +7,21 @@ import { quoteQueries } from "@/lib/api/quotes";
 import {
   currencyOf,
   dayChange,
+  hasDollar,
   type Holdings as Items,
   holdings,
   moneyText,
   profit,
   removeHolding,
   totals,
+  toWon,
   unitPriceText,
+  WON_PER_DOLLAR,
+  wonTotal,
   yearDividends,
 } from "@/lib/holdings";
 import { useStoredValue } from "@/lib/hooks/use-stored-value";
+import { timeText } from "@/lib/market-overview";
 
 import { Gain } from "./gain";
 import { SymbolName } from "./symbol-name";
@@ -39,11 +44,19 @@ function Table({ items }: { items: Items }) {
     ...quoteQueries.trailingDividends(codes),
     placeholderData: (previous) => previous,
   });
+  const dollar = hasDollar(items);
+  // 보유 종목이 이미 40개일 수 있어 함께 묻지 않는다
+  const { data: rates, isError: ratesFailed } = useQuery({
+    ...quoteQueries.symbols([WON_PER_DOLLAR]),
+    enabled: dollar,
+  });
+  const rate = dollar ? rates?.items[0]?.quote : undefined;
   const failed = error !== null || (!data && errorUpdateCount > 0);
   const quotes = new Map(
     data?.items.flatMap(({ code, quote }) => (quote ? [[code, quote] as const] : [])),
   );
   const sums = totals(items, quotes);
+  const won = rate ? wonTotal(items, sums, rate.price) : null;
   const unknown = data ? items.filter(({ code }) => currencyOf(code) && !quotes.has(code)) : [];
   // 코인처럼 배당이 없는 것만 가졌으면 칸을 두지 않는다
   const paying = trailing && items.some(({ code }) => trailing.get(code)) ? trailing : undefined;
@@ -85,7 +98,14 @@ function Table({ items }: { items: Items }) {
               const quote = quotes.get(code);
               const result = quote && profit(item, quote.price);
               const day = quote && dayChange(item, quote);
-              const total = sums.find(({ unit }) => unit === currencyOf(code)?.unit);
+              // 원화로 합쳤으면 모든 종목에서, 아니면 같은 통화 안에서의 비중이다
+              const [part, whole] =
+                rate && won !== null
+                  ? [result && toWon(code, result.value, rate.price), won]
+                  : [
+                      result?.value,
+                      sums.find(({ unit }) => unit === currencyOf(code)?.unit)?.value,
+                    ];
               return (
                 <tr key={code}>
                   <th scope="row">
@@ -98,8 +118,8 @@ function Table({ items }: { items: Items }) {
                   <td>{quote ? unitPriceText(code, quote.price) : "–"}</td>
                   <td>
                     {result ? moneyText(code, result.value) : "–"}
-                    {result && total && total.value > 0 && (
-                      <small> ({shareText(result.value / total.value)})</small>
+                    {part != null && whole !== undefined && whole > 0 && (
+                      <small> ({shareText(part / whole)})</small>
                     )}
                   </td>
                   <td>{day ? <Gain code={code} {...day} /> : "–"}</td>
@@ -147,6 +167,14 @@ function Table({ items }: { items: Items }) {
                 <td />
               </tr>
             ))}
+            {won !== null && (
+              <tr>
+                <th scope="row">원화로 모두</th>
+                <td colSpan={3} />
+                <td>{moneyText(".KS", won)}</td>
+                <td colSpan={paying ? 4 : 3} />
+              </tr>
+            )}
           </tfoot>
         </table>
       </div>
@@ -156,13 +184,26 @@ function Table({ items }: { items: Items }) {
           내지 않았습니다.
         </p>
       )}
+      {rate && won !== null && (
+        <p>
+          1달러 = {rate.price.toLocaleString("ko-KR", { maximumFractionDigits: 2 })}원으로
+          합쳤습니다(
+          <time dateTime={rate.at}>{timeText(rate.at)}</time>). 비중은 원화로 합친 금액에서 냅니다.
+          {items.some(({ code }) => !currencyOf(code)) &&
+            " 통화를 알 수 없는 종목은 넣지 않았습니다."}
+          {ratesFailed && " 환율을 새로 받지 못해 마지막으로 받은 값을 썼습니다."}
+        </p>
+      )}
+      {dollar && !rate && (rates || ratesFailed) && (
+        <p>원/달러 환율을 받지 못해 원화로 합치지 않았습니다. 1분마다 다시 시도합니다.</p>
+      )}
       {dividendsFailed && !trailing && <p>1년 배당을 받지 못했습니다. 5분 뒤 다시 시도합니다.</p>}
       {noDividends.length > 0 && (
         <p>1년 배당을 알 수 없는 종목: {noDividends.map(({ name }) => name).join(", ")}</p>
       )}
       <p className="muted">
-        수량과 가격은 종목 차트의 &quot;보유&quot;에서 고칩니다. 합계와 비중은 통화마다 따로 내고
-        환율은 반영하지 않습니다. 전 거래일 대비는 오늘 산 것도 어제부터 가진 것으로 셉니다. 손익에
+        수량과 가격은 종목 차트의 &quot;보유&quot;에서 고칩니다. 손익은 통화마다 따로 내고 환율로
+        생긴 손익은 넣지 않습니다. 전 거래일 대비는 오늘 산 것도 어제부터 가진 것으로 셉니다. 손익에
         수수료·세금·배당은 넣지 않습니다.
         {paying &&
           " 1년 배당은 최근 1년의 한 주 배당금에 지금 수량을 곱한 세전 금액입니다. 앞으로도 같은 금액을 준다는 뜻이 아닙니다."}

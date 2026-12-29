@@ -48,7 +48,7 @@ function show(fetchMock = vi.fn().mockImplementation(respond)) {
       <Holdings />
     </QueryClientProvider>,
   );
-  return fetchMock;
+  return Object.assign(fetchMock, { client });
 }
 const own = (code: string, name: string, quantity: number, price: number) =>
   act(() => holdings.update((all) => [...all, { code, name, quantity, price }]));
@@ -65,6 +65,7 @@ afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
   localStorage.clear();
+  delete PRICES["KRW=X"];
   for (const code of Object.keys(DIVIDENDS)) delete DIVIDENDS[code];
 });
 
@@ -105,6 +106,7 @@ describe("Holdings", () => {
     expect(urls.map((url) => url.pathname)).toEqual([
       "/api/market/quotes",
       "/api/market/dividends",
+      "/api/market/quotes",
     ]);
     for (const url of urls) expect([...url.searchParams.keys()]).toEqual(["codes"]);
     // 배당하는 종목이 없으면 칸도 없다
@@ -159,6 +161,67 @@ describe("Holdings", () => {
       "-20.00달러 (-10.0%)",
     ]);
     expect(rows()[3]).toEqual(["원 합계", "", "3,000원", "–", "+200원 (+7.1%)", ""]);
+  });
+
+  it("환율을 알면 평가금액을 원화로 합치고 비중도 모두에서 낸다", async () => {
+    PRICES["KRW=X"] = 1000.5;
+    own("005930.KS", "삼성전자", 10, 100);
+    own("AAPL", "Apple", 2, 80);
+    own("NOPE.T", "없음", 1, 5);
+    show();
+    await screen.findByText("원화로 모두");
+    expect(rows().map((row) => row[4])).toEqual([
+      "1,200원 (0.7%)",
+      "180.00달러 (99.3%)",
+      "–",
+      "+200원 (+20.0%)",
+      "+20.00달러 (+12.5%)",
+      undefined,
+    ]);
+    expect(rows().at(-1)).toEqual(["원화로 모두", "", "181,290원", ""]);
+    expect(screen.getByText(/^1달러 = 1,000.5원으로/).textContent).toContain(
+      "통화를 알 수 없는 종목은 넣지 않았습니다.",
+    );
+  });
+
+  it("환율만 새로 받지 못하면 마지막 값으로 합치고 알린다", async () => {
+    PRICES["KRW=X"] = 1000;
+    own("AAPL", "Apple", 2, 80);
+    const fetchMock = show();
+    await screen.findByText("원화로 모두");
+    expect(screen.queryByText(/마지막으로 받은 값을 썼습니다/)).toBeNull();
+    fetchMock.mockImplementation(async (url: URL) =>
+      url.searchParams.get("codes") === "KRW=X" ? new Response("", { status: 502 }) : respond(url),
+    );
+    await act(() => fetchMock.client.refetchQueries());
+    expect(await screen.findByText(/환율을 새로 받지 못해 마지막으로 받은 값/)).toBeTruthy();
+    expect(screen.getByText("원화로 모두")).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("환율을 모르면 합치지 않고 알린다. 원화뿐이면 환율을 묻지 않는다", async () => {
+    own("AAPL", "Apple", 2, 80);
+    show();
+    expect(await screen.findByText(/^원\/달러 환율을 받지 못해/)).toBeTruthy();
+    expect(screen.queryByText("원화로 모두")).toBeNull();
+    cleanup();
+    act(() => holdings.update(() => []));
+    own("005930.KS", "삼성전자", 10, 100);
+    const fetchMock = show();
+    await screen.findByText("원 합계");
+    expect(fetchMock.mock.calls.map(([url]) => (url as URL).search).join()).not.toContain("KRW");
+    expect(screen.queryByText(/환율을 받지 못해/)).toBeNull();
+  });
+
+  it("시세를 모르는 종목이 있으면 원화로도 합치지 않는다", async () => {
+    PRICES["KRW=X"] = 1000;
+    own("005930.KS", "삼성전자", 10, 100);
+    own("AAPL", "Apple", 2, 80);
+    own("GONE", "상장폐지", 1, 5);
+    show();
+    await screen.findByText(/시세가 없는 종목/);
+    expect(screen.queryByText("원화로 모두")).toBeNull();
+    expect(rows()[0]![4]).toBe("1,200원 (100.0%)");
   });
 
   it("시세를 받지 못해도 적은 것은 보이고 알린다", async () => {
