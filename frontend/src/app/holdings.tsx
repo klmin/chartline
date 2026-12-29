@@ -14,6 +14,7 @@ import {
   removeHolding,
   totals,
   unitPriceText,
+  yearDividends,
 } from "@/lib/holdings";
 import { useStoredValue } from "@/lib/hooks/use-stored-value";
 
@@ -34,12 +35,20 @@ function Table({ items }: { items: Items }) {
     ...quoteQueries.symbols(codes),
     placeholderData: (previous) => previous,
   });
+  const { data: trailing, isError: dividendsFailed } = useQuery({
+    ...quoteQueries.trailingDividends(codes),
+    placeholderData: (previous) => previous,
+  });
   const failed = error !== null || (!data && errorUpdateCount > 0);
   const quotes = new Map(
     data?.items.flatMap(({ code, quote }) => (quote ? [[code, quote] as const] : [])),
   );
   const sums = totals(items, quotes);
   const unknown = data ? items.filter(({ code }) => currencyOf(code) && !quotes.has(code)) : [];
+  // 코인처럼 배당이 없는 것만 가졌으면 칸을 두지 않는다
+  const paying = trailing && items.some(({ code }) => trailing.get(code)) ? trailing : undefined;
+  // 시세까지 없는 종목은 아래에서 이미 알린다
+  const noDividends = items.filter(({ code }) => trailing?.get(code) === null && quotes.has(code));
   return (
     <section aria-label="보유 종목" className="card holdings">
       <h2>보유 종목</h2>
@@ -62,6 +71,11 @@ function Table({ items }: { items: Items }) {
               </th>
               <th scope="col">전 거래일 대비</th>
               <th scope="col">손익</th>
+              {paying && (
+                <th scope="col">
+                  1년 배당 <small>(수익률)</small>
+                </th>
+              )}
               <td />
             </tr>
           </thead>
@@ -90,6 +104,12 @@ function Table({ items }: { items: Items }) {
                   </td>
                   <td>{day ? <Gain code={code} {...day} /> : "–"}</td>
                   <td>{result ? <Gain code={code} {...result} /> : "–"}</td>
+                  {paying && (
+                    <DividendCell
+                      code={code}
+                      dividends={yearDividends([item], paying, result?.value)}
+                    />
+                  )}
                   <td>
                     {/* 상장폐지되면 차트가 열리지 않아 여기서도 지울 수 있어야 한다 */}
                     <button
@@ -114,6 +134,16 @@ function Table({ items }: { items: Items }) {
                 <td>
                   <Gain code={code} gain={gain} ratio={ratio} />
                 </td>
+                {paying && (
+                  <DividendCell
+                    code={code}
+                    dividends={yearDividends(
+                      items.filter((item) => currencyOf(item.code)?.unit === unit),
+                      paying,
+                      value,
+                    )}
+                  />
+                )}
                 <td />
               </tr>
             ))}
@@ -126,11 +156,35 @@ function Table({ items }: { items: Items }) {
           내지 않았습니다.
         </p>
       )}
+      {dividendsFailed && !trailing && <p>1년 배당을 받지 못했습니다. 5분 뒤 다시 시도합니다.</p>}
+      {noDividends.length > 0 && (
+        <p>1년 배당을 알 수 없는 종목: {noDividends.map(({ name }) => name).join(", ")}</p>
+      )}
       <p className="muted">
         수량과 가격은 종목 차트의 &quot;보유&quot;에서 고칩니다. 합계와 비중은 통화마다 따로 내고
-        환율은 반영하지 않습니다. 전 거래일 대비는 오늘 산 것도 어제부터 가진 것으로 셉니다.
+        환율은 반영하지 않습니다. 전 거래일 대비는 오늘 산 것도 어제부터 가진 것으로 셉니다. 손익에
         수수료·세금·배당은 넣지 않습니다.
+        {paying &&
+          " 1년 배당은 최근 1년의 한 주 배당금에 지금 수량을 곱한 세전 금액입니다. 앞으로도 같은 금액을 준다는 뜻이 아닙니다."}
       </p>
     </section>
+  );
+}
+
+function DividendCell({
+  code,
+  dividends,
+}: {
+  code: string;
+  dividends: ReturnType<typeof yearDividends>;
+}) {
+  if (!dividends) return <td>–</td>;
+  const { amount, ratio } = dividends;
+  if (amount === 0) return <td>없음</td>;
+  return (
+    <td>
+      {moneyText(code, amount)}
+      {ratio !== null && <small> ({(ratio * 100).toFixed(2)}%)</small>}
+    </td>
   );
 }

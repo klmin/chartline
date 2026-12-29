@@ -9,7 +9,18 @@ import { Holdings } from "./holdings";
 
 const PRICES: Record<string, number> = { "005930.KS": 120, "035720.KQ": 600, AAPL: 90 };
 const CHANGES: Record<string, number> = { "005930.KS": 20, AAPL: -10 };
+const DIVIDENDS: Record<string, number | null> = {};
 const respond = async (url: URL) =>
+  url.pathname === "/api/market/dividends" ? dividends(url) : quotes(url);
+const dividends = (url: URL) =>
+  Response.json({
+    source: "fake",
+    items: url.searchParams
+      .get("codes")!
+      .split(",")
+      .map((code) => ({ code, trailing: DIVIDENDS[code] ?? (code in DIVIDENDS ? null : 0) })),
+  });
+const quotes = (url: URL) =>
   Response.json({
     source: "yahoo-quote",
     items: url.searchParams
@@ -54,6 +65,7 @@ afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
   localStorage.clear();
+  for (const code of Object.keys(DIVIDENDS)) delete DIVIDENDS[code];
 });
 
 describe("Holdings", () => {
@@ -89,8 +101,48 @@ describe("Holdings", () => {
       ["달러 합계", "", "180.00달러", "-20.00달러 (-10.0%)", "+20.00달러 (+12.5%)", ""],
     ]);
     // 수량과 산 가격은 보내지 않는다
-    const url = fetchMock.mock.calls[0]?.[0] as URL;
-    expect([...url.searchParams.keys()]).toEqual(["codes"]);
+    const urls = fetchMock.mock.calls.map(([url]) => url as URL);
+    expect(urls.map((url) => url.pathname)).toEqual([
+      "/api/market/quotes",
+      "/api/market/dividends",
+    ]);
+    for (const url of urls) expect([...url.searchParams.keys()]).toEqual(["codes"]);
+    // 배당하는 종목이 없으면 칸도 없다
+    expect(screen.queryByRole("columnheader", { name: /1년 배당/ })).toBeNull();
+  });
+
+  it("최근 1년의 배당에 수량을 곱해 보이고 통화마다 합한다", async () => {
+    own("005930.KS", "삼성전자", 10, 100);
+    own("035720.KQ", "카카오", 1, 600);
+    own("AAPL", "Apple", 2, 80);
+    Object.assign(DIVIDENDS, { "005930.KS": 1.2, AAPL: 0.9 });
+    show();
+    await screen.findByRole("columnheader", { name: /1년 배당/ });
+    await screen.findByText("원 합계");
+    expect(rows().map((row) => row.at(-2))).toEqual([
+      "12원 (1.00%)",
+      "없음",
+      "1.80달러 (1.00%)",
+      "12원 (0.67%)",
+      "1.80달러 (1.00%)",
+    ]);
+  });
+
+  it("배당을 모르는 종목이 있으면 알리고 그 통화의 배당 합계만 비운다", async () => {
+    own("005930.KS", "삼성전자", 10, 100);
+    own("035720.KQ", "카카오", 1, 600);
+    own("AAPL", "Apple", 2, 80);
+    Object.assign(DIVIDENDS, { "005930.KS": 1.2, "035720.KQ": null, AAPL: 0.9 });
+    show();
+    expect(await screen.findByText("1년 배당을 알 수 없는 종목: 카카오")).toBeTruthy();
+    await screen.findByText("원 합계");
+    expect(rows().map((row) => row.at(-2))).toEqual([
+      "12원 (1.00%)",
+      "–",
+      "1.80달러 (1.00%)",
+      "–",
+      "1.80달러 (1.00%)",
+    ]);
   });
 
   it("비중은 같은 통화 안에서 낸다. 등락을 모르는 종목이 있으면 전 거래일 대비 합계는 비운다", async () => {

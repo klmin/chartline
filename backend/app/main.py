@@ -35,6 +35,7 @@ from app.services.overview_router import router as overview_router
 from app.services.quote_router import router as quote_router
 from app.services.quotes import QuoteService
 from app.services.sentiment import SentimentService
+from app.services.trailing_dividends import TrailingDividendService
 from app.services.trends import TrendService
 
 # HTTP 클라이언트의 요청 로그(INFO)에는 쿼리 문자열의 인증키가 그대로 남는다
@@ -42,6 +43,7 @@ logging.getLogger("httpx2").setLevel(logging.WARNING)
 logging.getLogger("httpcore").setLevel(logging.WARNING)
 
 USER_AGENT = "chartline/0.1"
+DIVIDEND_CONCURRENCY = 2
 
 
 class Health(BaseModel):
@@ -77,6 +79,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             timeout=settings.http_timeout_seconds, headers={"User-Agent": USER_AGENT}
         ) as client:
             krx, yahoo_search, candles, quotes, trends = None, None, None, None, None
+            recent_candles = None
             if not hasattr(app.state, "symbol_search"):  # 테스트는 미리 넣어 둔다
                 app.state.symbol_search, krx, yahoo_search = build_symbol_search(client, settings)
                 krx.refresh_in_background()  # 첫 목록을 미리 받는다(검색은 기다리지 않는다)
@@ -94,6 +97,18 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 app.state.monthly_service = MonthlyService(app.state.chart_service)
             if not hasattr(app.state, "dividend_service"):
                 app.state.dividend_service = DividendService(app.state.chart_service)
+            if not hasattr(app.state, "trailing_dividend_service"):
+                # 보유 종목이 많아도 차트의 호출을 밀어내지 않게 스레드를 따로 둔다
+                recent_candles = YFinanceCandles(
+                    timeout_seconds=settings.http_timeout_seconds,
+                    max_concurrency=DIVIDEND_CONCURRENCY,
+                    retry=RetryPolicy(attempts=2),
+                )
+                app.state.trailing_dividend_service = TrailingDividendService(
+                    recent_candles,
+                    TtlCache(ttl_seconds=12 * 3600),
+                    concurrency=DIVIDEND_CONCURRENCY,
+                )
             if not hasattr(app.state, "sentiment_service"):
                 app.state.sentiment_service = SentimentService(
                     app.state.chart_service, TtlCache(ttl_seconds=3600)
@@ -131,6 +146,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     yahoo_search.close()
                 if candles is not None:
                     candles.close()
+                if recent_candles is not None:
+                    recent_candles.close()
                 if quotes is not None:
                     quotes.close()
                 if trends is not None:
