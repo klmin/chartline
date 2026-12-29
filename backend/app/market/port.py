@@ -2,7 +2,7 @@ from collections.abc import Sequence
 from datetime import date
 from typing import Protocol
 
-from app.market.schemas import DailyCandles, Quote, Symbol, YieldCurve
+from app.market.schemas import DailyCandles, EarningsDates, Quote, Symbol, YieldCurve
 
 
 class SymbolSource(Protocol):
@@ -43,6 +43,14 @@ class TrendSource(Protocol):
     max_codes: int
 
     async def month_closes(self, codes: Sequence[str]) -> dict[str, list[float]]: ...
+
+
+class EarningsSource(Protocol):
+    """실적 발표일(ADR 0032). 날짜는 거래소 현지 날짜다. 발표일이 없는 종목이면 빈 결과, 제공처 장애면 ProviderError."""
+
+    name: str
+
+    async def dates(self, code: str) -> EarningsDates: ...
 
 
 class YieldSource(Protocol):

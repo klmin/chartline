@@ -24,10 +24,16 @@ vi.mock("./monthly-returns", () => ({
   MonthlyReturns: ({ code }: { code: string }) => <p>월별 {code}</p>,
 }));
 vi.mock("./dividends", () => ({ Dividends: ({ code }: { code: string }) => <p>배당 {code}</p> }));
+/** 따로 요청하는 값이라 여기서 정한다 */
+let earnings: { earnings?: object; failed: boolean } = { failed: false };
+const useEarnings = vi.fn<(code: string, enabled: boolean) => typeof earnings>(() => earnings);
+vi.mock("@/lib/hooks/use-earnings", () => ({
+  useEarnings: (code: string, enabled: boolean) => useEarnings(code, enabled),
+}));
 vi.mock("@/lib/chart-image", () => ({ annotate: vi.fn(), download: vi.fn() }));
 // 캔버스를 쓰는 차트 라이브러리는 jsdom 에서 그릴 수 없다 — 받은 데이터만 확인한다
 const setData = vi.fn();
-/** 점을 찍은 날(배당락일) */
+/** 점을 찍은 날(배당락일, 실적 발표일) */
 let marked: string[] = [];
 /** 지금 차트의 선·막대: 창 번호, 옵션, 마지막 값 */
 let series: {
@@ -1678,6 +1684,36 @@ describe("ChartView", () => {
     renderView();
     await screen.findByRole("img", { name: "가격 차트" });
     expect(screen.queryByRole("button", { name: "배당락일" })).toBeNull();
+  });
+
+  it("다음 실적 발표일을 적고, 켜면 지난 발표일에 점을 찍는다", async () => {
+    const [day] = CHART.candles;
+    const candles = [{ ...day, t: "2026-12-11" }, day];
+    const chart = { ...CHART, candles, dividends: [{ t: day!.t, amount: 370 }] };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockImplementation(async () => Response.json(chart)),
+    );
+    const next = { date: "2027-01-28", estimated: true };
+    earnings = { earnings: { source: "fake", days: ["2026-12-11"], next }, failed: false };
+    renderView();
+    expect(await screen.findByText("다음 실적 발표 2027-01-28(예상)")).toBeTruthy();
+    expect(useEarnings).toHaveBeenLastCalledWith("005930.KS", true);
+    const info = () => screen.getByRole("group", { name: "고른 날의 시세" }).textContent;
+    fireEvent.click(screen.getByRole("button", { name: "배당락일" }));
+    fireEvent.click(screen.getByRole("button", { name: "실적 발표일" }));
+    expect(marked).toEqual(["2026-12-11", day!.t]); // 날짜순이어야 그려진다
+    expect(screen.getByText(/국내 종목의 잠정 실적은 들어 있지 않습니다/)).toBeTruthy();
+    expect(info()).not.toContain("실적 발표");
+    moveTo("2026-12-11");
+    expect(info()).toContain("실적 발표2026-12-11");
+    cleanup();
+
+    earnings = { failed: true };
+    renderView();
+    expect(await screen.findByText("실적 발표일을 받지 못했습니다.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "실적 발표일" })).toBeNull();
+    earnings = { failed: false };
   });
 
   it("다른 종목의 가격은 긋지 않고, 차트를 받지 못해도 적은 가격은 지울 수 있다", async () => {

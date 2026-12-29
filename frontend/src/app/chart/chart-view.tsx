@@ -18,7 +18,9 @@ import {
   type ViewRangeKey,
 } from "@/lib/chart-data";
 import { compareHref } from "@/lib/compare";
+import { nextEarningsText } from "@/lib/earnings";
 import { useChartSettings } from "@/lib/hooks/use-chart-settings";
+import { useEarnings } from "@/lib/hooks/use-earnings";
 import { useVisit } from "@/lib/hooks/use-recent-symbols";
 import { useStoredValue } from "@/lib/hooks/use-stored-value";
 import { basisText, INDICATORS, indicatorQuery } from "@/lib/indicators";
@@ -100,6 +102,12 @@ function SymbolChart({ code }: { code: string }) {
     [mine, cost, paid],
   );
   const close = data?.candles.at(-1)?.c;
+  const { earnings, failed: earningsFailed } = useEarnings(
+    symbolCode,
+    close !== undefined && data?.symbol.kind === "stock",
+  );
+  const hasEarnings = !!earnings?.days.length;
+  const nextEarnings = earnings && nextEarningsText(earnings);
   const precision = pricePrecision(code, close);
   const missing = data?.missing.filter((day) => day >= view.from) ?? []; // 고른 기간의 것만 알린다
   const hasLines = lineSets.length > 0;
@@ -178,6 +186,16 @@ function SymbolChart({ code }: { code: string }) {
                 배당락일
               </button>
             )}
+            {hasEarnings && (
+              <button
+                type="button"
+                aria-pressed={settings.earnings}
+                className="toggle"
+                onClick={() => setSettings((s) => ({ ...s, earnings: !s.earnings }))}
+              >
+                실적 발표일
+              </button>
+            )}
             {paid !== undefined && (
               <button
                 type="button"
@@ -208,6 +226,8 @@ function SymbolChart({ code }: { code: string }) {
               {data.year_range && (
                 <YearRange range={data.year_range} close={close} precision={precision} />
               )}
+              {nextEarnings && <p className="muted">{nextEarnings}</p>}
+              {earningsFailed && <p className="muted">실적 발표일을 받지 못했습니다.</p>}
               <PriceChart
                 ref={priceChart}
                 chart={data}
@@ -215,10 +235,18 @@ function SymbolChart({ code }: { code: string }) {
                 log={log}
                 turnover={turnover}
                 dividends={dividends}
+                earnings={settings.earnings ? earnings?.days : undefined}
                 lines={lines}
                 mine={drawnPrices}
                 precision={precision}
               />
+              {settings.earnings && hasEarnings && (
+                <p className="muted">
+                  실적 발표일은 최근 약 5년 반입니다. 장이 끝난 뒤에 발표하면 가격은 다음 봉에서
+                  움직일 수 있습니다. 국내 종목의 잠정 실적은 들어 있지 않습니다. 출처{" "}
+                  {earnings.source}
+                </p>
+              )}
               {lines.length + drawnPrices.length > 0 && (
                 <p className="muted">
                   가격축의 이름표는 겹치면 일부만 보입니다. 모든 가격은 표와 보유 칸에 있습니다.

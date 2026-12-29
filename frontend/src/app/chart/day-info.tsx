@@ -14,6 +14,7 @@ export function DayInfo({
   precision,
   turnover,
   dividend,
+  earnings,
   dateLabel,
   onUnpin,
 }: {
@@ -24,6 +25,8 @@ export function DayInfo({
   turnover: Chart["turnover"];
   /** 배당락일을 표시할 때만 준다. amount 가 없으면 그날은 배당이 없다 */
   dividend?: { code: string; amount?: number };
+  /** 그 봉에 든 실적 발표일. 있을 때만 준다 */
+  earnings?: string;
   dateLabel: string;
   /** 눌러서 고정한 날일 때만 준다 */
   onUnpin?: () => void;
@@ -46,6 +49,7 @@ export function DayInfo({
     const { code, amount } = dividend;
     items.push(["배당금", amount === undefined ? "–" : unitPriceText(code, amount)]);
   }
+  if (earnings) items.push(["실적 발표", earnings]);
   return (
     <div ref={group} className="day-info" role="group" aria-label="고른 날의 시세" tabIndex={-1}>
       <dl>

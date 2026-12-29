@@ -20,6 +20,8 @@ export type ChartColors = {
   mine: string;
   /** 배당락일의 점 */
   dividend: string;
+  /** 실적 발표일의 점 */
+  earnings: string;
   rsi: string;
   atr: string;
   /** MACD·%K 와 시그널·%D */
@@ -53,6 +55,7 @@ export const CHART_COLORS: Record<Theme, ChartColors> = {
     },
     mine: "#212529",
     dividend: "#9c36b5",
+    earnings: "#0ca678",
     rsi: "#7048e8",
     atr: "#0c8599",
     fast: "#1c7ed6",
@@ -80,6 +83,7 @@ export const CHART_COLORS: Record<Theme, ChartColors> = {
     },
     mine: "#f1f3f5",
     dividend: "#da77f2",
+    earnings: "#38d9a9",
     rsi: "#b197fc",
     atr: "#3bc9db",
     fast: "#4dabf7",

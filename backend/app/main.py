@@ -17,6 +17,7 @@ from app.market.popular import POPULAR_ENTRIES
 from app.market.router import router as market_router
 from app.market.search import SOURCE_TIMEOUT_SECONDS, SymbolSearch
 from app.market.treasury import TreasuryYields
+from app.market.yahoo_earnings import YahooEarnings
 from app.market.yahoo_quotes import YahooQuotes
 from app.market.yahoo_search import YahooSearchSource
 from app.market.yfinance_candles import YFinanceCandles
@@ -27,6 +28,8 @@ from app.services.compare import CompareService
 from app.services.compare_router import router as compare_router
 from app.services.dividends import DividendService
 from app.services.dividends_router import router as dividends_router
+from app.services.earnings import EarningsService
+from app.services.earnings_router import router as earnings_router
 from app.services.formula_router import router as formula_router
 from app.services.monthly import MonthlyService
 from app.services.monthly_router import router as monthly_router
@@ -79,7 +82,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             timeout=settings.http_timeout_seconds, headers={"User-Agent": USER_AGENT}
         ) as client:
             krx, yahoo_search, candles, quotes, trends = None, None, None, None, None
-            recent_candles = None
+            recent_candles, earnings = None, None
             if not hasattr(app.state, "symbol_search"):  # 테스트는 미리 넣어 둔다
                 app.state.symbol_search, krx, yahoo_search = build_symbol_search(client, settings)
                 krx.refresh_in_background()  # 첫 목록을 미리 받는다(검색은 기다리지 않는다)
@@ -97,6 +100,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 app.state.monthly_service = MonthlyService(app.state.chart_service)
             if not hasattr(app.state, "dividend_service"):
                 app.state.dividend_service = DividendService(app.state.chart_service)
+            if not hasattr(app.state, "earnings_service"):
+                earnings = YahooEarnings(
+                    timeout_seconds=settings.http_timeout_seconds, retry=RetryPolicy(attempts=2)
+                )
+                app.state.earnings_service = EarningsService(
+                    earnings, TtlCache(ttl_seconds=12 * 3600)
+                )
             if not hasattr(app.state, "trailing_dividend_service"):
                 # 보유 종목이 많아도 차트의 호출을 밀어내지 않게 스레드를 따로 둔다
                 recent_candles = YFinanceCandles(
@@ -146,6 +156,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     yahoo_search.close()
                 if candles is not None:
                     candles.close()
+                if earnings is not None:
+                    earnings.close()
                 if recent_candles is not None:
                     recent_candles.close()
                 if quotes is not None:
@@ -168,6 +180,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(compare_router)
     app.include_router(monthly_router)
     app.include_router(dividends_router)
+    app.include_router(earnings_router)
 
     @app.get("/health", response_model=Health)
     def health() -> Health:
