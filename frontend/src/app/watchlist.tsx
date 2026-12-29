@@ -15,6 +15,7 @@ import { groupOf, groupsIn, type WatchGroup, watchGroup } from "@/lib/watch-grou
 import { sales } from "@/lib/sales";
 import { moveIn, removeFrom, type Watchlist as Items, watchlist } from "@/lib/watchlist";
 
+import { BackupReminder, LastExport } from "./backup-reminder";
 import { BackupTools } from "./backup-tools";
 import { QuoteCard } from "./quote-card";
 
@@ -64,6 +65,7 @@ export function Watchlist() {
           <BackupTools />
         </div>
       </header>
+      <BackupReminder />
       {groups.length > 0 && (
         <div role="group" aria-label="묶음" className="segments">
           {groups.map(({ key, label }) => (
@@ -98,6 +100,7 @@ export function Watchlist() {
           지금 쓰는 브라우저나 앱에만 저장됩니다. 다른 PC 나 브라우저에는 보이지 않고, 인터넷 사용
           기록을 지우면 사라질 수 있습니다. 내보내기는 관심종목, 내 가격선, 보유 종목, 메모, 판
           기록을 파일로 저장하고, 가져오기는 지금 목록을 둔 채 파일의 것을 더합니다.
+          <LastExport />
         </small>
       </p>
     </section>
