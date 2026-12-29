@@ -11,6 +11,8 @@ import {
   profit,
   removeHolding,
   sellSome,
+  type Traded,
+  tradeHolding,
   setHolding,
   unitPriceText,
 } from "@/lib/holdings";
@@ -100,11 +102,17 @@ function Trade({ own, onDone }: { own: Holding; onDone: (message: string) => voi
   const left = ready ? sellSome(own, amount) : undefined;
   const sold = profit({ ...own, quantity: amount }, paid);
 
-  const apply = (next: Holding | null, done: string) => {
-    holdings.update((all) => (next ? setHolding(all, next) : removeHolding(all, own.code)));
+  // 화면의 own 은 다른 탭에서 막 바꾼 것보다 옛 값일 수 있다 → 저장된 값에서 고친다
+  const apply = (trade: (own: Holding) => Traded, done: string) => {
+    const latest = holdings.current().value.find(({ code }) => code === own.code);
+    if (!latest || trade(latest) === undefined) {
+      onDone("다른 창에서 보유가 바뀌어 반영하지 않았습니다. 지금 수량을 확인하세요.");
+      return;
+    }
+    holdings.update((all) => tradeHolding(all, own.code, trade));
     setQuantity("");
     setPrice("");
-    onDone(`${done} 고치기 전: ${ownText(own, exactPriceText)}`);
+    onDone(`${done} 고치기 전: ${ownText(latest, exactPriceText)}`);
   };
   return (
     <details className="trade">
@@ -135,14 +143,14 @@ function Trade({ own, onDone }: { own: Holding; onDone: (message: string) => voi
         <button
           type="button"
           disabled={!bought}
-          onClick={() => bought && apply(bought, "산 것을 더했습니다.")}
+          onClick={() => apply((now) => buyMore(now, amount, paid), "산 것을 더했습니다.")}
         >
           샀어요
         </button>
         <button
           type="button"
           disabled={left === undefined}
-          onClick={() => left !== undefined && apply(left, "판 것을 뺐습니다.")}
+          onClick={() => apply((now) => sellSome(now, amount), "판 것을 뺐습니다.")}
         >
           팔았어요
         </button>

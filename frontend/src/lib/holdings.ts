@@ -47,8 +47,23 @@ export function buyMore(own: Holding, quantity: number, price: number): Holding 
   return { ...own, quantity: tidy(total), price: tidy(cost / total) };
 }
 
-/** 일부를 판 뒤. 산 평균 가격은 그대로다. 다 팔았으면 null, 가진 것보다 많으면 undefined */
-export function sellSome(own: Holding, quantity: number): Holding | null | undefined {
+/** 고친 뒤의 보유. 다 팔았으면 null, 고칠 수 없으면 undefined */
+export type Traded = Holding | null | undefined;
+
+/** 목록에 지금 든 값에서 고친다. 없거나 고칠 수 없으면 그대로 둔다 */
+export function tradeHolding(
+  list: Holdings,
+  code: string,
+  trade: (own: Holding) => Traded,
+): Holdings {
+  const own = list.find((item) => item.code === code);
+  const next = own && trade(own);
+  if (next === undefined) return list;
+  return next ? setHolding(list, next) : removeHolding(list, code);
+}
+
+/** 일부를 판 뒤. 산 평균 가격은 그대로다. 가진 것보다 많으면 undefined */
+export function sellSome(own: Holding, quantity: number): Traded {
   const left = own.quantity - quantity;
   if (Math.abs(left) <= own.quantity * 1e-12) return null; // 0.1 + 0.2 에서 0.3 을 빼도 0 이 아니다
   return left < 0 ? undefined : { ...own, quantity: tidy(left) };
