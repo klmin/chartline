@@ -1322,3 +1322,18 @@ main:not(.home) > .symbol-search {
   display: block;
   color: var(--muted);
 }
+
+.reminder {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 8px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.reminder > span {
+  flex: 1 1 260px;
+}

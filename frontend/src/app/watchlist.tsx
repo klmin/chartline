@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { quoteQueries } from "@/lib/api/quotes";
+import { backupState } from "@/lib/backup-reminder";
 import { holdings } from "@/lib/holdings";
 import { useStoredValue } from "@/lib/hooks/use-stored-value";
 import { useTrends } from "@/lib/hooks/use-trends";
@@ -15,6 +16,7 @@ import { groupOf, groupsIn, type WatchGroup, watchGroup } from "@/lib/watch-grou
 import { sales } from "@/lib/sales";
 import { moveIn, removeFrom, type Watchlist as Items, watchlist } from "@/lib/watchlist";
 
+import { BackupReminder, LastExport } from "./backup-reminder";
 import { BackupTools } from "./backup-tools";
 import { QuoteCard } from "./quote-card";
 
@@ -25,6 +27,7 @@ export function Watchlist() {
   const { saved: holdingsSaved } = useStoredValue(holdings);
   const { saved: notesSaved } = useStoredValue(notes);
   const { saved: salesSaved } = useStoredValue(sales);
+  const { saved: backupSaved } = useStoredValue(backupState);
   const { value: order, saved: orderSaved } = useStoredValue(watchOrder);
   const { value: picked, saved: groupSaved } = useStoredValue(watchGroup);
   const [sorting, setSorting] = useState(false);
@@ -64,6 +67,7 @@ export function Watchlist() {
           <BackupTools />
         </div>
       </header>
+      <BackupReminder />
       {groups.length > 0 && (
         <div role="group" aria-label="묶음" className="segments">
           {groups.map(({ key, label }) => (
@@ -91,13 +95,15 @@ export function Watchlist() {
         pricesSaved &&
         holdingsSaved &&
         notesSaved &&
-        salesSaved
+        salesSaved &&
+        backupSaved
       ) && <p role="status">브라우저에 저장하지 못했습니다. 이 탭에서만 유지됩니다.</p>}
       <p>
         <small>
           지금 쓰는 브라우저나 앱에만 저장됩니다. 다른 PC 나 브라우저에는 보이지 않고, 인터넷 사용
           기록을 지우면 사라질 수 있습니다. 내보내기는 관심종목, 내 가격선, 보유 종목, 메모, 판
           기록을 파일로 저장하고, 가져오기는 지금 목록을 둔 채 파일의 것을 더합니다.
+          <LastExport />
         </small>
       </p>
     </section>
