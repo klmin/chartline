@@ -11,6 +11,7 @@ import { useWatchlist } from "@/lib/hooks/use-watchlist";
 import { myPrices, cardNote, NO_PRICES } from "@/lib/my-prices";
 import { firstLine, notes } from "@/lib/notes";
 import { sortByChange, WATCH_ORDERS, type WatchOrder, watchOrder } from "@/lib/watch-order";
+import { groupOf, groupsIn, type WatchGroup, watchGroup } from "@/lib/watch-group";
 import { moveIn, removeFrom, type Watchlist as Items, watchlist } from "@/lib/watchlist";
 
 import { BackupTools } from "./backup-tools";
@@ -23,9 +24,13 @@ export function Watchlist() {
   const { saved: holdingsSaved } = useStoredValue(holdings);
   const { saved: notesSaved } = useStoredValue(notes);
   const { value: order, saved: orderSaved } = useStoredValue(watchOrder);
+  const { value: picked, saved: groupSaved } = useStoredValue(watchGroup);
   const [sorting, setSorting] = useState(false);
+  const groups = groupsIn(items ?? []);
+  const group = groups.find(({ key }) => key === picked)?.key ?? "all"; // 고른 묶음이 비면 모두 보인다
   const several = (items?.length ?? 0) > 1;
-  const sortable = several && order === "mine"; // 등락순으로 보는 동안은 옮길 자리가 없다
+  // 등락순이거나 일부만 보는 동안은 옮길 자리가 보이지 않는다
+  const sortable = several && order === "mine" && group === "all";
   return (
     <section aria-label="관심종목" className="card overview">
       <header>
@@ -57,13 +62,27 @@ export function Watchlist() {
           <BackupTools />
         </div>
       </header>
+      {groups.length > 0 && (
+        <div role="group" aria-label="묶음" className="segments">
+          {groups.map(({ key, label }) => (
+            <button
+              key={key}
+              type="button"
+              aria-pressed={key === group}
+              onClick={() => watchGroup.update(() => key)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
       {items?.length === 0 && (
         <p>종목을 검색해 차트를 열고 &quot;관심종목 추가&quot;를 누르면 여기에 모입니다.</p>
       )}
       {items && items.length > 0 && (
-        <Cards items={items} order={order ?? "mine"} sorting={sorting && sortable} />
+        <Cards items={items} group={group} order={order ?? "mine"} sorting={sorting && sortable} />
       )}
-      {!(saved && orderSaved && pricesSaved && holdingsSaved && notesSaved) && (
+      {!(saved && orderSaved && groupSaved && pricesSaved && holdingsSaved && notesSaved) && (
         <p role="status">브라우저에 저장하지 못했습니다. 이 탭에서만 유지됩니다.</p>
       )}
       <p>
@@ -82,8 +101,20 @@ const ORDER = [
   { step: 1, label: "뒤로", mark: "→" },
 ] as const;
 
-function Cards({ items, order, sorting }: { items: Items; order: WatchOrder; sorting: boolean }) {
-  const codes = items.map((item) => item.code).toSorted(); // 순서만 바꿨을 때 다시 받지 않는다
+function Cards({
+  items,
+  group,
+  order,
+  sorting,
+}: {
+  items: Items;
+  group: WatchGroup;
+  order: WatchOrder;
+  /** 켜면 옮기는 단추가 나온다. 모두를 내 순서로 볼 때만 켠다 */
+  sorting: boolean;
+}) {
+  const codes = items.map((item) => item.code).toSorted(); // 순서나 묶음만 바꿨을 때 다시 받지 않는다
+  const visible = group === "all" ? items : items.filter(({ code }) => groupOf(code) === group);
   const { data, error, errorUpdateCount } = useQuery(quoteQueries.symbols(codes));
   const { value: prices } = useStoredValue(myPrices);
   const { value: memos } = useStoredValue(notes);
@@ -109,7 +140,7 @@ function Cards({ items, order, sorting }: { items: Items; order: WatchOrder; sor
         </p>
       )}
       <ul aria-label="관심종목">
-        {sortByChange(items, order, quotes).map(({ code, name }, i) => (
+        {sortByChange(visible, order, quotes).map(({ code, name }, i) => (
           <li key={code}>
             <QuoteCard
               code={code}

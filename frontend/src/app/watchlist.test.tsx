@@ -149,6 +149,31 @@ describe("Watchlist", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
+  it("묶음을 골라 나눠 보고, 고른 묶음이 비면 모두 보인다", async () => {
+    store(["005930.KS", "삼성전자"], ["AAPL", "Apple"], ["^TNX", "미 국채 10년"]);
+    const fetchMock = renderList();
+    await settle();
+    const names = () => cards().map(([name]) => name);
+    const buttons = within(screen.getByRole("group", { name: "묶음" })).getAllByRole("button");
+    expect(buttons.map((b) => b.textContent)).toEqual(["전체", "국내", "미국", "그 밖"]);
+    fireEvent.click(screen.getByRole("button", { name: "미국" }));
+    expect(names()).toEqual(["Apple"]);
+    expect(screen.queryByRole("button", { name: "순서 바꾸기" })).toBeNull();
+    await settle();
+    expect(fetchMock).toHaveBeenCalledTimes(1); // 나눠 볼 뿐 시세는 모두 받아 둔 것이다
+
+    fireEvent.click(screen.getByRole("button", { name: "Apple 빼기" }));
+    expect(names()).toEqual(["삼성전자", "미 국채 10년"]);
+    const all = screen.getByRole("button", { name: "전체" });
+    expect(all.getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("한 묶음뿐이면 나누는 단추를 두지 않는다", () => {
+    store(["AAPL", "Apple"], ["MSFT", "Microsoft"]);
+    renderList();
+    expect(screen.queryByRole("group", { name: "묶음" })).toBeNull();
+  });
+
   it("내보낸 파일을 다른 브라우저에서 가져오면 있던 것에 더한다", async () => {
     store(["AAPL", "Apple"]);
     localStorage.setItem("chartline.my-prices", '{"AAPL":[{"price":300,"memo":"목표"}]}');
