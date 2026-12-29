@@ -609,6 +609,13 @@ aside td.basis {
   overflow-wrap: anywhere;
 }
 
+/* 메모는 한 줄만. 다 읽는 것은 차트에서 한다 */
+.quote > .memo {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 td .reached {
   margin-left: 6px;
 }

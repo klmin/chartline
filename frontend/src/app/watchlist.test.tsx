@@ -103,6 +103,15 @@ describe("Watchlist", () => {
     expect(cards()[1]).toContain("목표 340.00 도달"); // 지금 342.43
   });
 
+  it("메모가 있으면 첫 줄만 보인다", async () => {
+    store(["005930.KS", "삼성전자"], ["AAPL", "Apple"]);
+    localStorage.setItem("chartline.notes", JSON.stringify({ AAPL: "실적 보고 판다\n둘째 줄" }));
+    renderList();
+    await settle();
+    expect(cards()[0]).toEqual(["삼성전자", "183,700", "+1.60%", timeText(AT)]);
+    expect(cards()[1]).toEqual(["Apple", "342.43", "-0.26%", timeText(AT), "실적 보고 판다"]);
+  });
+
   it("순서를 바꿔도 시세를 다시 받지 않는다", async () => {
     store(["005930.KS", "삼성전자"], ["AAPL", "Apple"]);
     const fetchMock = renderList();

@@ -21,6 +21,9 @@ export function parseNotes(stored: unknown, max = NOTES_MAX): Notes {
   return Object.fromEntries(items.slice(0, max));
 }
 
+/** 카드에 보일 첫 줄. 저장할 때 앞의 빈 줄을 떼어 늘 글이 있다 */
+export const firstLine = (note: string) => note.split(/\r?\n/, 1)[0]!.trimEnd();
+
 /** 비우면 지운다 */
 export function setNote(all: Notes, code: string, text: string): Notes {
   return Object.hasOwn(all, code)

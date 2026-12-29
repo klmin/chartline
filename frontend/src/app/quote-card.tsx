@@ -22,10 +22,13 @@ export function QuoteCard({
   has_chart = true,
   trend,
   note,
+  memo,
 }: Omit<OverviewItem, "has_chart"> & {
   has_chart?: boolean;
   trend?: readonly number[];
   note?: { text: string; reached: boolean };
+  /** 직접 적은 메모의 첫 줄 */
+  memo?: string;
 }) {
   const change = quote && changeText(unit, quote);
   const color = change ? TREND_COLORS[change.trend] : undefined;
@@ -42,6 +45,7 @@ export function QuoteCard({
         </small>
       )}
       {note && (note.reached ? <b className="reached">{note.text}</b> : <small>{note.text}</small>)}
+      {memo && <small className="memo">{memo}</small>}
       {trend && <Sparkline values={trend} />}
     </>
   );
