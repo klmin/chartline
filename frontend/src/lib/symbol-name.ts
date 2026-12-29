@@ -6,9 +6,11 @@ const COUNTRIES = [
 ] as const;
 const COIN = /-(USD|KRW|EUR|JPY|GBP)$/;
 
+export const isCoin = (code: string) => COIN.test(code);
+
 /** 상장한 나라. 코인·지수·선물·환율과 모르는 거래소는 undefined */
 export const countryOf = (code: string) =>
-  COIN.test(code) ? undefined : COUNTRIES.find((c) => c.code.test(code))?.country;
+  isCoin(code) ? undefined : COUNTRIES.find((c) => c.code.test(code))?.country;
 
 /** 이름 아래에 적을 짧은 코드: 005930, AAPL, BTC. 지수·선물·환율·금리의 코드(^GSPC, CL=F, US2Y)는 뜻이 없어 적지 않는다 */
 export function tickerText(code: string): string | undefined {
