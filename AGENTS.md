@@ -15,7 +15,7 @@ AI 코딩 도구(Claude Code, Codex 등)가 이 저장소에서 작업·리뷰�
 | 프론트 | Next.js + TypeScript, TradingView Lightweight Charts | 0001 |
 | 백엔드 | Python + FastAPI (모듈러 모놀리스 하나) | 0001, 0002 |
 | 분석 | pandas, SciPy, TA-Lib | 0004 |
-| DB | PostgreSQL | 0001 |
+| DB | PostgreSQL(아직 쓰지 않는다. 로그인을 넣거나 여러 명이 쓰는 서버에 올릴 때) | 0001, 0013, 0018 |
 | 시세 | yfinance 로 시작, 제공처 포트 뒤에(나중에 한국투자증권) | 0003 |
 
 ```
@@ -44,7 +44,7 @@ chartline/
   - 검사: `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm format:check`(고치기는 `pnpm format`), `pnpm build`(결과는 `out/`)
   - API 타입: 백엔드 API 를 바꾸면 `pnpm api:generate`(백엔드 `openapi.json` 내보내기 → `openapi-typescript` 로 `src/lib/api/generated/schema.d.ts`). 생성 파일은 손으로 고치지 않고, CI 가 재생성 결과와 비교한다
   - Next.js 16 은 학습 데이터와 API 가 다를 수 있다. 코드를 쓰기 전에 `frontend/node_modules/next/dist/docs/` 의 해당 문서를 먼저 읽는다(`frontend/AGENTS.md`)
-- 로컬 DB: `docker compose up -d postgres` (계정·DB 는 `compose.yml`, 접속 문자열은 `.env.example`)
+- 로컬 DB(아직 쓰는 코드가 없다. 켜지 않아도 된다): `docker compose up -d postgres` (계정·DB 는 `compose.yml`, 접속 문자열은 `.env.example`)
 - push 전 검사: `git config core.hooksPath .githooks` 로 켜는 `.githooks/pre-push` 가 바뀐 쪽(backend·frontend·`.claude/hooks`)만 검사한다. Claude Code 는 세션 시작 훅이 자동으로 켠다. 실패하면 원인을 고친다(`--no-verify` 금지)
 - CI(`.github/workflows/ci.yml`): 바뀐 쪽(backend·frontend·훅)만 돈다. 필수 체크는 `ci-passed` 하나(이름을 바꾸면 브랜치 보호 설정도 바꾼다). draft PR 에서는 돌지 않는다
 - 환경변수: 백엔드는 루트 `.env`(셸 환경변수 우선), 프론트는 `frontend/.env.local`. 항목은 `.env.example`

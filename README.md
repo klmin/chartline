@@ -1,5 +1,7 @@
 # chartline
 
+[![CI](https://github.com/klmin/chartline/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/klmin/chartline/actions/workflows/ci.yml?query=branch%3Amain)
+
 종목별 **금액선**(지지선, 저항선, 매수 가격 등)을 계산해 차트에 그려 주는 증권 분석 웹앱입니다. 선마다 어떤 식과 기간, 값으로 계산했는지 함께 보여 줍니다.
 
 > 금액선은 정해진 규칙으로 계산한 참고값이며 투자 권유가 아닙니다. 과거 시세로 재 보았지만 눌림목·돌파·과매도 반등 매수가 아무 날이나 사는 것보다, 피벗과 매물대가 근처의 다른 가격보다 낫다는 근거는 찾지 못했습니다.
@@ -39,6 +41,14 @@
 - **검증한 만큼만 말한다.** 백테스트는 전날까지 확정된 봉만 쓰고, 순서를 알 수 없는 날은 불리한 쪽으로 셉니다. "아무 날이나 샀다면"과도 비교합니다. ([ADR 0013](docs/adr/0013-backtest-rules.md), [ADR 0024](docs/adr/0024-trade-formula-backtest.md))
 - **외부 데이터를 그대로 믿지 않는다.** 제공처를 어댑터 뒤에 두고 제한 시간·재시도·동시 호출 제한을 겁니다. 어떤 값을 쓸지는 실제로 받아 비교해서 정했습니다. ([ADR 0003](docs/adr/0003-market-data-port.md), [ADR 0012](docs/adr/0012-market-overview-quotes.md))
 - **필요해질 때까지 넣지 않는다.** 계산 시간을 재 보고 데이터베이스를 미뤘고, 다시 볼 조건을 적어 두었습니다. ([ADR 0013](docs/adr/0013-backtest-rules.md), [ADR 0018](docs/adr/0018-watchlist.md))
+
+## 만든 방법
+
+코드와 문서는 대부분 AI 코딩 도구로 작성했습니다. 무엇을 만들지, 어떤 설계를 받아들일지, 어떤 조건에서 머지할지는 사람이 정했습니다.
+
+- **결정**: 되돌리기 비싼 결정은 [ADR](docs/adr/README.md)을 먼저 쓰고, 승인한 뒤 구현합니다.
+- **검사**: 자동 테스트가 1,400개 넘게 있습니다. 지표와 금액선은 따로 만든 검증용 계산과 비교하고, 뒤에 봉을 더 붙여도 앞의 결과가 바뀌지 않는지 봅니다.
+- **머지**: PR마다 린트, 타입 검사, 테스트, 보안 검사(CodeQL)와 AI 리뷰를 거칩니다.
 
 ## 실행하기
 
