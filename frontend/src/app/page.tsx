@@ -1,3 +1,4 @@
+import { EarningsSchedule } from "./earnings-schedule";
 import { Holdings } from "./holdings";
 import { MarketOverview } from "./market-overview";
 import { MarketSentiment } from "./market-sentiment";
@@ -8,6 +9,7 @@ export default function Home() {
     <main className="home">
       <h1 className="visually-hidden">시황</h1>
       <Watchlist />
+      <EarningsSchedule />
       <Holdings />
       <MarketOverview />
       <MarketSentiment />

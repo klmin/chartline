@@ -2,7 +2,13 @@ import { describe, expect, it } from "vitest";
 
 import type { Chart } from "@/lib/api/chart";
 
-import { earningsByBar, nextEarningsText } from "./earnings";
+import {
+  dayText,
+  daysLeftText,
+  earningsByBar,
+  nextEarningsText,
+  upcomingEarnings,
+} from "./earnings";
 
 const bars = (...days: string[]) => days.map((t) => ({ t }));
 const marksOf =
@@ -47,9 +53,39 @@ describe("earningsByBar", () => {
 describe("nextEarningsText", () => {
   it("확정하지 않은 날은 예상이라고 적는다", () => {
     const text = (next: { date: string; estimated: boolean } | null) =>
-      nextEarningsText({ source: "x", days: [], next });
+      nextEarningsText({ source: "x", days: [], next: next && { ...next, days_left: 1 } });
     expect(text({ date: "2027-01-28", estimated: true })).toBe("다음 실적 발표 2027-01-28(예상)");
     expect(text({ date: "2027-01-14", estimated: false })).toBe("다음 실적 발표 2027-01-14");
     expect(text(null)).toBeUndefined();
+  });
+});
+
+describe("upcomingEarnings", () => {
+  it("가까운 순이고, 발표일이 없거나 관심종목에서 뺀 종목은 뺀다", () => {
+    const next = (date: string) => ({ date, days_left: 1, estimated: true });
+    const item = (code: string, date?: string) => ({
+      code,
+      next: date ? next(date) : null,
+      failed: false,
+    });
+    const list = ["A", "B", "SPY", "NEW", "C"].map((code) => ({ code, name: `이름 ${code}` }));
+    const schedule = {
+      source: "x",
+      items: [
+        item("GONE", "2027-01-01"),
+        item("C", "2027-01-14"),
+        item("SPY"),
+        item("B", "2026-12-31"),
+        item("A", "2027-01-14"),
+      ],
+    };
+    const found = upcomingEarnings(list, schedule);
+    expect(found.map(({ code }) => code)).toEqual(["B", "A", "C"]);
+    expect(found[0]).toEqual({ code: "B", name: "이름 B", next: next("2026-12-31") });
+  });
+
+  it("날짜와 남은 날을 적는다", () => {
+    expect(dayText("2027-01-28")).toBe("1월 28일 (목)");
+    expect([0, 1, 30].map(daysLeftText)).toEqual(["오늘", "내일", "30일 뒤"]);
   });
 });
