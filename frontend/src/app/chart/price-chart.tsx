@@ -132,7 +132,10 @@ export function PriceChart({
     () => new Map(dividends ? chart.dividends.map(({ t, amount }) => [t, amount]) : []),
     [dividends, chart.dividends],
   );
-  const announced = useMemo(() => earningsByBar(candles, earnings ?? []), [candles, earnings]);
+  const announced = useMemo(
+    () => earningsByBar(candles, earnings ?? [], chart.interval),
+    [candles, earnings, chart.interval],
+  );
   const ahead = chart.indicators.ichimoku?.displacement ?? 0; // 마지막 봉 뒤로 이어지는 구름
   const [hovered, setHovered] = useState<string>(); // 십자선이 놓인 날
   const [pinned, setPinned] = useState<string>(); // 눌러서 고정한 날. 마우스가 벗어나도 남는다

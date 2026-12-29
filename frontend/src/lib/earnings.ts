@@ -1,14 +1,25 @@
+import type { Chart } from "@/lib/api/chart";
 import type { Earnings } from "@/lib/api/earnings";
+
+/** 그 날이 든 봉의 첫 날짜. 서버(services/bars.py)와 같다. 주는 월요일부터다 */
+function periodStart(day: string, interval: Chart["interval"]): string {
+  if (interval === "1d") return day;
+  if (interval === "1mo") return `${day.slice(0, 7)}-01`;
+  const date = new Date(day); // 날짜만 적으면 UTC 자정이다
+  date.setUTCDate(date.getUTCDate() - ((date.getUTCDay() + 6) % 7));
+  return date.toISOString().slice(0, 10);
+}
 
 /**
  * 봉의 날짜 → 그 봉에 든 실적 발표일. 봉의 날짜는 묶은 날 중 마지막 거래일이라, 발표일 이후의 첫 봉이 그 봉이다.
- * 쉬는 날에 발표했으면 가격이 처음 움직일 수 있는 다음 봉에 둔다. 봉이 아직 없는 날과 첫 봉 앞의 발표는 뺀다
+ * 쉬는 날에 발표했으면 가격이 처음 움직일 수 있는 다음 봉에 둔다. 봉이 아직 없는 날과 첫 봉의 기간보다 앞선 발표는 뺀다
  */
 export function earningsByBar(
   bars: readonly { t: string }[],
   days: readonly string[],
+  interval: Chart["interval"],
 ): ReadonlyMap<string, string> {
-  const first = bars[0]?.t;
+  const first = bars[0] && periodStart(bars[0].t, interval);
   const found = new Map<string, string>();
   let at = 0; // 둘 다 날짜순이라 이어서 찾는다
   for (const day of days) {
