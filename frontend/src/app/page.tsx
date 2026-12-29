@@ -2,6 +2,7 @@ import { EarningsSchedule } from "./earnings-schedule";
 import { Holdings } from "./holdings";
 import { MarketOverview } from "./market-overview";
 import { MarketSentiment } from "./market-sentiment";
+import { Sales } from "./sales";
 import { Watchlist } from "./watchlist";
 
 export default function Home() {
@@ -11,6 +12,7 @@ export default function Home() {
       <Watchlist />
       <EarningsSchedule />
       <Holdings />
+      <Sales />
       <MarketOverview />
       <MarketSentiment />
     </main>
