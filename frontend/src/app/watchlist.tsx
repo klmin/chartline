@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { quoteQueries } from "@/lib/api/quotes";
+import { backupState } from "@/lib/backup-reminder";
 import { holdings } from "@/lib/holdings";
 import { useStoredValue } from "@/lib/hooks/use-stored-value";
 import { useTrends } from "@/lib/hooks/use-trends";
@@ -26,6 +27,7 @@ export function Watchlist() {
   const { saved: holdingsSaved } = useStoredValue(holdings);
   const { saved: notesSaved } = useStoredValue(notes);
   const { saved: salesSaved } = useStoredValue(sales);
+  const { saved: backupSaved } = useStoredValue(backupState);
   const { value: order, saved: orderSaved } = useStoredValue(watchOrder);
   const { value: picked, saved: groupSaved } = useStoredValue(watchGroup);
   const [sorting, setSorting] = useState(false);
@@ -93,7 +95,8 @@ export function Watchlist() {
         pricesSaved &&
         holdingsSaved &&
         notesSaved &&
-        salesSaved
+        salesSaved &&
+        backupSaved
       ) && <p role="status">브라우저에 저장하지 못했습니다. 이 탭에서만 유지됩니다.</p>}
       <p>
         <small>

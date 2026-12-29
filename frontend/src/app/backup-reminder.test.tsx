@@ -61,6 +61,20 @@ describe("BackupReminder", () => {
     expect(text()).toContain("마지막으로 내보낸 지 34일 지났고, 그 뒤 바뀐 것이 있습니다.");
   });
 
+  it("화면을 켜 둔 채 날이 바뀌면 알리고, 나중에는 누른 날부터 센다", () => {
+    vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
+    on("2026-12-29");
+    notes.update(() => ({ AAPL: "산 이유" }));
+    show();
+    on("2027-01-05");
+    act(() => vi.advanceTimersByTime(60_000));
+    expect(text()).toContain("아직 파일로");
+    on("2027-01-12"); // 화면이 아직 새 날을 모른다
+    fireEvent.click(screen.getByRole("button", { name: "나중에" }));
+    expect(text()).toBe("7일 뒤에 다시 알립니다.");
+    expect(backupState.current().value?.remindFrom).toBe("2027-01-19");
+  });
+
   it("나중에를 누르면 7일 동안 알리지 않는다", () => {
     notes.update(() => ({ AAPL: "산 이유" }));
     backupState.update(() => ({ exported: null, digest: "", remindFrom: "2026-12-29" }));

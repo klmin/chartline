@@ -4,6 +4,7 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { timeText } from "@/lib/market-overview";
+import { backupState } from "@/lib/backup-reminder";
 import { myPrices } from "@/lib/my-prices";
 
 import { saveFile } from "@/lib/download";
@@ -202,6 +203,17 @@ describe("Watchlist", () => {
     expect(localStorage.getItem("chartline.my-prices")).toContain("300");
     expect(JSON.parse(localStorage.getItem("chartline.holdings")!)).toEqual(owned);
     expect(localStorage.getItem("chartline.notes")).toBe('{"AAPL":"산 이유"}');
+  });
+
+  it("내보낸 날을 저장하지 못해도 알린다", () => {
+    renderList();
+    const full = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("가득 참", "QuotaExceededError");
+    });
+    fireEvent.click(screen.getByRole("button", { name: "내보내기" }));
+    expect(screen.getByText(/이 탭에서만 유지됩니다/)).toBeTruthy();
+    full.mockRestore();
+    act(() => backupState.update(() => null)); // 저장하지 못한 변경을 다음 테스트로 넘기지 않는다
   });
 
   it("가져온 가격만 저장하지 못해도 알린다", async () => {

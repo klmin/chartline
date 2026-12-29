@@ -56,6 +56,38 @@ describe("backup-reminder", () => {
     );
   });
 
+  it("지웠다가 되돌려 순서만 달라진 것은 바뀐 것으로 보지 않는다", () => {
+    const sale = (id: string) => ({
+      id,
+      code: "A",
+      name: "A",
+      date: "2026-12-29",
+      quantity: 1,
+      cost: 1,
+      price: 2,
+    });
+    const own = (code: string) => ({ code, name: code, quantity: 1, price: 1 });
+    const price = [{ price: 1, memo: "" }];
+    const [now, moved]: Backup[] = [
+      {
+        ...some,
+        prices: { A: price, B: price },
+        holdings: [own("A"), own("B")],
+        notes: { A: "a", B: "b" },
+        sales: [sale("1"), sale("2")],
+      },
+      {
+        ...some,
+        prices: { B: price, A: price },
+        holdings: [own("B"), own("A")],
+        notes: { B: "b", A: "a" },
+        sales: [sale("2"), sale("1")],
+      },
+    ];
+    expect(digestOf(moved!)).toBe(digestOf(now!));
+    expect(digestOf({ ...now!, sales: [sale("1")] })).not.toBe(digestOf(now!));
+  });
+
   it("날을 세고, 깨진 저장값은 버린다", () => {
     expect(addDays("2027-02-26", 7)).toBe("2027-03-05");
     expect(daysBetween("2026-12-29", "2027-02-01")).toBe(34);

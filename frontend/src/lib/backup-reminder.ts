@@ -32,14 +32,20 @@ export const addDays = (day: string, days: number) =>
 export const daysBetween = (from: string, to: string) =>
   Math.round((Date.parse(to) - Date.parse(from)) / DAY_MS);
 
-/** 내용의 지문(FNV-1a 32비트). 같은지만 견준다. 저절로 바뀌는 것(이름 채우기, 알림 표시, 관심종목 순서)은 뺀다 */
+/** 순서만 다르면 같은 글이 된다. 지웠다가 되돌린 것은 맨 뒤로 간다 */
+const unordered = (items: readonly unknown[]) =>
+  items.map((item) => JSON.stringify(item)).toSorted();
+
+/** 내용의 지문(FNV-1a 32비트). 같은지만 견준다. 저절로 바뀌는 것(이름 채우기, 알림 표시)과 순서는 뺀다 */
 export function digestOf({ watchlist, prices, holdings, notes, sales }: Backup): string {
   const text = JSON.stringify([
-    watchlist.map(({ code }) => code).toSorted(),
-    Object.entries(prices).map(([code, own]) => [code, own.map((p) => [p.price, p.memo])]),
-    holdings.map(({ code, quantity, price }) => [code, quantity, price]),
-    notes,
-    sales,
+    unordered(watchlist.map(({ code }) => code)),
+    unordered(
+      Object.entries(prices).map(([code, own]) => [code, own.map((p) => [p.price, p.memo])]),
+    ),
+    unordered(holdings.map(({ code, quantity, price }) => [code, quantity, price])),
+    unordered(Object.entries(notes)),
+    unordered(sales),
   ]);
   let hash = 0x811c9dc5;
   for (let i = 0; i < text.length; i++) hash = Math.imul(hash ^ text.charCodeAt(i), 0x01000193);
