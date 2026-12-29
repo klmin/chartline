@@ -1,7 +1,7 @@
 from datetime import date, datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 SymbolKind = Literal["stock", "etf", "index", "future", "currency", "crypto"]
 
@@ -72,3 +72,12 @@ class YieldCurve(BaseModel):
 
     day: date
     rates: dict[int, float]
+
+
+class EarningsDates(BaseModel):
+    """실적 발표일(ADR 0032). 앞으로의 날짜도 들어 있고, confirmed 에 없으면 예상이다"""
+
+    days: list[date] = Field(default_factory=list, description="날짜 오름차순. 겹치지 않는다")
+    confirmed: list[date] = Field(
+        default_factory=list, description="회사가 확정한 다음 발표일. UTC 날짜다"
+    )

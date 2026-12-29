@@ -28,6 +28,7 @@ import {
 } from "react";
 
 import type { Chart } from "@/lib/api/chart";
+import type { Earnings } from "@/lib/api/earnings";
 import { CHART_COLORS, type ChartColors, CHART_FONT } from "@/lib/chart-colors";
 import {
   type AxisLength,
@@ -39,6 +40,7 @@ import {
   toVolumeData,
 } from "@/lib/chart-data";
 import { annotate, download } from "@/lib/chart-image";
+import { earningsByBar } from "@/lib/earnings";
 import { useTheme } from "@/lib/hooks/use-theme";
 import { type MyPrice, myPriceNotes, myPriceTitle, NO_PRICES } from "@/lib/my-prices";
 import { overlays, toLineData } from "@/lib/indicators";
@@ -70,6 +72,8 @@ export type PriceChartHandle = {
 
 /** 배당락일이 든 봉의 날짜 → 배당금 */
 type BarDividends = ReadonlyMap<string, number>;
+/** 실적 발표일이 든 봉의 날짜 → 발표일 */
+type BarEarnings = ReadonlyMap<string, string>;
 type Amounts = NonNullable<Chart["turnover"]>["values"];
 
 /**
@@ -84,6 +88,7 @@ export function PriceChart({
   log = false,
   turnover = false,
   dividends = false,
+  earnings,
   lines = NO_LINES,
   mine = NO_PRICES,
   precision = 2,
@@ -98,6 +103,8 @@ export function PriceChart({
   turnover?: boolean;
   /** 배당락일이 든 봉 아래에 점을 찍고, 고른 날의 시세에 금액을 보인다 */
   dividends?: boolean;
+  /** 실적 발표일(날짜순). 주면 그 봉 위에 점을 찍고, 고른 날의 시세에 보인다 */
+  earnings?: Earnings["days"];
   /** 그릴 금액선. 근거(패널)와 함께 보일 때만 넘긴다 */
   lines?: readonly PriceLine[];
   /** 직접 적은 가격. 실선으로 그린다 */
@@ -125,6 +132,10 @@ export function PriceChart({
     () => new Map(dividends ? chart.dividends.map(({ t, amount }) => [t, amount]) : []),
     [dividends, chart.dividends],
   );
+  const announced = useMemo(
+    () => earningsByBar(candles, earnings ?? [], chart.interval),
+    [candles, earnings, chart.interval],
+  );
   const ahead = chart.indicators.ichimoku?.displacement ?? 0; // 마지막 봉 뒤로 이어지는 구름
   const [hovered, setHovered] = useState<string>(); // 십자선이 놓인 날
   const [pinned, setPinned] = useState<string>(); // 눌러서 고정한 날. 마우스가 벗어나도 남는다
@@ -151,7 +162,7 @@ export function PriceChart({
       timeScale: { borderVisible: false, minBarSpacing: MIN_BAR_SPACING },
       rightPriceScale: { borderVisible: false },
     });
-    draw(api, chart, lines, mine, precision, theme, log, paid, amounts);
+    draw(api, chart, lines, mine, precision, theme, log, paid, announced, amounts);
     if (seen.current) {
       const { range, axis } = seen.current;
       show(api, followLast(range, axis, { bars: candles.length, ahead }));
@@ -170,7 +181,7 @@ export function PriceChart({
       api.remove();
       setHovered(undefined); // 새 차트에는 십자선이 없어 벗어났다는 알림이 오지 않는다
     };
-  }, [chart, candles, ahead, log, amounts, paid, lines, mine, precision, theme]);
+  }, [chart, candles, ahead, log, amounts, paid, announced, lines, mine, precision, theme]);
 
   // 위에서 만든 차트를 맞춘다(효과는 적은 순서대로 돈다). 봉이 바뀔 때는 보던 구간을 둔다
   const fit = useEffectEvent(({ from }: { from: string }) => {
@@ -182,6 +193,7 @@ export function PriceChart({
   const legend = [
     ...shownOverlays(chart, colors, amounts).filter(({ label }) => label),
     ...(paid.size > 0 ? [{ label: "배당락일", color: colors.dividend }] : []),
+    ...(announced.size > 0 ? [{ label: "실적 발표일", color: colors.earnings }] : []),
   ];
   useImperativeHandle(ref, () => ({
     save: () => {
@@ -214,6 +226,7 @@ export function PriceChart({
             ? { code: chart.symbol.code, amount: paid.get(candles[index]?.t ?? "") }
             : undefined
         }
+        earnings={announced.get(candles[index]?.t ?? "")}
         dateLabel={intervalOf(chart.interval).date}
         onUnpin={pinnedIndex === undefined ? undefined : () => setPinned(undefined)}
       />
@@ -258,6 +271,7 @@ function draw(
   theme: Theme,
   log: boolean,
   paid: BarDividends,
+  announced: BarEarnings,
   amounts?: Amounts,
 ) {
   const colors = CHART_COLORS[theme];
@@ -314,13 +328,18 @@ function draw(
     }),
   ]);
   if (drawn.size > 0) price.attachPrimitive(new LineLabelsPrimitive(drawn));
-  if (paid.size > 0) {
-    const mark = { position: "belowBar", shape: "circle", color: colors.dividend } as const;
+  const dots = [
+    { days: paid.keys(), position: "belowBar", color: colors.dividend },
+    { days: announced.keys(), position: "aboveBar", color: colors.earnings },
+  ] as const;
+  const marks = dots.flatMap(({ days, position, color }) =>
+    [...days].map((time) => ({ time, position, color, shape: "circle" as const })),
+  );
+  if (marks.length > 0)
     createSeriesMarkers(
       price,
-      [...paid.keys()].map((time) => ({ time, ...mark })),
+      marks.toSorted((a, b) => a.time.localeCompare(b.time)),
     );
-  }
   const bars = volumeBars(lines);
   if (bars.length > 0) {
     const color = LINE_KINDS.volume_profile.color[theme];

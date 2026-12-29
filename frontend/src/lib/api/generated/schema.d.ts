@@ -223,6 +223,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/symbols/{code}/earnings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Earnings
+         * @description 최근 약 5년 반의 실적 발표일과 다음 발표일. 국내 종목의 잠정 실적은 들어 있지 않다
+         */
+        get: operations["get_earnings_api_symbols__code__earnings_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/symbols/{code}/monthly-returns": {
         parameters: {
             query?: never;
@@ -520,6 +540,21 @@ export interface components {
             years: components["schemas"]["YearDividends"][];
         };
         /**
+         * Earnings
+         * @description 발표일이 없는 종목(ETF·지수·코인 등)은 days 가 비고 next 가 null 이다
+         */
+        Earnings: {
+            /**
+             * Days
+             * @description 오늘까지의 발표일. 거래소 현지 날짜, 오름차순
+             */
+            days: string[];
+            /** @description 오늘이나 그 뒤의 첫 발표일 */
+            next: components["schemas"]["NextEarnings"] | null;
+            /** Source */
+            source: string;
+        };
+        /**
          * EntryOut
          * @description 매매 방식 계산식의 매수가 근거(ADR 0021~0023). basis 가 ma 면 period 봉 이동평균, high 면 최근 period 봉의 최고가,
          *     rsi 면 RSI(period)가 과매도 기준(formula.params 의 level)을 다시 넘는 가격이다
@@ -737,6 +772,19 @@ export interface components {
              * @description 최근 해부터
              */
             years: components["schemas"]["YearReturns"][];
+        };
+        /** NextEarnings */
+        NextEarnings: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /**
+             * Estimated
+             * @description 회사가 확정하지 않았거나 확정했는지 모른다
+             */
+            estimated: boolean;
         };
         /** OverviewGroup */
         OverviewGroup: {
@@ -1670,6 +1718,45 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description 시세 제공처 장애 */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_earnings_api_symbols__code__earnings_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 시세 코드(005930.KS, AAPL) */
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Earnings"];
+                };
             };
             /** @description Validation Error */
             422: {
