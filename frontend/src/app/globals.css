@@ -786,6 +786,11 @@ td {
   font-size: 12px;
 }
 
+.overview > .segments {
+  width: fit-content;
+  margin-bottom: 8px;
+}
+
 .overview .order {
   display: grid;
   grid-template-columns: 1fr 1fr;
