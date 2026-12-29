@@ -12,6 +12,9 @@ import {
   setHolding,
   totals,
   unitPriceText,
+  buyMore,
+  exactPriceText,
+  sellSome,
 } from "./holdings";
 
 const own = (code: string, quantity = 10, price = 100): Holding => ({
@@ -103,5 +106,31 @@ describe("손익", () => {
     expect(unitPriceText("DOGE-KRW", 0.4)).toBe("0.4원");
     expect(unitPriceText("AAPL", 343.4)).toBe("343.40달러");
     expect(unitPriceText("SHIB-USD", 0.0000125)).toBe("0.0000125달러");
+  });
+});
+
+describe("exactPriceText", () => {
+  it("저장된 값을 그대로 적는다", () => {
+    expect(exactPriceText("005930.KS", 100.4)).toBe("100.4원");
+    expect(exactPriceText("AAPL", 1.0049)).toBe("1.0049달러");
+    expect(exactPriceText("SHIB-USD", 0.000012345678)).toBe("0.000012345678달러");
+  });
+});
+
+describe("buyMore, sellSome", () => {
+  const own = { code: "AAPL", name: "Apple", quantity: 10, price: 100 };
+
+  it("더 사면 산 평균 가격은 쓴 금액 ÷ 수량이다", () => {
+    expect(buyMore(own, 5, 70)).toEqual({ ...own, quantity: 15, price: 90 });
+    const cheap = { ...own, quantity: 1e9, price: 0.00001 };
+    expect(buyMore(cheap, 1e9, 0.00003).price).toBe(0.00002);
+  });
+
+  it("팔면 산 평균 가격은 그대로다. 다 팔면 null, 넘치면 undefined", () => {
+    expect(sellSome(own, 4)).toEqual({ ...own, quantity: 6 });
+    expect(sellSome(own, 10)).toBeNull();
+    expect(sellSome(own, 10.5)).toBeUndefined();
+    expect(sellSome({ ...own, quantity: 0.3 }, 0.1)?.quantity).toBe(0.2);
+    expect(sellSome({ ...own, quantity: 0.1 + 0.2 }, 0.3)).toBeNull();
   });
 });

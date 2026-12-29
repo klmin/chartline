@@ -1287,6 +1287,10 @@ main:not(.home) > .symbol-search {
   width: 28%;
 }
 
+.trade {
+  margin-top: 12px;
+}
+
 .schedule ul {
   display: grid;
   gap: 2px;
