@@ -42,6 +42,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/market/dividends": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Trailing Dividends
+         * @description 고른 종목들이 최근 1년에 준 한 주 배당금. 받지 못한 종목은 null 이다. 응답은 요청한 순서다
+         */
+        get: operations["get_trailing_dividends_api_market_dividends_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/market/overview": {
         parameters: {
             query?: never;
@@ -1056,6 +1076,23 @@ export interface components {
             /** Return Rate */
             return_rate: number;
         };
+        /** TrailingDividend */
+        TrailingDividend: {
+            /** Code */
+            code: string;
+            /**
+             * Trailing
+             * @description 마지막 봉까지 1년 동안의 합. 배당이 없으면 0, 없는 종목이거나 받지 못했으면 null
+             */
+            trailing: number | null;
+        };
+        /** TrailingDividends */
+        TrailingDividends: {
+            /** Items */
+            items: components["schemas"]["TrailingDividend"][];
+            /** Source */
+            source: string;
+        };
         /**
          * Trend
          * @description closes 는 날짜순이다. 없는 종목이거나 받지 못했으면 비어 있다
@@ -1245,6 +1282,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FormulaOut"][];
+                };
+            };
+        };
+    };
+    get_trailing_dividends_api_market_dividends_get: {
+        parameters: {
+            query: {
+                /** @description 시세 코드를 쉼표로. 40개까지 */
+                codes: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrailingDividends"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
