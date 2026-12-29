@@ -6,6 +6,7 @@ from fastapi import APIRouter, HTTPException, Query, Request
 from app.market.http import ProviderError
 from app.market.router import CODE_PATTERN
 from app.services.quotes import MAX_CODES, QuoteService, SymbolQuotes
+from app.services.trailing_dividends import TrailingDividends, TrailingDividendService
 from app.services.trends import Trends, TrendService
 
 router = APIRouter(prefix="/api/market", tags=["market"])
@@ -43,3 +44,10 @@ async def get_trends(request: Request, codes: Codes) -> Trends:
     """고른 종목들의 최근 한 달 종가(작은 추세선). 받지 못한 종목은 비어 있다. 응답은 요청한 순서다"""
     service: TrendService = request.app.state.trend_service
     return await service.trends(parse_codes(codes))
+
+
+@router.get("/dividends", response_model=TrailingDividends)
+async def get_trailing_dividends(request: Request, codes: Codes) -> TrailingDividends:
+    """고른 종목들이 최근 1년에 준 한 주 배당금. 받지 못한 종목은 null 이다. 응답은 요청한 순서다"""
+    service: TrailingDividendService = request.app.state.trailing_dividend_service
+    return await service.trailing(parse_codes(codes))

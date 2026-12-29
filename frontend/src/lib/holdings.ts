@@ -101,3 +101,21 @@ export function totals(list: Holdings, quotes: ReadonlyMap<string, Quote>): Tota
     return [{ unit, code: first.code, value, gain, ratio: gain / (value - gain), day }];
   });
 }
+
+/** 종목 → 최근 1년의 한 주 배당금. 배당이 없으면 0, 모르면 null 이거나 없다 */
+export type TrailingDividends = ReadonlyMap<string, number | null>;
+
+/** 최근 1년만큼 배당하면 한 해에 받을 금액(세전)과 지금 평가금액 대비 비율. 하나라도 모르면 null */
+export function yearDividends(
+  list: Holdings,
+  trailing: TrailingDividends,
+  value: number | undefined,
+): { amount: number; ratio: number | null } | null {
+  const amounts = list.map(({ code, quantity }) => {
+    const paid = trailing.get(code) ?? null;
+    return paid === null ? null : quantity * paid;
+  });
+  if (amounts.includes(null)) return null;
+  const amount = sum(amounts.map(Number));
+  return { amount, ratio: value ? amount / value : null };
+}

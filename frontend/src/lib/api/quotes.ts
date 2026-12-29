@@ -6,10 +6,15 @@ import { REFRESH_MS } from "./overview";
 export type SymbolQuotes = components["schemas"]["SymbolQuotes"];
 
 type Trends = components["schemas"]["Trends"];
+type TrailingDividends = components["schemas"]["TrailingDividends"];
 
-/** 서버 캐시와 같다. 받지 못한 종목이 있으면 5분 뒤 다시 받는다 */
-const trendRefreshMs = ({ state }: { state: { data?: ReadonlyMap<string, number[]> } }) =>
-  state.data && [...state.data.values()].every((closes) => closes.length > 0) ? 3_600_000 : 300_000;
+/** 1시간마다. 받지 못한 종목이 있으면 서버가 다시 받는 5분 뒤에 */
+const refreshMs =
+  <T>(known: (value: T) => boolean) =>
+  ({ state }: { state: { data?: ReadonlyMap<string, T> } }) =>
+    state.data && [...state.data.values()].every(known) ? 3_600_000 : 300_000;
+const trendRefreshMs = refreshMs<number[]>((closes) => closes.length > 0);
+const dividendRefreshMs = refreshMs<number | null>((trailing) => trailing !== null);
 
 export const quoteQueries = {
   symbols: (codes: readonly string[]) => ({
@@ -32,5 +37,19 @@ export const quoteQueries = {
     },
     staleTime: trendRefreshMs,
     refetchInterval: trendRefreshMs,
+  }),
+  /** 최근 1년의 한 주 배당금. 종목 → 금액(배당이 없으면 0, 모르면 null) */
+  trailingDividends: (codes: readonly string[]) => ({
+    queryKey: ["market", "dividends", ...codes] as const,
+    queryFn: async ({ signal }: { signal: AbortSignal }) => {
+      const { items } = await apiGet<TrailingDividends>(
+        "/api/market/dividends",
+        { codes: codes.join(",") },
+        signal,
+      );
+      return new Map(items.map(({ code, trailing }) => [code, trailing]));
+    },
+    staleTime: dividendRefreshMs,
+    refetchInterval: dividendRefreshMs,
   }),
 };
