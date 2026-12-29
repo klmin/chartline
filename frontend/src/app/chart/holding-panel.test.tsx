@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { sales } from "@/lib/sales";
 import { holdings } from "@/lib/holdings";
+import { sales } from "@/lib/sales";
 
+import { Sales } from "../sales";
 import { HoldingPanel } from "./holding-panel";
 
 const fill = (label: string, value: string) =>
@@ -46,6 +47,32 @@ describe("HoldingPanel", () => {
     expect(holdings.current().value[0]!.quantity).toBe(3);
     expect(sales.current().value).toEqual([]);
     expect(screen.getByRole("status").textContent).toMatch(/^다른 창에서 보유가 바뀌어/);
+  });
+
+  it("다 팔았는데 판 기록만 저장하지 못하면 남겼다고 하지 않고 알린다", () => {
+    holdings.update(() => [{ code: "AAPL", name: "Apple", quantity: 10, price: 100 }]);
+    render(<HoldingPanel code="AAPL" name="Apple" close={120} />);
+    fill("사고판 수량", "10");
+    fill("사고판 가격", "120");
+    const save = Storage.prototype.setItem;
+    const full = vi.spyOn(Storage.prototype, "setItem").mockImplementation(function (
+      this: Storage,
+      key,
+      text,
+    ) {
+      if (key === "chartline.sales") throw new DOMException("full", "QuotaExceededError");
+      save.call(this, key, text);
+    });
+    fireEvent.click(screen.getByText("팔았어요"));
+    expect(holdings.current()).toEqual({ value: [], saved: true });
+    expect(screen.getByRole("status").textContent).toMatch(/^판 것을 뺐습니다. 고치기 전/);
+    expect(screen.getByRole("alert").textContent).toMatch(/^판 기록을 저장하지 못했습니다/);
+    cleanup();
+    render(<Sales />);
+    expect(screen.getByRole("alert").textContent).toMatch(/^판 기록을 저장하지 못했습니다/);
+    full.mockRestore();
+    act(() => sales.update(() => [])); // 저장하지 못한 변경을 비운다
+    expect(sales.current()).toEqual({ value: [], saved: true });
   });
 
   it("더 산 것과 판 것을 반영하고, 고치기 전 값을 알린다", () => {

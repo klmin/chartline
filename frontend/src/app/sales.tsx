@@ -23,7 +23,7 @@ const SHOWN = 10; // 먼저 보이는 수
 
 /** 해마다 판 기록과 손익. 기록은 종목 차트의 "보유"에서 팔 때 생긴다. 없으면 그리지 않는다 */
 export function Sales() {
-  const { value } = useStoredValue(sales);
+  const { value, saved } = useStoredValue(sales);
   const [removed, setRemoved] = useState<Sale>();
   const [picked, setPicked] = useState<string>();
   const [all, setAll] = useState(false);
@@ -134,6 +134,9 @@ export function Sales() {
             되돌리기
           </button>
         </p>
+      )}
+      {!saved && (
+        <p role="alert">판 기록을 저장하지 못했습니다. 이 탭을 닫으면 바뀐 것이 사라집니다.</p>
       )}
       {items.some(({ code }) => !currencyOf(code)) && (
         <p>통화를 알 수 없는 종목은 합계에 넣지 않았습니다.</p>

@@ -12,6 +12,7 @@ import { myPrices, cardNote, NO_PRICES } from "@/lib/my-prices";
 import { firstLine, notes } from "@/lib/notes";
 import { sortByChange, WATCH_ORDERS, type WatchOrder, watchOrder } from "@/lib/watch-order";
 import { groupOf, groupsIn, type WatchGroup, watchGroup } from "@/lib/watch-group";
+import { sales } from "@/lib/sales";
 import { moveIn, removeFrom, type Watchlist as Items, watchlist } from "@/lib/watchlist";
 
 import { BackupTools } from "./backup-tools";
@@ -23,6 +24,7 @@ export function Watchlist() {
   const { saved: pricesSaved } = useStoredValue(myPrices);
   const { saved: holdingsSaved } = useStoredValue(holdings);
   const { saved: notesSaved } = useStoredValue(notes);
+  const { saved: salesSaved } = useStoredValue(sales);
   const { value: order, saved: orderSaved } = useStoredValue(watchOrder);
   const { value: picked, saved: groupSaved } = useStoredValue(watchGroup);
   const [sorting, setSorting] = useState(false);
@@ -82,9 +84,15 @@ export function Watchlist() {
       {items && items.length > 0 && (
         <Cards items={items} group={group} order={order ?? "mine"} sorting={sorting && sortable} />
       )}
-      {!(saved && orderSaved && groupSaved && pricesSaved && holdingsSaved && notesSaved) && (
-        <p role="status">브라우저에 저장하지 못했습니다. 이 탭에서만 유지됩니다.</p>
-      )}
+      {!(
+        saved &&
+        orderSaved &&
+        groupSaved &&
+        pricesSaved &&
+        holdingsSaved &&
+        notesSaved &&
+        salesSaved
+      ) && <p role="status">브라우저에 저장하지 못했습니다. 이 탭에서만 유지됩니다.</p>}
       <p>
         <small>
           지금 쓰는 브라우저나 앱에만 저장됩니다. 다른 PC 나 브라우저에는 보이지 않고, 인터넷 사용
