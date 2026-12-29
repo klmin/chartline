@@ -1,5 +1,6 @@
 import type { Chart } from "@/lib/api/chart";
-import type { Earnings } from "@/lib/api/earnings";
+import type { Earnings, EarningsSchedule } from "@/lib/api/earnings";
+import type { Watchlist } from "@/lib/watchlist";
 
 /** 그 날이 든 봉의 첫 날짜. 서버(services/bars.py)와 같다. 주는 월요일부터다 */
 function periodStart(day: string, interval: Chart["interval"]): string {
@@ -37,3 +38,30 @@ export function earningsByBar(
 export function nextEarningsText({ next }: Earnings): string | undefined {
   return next ? `다음 실적 발표 ${next.date}${next.estimated ? "(예상)" : ""}` : undefined;
 }
+
+export type Upcoming = { code: string; name: string; next: NonNullable<Earnings["next"]> };
+
+/** 관심종목의 다음 발표일을 가까운 순으로. 같은 날이면 관심종목 순서다 */
+export function upcomingEarnings(items: Watchlist, schedule: EarningsSchedule): Upcoming[] {
+  const nexts = new Map(schedule.items.map(({ code, next }) => [code, next]));
+  return items
+    .flatMap(({ code, name }) => {
+      const next = nexts.get(code);
+      return next ? [{ code, name, next }] : [];
+    })
+    .toSorted((a, b) => a.next.date.localeCompare(b.next.date));
+}
+
+const DAY = new Intl.DateTimeFormat("ko-KR", {
+  month: "long",
+  day: "numeric",
+  weekday: "short",
+  timeZone: "UTC", // 날짜만 적으면 UTC 자정이다
+});
+
+/** "1월 28일 (목)" */
+export const dayText = (date: string) => DAY.format(new Date(date));
+
+/** "오늘", "내일", "30일 뒤" */
+export const daysLeftText = (days: number) =>
+  days <= 0 ? "오늘" : days === 1 ? "내일" : `${days}일 뒤`;

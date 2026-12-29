@@ -62,6 +62,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/market/earnings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Earnings Schedule
+         * @description 고른 종목들의 다음 실적 발표일. 받지 못한 종목은 failed 다. 응답은 요청한 순서다
+         */
+        get: operations["get_earnings_schedule_api_market_earnings_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/market/overview": {
         parameters: {
             query?: never;
@@ -554,6 +574,13 @@ export interface components {
             /** Source */
             source: string;
         };
+        /** EarningsSchedule */
+        EarningsSchedule: {
+            /** Items */
+            items: components["schemas"]["ScheduledEarnings"][];
+            /** Source */
+            source: string;
+        };
         /**
          * EntryOut
          * @description 매매 방식 계산식의 매수가 근거(ADR 0021~0023). basis 가 ma 면 period 봉 이동평균, high 면 최근 period 봉의 최고가,
@@ -781,6 +808,11 @@ export interface components {
              */
             date: string;
             /**
+             * Days Left
+             * @description 거래소의 오늘부터 남은 날. 오늘이면 0
+             */
+            days_left: number;
+            /**
              * Estimated
              * @description 회사가 확정하지 않았거나 확정했는지 모른다
              */
@@ -1005,6 +1037,18 @@ export interface components {
             take: number | null;
             /** Version */
             version: number;
+        };
+        /** ScheduledEarnings */
+        ScheduledEarnings: {
+            /** Code */
+            code: string;
+            /**
+             * Failed
+             * @description 받지 못했다. 발표일이 없는 종목과 구별한다
+             */
+            failed: boolean;
+            /** @description 발표일이 없거나 받지 못했으면 null */
+            next: components["schemas"]["NextEarnings"] | null;
         };
         /** SentimentFactor */
         SentimentFactor: {
@@ -1358,6 +1402,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TrailingDividends"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_earnings_schedule_api_market_earnings_get: {
+        parameters: {
+            query: {
+                /** @description 시세 코드를 쉼표로. 40개까지 */
+                codes: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EarningsSchedule"];
                 };
             };
             /** @description Validation Error */

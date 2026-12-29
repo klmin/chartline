@@ -707,6 +707,27 @@
         "title": "Earnings",
         "type": "object"
       },
+      "EarningsSchedule": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ScheduledEarnings"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "items"
+        ],
+        "title": "EarningsSchedule",
+        "type": "object"
+      },
       "EntryOut": {
         "description": "매매 방식 계산식의 매수가 근거(ADR 0021~0023). basis 가 ma 면 period 봉 이동평균, high 면 최근 period 봉의 최고가,\nrsi 면 RSI(period)가 과매도 기준(formula.params 의 level)을 다시 넘는 가격이다",
         "properties": {
@@ -1371,6 +1392,11 @@
             "title": "Date",
             "type": "string"
           },
+          "days_left": {
+            "description": "거래소의 오늘부터 남은 날. 오늘이면 0",
+            "title": "Days Left",
+            "type": "integer"
+          },
           "estimated": {
             "description": "회사가 확정하지 않았거나 확정했는지 모른다",
             "title": "Estimated",
@@ -1379,6 +1405,7 @@
         },
         "required": [
           "date",
+          "days_left",
           "estimated"
         ],
         "title": "NextEarnings",
@@ -1960,6 +1987,37 @@
           "cost"
         ],
         "title": "RulesOut",
+        "type": "object"
+      },
+      "ScheduledEarnings": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "failed": {
+            "description": "받지 못했다. 발표일이 없는 종목과 구별한다",
+            "title": "Failed",
+            "type": "boolean"
+          },
+          "next": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NextEarnings"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "발표일이 없거나 받지 못했으면 null"
+          }
+        },
+        "required": [
+          "code",
+          "next",
+          "failed"
+        ],
+        "title": "ScheduledEarnings",
         "type": "object"
       },
       "SentimentFactor": {
@@ -2728,6 +2786,52 @@
           }
         },
         "summary": "Get Trailing Dividends",
+        "tags": [
+          "market"
+        ]
+      }
+    },
+    "/api/market/earnings": {
+      "get": {
+        "description": "고른 종목들의 다음 실적 발표일. 받지 못한 종목은 failed 다. 응답은 요청한 순서다",
+        "operationId": "get_earnings_schedule_api_market_earnings_get",
+        "parameters": [
+          {
+            "description": "시세 코드를 쉼표로. 40개까지",
+            "in": "query",
+            "name": "codes",
+            "required": true,
+            "schema": {
+              "description": "시세 코드를 쉼표로. 40개까지",
+              "maxLength": 2000,
+              "title": "Codes",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EarningsSchedule"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Earnings Schedule",
         "tags": [
           "market"
         ]
