@@ -9,7 +9,7 @@ import { useStoredValue } from "@/lib/hooks/use-stored-value";
 import { useTrends } from "@/lib/hooks/use-trends";
 import { useWatchlist } from "@/lib/hooks/use-watchlist";
 import { myPrices, cardNote, NO_PRICES } from "@/lib/my-prices";
-import { notes } from "@/lib/notes";
+import { firstLine, notes } from "@/lib/notes";
 import { sortByChange, WATCH_ORDERS, type WatchOrder, watchOrder } from "@/lib/watch-order";
 import { moveIn, removeFrom, type Watchlist as Items, watchlist } from "@/lib/watchlist";
 
@@ -86,6 +86,7 @@ function Cards({ items, order, sorting }: { items: Items; order: WatchOrder; sor
   const codes = items.map((item) => item.code).toSorted(); // 순서만 바꿨을 때 다시 받지 않는다
   const { data, error, errorUpdateCount } = useQuery(quoteQueries.symbols(codes));
   const { value: prices } = useStoredValue(myPrices);
+  const { value: memos } = useStoredValue(notes);
   const note = (code: string) => {
     const price = quotes.get(code)?.quote?.price;
     if (price === undefined) return undefined;
@@ -117,6 +118,7 @@ function Cards({ items, order, sorting }: { items: Items; order: WatchOrder; sor
               quote={quotes.get(code)?.quote ?? null}
               trend={trends?.get(code)}
               note={note(code)}
+              memo={memos?.[code] && firstLine(memos[code])}
             />
             <button
               type="button"
