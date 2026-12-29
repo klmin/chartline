@@ -37,6 +37,23 @@ export function removeHolding(list: Holdings, code: string): Holdings {
   return list.filter((item) => item.code !== code);
 }
 
+/** 0.3 − 0.1 이 0.19999999999999998 로 남지 않게 한다 */
+const tidy = (value: number) => Number(value.toPrecision(14));
+
+/** 더 산 뒤. 산 평균 가격은 쓴 금액 ÷ 가진 수량이다 */
+export function buyMore(own: Holding, quantity: number, price: number): Holding {
+  const total = own.quantity + quantity;
+  const cost = own.quantity * own.price + quantity * price;
+  return { ...own, quantity: tidy(total), price: tidy(cost / total) };
+}
+
+/** 일부를 판 뒤. 산 평균 가격은 그대로다. 다 팔았으면 null, 가진 것보다 많으면 undefined */
+export function sellSome(own: Holding, quantity: number): Holding | null | undefined {
+  const left = own.quantity - quantity;
+  if (Math.abs(left) <= own.quantity * 1e-12) return null; // 0.1 + 0.2 에서 0.3 을 빼도 0 이 아니다
+  return left < 0 ? undefined : { ...own, quantity: tidy(left) };
+}
+
 export type Profit = { value: number; gain: number; ratio: number };
 
 /** 지금 가격으로 본 금액과 손익. 수수료·세금·배당은 넣지 않는다 */

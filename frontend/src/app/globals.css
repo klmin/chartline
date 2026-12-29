@@ -1285,3 +1285,7 @@ main:not(.home) > .symbol-search {
 .sentiment td:nth-child(2) {
   width: 28%;
 }
+
+.trade {
+  margin-top: 12px;
+}

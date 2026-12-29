@@ -1,6 +1,7 @@
 import { type FormEvent, useRef, useState } from "react";
 
 import {
+  buyMore,
   type Holding,
   holdings,
   HOLDINGS_MAX,
@@ -8,9 +9,13 @@ import {
   moneyText,
   profit,
   removeHolding,
+  sellSome,
   setHolding,
+  unitPriceText,
 } from "@/lib/holdings";
 import { useStoredValue } from "@/lib/hooks/use-stored-value";
+
+import { isCoin } from "@/lib/symbol-name";
 
 import { Gain } from "../gain";
 
@@ -62,6 +67,15 @@ export function HoldingPanel({
           )}
         </form>
       )}
+      {own && (
+        <Trade
+          own={own}
+          onDone={(text) => {
+            setMessage(text);
+            title.current?.focus({ preventScroll: true }); // 누른 단추가 꺼지거나 사라진다
+          }}
+        />
+      )}
       {message && <p role="status">{message}</p>}
       {!saved && <p role="status">브라우저에 저장하지 못했습니다. 이 탭에서만 유지됩니다.</p>}
       <p className="muted">
@@ -69,6 +83,83 @@ export function HoldingPanel({
         않습니다. 수수료·세금·배당은 넣지 않습니다. 액면분할이 있으면 수량과 가격을 고쳐 적으세요.
       </p>
     </section>
+  );
+}
+
+const ownText = ({ code, quantity, price }: Holding) =>
+  `${quantity.toLocaleString("ko-KR", { maximumFractionDigits: 12 })}${isCoin(code) ? "개" : "주"}, 산 평균 가격 ${unitPriceText(code, price)}`;
+
+/** 더 사거나 판 것을 적으면 수량과 산 평균 가격을 고친다. 거래 내역은 남기지 않는다 */
+function Trade({ own, onDone }: { own: Holding; onDone: (message: string) => void }) {
+  const [quantity, setQuantity] = useState("");
+  const [price, setPrice] = useState("");
+  const [amount, paid] = [Number(quantity), Number(price)];
+  const ready = amount > 0 && paid > 0;
+  const bought = ready ? buyMore(own, amount, paid) : undefined;
+  const left = ready ? sellSome(own, amount) : undefined;
+  const sold = profit({ ...own, quantity: amount }, paid);
+
+  const apply = (next: Holding | null, done: string) => {
+    holdings.update((all) => (next ? setHolding(all, next) : removeHolding(all, own.code)));
+    setQuantity("");
+    setPrice("");
+    onDone(`${done} 고치기 전: ${ownText(own)}`);
+  };
+  return (
+    <details className="trade">
+      <summary>더 사거나 판 것 반영하기</summary>
+      <form className="holding" onSubmit={(event) => event.preventDefault()}>
+        <label>
+          사고판 수량
+          <input
+            type="number"
+            inputMode="decimal"
+            min={0}
+            step="any"
+            value={quantity}
+            onChange={(e) => setQuantity(e.target.value)}
+          />
+        </label>
+        <label>
+          사고판 가격
+          <input
+            type="number"
+            inputMode="decimal"
+            min={0}
+            step="any"
+            value={price}
+            onChange={(e) => setPrice(e.target.value)}
+          />
+        </label>
+        <button
+          type="button"
+          disabled={!bought}
+          onClick={() => bought && apply(bought, "산 것을 더했습니다.")}
+        >
+          샀어요
+        </button>
+        <button
+          type="button"
+          disabled={left === undefined}
+          onClick={() => left !== undefined && apply(left, "판 것을 뺐습니다.")}
+        >
+          팔았어요
+        </button>
+      </form>
+      {bought && <p>사면 {ownText(bought)}</p>}
+      {ready &&
+        (left === undefined ? (
+          <p>가진 것보다 많이 팔 수는 없습니다.</p>
+        ) : (
+          <p>
+            팔면 손익 <Gain code={own.code} gain={sold.gain} ratio={sold.ratio} />
+            {left ? `, 남는 것 ${ownText(left)}` : ". 다 팔아 보유에서 지웁니다."}
+          </p>
+        ))}
+      <p className="muted">
+        판 손익은 산 평균 가격으로 셉니다. 거래 내역은 저장하지 않으므로 남기려면 메모에 적으세요.
+      </p>
+    </details>
   );
 }
 
