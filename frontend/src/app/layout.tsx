@@ -4,6 +4,7 @@ import "./globals.css";
 
 import { THEME_SCRIPT } from "@/lib/theme";
 
+import { PriceAlerts } from "./price-alerts";
 import { Providers } from "./providers";
 import { TopBar } from "./top-bar";
 
@@ -22,6 +23,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       <body>
         <Providers>
           <TopBar />
+          <PriceAlerts />
           {children}
         </Providers>
       </body>

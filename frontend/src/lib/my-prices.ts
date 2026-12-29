@@ -8,6 +8,8 @@ export type MyPrice = {
   memo: string;
   /** 적을 때의 종가. 어느 쪽에서 다가가는지 알아야 닿았는지 판단한다. 예전에 적은 것에는 없다 */
   from?: number;
+  /** 닿았다고 알린 가격(ADR 0033). open 은 안내를 아직 닫지 않았다. 지웠다가 다시 적으면 새로 알린다 */
+  alert?: "open" | "closed";
 };
 /** 종목 코드(대문자) → 높은 가격부터 */
 export type MyPrices = Readonly<Record<string, readonly MyPrice[]>>;
@@ -34,13 +36,14 @@ export function parseMyPrices(stored: unknown): MyPrices {
 
 function parsePrices(items: unknown[]): MyPrice[] {
   const prices = new Map<number, MyPrice>();
-  for (const { price: raw, memo, from } of items.map(Object)) {
+  for (const { price: raw, memo, from, alert } of items.map(Object)) {
     const price = Number.isFinite(raw) ? Number(raw.toFixed(DIGITS)) : 0;
     if (price <= 0 || typeof memo !== "string") continue;
     prices.set(price, {
       price,
       memo: memo.trim().slice(0, MEMO_MAX),
       ...(Number.isFinite(from) && { from }),
+      ...((alert === "open" || alert === "closed") && { alert }),
     });
   }
   return [...prices.values()].slice(0, MY_PRICES_MAX).sort((a, b) => b.price - a.price);

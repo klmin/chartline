@@ -92,6 +92,46 @@ main.home {
   background: var(--card);
 }
 
+/* 어느 화면에서든 바 아래 오른쪽에 떠 있다 */
+.price-alerts {
+  position: fixed;
+  z-index: 19;
+  top: calc(var(--bar) + 8px);
+  right: 12px;
+  max-width: min(360px, calc(100vw - 24px));
+}
+
+/* 좁으면 메뉴가 두 줄이라 검색 칸을 가린다 */
+@media (max-width: 600px) {
+  .price-alerts {
+    top: auto;
+    bottom: 12px;
+  }
+}
+
+.price-alerts ul {
+  max-height: 50vh;
+  margin: 0;
+  padding: 4px 4px 4px 14px;
+  overflow-y: auto;
+  border-color: var(--accent);
+  box-shadow: 0 4px 16px light-dark(rgb(16 24 40 / 16%), rgb(0 0 0 / 50%));
+  list-style: none;
+}
+
+.price-alerts li {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.price-alerts button {
+  padding: 4px 10px;
+  border: 0;
+  background: none;
+}
+
 .top-bar .brand {
   display: flex;
   gap: 6px;
@@ -625,6 +665,10 @@ td .reached {
   padding: 0 6px;
   border: 0;
   background: none;
+}
+
+.my-prices > .toggle {
+  margin-top: 8px;
 }
 
 .note textarea {
