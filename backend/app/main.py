@@ -30,6 +30,7 @@ from app.services.dividends import DividendService
 from app.services.dividends_router import router as dividends_router
 from app.services.earnings import EarningsService
 from app.services.earnings_router import router as earnings_router
+from app.services.earnings_schedule import RETRY_SECONDS, EarningsScheduleService
 from app.services.formula_router import router as formula_router
 from app.services.monthly import MonthlyService
 from app.services.monthly_router import router as monthly_router
@@ -47,6 +48,7 @@ logging.getLogger("httpcore").setLevel(logging.WARNING)
 
 USER_AGENT = "chartline/0.1"
 DIVIDEND_CONCURRENCY = 2
+SCHEDULE_CONCURRENCY = 2
 
 
 class Health(BaseModel):
@@ -102,10 +104,18 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 app.state.dividend_service = DividendService(app.state.chart_service)
             if not hasattr(app.state, "earnings_service"):
                 earnings = YahooEarnings(
-                    timeout_seconds=settings.http_timeout_seconds, retry=RetryPolicy(attempts=2)
+                    timeout_seconds=settings.http_timeout_seconds,
+                    max_concurrency=SCHEDULE_CONCURRENCY + 1,  # 일정을 받는 동안에도 차트가 쓴다
+                    retry=RetryPolicy(attempts=2),
                 )
                 app.state.earnings_service = EarningsService(
                     earnings, TtlCache(ttl_seconds=12 * 3600)
+                )
+            if not hasattr(app.state, "earnings_schedule_service"):
+                app.state.earnings_schedule_service = EarningsScheduleService(
+                    app.state.earnings_service,
+                    TtlCache(ttl_seconds=RETRY_SECONDS),
+                    concurrency=SCHEDULE_CONCURRENCY,
                 )
             if not hasattr(app.state, "trailing_dividend_service"):
                 # 보유 종목이 많아도 차트의 호출을 밀어내지 않게 스레드를 따로 둔다

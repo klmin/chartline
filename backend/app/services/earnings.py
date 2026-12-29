@@ -13,6 +13,7 @@ from app.market.schemas import EarningsDates
 
 class NextEarnings(BaseModel):
     date: date
+    days_left: int = Field(description="거래소의 오늘부터 남은 날. 오늘이면 0")
     estimated: bool = Field(description="회사가 확정하지 않았거나 확정했는지 모른다")
 
 
@@ -35,6 +36,10 @@ class EarningsService:
         self._cache = cache
         self._now = now
 
+    @property
+    def source(self) -> str:
+        return self._source.name
+
     async def earnings(self, code: str) -> Earnings:
         """code 는 대문자. 제공처 장애면 ProviderError(캐시하지 않는다)"""
         dates = await self._dates(code)
@@ -44,7 +49,11 @@ class EarningsService:
             source=self._source.name,
             days=[day for day in dates.days if day <= today],
             next=coming
-            and NextEarnings(date=coming, estimated=not is_confirmed(coming, dates.confirmed)),
+            and NextEarnings(
+                date=coming,
+                days_left=(coming - today).days,
+                estimated=not is_confirmed(coming, dates.confirmed),
+            ),
         )
 
     async def _dates(self, code: str) -> EarningsDates:

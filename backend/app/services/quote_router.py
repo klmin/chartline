@@ -5,6 +5,7 @@ from fastapi import APIRouter, HTTPException, Query, Request
 
 from app.market.http import ProviderError
 from app.market.router import CODE_PATTERN
+from app.services.earnings_schedule import EarningsSchedule, EarningsScheduleService
 from app.services.quotes import MAX_CODES, QuoteService, SymbolQuotes
 from app.services.trailing_dividends import TrailingDividends, TrailingDividendService
 from app.services.trends import Trends, TrendService
@@ -51,3 +52,10 @@ async def get_trailing_dividends(request: Request, codes: Codes) -> TrailingDivi
     """고른 종목들이 최근 1년에 준 한 주 배당금. 받지 못한 종목은 null 이다. 응답은 요청한 순서다"""
     service: TrailingDividendService = request.app.state.trailing_dividend_service
     return await service.trailing(parse_codes(codes))
+
+
+@router.get("/earnings", response_model=EarningsSchedule)
+async def get_earnings_schedule(request: Request, codes: Codes) -> EarningsSchedule:
+    """고른 종목들의 다음 실적 발표일. 받지 못한 종목은 failed 다. 응답은 요청한 순서다"""
+    service: EarningsScheduleService = request.app.state.earnings_schedule_service
+    return await service.schedule(parse_codes(codes))

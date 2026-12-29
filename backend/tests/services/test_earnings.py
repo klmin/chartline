@@ -42,18 +42,19 @@ def test_splits_by_exchange_today() -> None:
     assert body == {
         "source": "fake",
         "days": ["2026-09-01"],  # 뉴욕은 아직 12-14 다
-        "next": {"date": "2026-12-15", "estimated": False},
+        "next": {"date": "2026-12-15", "days_left": 1, "estimated": False},
     }
     # 발표하는 날에는 양쪽에 다 있다
     body = get(Source(), "005930.KS").json()
     assert body["days"] == ["2026-09-01", "2026-12-15"]
-    assert body["next"]["date"] == "2026-12-15"
+    assert (body["next"]["date"], body["next"]["days_left"]) == ("2026-12-15", 0)
 
 
 def test_unconfirmed_next_is_estimated_and_may_be_missing() -> None:
     later = datetime(2026, 12, 20, tzinfo=UTC)
     assert get(Source(), "AAPL", now=later).json()["next"] == {
         "date": "2027-03-01",
+        "days_left": 72,
         "estimated": True,
     }
     assert get(Source(), "AAPL", now=datetime(2027, 4, 1, tzinfo=UTC)).json()["next"] is None
