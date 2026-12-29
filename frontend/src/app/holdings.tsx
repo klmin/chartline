@@ -191,6 +191,7 @@ function Table({ items }: { items: Items }) {
           <time dateTime={rate.at}>{timeText(rate.at)}</time>). 비중은 원화로 합친 금액에서 냅니다.
           {items.some(({ code }) => !currencyOf(code)) &&
             " 통화를 알 수 없는 종목은 넣지 않았습니다."}
+          {ratesFailed && " 환율을 새로 받지 못해 마지막으로 받은 값을 썼습니다."}
         </p>
       )}
       {dollar && !rate && (rates || ratesFailed) && (

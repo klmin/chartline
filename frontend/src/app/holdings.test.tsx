@@ -48,7 +48,7 @@ function show(fetchMock = vi.fn().mockImplementation(respond)) {
       <Holdings />
     </QueryClientProvider>,
   );
-  return fetchMock;
+  return Object.assign(fetchMock, { client });
 }
 const own = (code: string, name: string, quantity: number, price: number) =>
   act(() => holdings.update((all) => [...all, { code, name, quantity, price }]));
@@ -182,6 +182,21 @@ describe("Holdings", () => {
     expect(screen.getByText(/^1달러 = 1,000.5원으로/).textContent).toContain(
       "통화를 알 수 없는 종목은 넣지 않았습니다.",
     );
+  });
+
+  it("환율만 새로 받지 못하면 마지막 값으로 합치고 알린다", async () => {
+    PRICES["KRW=X"] = 1000;
+    own("AAPL", "Apple", 2, 80);
+    const fetchMock = show();
+    await screen.findByText("원화로 모두");
+    expect(screen.queryByText(/마지막으로 받은 값을 썼습니다/)).toBeNull();
+    fetchMock.mockImplementation(async (url: URL) =>
+      url.searchParams.get("codes") === "KRW=X" ? new Response("", { status: 502 }) : respond(url),
+    );
+    await act(() => fetchMock.client.refetchQueries());
+    expect(await screen.findByText(/환율을 새로 받지 못해 마지막으로 받은 값/)).toBeTruthy();
+    expect(screen.getByText("원화로 모두")).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("환율을 모르면 합치지 않고 알린다. 원화뿐이면 환율을 묻지 않는다", async () => {
