@@ -58,31 +58,6 @@ main.home > .aside {
   gap: 12px;
 }
 
-.market-tabs {
-  display: flex;
-  gap: 4px;
-  max-width: 1280px;
-  margin: 0 auto;
-  padding: 12px 20px 0;
-}
-
-.market-tabs a {
-  padding: 6px 16px;
-  border-bottom: 3px solid transparent;
-  color: var(--muted);
-  font-weight: 600;
-  text-decoration: none;
-}
-
-.market-tabs a:hover {
-  color: var(--accent);
-}
-
-.market-tabs a[aria-current="page"] {
-  border-bottom-color: var(--accent);
-  color: var(--accent);
-}
-
 /* 넓은 창에서는 시장 심리와 기준금리를 오른쪽에 둔다 */
 @media (min-width: 1100px) {
   main.home:not(.sectors) {
@@ -240,8 +215,14 @@ main.home > .aside {
     gap: 8px;
   }
 
+  .top-bar nav {
+    order: 1;
+    flex-basis: 100%;
+  }
+
   .top-bar nav a {
-    padding: 6px 8px;
+    padding: 8px;
+    white-space: nowrap;
   }
 
   .top-bar .symbol-search {
@@ -1460,6 +1441,15 @@ main:not(.home) > .symbol-search {
   fill: var(--muted);
   stroke: none;
   font-size: 12px;
+}
+
+/* 정보 단추가 혼자 다음 줄로 가지 않는다 */
+.sentiment td:first-child {
+  padding-right: 24px;
+}
+
+.sentiment td:first-child .info {
+  position: absolute;
 }
 
 .sentiment .score {
