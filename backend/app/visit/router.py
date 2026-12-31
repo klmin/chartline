@@ -32,6 +32,7 @@ class Page(StrEnum):
     SECTORS = "/sectors"
     RANKING = "/ranking"
     CALENDAR = "/calendar"
+    ABOUT = "/about"
     OTHER = OTHER
 
 
