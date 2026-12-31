@@ -1,24 +1,42 @@
 from fastapi import APIRouter, HTTPException, Request
 
 from app.market.http import ProviderError
+from app.services import sectors
 from app.services.breadth import BreadthReport, BreadthService
-from app.services.sectors import MarketSectors, SectorService
+from app.services.etfs import EtfGroup, EtfService, GroupKey
+from app.services.sectors import Leverage, SectorIndexes
 
 router = APIRouter(prefix="/api/market", tags=["market"])
+_FAILED: dict[int | str, dict[str, object]] = {502: {"description": "시세 제공처 장애"}}
 
 
-@router.get(
-    "/sectors",
-    response_model=MarketSectors,
-    responses={502: {"description": "시세 제공처 장애"}},
-)
-async def get_sectors(request: Request) -> MarketSectors:
-    """미국 업종 ETF 11개의 오늘 등락과 최근 흐름(ADR 0039)"""
-    service: SectorService = request.app.state.sector_service
+def _unavailable() -> HTTPException:
+    return HTTPException(502, "시세 제공처에서 받지 못했다. 잠시 뒤 다시 시도한다")
+
+
+@router.get("/sectors", response_model=SectorIndexes, responses=_FAILED)
+async def get_sectors(request: Request) -> SectorIndexes:
+    """S&P 500 업종지수 11개의 오늘 등락(ADR 0039)"""
     try:
-        return await service.current()
+        return await sectors.sector_indexes(request.app.state.quote_service)
     except ProviderError:
-        raise HTTPException(502, "시세 제공처에서 받지 못했다. 잠시 뒤 다시 시도한다") from None
+        raise _unavailable() from None
+
+
+@router.get("/leverage", response_model=Leverage, responses=_FAILED)
+async def get_leverage(request: Request) -> Leverage:
+    """업종·지수마다 배수별 ETF 와 오늘 등락(ADR 0039)"""
+    try:
+        return await sectors.leverage(request.app.state.quote_service)
+    except ProviderError:
+        raise _unavailable() from None
+
+
+@router.get("/etfs", response_model=EtfGroup)
+async def get_etfs(request: Request, group: GroupKey) -> EtfGroup:
+    """대표 ETF 한 묶음(ADR 0039). 일봉은 기다리지 않는다. 받지 못한 값은 null 이다"""
+    service: EtfService = request.app.state.etf_service
+    return await service.group(group)
 
 
 @router.get("/breadth", response_model=BreadthReport)

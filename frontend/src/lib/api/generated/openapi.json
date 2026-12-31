@@ -877,6 +877,184 @@
         "title": "EntryOut",
         "type": "object"
       },
+      "Etf": {
+        "description": "비율은 0.01 = 1%. change_rate 말고는 as_of 까지의 수정주가(분할·배당 반영) 종가로 계산한다.\n아직 받지 못했거나 봉이 모자라면 null",
+        "properties": {
+          "as_of": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "묶음의 as_of 와 다르면 이 ETF 만 늦은 것이다",
+            "title": "As Of"
+          },
+          "change_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "지금 값의 전 거래일 종가 대비",
+            "title": "Change Rate"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "from_average": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "50일 이동평균에서 떨어진 비율",
+            "title": "From Average"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "return_20": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "20거래일 수익률. base 가 있으면 그 수익률을 뺀 것",
+            "title": "Return 20"
+          },
+          "return_60": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Return 60"
+          },
+          "rsi": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "RSI(14)",
+            "title": "Rsi"
+          }
+        },
+        "required": [
+          "code",
+          "name",
+          "change_rate",
+          "as_of",
+          "return_20",
+          "return_60",
+          "rsi",
+          "from_average"
+        ],
+        "title": "Etf",
+        "type": "object"
+      },
+      "EtfGroup": {
+        "description": "매매 신호가 아닌 참고값이다. return_20 이 높은 순",
+        "properties": {
+          "as_of": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "가장 많은 ETF 의 as_of",
+            "title": "As Of"
+          },
+          "base": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "수익률을 견준 ETF",
+            "title": "Base"
+          },
+          "base_change_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base Change Rate"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Etf"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "pending": {
+            "description": "뒤에서 일봉을 받는 중이다. 곧 다시 물으면 채워진다",
+            "title": "Pending",
+            "type": "boolean"
+          },
+          "quoted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "change_rate 가운데 가장 최근 시각",
+            "title": "Quoted At"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "base",
+          "base_change_rate",
+          "as_of",
+          "quoted_at",
+          "pending",
+          "items"
+        ],
+        "title": "EtfGroup",
+        "type": "object"
+      },
       "FedMeeting": {
         "properties": {
           "decides": {
@@ -1417,6 +1595,108 @@
         "title": "Indicators",
         "type": "object"
       },
+      "Leverage": {
+        "properties": {
+          "quoted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quoted At"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/LeverageRow"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "quoted_at",
+          "rows"
+        ],
+        "title": "Leverage",
+        "type": "object"
+      },
+      "LeverageEtf": {
+        "properties": {
+          "change_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Change Rate"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "change_rate"
+        ],
+        "title": "LeverageEtf",
+        "type": "object"
+      },
+      "LeverageRow": {
+        "description": "etfs 는 1배, 2배, 3배, 인버스, 인버스 2배, 인버스 3배 순서다. 상품이 없으면 null",
+        "properties": {
+          "etfs": {
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/LeverageEtf"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "maxItems": 6,
+            "minItems": 6,
+            "title": "Etfs",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "required": [
+          "name",
+          "note",
+          "etfs"
+        ],
+        "title": "LeverageRow",
+        "type": "object"
+      },
       "LoggedOut": {
         "properties": {
           "redirect_to": {
@@ -1517,60 +1797,6 @@
           "groups"
         ],
         "title": "MarketOverview",
-        "type": "object"
-      },
-      "MarketSectors": {
-        "description": "업종 ETF 기준의 참고값이다.\n20일 상대 수익률이 높은 순. quoted_at 은 change_rate 가운데 가장 최근 시각",
-        "properties": {
-          "as_of": {
-            "format": "date",
-            "title": "As Of",
-            "type": "string"
-          },
-          "base_change_rate": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "SPY 의 change_rate",
-            "title": "Base Change Rate"
-          },
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/Sector"
-            },
-            "title": "Items",
-            "type": "array"
-          },
-          "quoted_at": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Quoted At"
-          },
-          "source": {
-            "title": "Source",
-            "type": "string"
-          }
-        },
-        "required": [
-          "source",
-          "as_of",
-          "quoted_at",
-          "base_change_rate",
-          "items"
-        ],
-        "title": "MarketSectors",
         "type": "object"
       },
       "MarketSentiment": {
@@ -2519,7 +2745,7 @@
         "title": "ScheduledEarnings",
         "type": "object"
       },
-      "Sector": {
+      "SectorIndex": {
         "properties": {
           "change_rate": {
             "anyOf": [
@@ -2530,75 +2756,55 @@
                 "type": "null"
               }
             ],
-            "description": "지금 값의 전 거래일 종가 대비. 모르면 null",
+            "description": "전 거래일 종가 대비(0.01 = 1%). 모르면 null",
             "title": "Change Rate"
-          },
-          "code": {
-            "title": "Code",
-            "type": "string"
-          },
-          "from_average": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "50일 이동평균에서 떨어진 비율",
-            "title": "From Average"
           },
           "name": {
             "title": "Name",
             "type": "string"
-          },
-          "relative_20": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "20거래일 수익률에서 SPY 의 수익률을 뺀 것",
-            "title": "Relative 20"
-          },
-          "relative_60": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Relative 60"
-          },
-          "rsi": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "RSI(14)",
-            "title": "Rsi"
           }
         },
         "required": [
-          "code",
           "name",
-          "relative_20",
-          "relative_60",
-          "rsi",
-          "from_average",
           "change_rate"
         ],
-        "title": "Sector",
+        "title": "SectorIndex",
+        "type": "object"
+      },
+      "SectorIndexes": {
+        "description": "S&P 500 의 11개 업종지수. 많이 오른 순",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SectorIndex"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "quoted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "change_rate 가운데 가장 최근 시각",
+            "title": "Quoted At"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "quoted_at",
+          "items"
+        ],
+        "title": "SectorIndexes",
         "type": "object"
       },
       "SentimentFactor": {
@@ -3672,6 +3878,84 @@
         ]
       }
     },
+    "/api/market/etfs": {
+      "get": {
+        "description": "대표 ETF 한 묶음(ADR 0039). 일봉은 기다리지 않는다. 받지 못한 값은 null 이다",
+        "operationId": "get_etfs_api_market_etfs_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "group",
+            "required": true,
+            "schema": {
+              "enum": [
+                "index",
+                "sector",
+                "theme",
+                "dividend",
+                "bond",
+                "commodity",
+                "country",
+                "domestic"
+              ],
+              "title": "Group",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EtfGroup"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Etfs",
+        "tags": [
+          "market"
+        ]
+      }
+    },
+    "/api/market/leverage": {
+      "get": {
+        "description": "업종·지수마다 배수별 ETF 와 오늘 등락(ADR 0039)",
+        "operationId": "get_leverage_api_market_leverage_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Leverage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "502": {
+            "description": "시세 제공처 장애"
+          }
+        },
+        "summary": "Get Leverage",
+        "tags": [
+          "market"
+        ]
+      }
+    },
     "/api/market/overview": {
       "get": {
         "description": "글로벌 시황판. 등락은 제공처가 준 전 거래일 대비 등락률이다(ADR 0012)",
@@ -3770,14 +4054,14 @@
     },
     "/api/market/sectors": {
       "get": {
-        "description": "미국 업종 ETF 11개의 오늘 등락과 최근 흐름(ADR 0039)",
+        "description": "S&P 500 업종지수 11개의 오늘 등락(ADR 0039)",
         "operationId": "get_sectors_api_market_sectors_get",
         "responses": {
           "200": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/MarketSectors"
+                  "$ref": "#/components/schemas/SectorIndexes"
                 }
               }
             },

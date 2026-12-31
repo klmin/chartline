@@ -1,177 +1,122 @@
-"""미국 업종 ETF 의 오늘 등락과 최근 흐름(ADR 0039)."""
+"""S&P 500 업종지수와 레버리지·인버스 ETF 의 오늘 등락(ADR 0039). 현재값 묶음만 쓴다."""
 
-import asyncio
-import logging
-from collections.abc import Callable
-from datetime import UTC, date, datetime
+from datetime import datetime
 
-import numpy as np
 from pydantic import BaseModel, Field
 
-from app.analysis.breadth import RSI_BARS
-from app.analysis.indicators import Series, to_nullable
-from app.analysis.sectors import strength
-from app.core.cache import TtlCache
-from app.market.calendar import exchange_today
-from app.market.http import ProviderError
-from app.market.port import CandlesNotFoundError, CandleSource
-from app.services.breadth import HOLIDAY_RETRY_SECONDS, last_weekday
-from app.services.chart import to_calendar_days
 from app.services.quotes import QuoteService
 
-log = logging.getLogger(__name__)
-
-BASE = "SPY"
-SECTORS = {
-    "XLK": "기술",
-    "XLF": "금융",
-    "XLV": "헬스케어",
-    "XLY": "경기소비재",
-    "XLP": "필수소비재",
-    "XLE": "에너지",
-    "XLI": "산업재",
-    "XLB": "소재",
-    "XLU": "유틸리티",
-    "XLRE": "부동산",
-    "XLC": "커뮤니케이션",
+# 야후는 부동산 말고는 업종지수의 지난 봉을 주지 않는다. 오늘 등락만 쓴다
+SECTOR_INDEXES = {
+    "^SP500-45": "기술",
+    "^SP500-50": "커뮤니케이션",
+    "^SP500-25": "경기소비재",
+    "^SP500-30": "필수소비재",
+    "^GSPE": "에너지",
+    "^SP500-40": "금융",
+    "^SP500-35": "헬스케어",
+    "^SP500-20": "산업재",
+    "^SP500-15": "소재",
+    "^SP500-60": "부동산",
+    "^SP500-55": "유틸리티",
 }
-CONCURRENCY = 2
-RETRY_SECONDS = 300.0  # 실패하면 마지막 값을 주며 이만큼 다시 부르지 않는다
+
+# 한 줄이 업종·지수 하나다: 이름 | 1배 2배 3배 인버스 인버스2배 인버스3배 | 추종 대상이 다르면 그 설명.
+# 배수와 추종 대상을 운용사 자료로 확인한 것만 넣고, 없으면 -
+_LEVERAGE = """
+    나스닥 100 | QQQ QLD TQQQ PSQ QID SQQQ |
+    S&P 500 | SPY SSO UPRO SH SDS SPXU |
+    다우존스 30 | DIA DDM UDOW DOG DXD SDOW |
+    러셀 2000 | IWM UWM TNA RWM TWM TZA |
+    반도체 | SOXX USD SOXL - SSG SOXS | 2배(USD, SSG)는 다우존스 미국 반도체 지수, 나머지는 NYSE 반도체 지수
+    기술 | XLK ROM TECL - REW TECS |
+    금융 | XLF UYG FAS SEF SKF FAZ |
+    바이오 | XBI BIB LABU - BIS LABD | 2배(BIB, BIS)는 나스닥 바이오 지수, 나머지는 S&P 바이오 지수
+    에너지 | XLE ERX - - ERY - |
+    헬스케어 | XLV RXL CURE - RXD - |
+    산업재 | XLI UXI DUSL - SIJ - |
+    유틸리티 | XLU UPW UTSL - SDP - |
+    소재 | XLB UYM - - SMN - |
+    경기소비재 | XLY UCC - - SCC - |
+    부동산 | XLRE URE DRN REK SRS DRV |
+    금 | GLD UGL - - GLL - | GLD 는 금 현물, 나머지는 금 선물 지수
+    은 | SLV AGQ - - ZSL - | SLV 는 은 현물, 나머지는 은 선물 지수
+    코스피 200 | 069500.KS 122630.KS - 114800.KS 252670.KS - | 인버스는 코스피 200 선물 지수
+    코스닥 150 | 229200.KS 233740.KS - 251340.KS - - | 인버스는 코스닥 150 선물 지수
+"""
 
 
-class SectorTrend(BaseModel):
-    """비율은 0.01 = 1%. as_of 까지의 수정주가(분할·배당 반영) 종가로 계산하고, 봉이 모자라면 null"""
+def _leverage_rows(table: str) -> list[tuple[str, list[str | None], str | None]]:
+    rows = []
+    for line in table.strip().splitlines():
+        name, codes, note = (part.strip() for part in line.split("|"))
+        rows.append((name, [None if c == "-" else c for c in codes.split()], note or None))
+    return rows
 
-    code: str
+
+LEVERAGE = _leverage_rows(_LEVERAGE)
+
+
+class SectorIndex(BaseModel):
     name: str
-    relative_20: float | None = Field(description="20거래일 수익률에서 SPY 의 수익률을 뺀 것")
-    relative_60: float | None
-    rsi: float | None = Field(description="RSI(14)")
-    from_average: float | None = Field(description="50일 이동평균에서 떨어진 비율")
+    change_rate: float | None = Field(description="전 거래일 종가 대비(0.01 = 1%). 모르면 null")
 
 
-class Sector(SectorTrend):
-    change_rate: float | None = Field(description="지금 값의 전 거래일 종가 대비. 모르면 null")
-
-
-class MarketSectors(BaseModel):
-    """업종 ETF 기준의 참고값이다.
-    20일 상대 수익률이 높은 순. quoted_at 은 change_rate 가운데 가장 최근 시각"""
+class SectorIndexes(BaseModel):
+    """S&P 500 의 11개 업종지수. 많이 오른 순"""
 
     source: str
-    as_of: date
+    quoted_at: datetime | None = Field(description="change_rate 가운데 가장 최근 시각")
+    items: list[SectorIndex]
+
+
+class LeverageEtf(BaseModel):
+    code: str
+    change_rate: float | None
+
+
+class LeverageRow(BaseModel):
+    """etfs 는 1배, 2배, 3배, 인버스, 인버스 2배, 인버스 3배 순서다. 상품이 없으면 null"""
+
+    name: str
+    note: str | None
+    etfs: list[LeverageEtf | None] = Field(min_length=6, max_length=6)
+
+
+class Leverage(BaseModel):
+    source: str
     quoted_at: datetime | None
-    base_change_rate: float | None = Field(description="SPY 의 change_rate")
-    items: list[Sector]
+    rows: list[LeverageRow]
 
 
-Trends = tuple[date, list[SectorTrend]]
+async def sector_indexes(quotes: QuoteService) -> SectorIndexes:
+    source, quoted_at, rates = await _changes(quotes, list(SECTOR_INDEXES))
+    items = [
+        SectorIndex(name=name, change_rate=rates.get(code)) for code, name in SECTOR_INDEXES.items()
+    ]
+    items.sort(key=lambda i: -2.0 if i.change_rate is None else i.change_rate, reverse=True)
+    return SectorIndexes(source=source, quoted_at=quoted_at, items=items)
 
 
-class SectorService:
-    def __init__(
-        self,
-        source: CandleSource,
-        quotes: QuoteService,
-        cache: TtlCache[date, Trends | ProviderError],
-        *,
-        now: Callable[[], datetime] = lambda: datetime.now(UTC),
-    ) -> None:
-        self._source = source
-        self._quotes = quotes
-        self._cache = cache
-        self._now = now
-        self._last: Trends | None = None
-        self._refreshing = asyncio.Lock()
-        # 제공처의 스레드 풀에서 기다리는 시간은 시한에 든다. 차례가 온 것만 넘긴다
-        self._slots = asyncio.Semaphore(CONCURRENCY)
-
-    async def current(self) -> MarketSectors:
-        """흐름을 새로 받지 못하면 마지막 값(as_of 가 함께 보인다)을 준다. 그것도 없으면 ProviderError.
-        오늘 등락만 받지 못하면 그 칸만 비운다"""
-        (as_of, trends), changes = await asyncio.gather(self._trends(), self._changes())
-        times = [at for _, at in changes.values()]
-        rates = {code: rate for code, (rate, _) in changes.items()}
-        return MarketSectors(
-            source=self._source.name,
-            as_of=as_of,
-            quoted_at=max(times, default=None),
-            base_change_rate=rates.get(BASE),
-            items=[Sector(**vars(trend), change_rate=rates.get(trend.code)) for trend in trends],
-        )
-
-    async def _changes(self) -> dict[str, tuple[float | None, datetime]]:
-        try:
-            quotes = await self._quotes.quotes([*SECTORS, BASE])
-        except ProviderError:
-            return {}
-        return {
-            item.code: (item.quote.change_rate, item.quote.at)
-            for item in quotes.items
-            if item.quote and isinstance(item.quote.at, datetime)
-        }
-
-    async def _trends(self) -> Trends:
-        """기준일이 될 거래일마다 한 번만 받는다"""
-        today = exchange_today(BASE, self._now())
-        target = last_weekday(today)
-        async with self._refreshing:  # 함께 온 요청은 한 번 받은 것을 나눠 쓴다
-            result = self._cache.get(target) or await self._refresh(today, target)
-        if isinstance(result, ProviderError):
-            raise ProviderError(str(result))
-        return result
-
-    async def _refresh(self, today: date, target: date) -> Trends | ProviderError:
-        try:
-            self._last = to_trends(await self._load(today))
-        except (ProviderError, CandlesNotFoundError) as error:
-            log.warning("업종 표를 계산하지 못했다: %s", error)
-            result = self._last or ProviderError("업종 표에 쓸 시세를 받지 못했다")
-            self._cache.set(target, result, ttl_seconds=RETRY_SECONDS)
-            return result
-        # 새 거래일이 없으면 휴장일이거나 제공처가 늦는 것이다
-        late = self._last[0] < target
-        self._cache.set(target, self._last, ttl_seconds=HOLIDAY_RETRY_SECONDS if late else None)
-        return self._last
-
-    async def _load(self, today: date) -> dict[str, dict[date, float]]:
-        start = today - to_calendar_days(RSI_BARS)
-
-        async def closes(code: str) -> dict[date, float]:
-            async with self._slots:
-                daily = await self._source.daily(code, start, today)
-            return {candle.t: candle.c for candle in daily.candles if candle.t < today}
-
-        try:
-            async with asyncio.TaskGroup() as group:  # 하나가 실패하면 나머지는 부르지 않는다
-                tasks = {code: group.create_task(closes(code)) for code in (*SECTORS, BASE)}
-        except ExceptionGroup as errors:
-            raise errors.exceptions[0] from None
-        return {code: task.result() for code, task in tasks.items()}
-
-
-def to_trends(closes: dict[str, dict[date, float]]) -> Trends:
-    """모든 ETF 에 종가가 있는 날만 쓴다. 하루 늦게 오는 ETF 가 있어도 같은 날끼리 견준다"""
-    days = sorted(set.intersection(*map(set, closes.values())))
-    if not days:
-        raise ProviderError("모든 ETF 에 종가가 있는 날이 없다")
-
-    def series(code: str) -> Series:
-        return np.array([closes[code][day] for day in days], dtype=np.float64)
-
-    def trend(code: str, name: str) -> SectorTrend:
-        s = strength(series(code), series(BASE))
-        values = to_nullable(np.array([s.relative_20, s.relative_60, s.rsi, s.from_average]))
-        relative_20, relative_60, rsi, from_average = values
-        return SectorTrend(
-            code=code,
+async def leverage(quotes: QuoteService) -> Leverage:
+    codes = [code for _, row, _ in LEVERAGE for code in row if code]
+    source, quoted_at, rates = await _changes(quotes, codes)
+    rows = [
+        LeverageRow(
             name=name,
-            relative_20=relative_20,
-            relative_60=relative_60,
-            rsi=rsi,
-            from_average=from_average,
+            note=note,
+            etfs=[LeverageEtf(code=c, change_rate=rates.get(c)) if c else None for c in row],
         )
+        for name, row, note in LEVERAGE
+    ]
+    return Leverage(source=source, quoted_at=quoted_at, rows=rows)
 
-    trends = [trend(code, name) for code, name in SECTORS.items()]
-    trends.sort(key=lambda t: -2.0 if t.relative_20 is None else t.relative_20, reverse=True)
-    return days[-1], trends
+
+async def _changes(
+    quotes: QuoteService, codes: list[str]
+) -> tuple[str, datetime | None, dict[str, float | None]]:
+    result = await quotes.quotes(codes)
+    found = {item.code: item.quote for item in result.items if item.quote}
+    times = [quote.at for quote in found.values() if isinstance(quote.at, datetime)]
+    rates = {code: quote.change_rate for code, quote in found.items()}
+    return result.source, max(times, default=None), rates

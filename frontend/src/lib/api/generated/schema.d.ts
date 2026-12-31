@@ -219,6 +219,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/market/etfs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Etfs
+         * @description 대표 ETF 한 묶음(ADR 0039). 일봉은 기다리지 않는다. 받지 못한 값은 null 이다
+         */
+        get: operations["get_etfs_api_market_etfs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/market/leverage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Leverage
+         * @description 업종·지수마다 배수별 ETF 와 오늘 등락(ADR 0039)
+         */
+        get: operations["get_leverage_api_market_leverage_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/market/overview": {
         parameters: {
             query?: never;
@@ -288,7 +328,7 @@ export interface paths {
         };
         /**
          * Get Sectors
-         * @description 미국 업종 ETF 11개의 오늘 등락과 최근 흐름(ADR 0039)
+         * @description S&P 500 업종지수 11개의 오늘 등락(ADR 0039)
          */
         get: operations["get_sectors_api_market_sectors_get"];
         put?: never;
@@ -826,6 +866,76 @@ export interface components {
             /** Period */
             period: number;
         };
+        /**
+         * Etf
+         * @description 비율은 0.01 = 1%. change_rate 말고는 as_of 까지의 수정주가(분할·배당 반영) 종가로 계산한다.
+         *     아직 받지 못했거나 봉이 모자라면 null
+         */
+        Etf: {
+            /**
+             * As Of
+             * @description 묶음의 as_of 와 다르면 이 ETF 만 늦은 것이다
+             */
+            as_of: string | null;
+            /**
+             * Change Rate
+             * @description 지금 값의 전 거래일 종가 대비
+             */
+            change_rate: number | null;
+            /** Code */
+            code: string;
+            /**
+             * From Average
+             * @description 50일 이동평균에서 떨어진 비율
+             */
+            from_average: number | null;
+            /** Name */
+            name: string;
+            /**
+             * Return 20
+             * @description 20거래일 수익률. base 가 있으면 그 수익률을 뺀 것
+             */
+            return_20: number | null;
+            /** Return 60 */
+            return_60: number | null;
+            /**
+             * Rsi
+             * @description RSI(14)
+             */
+            rsi: number | null;
+        };
+        /**
+         * EtfGroup
+         * @description 매매 신호가 아닌 참고값이다. return_20 이 높은 순
+         */
+        EtfGroup: {
+            /**
+             * As Of
+             * @description 가장 많은 ETF 의 as_of
+             */
+            as_of: string | null;
+            /**
+             * Base
+             * @description 수익률을 견준 ETF
+             */
+            base: string | null;
+            /** Base Change Rate */
+            base_change_rate: number | null;
+            /** Items */
+            items: components["schemas"]["Etf"][];
+            /**
+             * Pending
+             * @description 뒤에서 일봉을 받는 중이다. 곧 다시 물으면 채워진다
+             */
+            pending: boolean;
+            /**
+             * Quoted At
+             * @description change_rate 가운데 가장 최근 시각
+             */
+            quoted_at: string | null;
+            /** Source */
+            source: string;
+        };
         /** FedMeeting */
         FedMeeting: {
             /**
@@ -1003,6 +1113,34 @@ export interface components {
                 [key: string]: (number | null)[];
             };
         };
+        /** Leverage */
+        Leverage: {
+            /** Quoted At */
+            quoted_at: string | null;
+            /** Rows */
+            rows: components["schemas"]["LeverageRow"][];
+            /** Source */
+            source: string;
+        };
+        /** LeverageEtf */
+        LeverageEtf: {
+            /** Change Rate */
+            change_rate: number | null;
+            /** Code */
+            code: string;
+        };
+        /**
+         * LeverageRow
+         * @description etfs 는 1배, 2배, 3배, 인버스, 인버스 2배, 인버스 3배 순서다. 상품이 없으면 null
+         */
+        LeverageRow: {
+            /** Etfs */
+            etfs: (components["schemas"]["LeverageEtf"] | null)[];
+            /** Name */
+            name: string;
+            /** Note */
+            note: string | null;
+        };
         /** LoggedOut */
         LoggedOut: {
             /** Redirect To */
@@ -1027,29 +1165,6 @@ export interface components {
         MarketOverview: {
             /** Groups */
             groups: components["schemas"]["OverviewGroup"][];
-            /** Source */
-            source: string;
-        };
-        /**
-         * MarketSectors
-         * @description 업종 ETF 기준의 참고값이다.
-         *     20일 상대 수익률이 높은 순. quoted_at 은 change_rate 가운데 가장 최근 시각
-         */
-        MarketSectors: {
-            /**
-             * As Of
-             * Format: date
-             */
-            as_of: string;
-            /**
-             * Base Change Rate
-             * @description SPY 의 change_rate
-             */
-            base_change_rate: number | null;
-            /** Items */
-            items: components["schemas"]["Sector"][];
-            /** Quoted At */
-            quoted_at: string | null;
             /** Source */
             source: string;
         };
@@ -1456,34 +1571,30 @@ export interface components {
             /** @description 발표일이 없거나 받지 못했으면 null */
             next: components["schemas"]["NextEarnings"] | null;
         };
-        /** Sector */
-        Sector: {
+        /** SectorIndex */
+        SectorIndex: {
             /**
              * Change Rate
-             * @description 지금 값의 전 거래일 종가 대비. 모르면 null
+             * @description 전 거래일 종가 대비(0.01 = 1%). 모르면 null
              */
             change_rate: number | null;
-            /** Code */
-            code: string;
-            /**
-             * From Average
-             * @description 50일 이동평균에서 떨어진 비율
-             */
-            from_average: number | null;
             /** Name */
             name: string;
+        };
+        /**
+         * SectorIndexes
+         * @description S&P 500 의 11개 업종지수. 많이 오른 순
+         */
+        SectorIndexes: {
+            /** Items */
+            items: components["schemas"]["SectorIndex"][];
             /**
-             * Relative 20
-             * @description 20거래일 수익률에서 SPY 의 수익률을 뺀 것
+             * Quoted At
+             * @description change_rate 가운데 가장 최근 시각
              */
-            relative_20: number | null;
-            /** Relative 60 */
-            relative_60: number | null;
-            /**
-             * Rsi
-             * @description RSI(14)
-             */
-            rsi: number | null;
+            quoted_at: string | null;
+            /** Source */
+            source: string;
         };
         /** SentimentFactor */
         SentimentFactor: {
@@ -2089,6 +2200,64 @@ export interface operations {
             };
         };
     };
+    get_etfs_api_market_etfs_get: {
+        parameters: {
+            query: {
+                group: "index" | "sector" | "theme" | "dividend" | "bond" | "commodity" | "country" | "domestic";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EtfGroup"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_leverage_api_market_leverage_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Leverage"];
+                };
+            };
+            /** @description 시세 제공처 장애 */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     get_overview_api_market_overview_get: {
         parameters: {
             query?: never;
@@ -2190,7 +2359,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["MarketSectors"];
+                    "application/json": components["schemas"]["SectorIndexes"];
                 };
             };
             /** @description 시세 제공처 장애 */

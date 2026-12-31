@@ -37,6 +37,8 @@ from app.services.dividends_router import router as dividends_router
 from app.services.earnings import EarningsService
 from app.services.earnings_router import router as earnings_router
 from app.services.earnings_schedule import RETRY_SECONDS, EarningsScheduleService
+from app.services.etfs import CONCURRENCY as ETF_CONCURRENCY
+from app.services.etfs import EtfService
 from app.services.formula_router import router as formula_router
 from app.services.monthly import MonthlyService
 from app.services.monthly_router import router as monthly_router
@@ -46,8 +48,6 @@ from app.services.quote_router import router as quote_router
 from app.services.quotes import QuoteService
 from app.services.rates import FedRatesService
 from app.services.rates_router import router as rates_router
-from app.services.sectors import CONCURRENCY as SECTOR_CONCURRENCY
-from app.services.sectors import SectorService
 from app.services.sentiment import SentimentService
 from app.services.trailing_dividends import TrailingDividendService
 from app.services.trends import TrendService
@@ -102,7 +102,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             app.state.auth = auth
             krx, yahoo_search, candles, quotes, trends = None, None, None, None, None
             recent_candles, earnings, futures = None, None, None
-            closes, sector_candles, breadth = None, None, None
+            closes, etf_candles, etfs, breadth = None, None, None, None
             if not hasattr(app.state, "symbol_search"):  # 테스트는 미리 넣어 둔다
                 app.state.symbol_search, krx, yahoo_search = build_symbol_search(client, settings)
                 krx.refresh_in_background()  # 첫 목록을 미리 받는다(검색은 기다리지 않는다)
@@ -179,17 +179,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     timeout_seconds=settings.http_timeout_seconds, retry=RetryPolicy(attempts=2)
                 )
                 # 차트의 캐시와 스레드를 쓰지 않게 따로 받는다
-                sector_candles = YFinanceCandles(
+                etf_candles = YFinanceCandles(
                     timeout_seconds=settings.http_timeout_seconds,
-                    max_concurrency=SECTOR_CONCURRENCY,
+                    max_concurrency=ETF_CONCURRENCY,
                     retry=RetryPolicy(attempts=2),
                 )
-                app.state.sector_service = SectorService(
-                    sector_candles,
-                    app.state.quote_service,
-                    # 거래일이 열쇠라 날이 바뀌면 새로 받는다. 긴 주말보다 길게 둔다
-                    TtlCache(ttl_seconds=7 * 24 * 3600, max_entries=1),
-                )
+                etfs = app.state.etf_service = EtfService(etf_candles, app.state.quote_service)
                 breadth = BreadthService(closes, Sp500List(ResilientHttp(client, name="github")))
                 app.state.breadth_service = breadth
             if not hasattr(app.state, "fed_rates_service"):
@@ -214,10 +209,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     await krx.aclose()
                 if breadth is not None:
                     await breadth.aclose()
+                if etfs is not None:
+                    await etfs.aclose()
                 if closes is not None:
                     closes.close()
-                if sector_candles is not None:
-                    sector_candles.close()
+                if etf_candles is not None:
+                    etf_candles.close()
                 if yahoo_search is not None:
                     yahoo_search.close()
                 if candles is not None:
