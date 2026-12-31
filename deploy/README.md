@@ -1,6 +1,6 @@
 # 공개 서버에 올리기
 
-서버 한 대에 앱과 Caddy 를 컨테이너로 띄운다. OCI ARM 서버를 쓰기로 했고([ADR 0035](../docs/adr/0035-public-server.md)), 자리가 날 때까지는 GCP 에 임시로 둔다([ADR 0036](../docs/adr/0036-temporary-gcp.md)).
+서버 한 대에 앱과 Caddy 를 컨테이너로 띄운다. OCI ARM 서버를 쓰기로 했고([ADR 0035](../docs/adr/0035-public-server.md)), 자리가 날 때까지는 GCP 에 임시로 둔다([ADR 0036](../docs/adr/0036-temporary-gcp.md)). GCP 에서 이 구성으로 띄운 뒤 로드 밸런서로 옮기는 방법은 [gcp/README.md](gcp/README.md)에 있다.
 
 ```
 브라우저 → Caddy(HTTPS, 압축) → 앱(화면 + API) → 야후, 재무부, 공공데이터포털

@@ -20,5 +20,5 @@ ENV HOME=/tmp PATH=/app/.venv/bin:$PATH PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECO
 USER nobody
 EXPOSE 8000
 # 캐시와 시세 호출 제한이 프로세스 안에 있어 프로세스를 늘리지 않는다.
-# 앞단 Caddy 만 이 포트에 닿고 X-Forwarded-For 를 새로 쓰므로 그 값을 요청한 IP 로 믿는다
+# 앞단(Caddy, GCP 에서는 로드 밸런서)만 이 포트에 닿고 X-Forwarded-For 를 새로 쓰므로 그 값을 요청한 IP 로 믿는다
 CMD ["uvicorn", "--factory", "app.public:create_public_app", "--host", "0.0.0.0", "--forwarded-allow-ips", "*", "--no-access-log"]

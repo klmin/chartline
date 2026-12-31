@@ -1,5 +1,5 @@
 # 공개 서버 이미지(ADR 0035). ARM 과 x86 러너에서 각각 만들고 배포 설정째로 켜 본 뒤, main 이면 한 이름으로 묶어 GHCR 에 올린다.
-# 서버가 몇 분마다 가져가므로 여기서 서버에 접속하지 않는다(deploy/README.md). 필수 체크(ci-passed)에는 넣지 않는다
+# GCP_PROJECT 변수가 있으면 바뀐 쪽만 GCP 에 배포한다(ADR 0037, deploy/gcp/README.md). 필수 체크(ci-passed)에는 넣지 않는다
 name: Image
 
 on:
@@ -52,6 +52,8 @@ jobs:
         run: docker build --tag chartline:test --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" --label "org.opencontainers.image.revision=$GITHUB_SHA" .
       - name: Test deploy
         run: deploy/test-update.sh
+      - name: Test blue-green
+        run: deploy/gcp/test-release.sh
       - name: Push
         if: github.ref == 'refs/heads/main'
         env:
@@ -78,3 +80,80 @@ jobs:
         run: |
           docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<<"$TOKEN"
           docker buildx imagetools create --tag "$IMAGE" --tag "$REPOSITORY:latest" "$IMAGE-arm64" "$IMAGE-amd64"
+
+  # 마지막으로 배포에 성공한 커밋과 비교한다. 실패한 배포는 다음 push 에서 다시 한다
+  changes:
+    if: github.ref == 'refs/heads/main' && vars.GCP_PROJECT != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      deployments: read
+    outputs:
+      api: ${{ steps.diff.outputs.api }}
+      web: ${{ steps.diff.outputs.web }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: diff
+        shell: bash # pipefail. 조회가 실패하면 배포를 건너뛰지 않고 여기서 실패한다
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          changed() {
+            local deployments="repos/$GITHUB_REPOSITORY/deployments" list id sha state
+            list=$(gh api "$deployments?environment=gcp-$1&per_page=30" --jq '.[] | "\(.id) \(.sha)"')
+            while read -r id sha; do
+              [ -n "$id" ] || continue
+              state=$(gh api "$deployments/$id/statuses?per_page=1" --jq '.[0].state')
+              if [ "$state" = success ]; then
+                if git diff --quiet "$sha" HEAD -- "${@:2}"; then echo "$1=false"; else echo "$1=true"; fi
+                return
+              fi
+            done <<<"$list"
+            echo "$1=true"
+          }
+          {
+            changed api backend/app backend/pyproject.toml backend/uv.lock Dockerfile deploy/gcp/release.sh deploy/gcp/slot.sh
+            changed web frontend deploy/gcp/upload-web.sh
+          } | tee -a "$GITHUB_OUTPUT"
+
+  deploy-api:
+    needs: [changes, publish]
+    if: needs.changes.outputs.api == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: gcp-api
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: google-github-actions/auth@v3
+        with:
+          project_id: ${{ vars.GCP_PROJECT }}
+          workload_identity_provider: ${{ vars.GCP_PROVIDER }}
+          service_account: chartline-deploy-api@${{ vars.GCP_PROJECT }}.iam.gserviceaccount.com
+      # gcloud 의 계정을 정한다. auth 만으로는 비어 있어 OS Login 으로 접속하지 못한다
+      - run: gcloud auth login --quiet --cred-file="$GOOGLE_GHA_CREDS_PATH"
+      - run: deploy/gcp/release.sh "$REPOSITORY:$GITHUB_SHA"
+
+  # 화면만 바뀌면 이미지를 기다리지 않는다
+  deploy-web:
+    needs: changes
+    if: needs.changes.outputs.web == 'true' && needs.changes.outputs.api != 'true'
+    permissions: &web-permissions
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/deploy-web.yml
+
+  # 둘 다 바뀌면 API 가 성공한 뒤에 올린다
+  deploy-web-after-api:
+    needs: [changes, deploy-api]
+    if: needs.changes.outputs.web == 'true'
+    permissions: *web-permissions
+    uses: ./.github/workflows/deploy-web.yml
