@@ -54,6 +54,8 @@ from app.services.trends import TrendService
 from app.services.us_market_router import router as us_market_router
 from app.user.auth import open_auth
 from app.user.auth_router import router as auth_router
+from app.visit.router import router as visit_router
+from app.visit.visits import open_visits
 
 # HTTP 클라이언트의 요청 로그(INFO)에는 쿼리 문자열의 인증키가 그대로 남는다
 logging.getLogger("httpx2").setLevel(logging.WARNING)
@@ -98,8 +100,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 timeout=settings.http_timeout_seconds, headers={"User-Agent": USER_AGENT}
             ) as client,
             open_auth(settings) as auth,
+            open_visits(settings) as visits,
         ):
             app.state.auth = auth
+            app.state.visits = visits
             krx, yahoo_search, candles, quotes, trends = None, None, None, None, None
             recent_candles, earnings, futures = None, None, None
             closes, etf_candles, etfs, breadth = None, None, None, None
@@ -249,6 +253,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(dividends_router)
     app.include_router(earnings_router)
     app.include_router(auth_router)
+    app.include_router(visit_router)
 
     @app.get("/health", response_model=Health)
     def health() -> Health:

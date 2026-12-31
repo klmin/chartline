@@ -20,14 +20,14 @@ GitHub Actions ┬ 화면 → Cloud Storage
 
 | 자리 | 하는 일 |
 |---|---|
-| 로드 밸런서 | HTTPS 를 풀고 주소로 화면과 API 를 나눈다. 방문자 IP 를 정해 앱에 넘긴다 |
+| 로드 밸런서 | HTTPS 를 풀고 주소로 화면과 API 를 나눈다. 방문자 IP 와 나라를 정해 앱에 넘긴다 |
 | Cloud CDN | 이름에 해시가 든 JS·CSS 를 가까운 엣지에서 준다. HTML 은 늘 버킷에 물어서 배포 뒤에 비우지 않아도 된다. API 는 캐시하지 않는다([ADR 0044](adr/0044-cloud-cdn.md)) |
 | Cloud Storage | `frontend/out` 을 압축해 둔 것. `/chart` 는 확장자 없는 이름으로도 올려 둔다 |
 | Compute Engine | API 컨테이너 하나와 DB. 공인 IP 가 없고, 배포하는 동안만 둘이 된다 |
 | Cloud NAT | 서버가 밖으로 나가는 길 |
 | IAP, OS Login | 관리자와 Actions 가 서버에 접속하는 길. 22번은 인터넷에 열려 있지 않다 |
 
-DB 는 같은 서버의 PostgreSQL 컨테이너(`chartline-db`)다([ADR 0038](adr/0038-login-and-user-data.md)). 포트를 열지 않아 앱 컨테이너만 닿는다. 로그인한 사람의 것만 두고, 시세는 메모리에만 둔다. **서버를 지우면 DB 도 사라지므로 먼저 옮긴다.**
+DB 는 같은 서버의 PostgreSQL 컨테이너(`chartline-db`)다([ADR 0038](adr/0038-login-and-user-data.md)). 포트를 열지 않아 앱 컨테이너만 닿는다. 로그인한 사람의 것과 방문 기록을 두고, 시세는 메모리에만 둔다. **서버를 지우면 DB 도 사라지므로 먼저 옮긴다.**
 
 ## 배포되는 과정
 
@@ -103,6 +103,27 @@ curl -s https://chart.klmin.dev/api/auth/me
 
 ```bash
 gcloud compute ssh chartline --zone=asia-northeast3-a --tunnel-through-iap --command='sudo docker exec chartline-db psql -U chartline -c "delete from sessions"'
+```
+
+## 방문 통계
+
+https://chart.klmin.dev/admin 에서 관리자만 본다([ADR 0045](adr/0045-visit-stats.md)). `ADMIN_SUBJECTS` 가 비어 있으면 화면이 열리지 않고 방문도 모으지 않는다.
+
+**켜기.** 개인정보 처리방침에 방문 기록을 먼저 적는다. 나라를 받으려면 `terraform apply` 도 한다
+
+1. https://chart.klmin.dev/api/auth/login 으로 한 번 로그인한다
+2. 내 회원번호(`subject`)를 본다. 마지막으로 로그인한 사람이 맨 위다
+
+   ```bash
+   gcloud compute ssh chartline --zone=asia-northeast3-a --tunnel-through-iap --command='sudo docker exec chartline-db psql -U chartline -c "select u.nickname, u.subject, s.created_at from sessions s join users u on u.id = s.user_id order by s.created_at desc limit 3"'
+   ```
+
+3. 서버의 `/opt/chartline/deploy/.env` 에 `ADMIN_SUBJECTS=<회원번호>` 를 넣고, 떠 있는 이미지로 `release.sh` 를 다시 돌린다
+
+**끄기.** 그 줄을 지우고 `release.sh` 를 다시 돌린다. 이미 모은 것은 기한에 지워진다. 접속 기록을 바로 지우려면
+
+```bash
+gcloud compute ssh chartline --zone=asia-northeast3-a --tunnel-through-iap --command='sudo docker exec chartline-db psql -U chartline -c "truncate visit_logs, visitor_hashes"'
 ```
 
 ## DB

@@ -8,6 +8,7 @@ import { MarketTabs } from "./market-tabs";
 import { PriceAlerts } from "./price-alerts";
 import { Providers } from "./providers";
 import { TopBar } from "./top-bar";
+import { VisitSignal } from "./visit-signal";
 
 export const metadata: Metadata = {
   title: {
@@ -45,6 +46,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
               </>
             )}
           </footer>
+          <VisitSignal />
         </Providers>
       </body>
     </html>

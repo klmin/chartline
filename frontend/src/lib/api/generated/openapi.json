@@ -1620,6 +1620,18 @@
         "title": "Indicators",
         "type": "object"
       },
+      "Kind": {
+        "enum": [
+          "source",
+          "path",
+          "symbol",
+          "country",
+          "device",
+          "browser"
+        ],
+        "title": "Kind",
+        "type": "string"
+      },
       "Leverage": {
         "properties": {
           "quoted_at": {
@@ -1982,6 +1994,46 @@
           "ongoing"
         ],
         "title": "MonthlyReturns",
+        "type": "object"
+      },
+      "NewVisit": {
+        "additionalProperties": false,
+        "description": "화면(frontend/src/lib/visits.ts)이 보낸다. 유입은 호스트나 utm_source 만 받는다",
+        "properties": {
+          "path": {
+            "pattern": "^/[a-z0-9/-]{0,60}$",
+            "title": "Path",
+            "type": "string"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "pattern": "^[a-z0-9._-]{1,100}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          },
+          "symbol": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Za-z0-9.\\-=^]{1,20}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Symbol"
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "title": "NewVisit",
         "type": "object"
       },
       "NextEarnings": {
@@ -3315,6 +3367,178 @@
         "title": "ValidationError",
         "type": "object"
       },
+      "VisitCount": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "count"
+        ],
+        "title": "VisitCount",
+        "type": "object"
+      },
+      "VisitDayCount": {
+        "properties": {
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "views": {
+            "title": "Views",
+            "type": "integer"
+          },
+          "visitors": {
+            "title": "Visitors",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "day",
+          "visitors",
+          "views"
+        ],
+        "title": "VisitDayCount",
+        "type": "object"
+      },
+      "VisitLogEntry": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "browser": {
+            "title": "Browser",
+            "type": "string"
+          },
+          "country": {
+            "title": "Country",
+            "type": "string"
+          },
+          "device": {
+            "title": "Device",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "ip": {
+            "format": "ipvanyaddress",
+            "title": "Ip",
+            "type": "string"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          }
+        },
+        "required": [
+          "id",
+          "at",
+          "ip",
+          "path",
+          "source",
+          "country",
+          "device",
+          "browser"
+        ],
+        "title": "VisitLogEntry",
+        "type": "object"
+      },
+      "VisitLogPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/VisitLogEntry"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_before": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Before"
+          }
+        },
+        "required": [
+          "items",
+          "next_before"
+        ],
+        "title": "VisitLogPage",
+        "type": "object"
+      },
+      "VisitStats": {
+        "properties": {
+          "daily_limit": {
+            "title": "Daily Limit",
+            "type": "integer"
+          },
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/VisitDayCount"
+            },
+            "title": "Days",
+            "type": "array"
+          },
+          "top": {
+            "additionalProperties": {
+              "items": {
+                "$ref": "#/components/schemas/VisitCount"
+              },
+              "type": "array"
+            },
+            "propertyNames": {
+              "$ref": "#/components/schemas/Kind"
+            },
+            "title": "Top",
+            "type": "object"
+          },
+          "views": {
+            "title": "Views",
+            "type": "integer"
+          },
+          "visitors": {
+            "title": "Visitors",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "visitors",
+          "views",
+          "daily_limit",
+          "days",
+          "top"
+        ],
+        "title": "VisitStats",
+        "type": "object"
+      },
       "VolumeProfileOut": {
         "description": "매물대(ADR 0017). start_date 부터 as_of 까지의 하루 거래량을 그날의 저가~고가에 고르게 나눠 어림한 값이다.\n\nPOC 는 거래가 가장 많았던 가격, VAH·VAL 은 거래의 70% 가 모인 구간의 위·아래 끝,\nvalue_area_share 는 그 구간에 실제로 든 비율이다.\nshares 는 구간의 최저가 low 부터 최고가 high 까지를 같은 폭으로 나눈 칸마다의 거래량 비율이다(낮은 가격부터, ADR 0019).\n계산이 같은 선 3개에는 level 말고 모두 같은 값이 온다",
         "properties": {
@@ -3491,6 +3715,104 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/admin/visit-logs": {
+      "get": {
+        "description": "접속 기록을 최근 것부터",
+        "operationId": "get_visit_logs_api_admin_visit_logs_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "before",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "exclusiveMaximum": 9223372036854775808,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Before"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VisitLogPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Visit Logs",
+        "tags": [
+          "visits"
+        ]
+      }
+    },
+    "/api/admin/visits": {
+      "get": {
+        "description": "오늘까지 days 일의 방문. 하루는 한국 시간으로 나눈다",
+        "operationId": "get_visit_stats_api_admin_visits_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "default": 7,
+              "maximum": 90,
+              "minimum": 1,
+              "title": "Days",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VisitStats"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Visit Stats",
+        "tags": [
+          "visits"
+        ]
+      }
+    },
     "/api/auth/backchannel-logout": {
       "post": {
         "description": "인증 서버가 다른 곳에서 끝난 로그인을 알린다. 쿠키가 아니라 서명으로 확인한다",
@@ -5142,6 +5464,65 @@
         "summary": "Get Monthly Returns",
         "tags": [
           "market"
+        ]
+      }
+    },
+    "/api/visits": {
+      "post": {
+        "description": "화면을 열었다. 봇과 관리자는 세지 않는다",
+        "operationId": "post_visit_api_visits_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "origin",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Origin"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewVisit"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "다른 사이트에서 보낸 요청"
+          },
+          "413": {
+            "description": "너무 큼"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Post Visit",
+        "tags": [
+          "visits"
         ]
       }
     },
