@@ -72,7 +72,7 @@ it("일정을 한국 시간으로 보이고, 먼 것은 접는다", async () => 
   expect(screen.getByText("1월 13일 (수) 22:30")).toBeTruthy();
   expect(screen.getByText("이후 일정 2개")).toBeTruthy();
   expect(region("다가오는 일정")).toContain("2026-12-31에 확인했고");
-  expect(region("다가오는 일정")).toContain("예상치는 없습니다");
+  expect(region("다가오는 일정")).toContain("예상치는 무료로 공개해도 되는 출처를 찾지 못해");
 });
 
 it("지표마다 최근 값과 그 전 값, 기준 기간을 보인다", async () => {
