@@ -88,7 +88,7 @@ sudo rm /opt/chartline/deploy/.failed-image && sudo /opt/chartline/deploy/update
 sudo git -C /opt/chartline pull && sudo docker compose -f /opt/chartline/deploy/compose.yml up -d && sudo docker compose -f /opt/chartline/deploy/compose.yml restart caddy
 ```
 
-- **서버를 다시 만들 때:** 되살릴 데이터가 없다. 위 순서를 다시 하고 DNS 의 IP 를 바꾼다
+- **서버를 다시 만들 때:** 위 순서를 다시 하고 DNS 의 IP 를 바꾼다. 이 구성에는 아직 DB 가 없어 로그인을 쓸 수 없다. GCP 에서 옮겨 올 때는 `compose.yml` 에 DB 를 더하고 [데이터를 옮긴다](../docs/deploy.md#db)
 
 ## 설정을 고칠 때
 

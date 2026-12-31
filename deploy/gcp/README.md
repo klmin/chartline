@@ -9,8 +9,8 @@
 
 | 파일 | 하는 일 |
 |---|---|
-| `*.tf` | 로드 밸런서, 버킷, NAT, 방화벽, GitHub 인증 |
-| `release.sh`, `slot.sh` | API 블루그린. 앞의 것은 Actions 나 Cloud Shell 에서, 뒤의 것은 서버 안에서 돈다 |
+| `*.tf` | 로드 밸런서, 버킷, NAT, 방화벽, GitHub 인증, 디스크 백업 |
+| `release.sh`, `slot.sh` | DB 켜기와 마이그레이션, API 블루그린. 앞의 것은 Actions 나 Cloud Shell 에서, 뒤의 것은 서버 안에서 돈다 |
 | `upload-web.sh` | 화면을 압축해 버킷에 올린다 |
 | `test-release.sh` | 블루그린을 가짜 gcloud 와 실제 컨테이너로 돌려 본다 |
 
@@ -116,10 +116,10 @@ gcloud compute firewall-rules delete chartline-web default-allow-ssh default-all
 `terraform output github_variables` 의 두 값을 GitHub 저장소의 Settings > Secrets and variables > Actions > **Variables** 에 넣는다. 그다음 Actions 의 Image 를 `main` 에서 한 번 돌리거나 PR 을 머지한다. 비교할 배포가 없어 처음에는 둘 다 배포한다. `GCP_PROJECT` 가 없으면 배포 작업은 건너뛴다.
 
 ## 지우기
-도메인이 이 로드 밸런서를 가리키지 않는지 먼저 본다.
+**DB 에 남길 것이 있으면 먼저 옮긴다**([docs/deploy.md](../../docs/deploy.md#db)). 도메인이 이 로드 밸런서를 가리키지 않는지 먼저 본다.
 
 ```bash
 terraform destroy
 ```
 
-상태를 두던 버킷과, 서버가 남아 있으면 서버도 지운다. GitHub 의 `GCP_PROJECT` 변수도 지운다.
+디스크 스냅샷은 서버를 지워도 남는다. `gcloud compute snapshots list` 로 보고 지운다. 상태를 두던 버킷과, 서버가 남아 있으면 서버도 지운다. GitHub 의 `GCP_PROJECT` 변수도 지운다.

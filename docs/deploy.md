@@ -2,7 +2,7 @@
 
 https://chart.klmin.dev 가 지금 어떻게 떠 있고, 어떻게 바뀌고, 문제가 생기면 무엇을 보는지 적는다. 이유는 [ADR 0037](adr/0037-load-balancer-blue-green.md), 처음부터 만드는 순서와 지우기는 [deploy/gcp/README.md](../deploy/gcp/README.md).
 
-**2027-03-29 까지 [지운다](../deploy/gcp/README.md#지우기).** 서버만 저절로 삭제되고 로드 밸런서, NAT, IP, 버킷은 남아 요금이 나온다.
+**2027-03-29 까지 [지운다](../deploy/gcp/README.md#지우기).** 서버와 DB 만 저절로 삭제되고 로드 밸런서, NAT, IP, 버킷, 디스크 스냅샷은 남아 요금이 나온다. 스냅샷에는 회원이 적어 둔 것이 들어 있으니 꼭 지운다.
 
 ## 구성
 
@@ -15,11 +15,11 @@ https://chart.klmin.dev 가 지금 어떻게 떠 있고, 어떻게 바뀌고, �
 |---|---|
 | 로드 밸런서 | HTTPS 를 풀고 주소로 화면과 API 를 나눈다. 방문자 IP 를 정해 앱에 넘긴다 |
 | Cloud Storage | `frontend/out` 을 압축해 둔 것. `/chart` 는 확장자 없는 이름으로도 올려 둔다 |
-| Compute Engine | API 컨테이너 하나. 공인 IP 가 없고, 배포하는 동안만 둘이 된다 |
+| Compute Engine | API 컨테이너 하나와 DB. 공인 IP 가 없고, 배포하는 동안만 둘이 된다 |
 | Cloud NAT | 서버가 밖으로 나가는 길 |
 | IAP, OS Login | 관리자와 Actions 가 서버에 접속하는 길. 22번은 인터넷에 열려 있지 않다 |
 
-DB 는 없다. 관심종목과 메모는 브라우저에 있고 시세는 메모리에만 두므로, 서버를 잃어도 되살릴 것은 공공데이터포털 키뿐이다.
+DB 는 같은 서버의 PostgreSQL 컨테이너(`chartline-db`)다([ADR 0038](adr/0038-login-and-user-data.md)). 포트를 열지 않아 앱 컨테이너만 닿는다. 로그인한 사람의 것만 두고, 시세는 메모리에만 둔다. **서버를 지우면 DB 도 사라지므로 먼저 옮긴다.**
 
 ## 배포되는 과정
 
@@ -39,7 +39,7 @@ DB 는 없다. 관심종목과 메모는 브라우저에 있고 시세는 메모
 
 바로 앞 커밋이 아니라 **마지막으로 배포에 성공한 커밋**과 비교한다. 그래서 실패한 배포는 다음 머지 때 다시 한다.
 
-API 는 쉬는 쪽에 새 컨테이너를 띄우고, 로드 밸런서가 정상으로 본 뒤에 옛 쪽을 뗀다. 그 전에 실패하면 새 쪽만 지우므로 사이트는 그대로다.
+API 는 DB 의 스키마를 맞춘 뒤 쉬는 쪽에 새 컨테이너를 띄우고, 로드 밸런서가 정상으로 본 뒤에 옛 쪽을 뗀다. 그 전에 실패하면 새 쪽만 지우므로 사이트는 그대로다.
 
 API 와 화면은 잠깐 버전이 어긋난다. API 는 바로 앞 버전의 화면과도 맞게 바꾼다.
 
@@ -76,6 +76,26 @@ cd ~/chartline/deploy/gcp && git pull && ./release.sh ghcr.io/klmin/chartline:<�
 **화면 되돌리기.** 되돌리는 PR 을 머지한다
 
 **공공데이터포털 키 바꾸기.** 서버에 접속해 `sudo nano /opt/chartline/deploy/.env` 로 고치고, 떠 있는 이미지로 `release.sh` 를 다시 돌린다. 컨테이너를 재시작하는 것으로는 바뀌지 않는다
+
+## DB
+
+모두 Cloud Shell 에서 한다.
+
+**들여다보기**
+
+```bash
+gcloud compute ssh chartline --zone=asia-northeast3-a --tunnel-through-iap --command='sudo docker exec chartline-db psql -U chartline -c "select count(*) from users"'
+```
+
+**백업 확인.** 매일 새벽 4시에 서버의 디스크를 통째로 떠 7일 둔다(`deploy/gcp/backup.tf`)
+
+```bash
+gcloud compute snapshots list --filter='sourceDisk~/chartline$' --sort-by=~creationTimestamp
+```
+
+**되살리기.** 아직 해 보지 않았다. 실제로 가입을 받기 전에 한 번 해 보고 순서를 여기에 적는다. 스냅샷으로 디스크를 만들어 서버에 붙이고, 도커 볼륨 `chartline-db` 의 폴더를 옮긴다. DB 비밀번호는 서버의 `/opt/chartline/db.env` 에 있고 스냅샷에도 들어 있다.
+
+**다른 서버로 옮기기.** 옮기는 동안 저장이 갈라지지 않게 앱을 먼저 내린다. `pg_dump` 로 받아 새 서버의 DB 에 넣는다.
 
 ## 막힐 때
 
