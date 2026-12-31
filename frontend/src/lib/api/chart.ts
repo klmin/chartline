@@ -1,6 +1,10 @@
+import type { QueryClient } from "@tanstack/react-query";
+
 import type { components } from "@/lib/api/generated/schema";
+import { isoDate } from "@/lib/chart-data";
 
 import { apiGet } from "./client";
+import { REFRESH_MS } from "./overview";
 
 export type Chart = components["schemas"]["Chart"];
 export type Candle = components["schemas"]["Candle"];
@@ -23,8 +27,22 @@ export function getChart(
 }
 
 export const chartQueries = {
-  daily: (code: string, range: DateRange, indicators: Record<string, string> = {}) => ({
-    queryKey: ["chart", "daily", code, range.from ?? null, range.to ?? null, indicators] as const,
-    queryFn: ({ signal }: { signal: AbortSignal }) => getChart(code, range, indicators, signal),
-  }),
+  /** from 부터 오늘까지. 오늘은 받을 때마다 정한다. 켜 둔 채 날이 바뀌어도 같은 차트이므로 키에 넣지 않는다 */
+  daily: (code: string, from: string, indicators: Record<string, string> = {}) => {
+    const queryKey = ["chart", "daily", code, from, indicators] as const;
+    return {
+      queryKey,
+      queryFn: async ({ client, signal }: { client: QueryClient; signal: AbortSignal }) => {
+        const chart = await getChart(code, { from, to: isoDate(new Date()) }, indicators, signal);
+        // 제공처 장애가 빈 시세로 올 때가 있다. 보던 차트를 지우지 않게 실패로 본다
+        if (chart.candles.length === 0 && client.getQueryData<Chart>(queryKey)?.candles.length)
+          throw new Error("시세가 비어 있다");
+        return chart;
+      },
+      networkMode: "always" as const, // 오프라인이면 조용히 멈추지 않고 실패로 알린다
+      // 처음부터 받지 못했으면 다시 묻지 않는다. 오류 안내가 1분마다 깜박인다
+      refetchInterval: ({ state }: { state: { data?: Chart } }) =>
+        state.data ? REFRESH_MS : (false as const),
+    };
+  },
 };
