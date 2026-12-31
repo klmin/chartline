@@ -47,16 +47,19 @@ export function createSyncedValue<T, E extends string | object>({
     ];
   };
 
+  const isUnsure = (owner: string) => store.copyOf(owner).pending !== undefined;
+
   const send = async (owner: string, request: Put): Promise<string[]> => {
     const copy = store.copyOf(owner);
     const { value, base } = copy;
     store.save(owner, { ...copy, pending: value });
     try {
       const { conflict, ...remote } = await request(kind, value, base.version);
+      if (!isUnsure(owner)) return []; // 기다리는 동안 다른 탭이 답을 받았거나 사본을 지웠다
       return receive(owner, remote, base.version, conflict ? undefined : value);
     } catch (error) {
       const status = error instanceof ApiError ? error.status : 0;
-      if (status >= 400 && status < 500 && status !== 408) {
+      if (status >= 400 && status < 500 && status !== 408 && isUnsure(owner)) {
         store.save(owner, { ...store.copyOf(owner), pending: undefined }); // 저장하지 않았다는 답이다
         if (status !== 401 && status !== 429) refused = text(value);
       }
@@ -64,7 +67,6 @@ export function createSyncedValue<T, E extends string | object>({
     }
   };
 
-  const isUnsure = (owner: string) => store.copyOf(owner).pending !== undefined;
   const isUnsent = (owner: string) => {
     const { value, base } = store.copyOf(owner);
     return isUnsure(owner) || text(value) !== text(base.value);

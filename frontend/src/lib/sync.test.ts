@@ -716,21 +716,27 @@ it("잠금이 없는 브라우저에서 늦게 온 답이 더 나중 것을 되�
   expect([a, b].flatMap((tab) => tab.status.current().notices)).toEqual([]);
 });
 
-it("잠금이 없는 브라우저에서 로그아웃한 뒤 온 답이 치운 사본을 다시 만들지 않는다", async () => {
-  Object.defineProperty(navigator, "locks", { configurable: true, value: undefined });
-  server.set("notes", { A: "처음" });
-  const [a, b] = [await openTab(), await openTab()];
-  await later();
-  let release = () => {};
-  server.hold = new Promise((resolve) => (release = resolve));
-  a.notes.update(() => ({ A: "나중" }));
-  await later(1_000);
-  await b.sync.leave(async () => {}, false);
-  release();
-  await later(100);
-  expect(Object.keys(localStorage)).toEqual(["chartline.account"]);
-  expect(saved("notes")).toEqual({ A: "나중" });
-});
+it.each([
+  ["저장한 적이 있으면", { A: "처음" }],
+  ["처음 저장하는 것이면", undefined],
+])(
+  "잠금이 없는 브라우저에서 로그아웃한 뒤 온 답이 치운 사본을 다시 만들지 않는다: %s",
+  async (_, before) => {
+    Object.defineProperty(navigator, "locks", { configurable: true, value: undefined });
+    if (before) server.set("notes", before);
+    const [a, b] = [await openTab(), await openTab()];
+    await later();
+    let release = () => {};
+    server.hold = new Promise((resolve) => (release = resolve));
+    a.notes.update(() => ({ A: "나중" }));
+    await later(1_000);
+    await b.sync.leave(async () => {}, false);
+    release();
+    await later(100);
+    expect(Object.keys(localStorage)).toEqual(["chartline.account"]);
+    expect(saved("notes")).toEqual({ A: "나중" });
+  },
+);
 
 it("무작위: 끊기고, 답을 잃고, 브라우저에 쓰지 못하고, 사람이 바뀌어도 적은 것이 남고 섞이지 않는다", async () => {
   const random = (seed: number) => () => (seed = (seed * 48271) % 2147483647) / 2147483647;
