@@ -5,13 +5,18 @@ import { useQuery } from "@tanstack/react-query";
 import { type FedRates as Rates, ratesQueries } from "@/lib/api/rates";
 import { changeText, koreaTimeText, meetingDaysText, probabilityText } from "@/lib/fed-rates";
 
+import { InfoTitle } from "./info";
+
 /** 미국 기준금리와 연준 일정(ADR 0040). 제공처마다 따로 받아, 못 받은 칸만 비운다 */
 export function FedRates() {
   const { data, error, errorUpdateCount } = useQuery(ratesQueries.fed());
   const failed = error !== null || (!data && errorUpdateCount > 0);
   return (
     <section aria-label="미국 기준금리" className="card fed-rates">
-      <h2>미국 기준금리</h2>
+      <InfoTitle title="미국 기준금리">
+        은행끼리 하루 빌릴 때의 금리로, 미국 중앙은행(연준)이 목표 범위를 정합니다. 대출과 예금,
+        채권 금리의 바탕이 됩니다.
+      </InfoTitle>
       {failed && (
         <p role="alert">
           기준금리를 {data ? "새로 " : ""}받지 못했습니다. 10분마다 다시 시도합니다.
@@ -41,10 +46,6 @@ function Rate({ rate }: Pick<Rates, "rate">) {
         <small>
           실제로 거래된 금리(실효금리) {rate.effective.toFixed(2)}% · {rate.day}
         </small>
-      </p>
-      <p className="muted">
-        은행끼리 하루 빌릴 때의 금리로, 미국 중앙은행(연준)이 목표 범위를 정합니다. 대출과 예금,
-        채권 금리의 바탕이 됩니다.
       </p>
     </>
   );
