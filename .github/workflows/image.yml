@@ -49,7 +49,9 @@ jobs:
         with:
           persist-credentials: false
       - name: Build
-        run: docker build --tag chartline:test --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" --label "org.opencontainers.image.revision=$GITHUB_SHA" .
+        env:
+          NEXT_PUBLIC_LOGO_DEV_KEY: ${{ vars.LOGO_DEV_KEY }}
+        run: docker build --build-arg NEXT_PUBLIC_LOGO_DEV_KEY --tag chartline:test --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" --label "org.opencontainers.image.revision=$GITHUB_SHA" .
       - name: Test deploy
         run: deploy/test-update.sh
       - name: Test blue-green

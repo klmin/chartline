@@ -113,7 +113,7 @@ gcloud compute firewall-rules delete chartline-web default-allow-ssh default-all
 ```
 
 ### 8. Actions 에서 배포하기
-`terraform output github_variables` 의 두 값을 GitHub 저장소의 Settings > Secrets and variables > Actions > **Variables** 에 넣는다. 그다음 Actions 의 Image 를 `main` 에서 한 번 돌리거나 PR 을 머지한다. 비교할 배포가 없어 처음에는 둘 다 배포한다. `GCP_PROJECT` 가 없으면 배포 작업은 건너뛴다.
+`terraform output github_variables` 의 두 값을 GitHub 저장소의 Settings > Secrets and variables > Actions > **Variables** 에 넣는다. 그다음 Actions 의 Image 를 `main` 에서 한 번 돌리거나 PR 을 머지한다. 비교할 배포가 없어 처음에는 둘 다 배포한다. `GCP_PROJECT` 가 없으면 배포 작업은 건너뛴다. 회사 로고를 보이려면 Logo.dev 의 공개용 키(`pk_`)도 `LOGO_DEV_KEY` 로 넣는다(ADR 0041).
 
 ## 지우기
 **DB 에 남길 것이 있으면 먼저 옮긴다**([docs/deploy.md](../../docs/deploy.md#db)). 도메인이 이 로드 밸런서를 가리키지 않는지 먼저 본다.

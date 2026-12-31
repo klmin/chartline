@@ -1,6 +1,7 @@
 import { CN, EU, HK, JP, KR, US } from "country-flag-icons/react/1x1";
-import type { ReactElement } from "react";
+import { useState, type ReactElement } from "react";
 
+import { logoUrl } from "@/lib/logo";
 import { countryOf, iconText } from "@/lib/symbol-name";
 
 const droplet = (
@@ -99,10 +100,37 @@ const COLORS = [
 const colorOf = (code: string) =>
   COLORS[[...code].reduce((sum, c) => (sum * 31 + c.charCodeAt(0)) % 9973, 7) % COLORS.length]!;
 
-/** 종목의 그림. 시황 항목은 국기나 기호, 그 밖에는 티커나 이름의 첫 글자와 상장한 나라의 국기다 */
+/**
+ * 회사 로고(ADR 0041). 다 받을 때까지, 그리고 없거나 막히면 글자와 나라의 국기가 그대로 보인다.
+ * referrer 는 사이트 주소까지만 보낸다. 아예 보내지 않으면 키를 우리 주소에서만 쓰게 막을 수 없다
+ */
+function CompanyIcon({ code, name }: { code: string; name: string }) {
+  const [loaded, setLoaded] = useState(false);
+  const country = countryOf(code);
+  const src = logoUrl(code);
+  return badge(
+    loaded ? "" : iconText(code, name),
+    loaded ? "#fff" : colorOf(code), // 바탕이 투명한 검은 로고도 어두운 화면에서 보이게 흰 바탕에 둔다
+    <>
+      {!loaded && country && CORNERS[country]}
+      {src && (
+        <img
+          src={src}
+          alt=""
+          loading="lazy"
+          decoding="async"
+          referrerPolicy="origin"
+          style={{ opacity: loaded ? 1 : 0 }}
+          onLoad={() => setLoaded(true)}
+        />
+      )}
+    </>,
+  );
+}
+
+/** 종목의 그림. 시황 항목은 국기나 기호, 그 밖에는 회사 로고이고 로고가 없으면 글자다 */
 export function MarketIcon({ code, name }: { code: string; name: string }) {
   const known = ICONS.get(code);
   if (known) return known;
-  const country = countryOf(code);
-  return badge(iconText(code, name), colorOf(code), country && CORNERS[country]);
+  return <CompanyIcon key={code} code={code} name={name} />;
 }
