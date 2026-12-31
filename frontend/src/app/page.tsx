@@ -1,6 +1,8 @@
 import { EarningsSchedule } from "./earnings-schedule";
 import { Holdings } from "./holdings";
+import { MarketBreadth } from "./market-breadth";
 import { MarketOverview } from "./market-overview";
+import { MarketSectors } from "./market-sectors";
 import { MarketSentiment } from "./market-sentiment";
 import { Sales } from "./sales";
 import { Watchlist } from "./watchlist";
@@ -15,6 +17,8 @@ export default function Home() {
       <Sales />
       <MarketOverview />
       <MarketSentiment />
+      <MarketSectors />
+      <MarketBreadth />
     </main>
   );
 }

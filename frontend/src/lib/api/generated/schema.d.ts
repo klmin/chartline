@@ -159,6 +159,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/market/breadth": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Breadth
+         * @description S&P 500 의 시장 폭(ADR 0039). 기다리지 않고 지금 있는 값을 준다
+         */
+        get: operations["get_breadth_api_market_breadth_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/market/dividends": {
         parameters: {
             query?: never;
@@ -231,6 +251,26 @@ export interface paths {
          * @description 고른 종목들의 현재값과 전 거래일 대비 등락(관심종목, ADR 0018). 응답은 요청한 순서다
          */
         get: operations["get_quotes_api_market_quotes_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/market/sectors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Sectors
+         * @description 미국 업종 ETF 11개의 오늘 등락과 최근 흐름(ADR 0039)
+         */
+        get: operations["get_sectors_api_market_sectors_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -520,6 +560,50 @@ export interface components {
             period: number;
             /** Upper */
             upper: (number | null)[];
+        };
+        /**
+         * Breadth
+         * @description 매매 신호가 아닌 참고값이다. 분할만 반영하고 배당은 반영하지 않은 종가로 계산한다
+         */
+        Breadth: {
+            above_20: components["schemas"]["Share"];
+            above_200: components["schemas"]["Share"];
+            above_50: components["schemas"]["Share"];
+            /** Advancing */
+            advancing: number;
+            /**
+             * As Of
+             * Format: date
+             * @description 계산에 쓴 마지막 거래일(확정된 봉만 쓴다)
+             */
+            as_of: string;
+            /** Counted */
+            counted: number;
+            /** Declining */
+            declining: number;
+            /**
+             * Missing
+             * @description 시세를 받지 못해 뺀 종목 수
+             */
+            missing: number;
+            /** @description 종가가 앞선 52주의 어느 종가보다 높은 종목 */
+            new_high: components["schemas"]["Share"];
+            new_low: components["schemas"]["Share"];
+            /** @description RSI(14) 70 이상 */
+            overbought: components["schemas"]["Share"];
+            /** @description RSI(14) 30 이하 */
+            oversold: components["schemas"]["Share"];
+            /** Source */
+            source: string;
+        };
+        /**
+         * BreadthReport
+         * @description breadth 가 null 이면 아직 계산하지 못했다. failed 면 마지막 시도가 실패했고 breadth 는 전에 계산한 값이다
+         */
+        BreadthReport: {
+            breadth: components["schemas"]["Breadth"] | null;
+            /** Failed */
+            failed: boolean;
         };
         /**
          * BuyStepOut
@@ -872,6 +956,29 @@ export interface components {
             source: string;
         };
         /**
+         * MarketSectors
+         * @description 업종 ETF 기준의 참고값이다. 분할만 반영하고 배당은 반영하지 않은 종가로 계산한다.
+         *     20일 상대 수익률이 높은 순. quoted_at 은 change_rate 가운데 가장 최근 시각
+         */
+        MarketSectors: {
+            /**
+             * As Of
+             * Format: date
+             */
+            as_of: string;
+            /**
+             * Base Change Rate
+             * @description SPY 의 change_rate
+             */
+            base_change_rate: number | null;
+            /** Items */
+            items: components["schemas"]["Sector"][];
+            /** Quoted At */
+            quoted_at: string | null;
+            /** Source */
+            source: string;
+        };
+        /**
          * MarketSentiment
          * @description 매매 신호가 아닌 참고값이다. as_of 는 계산에 쓴 마지막 봉(확정된 봉만 쓴다)
          */
@@ -1188,6 +1295,35 @@ export interface components {
             /** @description 발표일이 없거나 받지 못했으면 null */
             next: components["schemas"]["NextEarnings"] | null;
         };
+        /** Sector */
+        Sector: {
+            /**
+             * Change Rate
+             * @description 지금 값의 전 거래일 종가 대비. 모르면 null
+             */
+            change_rate: number | null;
+            /** Code */
+            code: string;
+            /**
+             * From Average
+             * @description 50일 이동평균에서 떨어진 비율
+             */
+            from_average: number | null;
+            /** Name */
+            name: string;
+            /**
+             * Relative 20
+             * @description 20거래일 수익률에서 SPY 의 수익률을 뺀 것
+             */
+            relative_20: number | null;
+            /** Relative 60 */
+            relative_60: number | null;
+            /**
+             * Rsi
+             * @description RSI(14)
+             */
+            rsi: number | null;
+        };
         /** SentimentFactor */
         SentimentFactor: {
             /**
@@ -1207,6 +1343,16 @@ export interface components {
              * @description 비율(0.01 = 1%)
              */
             value: number;
+        };
+        /**
+         * Share
+         * @description total 은 계산할 수 있던 종목 수. 상장한 지 얼마 안 된 종목은 빠진다
+         */
+        Share: {
+            /** Count */
+            count: number;
+            /** Total */
+            total: number;
         };
         /**
          * StochasticLines
@@ -1698,6 +1844,26 @@ export interface operations {
             };
         };
     };
+    get_breadth_api_market_breadth_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BreadthReport"];
+                };
+            };
+        };
+    };
     get_trailing_dividends_api_market_dividends_get: {
         parameters: {
             query: {
@@ -1817,6 +1983,33 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description 시세 제공처 장애 */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_sectors_api_market_sectors_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarketSectors"];
                 };
             };
             /** @description 시세 제공처 장애 */

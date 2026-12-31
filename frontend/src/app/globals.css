@@ -60,7 +60,8 @@ main.home {
   }
 
   main.home > .overview,
-  main.home > .schedule {
+  main.home > .schedule,
+  main.home > .us-market {
     grid-column: 1;
   }
 
@@ -1292,6 +1293,48 @@ main:not(.home) > .symbol-search {
 
 .sentiment td:nth-child(2) {
   width: 28%;
+}
+
+.us-market table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.us-market .scroll {
+  overflow-x: auto;
+}
+
+.us-market th,
+.us-market td {
+  padding: 5px 4px;
+  border-top: 1px solid var(--border);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.us-market thead th {
+  border-top: 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+@media (max-width: 600px) {
+  .us-market .scroll :is(th, td) {
+    padding-inline: 2px;
+  }
+}
+
+/* 좁은 화면에서는 낱말 사이에서만 줄을 바꾼다 */
+.us-market thead th,
+.us-market tr > :first-child {
+  white-space: normal;
+  word-break: keep-all;
+}
+
+.us-market tr > :first-child {
+  font-weight: inherit;
+  text-align: left;
 }
 
 .trade {

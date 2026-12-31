@@ -331,6 +331,104 @@
         "title": "BollingerBands",
         "type": "object"
       },
+      "Breadth": {
+        "description": "매매 신호가 아닌 참고값이다. 분할만 반영하고 배당은 반영하지 않은 종가로 계산한다",
+        "properties": {
+          "above_20": {
+            "$ref": "#/components/schemas/Share"
+          },
+          "above_200": {
+            "$ref": "#/components/schemas/Share"
+          },
+          "above_50": {
+            "$ref": "#/components/schemas/Share"
+          },
+          "advancing": {
+            "title": "Advancing",
+            "type": "integer"
+          },
+          "as_of": {
+            "description": "계산에 쓴 마지막 거래일(확정된 봉만 쓴다)",
+            "format": "date",
+            "title": "As Of",
+            "type": "string"
+          },
+          "counted": {
+            "title": "Counted",
+            "type": "integer"
+          },
+          "declining": {
+            "title": "Declining",
+            "type": "integer"
+          },
+          "missing": {
+            "description": "시세를 받지 못해 뺀 종목 수",
+            "title": "Missing",
+            "type": "integer"
+          },
+          "new_high": {
+            "$ref": "#/components/schemas/Share",
+            "description": "종가가 앞선 52주의 어느 종가보다 높은 종목"
+          },
+          "new_low": {
+            "$ref": "#/components/schemas/Share"
+          },
+          "overbought": {
+            "$ref": "#/components/schemas/Share",
+            "description": "RSI(14) 70 이상"
+          },
+          "oversold": {
+            "$ref": "#/components/schemas/Share",
+            "description": "RSI(14) 30 이하"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "as_of",
+          "counted",
+          "missing",
+          "advancing",
+          "declining",
+          "above_20",
+          "above_50",
+          "above_200",
+          "new_high",
+          "new_low",
+          "overbought",
+          "oversold"
+        ],
+        "title": "Breadth",
+        "type": "object"
+      },
+      "BreadthReport": {
+        "description": "breadth 가 null 이면 아직 계산하지 못했다. failed 면 마지막 시도가 실패했고 breadth 는 전에 계산한 값이다",
+        "properties": {
+          "breadth": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Breadth"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "failed": {
+            "title": "Failed",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "breadth",
+          "failed"
+        ],
+        "title": "BreadthReport",
+        "type": "object"
+      },
       "BuyStepOut": {
         "description": "분할매수 한 차수(ADR 0011). 비중은 금액 기준이고 모든 차수의 합이 1 이다.\n\naverage_price 는 1차부터 이 차수까지 모두 샀을 때의 평균단가(수수료·세금·호가 단위 미반영),\nsource 는 가격의 출처(support 지지선, atr ATR 간격으로 채움)다",
         "properties": {
@@ -1288,6 +1386,60 @@
         "title": "MarketOverview",
         "type": "object"
       },
+      "MarketSectors": {
+        "description": "업종 ETF 기준의 참고값이다. 분할만 반영하고 배당은 반영하지 않은 종가로 계산한다.\n20일 상대 수익률이 높은 순. quoted_at 은 change_rate 가운데 가장 최근 시각",
+        "properties": {
+          "as_of": {
+            "format": "date",
+            "title": "As Of",
+            "type": "string"
+          },
+          "base_change_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "SPY 의 change_rate",
+            "title": "Base Change Rate"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Sector"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "quoted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quoted At"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "as_of",
+          "quoted_at",
+          "base_change_rate",
+          "items"
+        ],
+        "title": "MarketSectors",
+        "type": "object"
+      },
       "MarketSentiment": {
         "description": "매매 신호가 아닌 참고값이다. as_of 는 계산에 쓴 마지막 봉(확정된 봉만 쓴다)",
         "properties": {
@@ -2083,6 +2235,88 @@
         "title": "ScheduledEarnings",
         "type": "object"
       },
+      "Sector": {
+        "properties": {
+          "change_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "지금 값의 전 거래일 종가 대비. 모르면 null",
+            "title": "Change Rate"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "from_average": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "50일 이동평균에서 떨어진 비율",
+            "title": "From Average"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "relative_20": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "20거래일 수익률에서 SPY 의 수익률을 뺀 것",
+            "title": "Relative 20"
+          },
+          "relative_60": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Relative 60"
+          },
+          "rsi": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "RSI(14)",
+            "title": "Rsi"
+          }
+        },
+        "required": [
+          "code",
+          "name",
+          "relative_20",
+          "relative_60",
+          "rsi",
+          "from_average",
+          "change_rate"
+        ],
+        "title": "Sector",
+        "type": "object"
+      },
       "SentimentFactor": {
         "properties": {
           "basis": {
@@ -2112,6 +2346,25 @@
           "score"
         ],
         "title": "SentimentFactor",
+        "type": "object"
+      },
+      "Share": {
+        "description": "total 은 계산할 수 있던 종목 수. 상장한 지 얼마 안 된 종목은 빠진다",
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "count",
+          "total"
+        ],
+        "title": "Share",
         "type": "object"
       },
       "StochasticLines": {
@@ -3021,6 +3274,28 @@
         ]
       }
     },
+    "/api/market/breadth": {
+      "get": {
+        "description": "S&P 500 의 시장 폭(ADR 0039). 기다리지 않고 지금 있는 값을 준다",
+        "operationId": "get_breadth_api_market_breadth_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BreadthReport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Breadth",
+        "tags": [
+          "market"
+        ]
+      }
+    },
     "/api/market/dividends": {
       "get": {
         "description": "고른 종목들이 최근 1년에 준 한 주 배당금. 받지 못한 종목은 null 이다. 응답은 요청한 순서다",
@@ -3182,6 +3457,31 @@
           }
         },
         "summary": "Get Quotes",
+        "tags": [
+          "market"
+        ]
+      }
+    },
+    "/api/market/sectors": {
+      "get": {
+        "description": "미국 업종 ETF 11개의 오늘 등락과 최근 흐름(ADR 0039)",
+        "operationId": "get_sectors_api_market_sectors_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MarketSectors"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "502": {
+            "description": "시세 제공처 장애"
+          }
+        },
+        "summary": "Get Sectors",
         "tags": [
           "market"
         ]

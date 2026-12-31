@@ -16,13 +16,16 @@ from app.market.krx_listing import KrxListingSource
 from app.market.popular import POPULAR_ENTRIES
 from app.market.router import router as market_router
 from app.market.search import SOURCE_TIMEOUT_SECONDS, SymbolSearch
+from app.market.sp500 import Sp500List
 from app.market.treasury import TreasuryYields
+from app.market.yahoo_closes import YahooCloses
 from app.market.yahoo_earnings import YahooEarnings
 from app.market.yahoo_quotes import YahooQuotes
 from app.market.yahoo_search import YahooSearchSource
 from app.market.yfinance_candles import YFinanceCandles
 from app.services.backtest import BacktestService
 from app.services.backtest_router import router as backtest_router
+from app.services.breadth import BreadthService
 from app.services.chart import ChartService
 from app.services.compare import CompareService
 from app.services.compare_router import router as compare_router
@@ -38,9 +41,11 @@ from app.services.overview import OverviewService
 from app.services.overview_router import router as overview_router
 from app.services.quote_router import router as quote_router
 from app.services.quotes import QuoteService
+from app.services.sectors import SectorService
 from app.services.sentiment import SentimentService
 from app.services.trailing_dividends import TrailingDividendService
 from app.services.trends import TrendService
+from app.services.us_market_router import router as us_market_router
 from app.user.auth import open_auth
 from app.user.auth_router import router as auth_router
 
@@ -90,7 +95,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         ):
             app.state.auth = auth
             krx, yahoo_search, candles, quotes, trends = None, None, None, None, None
-            recent_candles, earnings = None, None
+            recent_candles, earnings, closes, breadth = None, None, None, None
             if not hasattr(app.state, "symbol_search"):  # 테스트는 미리 넣어 둔다
                 app.state.symbol_search, krx, yahoo_search = build_symbol_search(client, settings)
                 krx.refresh_in_background()  # 첫 목록을 미리 받는다(검색은 기다리지 않는다)
@@ -163,11 +168,24 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 )
                 app.state.quote_service = QuoteService(quotes, TtlCache(ttl_seconds=60))
                 app.state.trend_service = TrendService(trends, TtlCache(ttl_seconds=3600))
+                # 업종과 시장 폭이 동시 호출 제한을 함께 쓴다
+                closes = YahooCloses(
+                    timeout_seconds=settings.http_timeout_seconds, retry=RetryPolicy(attempts=2)
+                )
+                app.state.sector_service = SectorService(
+                    closes, app.state.quote_service, TtlCache(ttl_seconds=3600)
+                )
+                breadth = BreadthService(closes, Sp500List(ResilientHttp(client, name="github")))
+                app.state.breadth_service = breadth
             try:
                 yield
             finally:
                 if krx is not None:
                     await krx.aclose()
+                if breadth is not None:
+                    await breadth.aclose()
+                if closes is not None:
+                    closes.close()
                 if yahoo_search is not None:
                     yahoo_search.close()
                 if candles is not None:
@@ -192,6 +210,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(formula_router)
     app.include_router(overview_router)
     app.include_router(quote_router)
+    app.include_router(us_market_router)
     app.include_router(backtest_router)
     app.include_router(compare_router)
     app.include_router(monthly_router)

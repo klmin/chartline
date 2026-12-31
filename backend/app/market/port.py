@@ -45,6 +45,24 @@ class TrendSource(Protocol):
     async def month_closes(self, codes: Sequence[str]) -> dict[str, list[float]]: ...
 
 
+class DailyClosesSource(Protocol):
+    """여러 종목의 2년 일별 종가(ADR 0039). 분할만 반영하고 배당은 반영하지 않는다. 날짜는 거래소 현지 날짜다.
+    받지 못한 종목과 날은 빠진다. 제공처 장애면 ProviderError. 한 번에 max_codes 개까지 받는다."""
+
+    name: str
+    max_codes: int
+
+    async def daily_closes(self, codes: Sequence[str]) -> dict[str, dict[date, float]]: ...
+
+
+class ConstituentSource(Protocol):
+    """지수에 든 종목의 시세 코드(ADR 0039). 받지 못했거나 목록이 온전하지 않으면 ProviderError."""
+
+    name: str
+
+    async def codes(self) -> list[str]: ...
+
+
 class EarningsSource(Protocol):
     """실적 발표일(ADR 0032). 날짜는 거래소 현지 날짜다. 발표일이 없는 종목이면 빈 결과, 제공처 장애면 ProviderError."""
 
