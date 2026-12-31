@@ -3,8 +3,8 @@ from fastapi.testclient import TestClient
 
 from app.main import create_app
 from app.market.http import ProviderError
-from tests.services.test_breadth import Market as BreadthMarket
-from tests.services.test_etfs import Market as EtfMarket
+from tests.services.market.test_breadth import Market as BreadthMarket
+from tests.services.market.test_etfs import Market as EtfMarket
 
 
 def test_quotes_only_tables() -> None:

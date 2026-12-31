@@ -6,8 +6,8 @@ from pydantic import SecretStr
 from app.core.config import Settings
 from app.main import build_series_sources, create_app
 from app.market.http import ProviderError
-from app.services.economy import Group
-from tests.services.test_economy import ALL, Fake
+from app.services.economy.economy import Group
+from tests.services.economy.test_economy import ALL, Fake
 
 
 def test_calendar() -> None:

@@ -7,9 +7,9 @@ from app.main import create_app
 from app.market.http import ProviderError, RetryPolicy
 from app.market.port import QuoteSource, YieldSource
 from app.market.search import SymbolSearch
-from app.services.overview import MarketOverview, OverviewService
+from app.services.market.overview import MarketOverview, OverviewService
 from tests.market.fakes import FakeYields
-from tests.services.test_overview import FakeQuotes, quote
+from tests.services.market.test_overview import FakeQuotes, quote
 
 
 def get(source: FakeQuotes) -> tuple[int, object]:

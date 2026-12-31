@@ -5,7 +5,7 @@ from app.core.config import Settings
 from app.main import create_app
 from app.market.http import ProviderError
 from app.market.search import SymbolSearch
-from tests.services.test_rates import Provider, service
+from tests.services.economy.test_rates import Provider, service
 
 
 def body(provider: Provider) -> dict[str, object]:

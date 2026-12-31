@@ -5,8 +5,8 @@ from fastapi.testclient import TestClient
 from app.core.config import Settings
 from app.main import build_ranking, create_app
 from app.market.http import ProviderError
-from app.services.ranking import MarketUnavailableError, RankingService, us_market
-from tests.services.test_ranking import Us
+from app.services.market.ranking import MarketUnavailableError, RankingService, us_market
+from tests.services.market.test_ranking import Us
 
 
 def client(us: Us) -> TestClient:

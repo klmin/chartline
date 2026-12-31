@@ -20,7 +20,7 @@ from app.market.kis_measure import (
     run,
     windows,
 )
-from app.services.chart import MIN_WARMUP_BARS, to_calendar_days
+from app.services.chart.chart import MIN_WARMUP_BARS, to_calendar_days
 
 TODAY = date(2026, 12, 23)
 RATIOS = {"005930": 50, "035720": 5}

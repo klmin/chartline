@@ -21,7 +21,6 @@ from app.market.krx_listing import KrxListingSource
 from app.market.krx_prices import KrxPrices
 from app.market.popular import POPULAR_ENTRIES
 from app.market.port import SeriesSource
-from app.market.router import router as market_router
 from app.market.search import SOURCE_TIMEOUT_SECONDS, SymbolSearch
 from app.market.sp500 import Sp500List
 from app.market.treasury import TreasuryYields
@@ -31,36 +30,37 @@ from app.market.yahoo_quotes import YahooQuotes
 from app.market.yahoo_search import YahooSearchSource
 from app.market.yahoo_stocks import YahooStocks
 from app.market.yfinance_candles import YFinanceCandles
-from app.services.backtest import BacktestService
-from app.services.backtest_router import router as backtest_router
-from app.services.breadth import BreadthService
-from app.services.chart import ChartService
-from app.services.compare import CompareService
-from app.services.compare_router import router as compare_router
-from app.services.dividends import DividendService
-from app.services.dividends_router import router as dividends_router
-from app.services.earnings import EarningsService
-from app.services.earnings_router import router as earnings_router
-from app.services.earnings_schedule import RETRY_SECONDS, EarningsScheduleService
-from app.services.economy import EconomyService, Group
-from app.services.economy_router import router as economy_router
-from app.services.etfs import CONCURRENCY as ETF_CONCURRENCY
-from app.services.etfs import EtfService
-from app.services.formula_router import router as formula_router
-from app.services.monthly import MonthlyService
-from app.services.monthly_router import router as monthly_router
-from app.services.overview import OverviewService
-from app.services.overview_router import router as overview_router
-from app.services.quote_router import router as quote_router
-from app.services.quotes import QuoteService
-from app.services.ranking import Market, MarketKey, RankingService, kr_market, us_market
-from app.services.ranking_router import router as ranking_router
-from app.services.rates import FedRatesService
-from app.services.rates_router import router as rates_router
-from app.services.sentiment import SentimentService
-from app.services.trailing_dividends import TrailingDividendService
-from app.services.trends import TrendService
-from app.services.us_market_router import router as us_market_router
+from app.services.chart.backtest import BacktestService
+from app.services.chart.backtest_router import router as backtest_router
+from app.services.chart.chart import ChartService
+from app.services.chart.chart_router import router as market_router
+from app.services.chart.compare import CompareService
+from app.services.chart.compare_router import router as compare_router
+from app.services.chart.formula_router import router as formula_router
+from app.services.chart.monthly import MonthlyService
+from app.services.chart.monthly_router import router as monthly_router
+from app.services.company.dividends import DividendService
+from app.services.company.dividends_router import router as dividends_router
+from app.services.company.earnings import EarningsService
+from app.services.company.earnings_router import router as earnings_router
+from app.services.company.earnings_schedule import RETRY_SECONDS, EarningsScheduleService
+from app.services.company.trailing_dividends import TrailingDividendService
+from app.services.economy.economy import EconomyService, Group
+from app.services.economy.economy_router import router as economy_router
+from app.services.economy.rates import FedRatesService
+from app.services.economy.rates_router import router as rates_router
+from app.services.market.breadth import BreadthService
+from app.services.market.etfs import CONCURRENCY as ETF_CONCURRENCY
+from app.services.market.etfs import EtfService
+from app.services.market.overview import OverviewService
+from app.services.market.overview_router import router as overview_router
+from app.services.market.quote_router import router as quote_router
+from app.services.market.quotes import QuoteService
+from app.services.market.ranking import Market, MarketKey, RankingService, kr_market, us_market
+from app.services.market.ranking_router import router as ranking_router
+from app.services.market.sentiment import SentimentService
+from app.services.market.trends import TrendService
+from app.services.market.us_market_router import router as us_market_router
 from app.user.auth import open_auth
 from app.user.auth_router import router as auth_router
 
