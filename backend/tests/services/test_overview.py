@@ -181,7 +181,17 @@ async def test_treasury_yields_and_spread() -> None:
         "US2Y": OverviewQuote(price=4.85, change=-0.01, change_rate=None, at=day),
         "US20Y": OverviewQuote(price=5.46, change=0.01, change_rate=None, at=day),
         "US10Y-US2Y": OverviewQuote(price=0.19, change=0.02, change_rate=None, at=day),
+        "US10Y-US3M": OverviewQuote(price=-0.06, change=0.03, change_rate=None, at=day),  # 역전
     }
+
+
+async def test_only_yields_explain_inversion() -> None:
+    groups = (await service(FakeQuotes(quote("^GSPC"))).overview()).groups
+
+    assert [g.name for g in groups if g.note] == ["미 국채 금리"]
+    note = next(g.note for g in groups if g.note)
+    assert "역전" in note
+    assert "매매 신호가 아닙니다" in note
 
 
 async def test_blank_maturity_hides_only_what_uses_it() -> None:
@@ -197,6 +207,7 @@ async def test_blank_maturity_hides_only_what_uses_it() -> None:
         "US2Y": OverviewQuote(price=4.85, change=-0.01, change_rate=None, at=today.day),
         "US20Y": OverviewQuote(price=5.46, change=None, change_rate=None, at=today.day),
         "US10Y-US2Y": None,
+        "US10Y-US3M": None,
     }
 
 
@@ -234,8 +245,10 @@ async def test_slow_treasury_does_not_hold_the_overview(monkeypatch: pytest.Monk
 def test_codes_match_plan() -> None:
     """phase6-market-overview.md "항목\""""
     assert CODES == (
-        "^GSPC", "^IXIC", "^DJI", "^RUT", "^VIX", "^KS11", "^KQ11", "^N225", "^HSI",
-        "KRW=X", "DX-Y.NYB", "^TNX", "^TYX", "CL=F", "BZ=F", "NG=F", "GC=F", "SI=F", "HG=F",
+        "^GSPC", "^IXIC", "^NDX", "^DJI", "^RUT", "^SOX", "^VIX",
+        "^KS11", "^KQ11", "^N225", "^HSI", "000001.SS", "^STOXX50E",
+        "KRW=X", "JPYKRW=X", "EURKRW=X", "JPY=X", "EURUSD=X", "DX-Y.NYB",
+        "^TNX", "^TYX", "CL=F", "BZ=F", "NG=F", "GC=F", "SI=F", "HG=F",
         "BTC-USD", "ETH-USD", "SOL-USD", "XRP-USD",
     )  # fmt: skip
 

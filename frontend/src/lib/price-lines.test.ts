@@ -253,6 +253,9 @@ describe("pricePrecision", () => {
     ["XRP-USD", 0.8062, 4],
     ["SHIB-USD", 0.000003, 6],
     ["XRP-USD", undefined, 2],
+    ["EURUSD=X", 1.0565, 4],
+    ["JPYKRW=X", 814.1, 2],
+    ["KRW=X", 1328.79, 2],
   ])("%s %d → 소수 %d자리", (code, price, digits) => {
     expect(pricePrecision(code, price)).toBe(digits);
   });

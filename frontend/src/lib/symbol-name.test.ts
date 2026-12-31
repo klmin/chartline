@@ -17,6 +17,8 @@ describe("symbol-name", () => {
     ["^GSPC", undefined, undefined],
     ["CL=F", undefined, undefined],
     ["DX-Y.NYB", undefined, undefined],
+    ["000001.SS", undefined, undefined],
+    ["600519.SS", undefined, "600519.SS"],
     ["US10Y-US2Y", undefined, undefined],
   ])("%s", (code, country, ticker) => {
     expect(countryOf(code)).toBe(country);

@@ -1234,6 +1234,12 @@ main:not(.home) > .symbol-search {
   fill: var(--text);
 }
 
+.sentiment .dial text {
+  fill: var(--muted);
+  stroke: none;
+  font-size: 12px;
+}
+
 .sentiment .score {
   text-align: center;
 }
@@ -1248,7 +1254,7 @@ main:not(.home) > .symbol-search {
 
 .sentiment meter {
   width: 100%;
-  min-width: 70px;
+  min-width: 56px;
   display: block;
   height: 8px;
   border: 0;
@@ -1290,8 +1296,23 @@ main:not(.home) > .symbol-search {
   font-size: 13px;
 }
 
+.sentiment th,
+.sentiment td:last-child {
+  white-space: nowrap;
+}
+
 .sentiment td:nth-child(2) {
-  width: 28%;
+  width: 20%;
+}
+
+/* 좁은 칸에서 낱말 가운데를 끊지 않는다 */
+.sentiment,
+.overview {
+  word-break: keep-all;
+}
+
+.overview .symbol-name {
+  overflow-wrap: anywhere;
 }
 
 .trade {
