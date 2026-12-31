@@ -256,7 +256,9 @@ export function PriceChart({
       ]
         .filter(Boolean)
         .join(" · ");
+      drawn.current.namePanes(candles.length - 1); // 고른 봉이 아니라 제목에 적는 날의 값
       const picture = drawn.current.api.takeScreenshot(true); // 금액선 이름표와 매물대까지
+      drawn.current.namePanes(index);
       const image = annotate(
         picture,
         { title, legend, notes: [...myPriceNotes(mine, symbol.code), ...basisNotes(lines)] },
@@ -507,7 +509,10 @@ function draw(
   }
   if (indicators.macd) {
     const m = indicators.macd;
-    const macdFormat = axisFormat(2); // 가격보다 훨씬 작아 국내 주식도 소수점까지
+    // 가격보다 훨씬 작아 국내 주식도 소수 둘째 자리까지. 환율·싼 코인은 0.00 이 되지 않게 더 늘린다
+    const highest = highestOf(m.macd);
+    const digits = highest < 1 ? significantDigits(highest) : 2;
+    const macdFormat = axisFormat(digits);
     const pane = newPane();
     const hist = api.addSeries(
       HistogramSeries,
@@ -527,11 +532,12 @@ function draw(
     namePane(hist, [
       {
         color: colors.fast,
-        text: (c, i) => `MACD ${m.fast},${m.slow} ${valueText(c.indicators.macd?.macd[i])}`,
+        text: (c, i) => `MACD ${m.fast},${m.slow} ${valueText(c.indicators.macd?.macd[i], digits)}`,
       },
       {
         color: colors.slow,
-        text: (c, i) => `시그널 ${m.signal} ${valueText(c.indicators.macd?.signal_line[i])}`,
+        text: (c, i) =>
+          `시그널 ${m.signal} ${valueText(c.indicators.macd?.signal_line[i], digits)}`,
       },
     ]);
     line(pane, (c) => c.indicators.macd?.macd, colors.fast, { priceFormat: macdFormat });
@@ -557,8 +563,7 @@ function draw(
   if (indicators.atr) {
     const { period, values } = indicators.atr;
     // 마지막 값으로 정하면 거래정지로 0 에 가까워졌을 때 축이 1,000.000000 처럼 길어진다
-    const highest = values.reduce<number>((max, v) => Math.max(max, v ?? 0), 0);
-    const digits = significantDigits(highest);
+    const digits = significantDigits(highestOf(values));
     const atr = line(newPane(), (c) => c.indicators.atr?.values, colors.atr, {
       priceFormat: axisFormat(digits),
     });
@@ -575,6 +580,9 @@ function draw(
     namePanes: (index) => names.forEach((name) => name(index)),
   };
 }
+
+const highestOf = (values: readonly (number | null)[]) =>
+  values.reduce<number>((max, value) => Math.max(max, Math.abs(value ?? 0)), 0);
 
 const valueText = (value: number | null | undefined, digits = 2) =>
   value == null ? "–" : formatPrice(value, digits);

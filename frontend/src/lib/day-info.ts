@@ -14,14 +14,11 @@ export function changeAt(candles: readonly Candle[], index: number, key: PriceKe
 
 export type PriceKey = "o" | "h" | "l" | "c";
 
-/** 등락폭과 등락률: "+1,200 (+1.75%)" */
-export function moveText(
-  { change, text }: { change: number; text: string },
-  precision: number,
-): string {
+/** 등락폭: "+1,200" */
+export function moveText(change: number, precision: number): string {
   const size = formatPrice(Math.abs(change), precision);
   const sign = Number(size.replaceAll(",", "")) === 0 ? "" : change > 0 ? "+" : "-";
-  return `${sign}${size} (${text})`;
+  return `${sign}${size}`;
 }
 
 const COMPACT = new Intl.NumberFormat("ko-KR", { notation: "compact", maximumFractionDigits: 1 });

@@ -12,6 +12,7 @@ import {
 import { daysLeftText, koreaDaysLeft } from "@/lib/earnings";
 import { periodText, rangeText, valueText } from "@/lib/economy";
 import { changeText, koreaTimeText } from "@/lib/fed-rates";
+import { useKoreaToday } from "@/lib/hooks/use-today";
 
 import { InfoTitle } from "./info";
 import { NewYorkFedNotice } from "./new-york-fed-notice";
@@ -72,14 +73,14 @@ function Events({
 }
 
 function EventList({ events }: Pick<Calendar, "events">) {
-  const now = new Date();
+  const today = useKoreaToday(); // 화면을 켜 둔 채 자정을 넘겨도 맞는다
   return (
     <ul>
       {events.map(({ name, at }) => (
         <li key={name + at}>
           {name}{" "}
           <span>
-            <small>{daysLeftText(koreaDaysLeft(at, now))}</small>{" "}
+            {today && <small>{daysLeftText(koreaDaysLeft(at, today))}</small>}{" "}
             <time dateTime={at}>{koreaTimeText(at)}</time>
           </span>
         </li>

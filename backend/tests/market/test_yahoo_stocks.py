@@ -206,6 +206,8 @@ async def test_live_stocks() -> None:
         ("Seagate Technology Holdings plc", "Seagate Technology Holdings"),
         ("Freeport-McMoRan Inc.", "Freeport-McMoRan"),
         ("Costco", "Costco"),  # 낱말 끝의 co 는 떼지 않는다
+        ("Levi Strauss & Co.", "Levi Strauss & Co."),
+        ("News Corporation", "News Corporation"),
         ("Inc.", "Inc."),
     ],
 )

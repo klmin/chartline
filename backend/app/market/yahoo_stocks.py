@@ -109,12 +109,14 @@ def to_stock(row: Any) -> Stock | None:
 
 _CLASS = re.compile(r",? (Class [A-Z] )?(Common|Ordinary) (Stock|Shares?)$", re.IGNORECASE)
 _LEGAL = re.compile(
-    r",? (Inc|Incorporated|Corp|Corporation|Co|Limited|Ltd|plc|PBC|N\.V|S\.A)\.?$", re.IGNORECASE
+    r"(?<!&)(?<!^News),? (Inc|Incorporated|Corp|Corporation|Co|Limited|Ltd|plc|PBC|N\.V|S\.A)\.?$",
+    re.IGNORECASE,
 )
 
 
 def short_name(company: str) -> str:
-    """화면에 적을 이름. 뜻을 더하지 않고 자리만 차지하는 법인 표기와 주식 종류를 뗀다"""
+    """화면에 적을 이름. 뜻을 더하지 않고 자리만 차지하는 법인 표기와 주식 종류를 뗀다.
+    "& Co." 와 News Corporation 은 떼면 이름이 깨져 둔다"""
     return _LEGAL.sub("", _CLASS.sub("", company)) or company
 
 

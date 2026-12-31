@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 
 import type { EconomicCalendar as Calendar, Indicator } from "@/lib/api/economy";
@@ -64,6 +64,7 @@ const region = (name: string) => screen.getByRole("region", { name }).textConten
 const rows = () => screen.getAllByRole("row").map((row) => row.textContent);
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
@@ -73,6 +74,15 @@ it("일정을 한국 시간으로 보이고, 먼 것은 접는다", async () => 
   expect(screen.getByText("이후 일정 2개")).toBeTruthy();
   expect(region("다가오는 일정")).toContain("2026-12-31에 확인했고");
   expect(region("다가오는 일정")).toContain("예상치는 무료로 공개해도 되는 출처를 찾지 못해");
+});
+
+it("남은 날을 보이고, 켜 둔 채 한국 자정을 넘기면 고친다", async () => {
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2027-01-12T14:59:00Z") }); // 한국 12일 23:59
+  await renderCard({});
+  expect(region("다가오는 일정")).toContain("CPI(소비자물가) 내일 1월 13일");
+  vi.setSystemTime(new Date("2027-01-12T15:00:00Z"));
+  act(() => void document.dispatchEvent(new Event("visibilitychange")));
+  expect(region("다가오는 일정")).toContain("CPI(소비자물가) 오늘 1월 13일");
 });
 
 it("지표마다 최근 값과 그 전 값, 기준 기간을 보인다", async () => {

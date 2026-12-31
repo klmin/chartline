@@ -777,6 +777,18 @@ describe("ChartView", () => {
     expect(macdPane.map((s) => s.minMove)).toEqual(Array(3).fill(0.01));
   });
 
+  it("값이 작은 종목은 MACD 를 0.00 으로 적지 않는다", async () => {
+    const macd = { fast: 12, slow: 26, signal: 9, macd: [-0.00312], signal_line: [0.0021] };
+    const chart = {
+      ...CHART,
+      indicators: { ...CHART.indicators, macd: { ...macd, histogram: [0] } },
+    };
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json(chart)));
+    renderView();
+    await screen.findByRole("img", { name: "가격 차트" });
+    expect(panes.get(3)).toBe("MACD 12,26 -0.003120 | 시그널 9 0.002100");
+  });
+
   it("어두운 화면으로 바꾸면 차트도 어두운 색으로 다시 그린다", async () => {
     vi.stubGlobal("fetch", serve());
     renderView();
@@ -931,7 +943,9 @@ describe("ChartView", () => {
       moveTo("2026-12-11");
       for (const text of ["100.00", "130.00", "95.00", "120.00"])
         expect(within(info).getByText(text)).toBeTruthy();
-      expect(within(info).getByText("+20.00 (+20.00%)").style.color).toContain("rgb(224, 49, 49)");
+      const move = within(info).getByText("(+20.00%)").parentElement!;
+      expect(move.textContent).toBe("+20.00 (+20.00%)");
+      expect(move.style.color).toContain("rgb(224, 49, 49)");
     });
 
     it("서버가 거래대금을 주지 않으면 칸을 두지 않는다", async () => {

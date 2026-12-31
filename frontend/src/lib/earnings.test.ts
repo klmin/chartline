@@ -2,7 +2,14 @@ import { describe, expect, it } from "vitest";
 
 import type { Chart } from "@/lib/api/chart";
 
-import { dayText, daysLeftText, earningsByBar, koreaDaysLeft, upcomingEarnings } from "./earnings";
+import {
+  dayText,
+  daysLeftText,
+  earningsByBar,
+  koreaDay,
+  koreaDaysLeft,
+  upcomingEarnings,
+} from "./earnings";
 
 const bars = (...days: string[]) => days.map((t) => ({ t }));
 const marksOf =
@@ -79,7 +86,7 @@ describe("upcomingEarnings", () => {
 
 it("남은 날은 한국 날짜로 센다", () => {
   const at = "2027-01-27T19:00:00Z"; // 한국은 28일 04시
-  const left = (now: string) => koreaDaysLeft(at, new Date(now));
+  const left = (now: string) => koreaDaysLeft(at, koreaDay(new Date(now)));
   expect(left("2027-01-27T14:00:00Z")).toBe(1); // 한국 27일 23시
   expect(left("2027-01-27T15:00:00Z")).toBe(0); // 한국 28일 0시
 });
