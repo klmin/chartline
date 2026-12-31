@@ -16,9 +16,7 @@ export function Dividends({ code, to }: { code: string; to: string }) {
     <section aria-label="배당" className="card dividends">
       <InfoTitle title="배당">
         배당락일 기준이고 세금을 떼기 전입니다. 실제로 받는 날은 더 뒤입니다. 액면분할을 반영한
-        금액이고 특별배당도 들어 있습니다.
-        {data?.last && ` ${data.last.slice(0, 4)}년은 ${data.last} 까지의 합입니다.`} 앞으로도 같은
-        금액을 준다는 뜻이 아닙니다.
+        금액이고 특별배당도 들어 있습니다. 앞으로도 같은 금액을 준다는 뜻이 아닙니다.
         {data && ` 출처 ${data.source}`}
       </InfoTitle>
       {error ? (
@@ -47,6 +45,11 @@ function Paid({ code, data }: { code: string; data: Data }) {
         </p>
       )}
       {trailing === 0 && <p>최근 1년 동안은 배당이 없습니다.</p>}
+      {last && (
+        <p className="muted">
+          {last.slice(0, 4)}년은 {last} 까지의 합입니다.
+        </p>
+      )}
       <table>
         <thead>
           <tr>

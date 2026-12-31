@@ -101,6 +101,8 @@ describe("MarketOverview", () => {
     // 설명은 그 묶음의 제목 곁에 있다
     const title = screen.getByText(/역전/).closest<HTMLElement>(".info-title")!;
     expect(within(title).getByRole("heading").textContent).toBe("환율·금리");
+    // 매매 신호가 아니라는 말은 정보 단추를 열지 않아도 보인다
+    expect(screen.getByText(/매매 신호가 아닙니다/).closest(".info")).toBeNull();
     expect(screen.getByText(/비공식 시세/)).toBeTruthy();
     expect(screen.queryByText("불러오는 중…")).toBeNull();
   });

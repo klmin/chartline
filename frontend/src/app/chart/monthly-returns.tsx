@@ -32,11 +32,10 @@ export function MonthlyReturns({ code, to }: { code: string; to: string }) {
         <>
           <Periods periods={data.periods} />
           <InfoTitle title="월별 수익률(%)" level="h3">
-            앞 달 마지막 종가 대비이고 수정주가 기준입니다.
-            {data.ongoing && ` 기울인 값은 ${data.ongoing} 까지의 값입니다.`} 평균과 오른 해는{" "}
-            {oldest}년부터 끝난 달만 모은 것입니다. 해마다 값이 하나뿐이라 표본이 적고, 앞으로도
-            그렇다는 뜻이 아닙니다.
+            앞 달 마지막 종가 대비이고 수정주가 기준입니다. 평균과 오른 해는 {oldest}년부터 끝난
+            달만 모은 것입니다. 해마다 값이 하나뿐이라 표본이 적고, 앞으로도 그렇다는 뜻이 아닙니다.
           </InfoTitle>
+          {data.ongoing && <p className="muted">기울인 값은 {data.ongoing} 까지의 값입니다.</p>}
           <div className="scroll" role="region" aria-label="월별 수익률 표" tabIndex={0}>
             <table>
               <thead>
