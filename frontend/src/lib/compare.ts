@@ -1,6 +1,6 @@
 import type { ComparedSymbol } from "@/lib/api/compare";
 
-/** 서버가 한 번에 받는 종목 수(services/compare.py) */
+/** 서버가 한 번에 받는 종목 수(services/chart/compare.py) */
 export const MAX_COMPARED = 5;
 
 /** 주소의 codes. 빈 조각과 중복을 빼고 앞에서부터 센다 */

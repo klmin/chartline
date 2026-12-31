@@ -8,10 +8,10 @@ from app.main import create_app
 from app.market.http import ProviderError
 from app.market.port import CandlesNotFoundError
 from app.market.search import SymbolSearch
-from app.services.backtest import BacktestService
-from tests.services.test_backtest import backtests
-from tests.services.test_chart import FakeCandles
-from tests.services.test_chart_lines import WaveCandles, service
+from app.services.chart.backtest import BacktestService
+from tests.services.chart.test_backtest import backtests
+from tests.services.chart.test_chart import FakeCandles
+from tests.services.chart.test_chart_lines import WaveCandles, service
 
 URL = "/api/symbols/005930.ks/backtest"
 

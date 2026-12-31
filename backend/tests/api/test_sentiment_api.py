@@ -2,7 +2,7 @@ from fastapi.testclient import TestClient
 
 from app.main import create_app
 from app.market.http import ProviderError
-from tests.services.test_sentiment import Market, service
+from tests.services.market.test_sentiment import Market, service
 
 
 def client(market: Market) -> TestClient:

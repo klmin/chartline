@@ -7,8 +7,8 @@ from datetime import date, timedelta
 from app.analysis import formulas
 from app.market.calendar import exchange_zone
 from app.market.schemas import Candle
-from app.services.chart import compute_indicators, compute_lines
-from app.services.schemas import IndicatorRequest, LineRequest
+from app.services.chart.chart import compute_indicators, compute_lines
+from app.services.chart.schemas import IndicatorRequest, LineRequest
 
 logger = logging.getLogger(__name__)
 

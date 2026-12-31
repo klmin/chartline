@@ -1,12 +1,17 @@
+from contextlib import AsyncExitStack
+
 import httpx2
 import pytest
 from fastapi.testclient import TestClient
+from starlette.datastructures import State
 
+from app.core.assembly import Assembly
 from app.core.config import Settings
-from app.main import build_ranking, create_app
+from app.main import create_app
 from app.market.http import ProviderError
-from app.services.ranking import MarketUnavailableError, RankingService, us_market
-from tests.services.test_ranking import Us
+from app.services.market.assembly import build_ranking
+from app.services.market.ranking import MarketUnavailableError, RankingService, us_market
+from tests.services.market.test_ranking import Us
 
 
 def client(us: Us) -> TestClient:
@@ -50,10 +55,11 @@ async def test_domestic_needs_a_key(key: str | None) -> None:
     def refuse(_: httpx2.Request) -> httpx2.Response:
         return httpx2.Response(403)
 
-    async with httpx2.AsyncClient(transport=httpx2.MockTransport(refuse)) as http:
-        service, yahoo = build_ranking(
-            http, Settings(_env_file=None, data_go_kr_service_key=key or "")
-        )
+    settings = Settings(_env_file=None, data_go_kr_service_key=key or "")
+    async with (
+        httpx2.AsyncClient(transport=httpx2.MockTransport(refuse)) as http,
+        AsyncExitStack() as stack,
+    ):
+        service = build_ranking(Assembly(settings, http, State(), stack))
         with pytest.raises(ProviderError if key else MarketUnavailableError):
             await service.ranking("kr", "volume")
-        yahoo.close()

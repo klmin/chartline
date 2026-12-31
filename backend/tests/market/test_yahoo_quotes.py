@@ -8,7 +8,7 @@ import pytest
 from app.market.http import ProviderError
 from app.market.yahoo_quotes import MAX_CODES, YahooQuotes, fetch_extended, fetch_quotes, to_quotes
 from app.market.yahoo_session import YahooResponseError
-from app.services.overview import CODES
+from app.services.market.overview import CODES
 
 from .fakes import NO_WAIT
 from .test_session import at, us_meta
