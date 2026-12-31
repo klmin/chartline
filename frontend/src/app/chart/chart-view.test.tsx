@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { chartSettings } from "@/lib/chart-settings";
 import { CHART_COLORS } from "@/lib/chart-colors";
@@ -1645,6 +1645,8 @@ describe("ChartView", () => {
   });
 
   describe("보이는 기간", () => {
+    beforeEach(() => chartSettings.update((own) => ({ ...own, range: "1y" })));
+
     // 2026-12-14 에서 거꾸로 한 달에 한 봉, 4년
     const MONTHLY = Array.from({ length: 48 }, (_, i) => ({
       ...CHART.candles[0]!,

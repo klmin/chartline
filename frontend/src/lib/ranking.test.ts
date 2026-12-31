@@ -22,6 +22,7 @@ describe("ranking", () => {
     expect(hrefs("005930.KS")).toEqual([
       "https://dart.fss.or.kr/dsab001/main.do?autoSearch=true&textCrpNm=005930",
       "https://finance.naver.com/item/main.naver?code=005930",
+      "https://finance.naver.com/item/news.naver?code=005930",
     ]);
     expect(hrefs("BRK-B")[0]).toBe("https://finance.yahoo.com/quote/BRK-B/news/");
     expect(hrefs("BRK-B")[1]).toContain("CIK=BRK-B&");

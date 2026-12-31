@@ -45,6 +45,10 @@ export function outsideLinks(code: string): { label: string; href: string }[] {
           label: "네이버 금융",
           href: `https://finance.naver.com/item/main.naver?code=${ticker}`,
         },
+        {
+          label: "네이버 뉴스",
+          href: `https://finance.naver.com/item/news.naver?code=${ticker}`,
+        },
       ];
     case "US":
       return [

@@ -160,7 +160,36 @@ gcloud compute ssh chartline --zone=asia-northeast3-a --tunnel-through-iap --com
 gcloud compute snapshots list --filter='sourceDisk~/chartline$' --sort-by=~creationTimestamp
 ```
 
-**되살리기.** 아직 해 보지 않았다. 실제로 가입을 받기 전에 한 번 해 보고 순서를 여기에 적는다. 스냅샷으로 디스크를 만들어 서버에 붙이고, 도커 볼륨 `chartline-db` 의 폴더를 옮긴다. DB 비밀번호는 서버의 `/opt/chartline/db.env` 에 있고 스냅샷에도 들어 있다.
+**되살리기.** 스냅샷으로 디스크를 만들어 지금 서버에 붙이고, DB 의 폴더를 통째로 바꾼다. 되살린 때보다 뒤에 적은 것은 사라진다. 스냅샷 뒤에 회원이 지운 것도 되살아나므로 다시 지워 달라는 요청이 있었는지 본다.
+
+```bash
+gcloud compute disks create chartline-restore --zone=asia-northeast3-a --source-snapshot=<스냅샷 이름>
+```
+
+```bash
+gcloud compute instances attach-disk chartline --zone=asia-northeast3-a --disk=chartline-restore --device-name=restore --mode=ro
+```
+
+서버에 들어가(`gcloud compute ssh chartline --zone=asia-northeast3-a --tunnel-through-iap`) 앱과 DB 를 멈추고 바꾼다. 지금 폴더는 지우지 않고 옆에 둔다.
+
+```bash
+sudo bash -euo pipefail <<'EOF'
+data=/var/lib/docker/volumes/chartline-db/_data
+mkdir -p /mnt/restore
+# 켜진 채 뜬 디스크라 저널을 다시 읽지 않게 하고 붙인다
+mount -o ro,noload /dev/disk/by-id/google-restore-part1 /mnt/restore
+test -f "/mnt/restore$data/PG_VERSION"
+docker stop $(docker ps --quiet --filter name='^chartline-(blue|green|db)$')
+mv "$data" "$data.before"
+cp -a "/mnt/restore$data" "$data"
+docker start chartline-db
+EOF
+```
+
+`docker logs chartline-db` 에 `ready to accept connections` 가 보이면 멈춘 앱을 `docker start` 로 켜고, 회원 수를 본다. DB 비밀번호는 스냅샷의 것으로 돌아간다. 비밀번호를 바꾼 적이 있으면 `/mnt/restore/opt/chartline/db.env` 도 옮긴다. 확인이 끝나면 `$data.before` 와 `chartline-restore` 디스크를 지운다.
+
+- **해 본 것(2027-01-01, 개발 환경의 같은 `postgres:17-alpine`):** 초마다 수천 건을 쓰는 도중에 DB 를 강제로 끊고 폴더를 새 볼륨에 복사해 켰다. 2초 만에 저절로 복구됐고, 끊기 전에 저장된 10만 명이 모두 있었으며 `pg_amcheck` 도 이상이 없었다
+- **아직 해 보지 않은 것:** 실제 스냅샷으로 디스크를 만들어 붙이는 위의 `gcloud`, `mount` 명령. 처음 할 때는 새 서버를 하나 만들어 거기에 붙여 본다
 
 **다른 서버로 옮기기.** 옮기는 동안 저장이 갈라지지 않게 앱을 먼저 내린다. `pg_dump` 로 받아 새 서버의 DB 에 넣는다.
 

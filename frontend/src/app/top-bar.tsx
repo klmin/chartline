@@ -13,6 +13,7 @@ const MENU = [
   { href: "/sectors", label: "업종" },
   { href: "/ranking", label: "순위" },
   { href: "/calendar", label: "경제 일정" },
+  { href: "/risk", label: "위험 지표" },
   { href: "/compare", label: "종목 비교" },
 ] as const;
 
