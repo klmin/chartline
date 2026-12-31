@@ -5,7 +5,7 @@ import secrets
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from uuid import UUID
+from uuid import NAMESPACE_URL, UUID, uuid5
 
 from sqlalchemy import delete, select
 from sqlalchemy.dialects.postgresql import insert
@@ -36,7 +36,11 @@ class SessionStore:
         token = secrets.token_urlsafe(32)
         now = self._clock()
         user = insert(User).values(
-            issuer=identity.issuer, subject=identity.subject, nickname=identity.nickname
+            # 데이터를 지우고 다시 로그인해도 같은 사람이다. 브라우저에 남은 사본의 주인을 알아본다
+            id=uuid5(NAMESPACE_URL, f"{identity.issuer}#{identity.subject}"),
+            issuer=identity.issuer,
+            subject=identity.subject,
+            nickname=identity.nickname,
         )
         async with transaction(self._engine) as connection:
             user_id = await connection.scalar(

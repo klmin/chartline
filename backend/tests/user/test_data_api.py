@@ -122,6 +122,17 @@ async def test_deleting_removes_everything(me: AsyncClient, engine: AsyncEngine)
             assert count.scalar() == 0
 
 
+async def test_same_person_after_deleting(app: FastAPI, me: AsyncClient) -> None:
+    before = (await me.get("/api/auth/me")).json()["user"]["id"]
+    await save(me, NOTES)
+    await me.delete("/api/me")
+
+    await log_in(app, me, "me")
+
+    assert (await me.get("/api/auth/me")).json()["user"]["id"] == before
+    assert (await me.get(DATA)).json() == EMPTY
+
+
 async def test_needs_login_and_our_origin(guest: AsyncClient, app: FastAPI) -> None:
     for response in (
         await guest.get(DATA),
