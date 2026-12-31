@@ -61,7 +61,7 @@ case $1 in
     docker rm --force "$name" >/dev/null 2>&1 || true
     # 제한은 ../compose.yml 과 같다
     docker run --detach --name "$name" --network "$db" --publish "$port:8000" \
-      --env DATA_GO_KR_SERVICE_KEY --env DATABASE_URL --env AUTH_PRIVATE_KEY \
+      --env DATA_GO_KR_SERVICE_KEY --env DATABASE_URL --env AUTH_PRIVATE_KEY --env FED_OUTLOOK_ENABLED \
       --memory 1g --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges:true \
       --restart unless-stopped --log-opt max-size=10m --log-opt max-file=3 "$image" >/dev/null
     for _ in $(seq "${WAIT_SECONDS:-60}"); do

@@ -30,6 +30,8 @@ class Settings(BaseSettings):
     kis_env: Literal["demo", "real"] = "demo"
     kis_app_key: SecretStr | None = None
     kis_app_secret: SecretStr | None = None
+    # 연방기금 선물로 계산한 금리 결정 확률(ADR 0040). 끄면 선물 시세를 받지 않고 확률만 뺀다
+    fed_outlook_enabled: bool = True
     http_timeout_seconds: float = 10.0
 
 

@@ -877,6 +877,138 @@
         "title": "EntryOut",
         "type": "object"
       },
+      "FedMeeting": {
+        "properties": {
+          "decides": {
+            "description": "거짓이면 금리를 정하지 않는 회의다",
+            "title": "Decides",
+            "type": "boolean"
+          },
+          "end": {
+            "format": "date",
+            "title": "End",
+            "type": "string"
+          },
+          "ends_at": {
+            "description": "결정을 발표하는 시각",
+            "format": "date-time",
+            "title": "Ends At",
+            "type": "string"
+          },
+          "start": {
+            "description": "미국 동부 날짜",
+            "format": "date",
+            "title": "Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "start",
+          "end",
+          "decides",
+          "ends_at"
+        ],
+        "title": "FedMeeting",
+        "type": "object"
+      },
+      "FedRates": {
+        "description": "제공처마다 따로 받는다. 받지 못한 것은 null 이다",
+        "properties": {
+          "meetings": {
+            "description": "끝나지 않은 회의, 가까운 순",
+            "items": {
+              "$ref": "#/components/schemas/FedMeeting"
+            },
+            "title": "Meetings",
+            "type": "array"
+          },
+          "news": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/PressRelease"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "News"
+          },
+          "outlook": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RateOutlook"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "outlook_missing": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "outlook 이 없는 까닭. 설정으로 껐으면 둘 다 null",
+            "title": "Outlook Missing"
+          },
+          "rate": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PolicyRate"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "releases": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ReleaseDate"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "지표마다 다음 발표 하나, 가까운 순",
+            "title": "Releases"
+          },
+          "schedule_changed_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "meetings 를 확인한 뒤에 연준이 새 일정을 낸 날",
+            "title": "Schedule Changed On"
+          }
+        },
+        "required": [
+          "rate",
+          "meetings",
+          "schedule_changed_on",
+          "outlook",
+          "outlook_missing",
+          "releases",
+          "news"
+        ],
+        "title": "FedRates",
+        "type": "object"
+      },
       "FillOut": {
         "properties": {
           "price": {
@@ -1954,6 +2086,61 @@
         "title": "PivotPeriodOut",
         "type": "object"
       },
+      "PolicyRate": {
+        "description": "하루의 연방기금 목표 범위(low~high)와 실제로 거래된 실효금리. 모두 %(ADR 0040)",
+        "properties": {
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "effective": {
+            "title": "Effective",
+            "type": "number"
+          },
+          "high": {
+            "title": "High",
+            "type": "number"
+          },
+          "low": {
+            "title": "Low",
+            "type": "number"
+          }
+        },
+        "required": [
+          "day",
+          "low",
+          "high",
+          "effective"
+        ],
+        "title": "PolicyRate",
+        "type": "object"
+      },
+      "PressRelease": {
+        "description": "연준 보도자료. title 은 영어 원문이다",
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "url",
+          "at"
+        ],
+        "title": "PressRelease",
+        "type": "object"
+      },
       "PriceLineOut": {
         "description": "금액선 하나(수평선). 날짜는 거래소 현지 날짜다. 종류에 해당하지 않는 값은 null 이다.\n\nas_of 는 계산 기준 봉(장중인 오늘 봉은 빼고 확정된 마지막 봉), valid_from 은 반응이 min_touches 번 쌓인 것이 확정된 봉이다.\n가격은 as_of 까지 묶인 반응 전체의 평균이라 valid_from 날의 선 가격과 다를 수 있다(ADR 0009).\n매수(buy)·손절(stop)선 중 지지선에서 오지 않은 것은 반응 정보가 null 이고 valid_from 이 as_of 와 같다(ADR 0011).\n되돌림(fibonacci)선은 반응 정보가 null 이고 valid_from 이 구간의 도착점 날짜다. 새 고점·저점이 나오면 다시 그린다(ADR 0015).\n피벗 포인트(pivot_point)도 반응 정보가 null 이고, valid_from 은 그 주·달이 끝난 것을 알게 된 날이다(ADR 0016).\n매물대(volume_profile)도 반응 정보가 null 이고, 날마다 다시 계산해 valid_from 이 as_of 와 같다(ADR 0017).\n눌림목(pullback)·돌파(breakout)·과매도 반등(oversold)의 매수·손절·목표(target)선도 반응 정보가 null 이고 valid_from 이 as_of 와 같다(ADR 0021~0023).\nloss_rate 는 손절선의 산 가격(분할매수는 모두 산 평균단가) 대비 손실률(0.08 = 8%), gain_rate 는 목표선의 수익률이다",
         "properties": {
@@ -2133,6 +2320,89 @@
           "formula"
         ],
         "title": "PriceLineOut",
+        "type": "object"
+      },
+      "RateOutcome": {
+        "properties": {
+          "change_bp": {
+            "description": "0 은 동결, 양수는 인상",
+            "title": "Change Bp",
+            "type": "integer"
+          },
+          "probability": {
+            "description": "0.05 단위로 반올림했다. 1 은 확실하다는 뜻이 아니다",
+            "title": "Probability",
+            "type": "number"
+          }
+        },
+        "required": [
+          "change_bp",
+          "probability"
+        ],
+        "title": "RateOutcome",
+        "type": "object"
+      },
+      "RateOutlook": {
+        "description": "다음 금리 결정의 어림 확률. 선물 가격으로 직접 계산한 참고값이고 CME FedWatch 가 아니다",
+        "properties": {
+          "after": {
+            "description": "선물이 가리키는 회의 뒤 평균 금리(%)",
+            "title": "After",
+            "type": "number"
+          },
+          "at": {
+            "description": "쓴 선물 시세 가운데 가장 이른 시각",
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "before": {
+            "description": "회의 전 금리(%)",
+            "title": "Before",
+            "type": "number"
+          },
+          "contracts": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Contracts",
+            "type": "array"
+          },
+          "outcomes": {
+            "items": {
+              "$ref": "#/components/schemas/RateOutcome"
+            },
+            "title": "Outcomes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "before",
+          "after",
+          "at",
+          "contracts",
+          "outcomes"
+        ],
+        "title": "RateOutlook",
+        "type": "object"
+      },
+      "ReleaseDate": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "at"
+        ],
+        "title": "ReleaseDate",
         "type": "object"
       },
       "ReturnPoint": {
@@ -3471,6 +3741,28 @@
           }
         },
         "summary": "Get Quotes",
+        "tags": [
+          "market"
+        ]
+      }
+    },
+    "/api/market/rates": {
+      "get": {
+        "description": "미국 기준금리와 연준 일정(ADR 0040). 확률은 선물 가격으로 직접 계산한 참고값이고 매매 신호가 아니다",
+        "operationId": "get_rates_api_market_rates_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FedRates"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Rates",
         "tags": [
           "market"
         ]
