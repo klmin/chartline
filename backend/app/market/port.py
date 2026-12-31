@@ -1,8 +1,16 @@
 from collections.abc import Sequence
-from datetime import date
+from datetime import date, datetime
 from typing import Protocol
 
-from app.market.schemas import DailyCandles, EarningsDates, Quote, Symbol, YieldCurve
+from app.market.schemas import (
+    DailyCandles,
+    EarningsDates,
+    PolicyRate,
+    PressRelease,
+    Quote,
+    Symbol,
+    YieldCurve,
+)
 
 
 class SymbolSource(Protocol):
@@ -59,3 +67,27 @@ class YieldSource(Protocol):
     name: str
 
     async def latest(self) -> tuple[YieldCurve, YieldCurve]: ...
+
+
+class PolicyRateSource(Protocol):
+    """미국 기준금리의 가장 최근 값(ADR 0040). 장애면 ProviderError."""
+
+    name: str
+
+    async def latest(self) -> PolicyRate: ...
+
+
+class ReleaseDateSource(Protocol):
+    """경제 지표 이름 → 발표 시각(ADR 0040). 지난 것도 있고 순서는 정해지지 않았다. 장애면 ProviderError."""
+
+    name: str
+
+    async def dates(self) -> dict[str, list[datetime]]: ...
+
+
+class PressSource(Protocol):
+    """중앙은행 보도자료(ADR 0040). 최근 순. 장애면 ProviderError."""
+
+    name: str
+
+    async def releases(self) -> list[PressRelease]: ...

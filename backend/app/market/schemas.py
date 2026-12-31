@@ -1,7 +1,7 @@
 from datetime import date, datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, FiniteFloat
 
 SymbolKind = Literal["stock", "etf", "index", "future", "currency", "crypto"]
 
@@ -81,3 +81,24 @@ class EarningsDates(BaseModel):
     confirmed: list[date] = Field(
         default_factory=list, description="회사가 확정한 다음 발표일. UTC 날짜다"
     )
+
+
+class PolicyRate(BaseModel):
+    """하루의 연방기금 목표 범위(low~high)와 실제로 거래된 실효금리. 모두 %(ADR 0040)"""
+
+    model_config = ConfigDict(frozen=True)
+
+    day: date
+    low: FiniteFloat
+    high: FiniteFloat
+    effective: FiniteFloat
+
+
+class PressRelease(BaseModel):
+    """연준 보도자료. title 은 영어 원문이다"""
+
+    model_config = ConfigDict(frozen=True)
+
+    title: str
+    url: str
+    at: datetime

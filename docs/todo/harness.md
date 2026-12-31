@@ -94,7 +94,7 @@ klmin/drive(`.claude/hooks`, `.githooks`, `ci.yml`)와 klmin/commerce-saga(`code
   - 명령: `docs/todo/harness.md 의 H9 를 진행해줘. 지금 컨테이너에서 각 설치 단계를 직접 돌려 보고 돈 것만 setup script 로 제안해줘.`
   - 결과: 여러 저장소가 함께 쓰는 Default 대신 개인 환경 `chartline` 을 만들었다. 새 세션을 열 때 이 환경을 고른다
     - 확인(2026-12-23): 새 세션에서 추가 설치 없이 백엔드 398개, 프론트 70개, 야후 실제 호출 2개 테스트 통과
-    - 허용 호스트: `query1.finance.yahoo.com`, `query2.finance.yahoo.com`, `fc.yahoo.com`, `apis.data.go.kr`, `home.treasury.gov`. 패키지 저장소와 MCP 서버는 기본으로 열려 있다. 시세 제공처를 추가하면 여기에도 더한다
+    - 허용 호스트: `query1.finance.yahoo.com`, `query2.finance.yahoo.com`, `fc.yahoo.com`, `apis.data.go.kr`, `home.treasury.gov`. 금리 칸(ADR 0040)에는 `markets.newyorkfed.org`, `www.federalreserve.gov`, `apps.bea.gov` 도 필요하다. 패키지 저장소와 MCP 서버는 기본으로 열려 있다. 시세 제공처를 추가하면 여기에도 더한다
     - setup script(저장소를 받은 폴더의 상위에서 돈다. 실패해도 세션은 시작하고 세션 시작 훅이 빠진 쪽을 알려 준다):
       ```bash
       if [ -d chartline ]; then
