@@ -3,6 +3,7 @@
 import asyncio
 import contextlib
 import logging
+import math
 import time
 from collections import Counter
 from collections.abc import Callable
@@ -281,8 +282,7 @@ class EtfService:
     def _etf(self, code: str, name: str, base: str | None, change_rate: float | None) -> Etf:
         closes = self._closes.get(code, {})
         base_closes = self._closes.get(base, {}) if base else {}
-        # 하루 늦게 오는 ETF 가 있어도 같은 날끼리 견준다
-        days = sorted(closes.keys() & base_closes.keys() if base_closes else closes)
+        days = sorted(closes)
         if not days:
             return Etf(
                 code=code,
@@ -294,20 +294,29 @@ class EtfService:
                 rsi=None,
                 from_average=None,
             )
-        s = strength(
-            np.array([closes[day] for day in days], dtype=np.float64),
-            np.array([base_closes[day] for day in days], dtype=np.float64) if base_closes else None,
+        own = strength(_prices(closes, days))
+        returns = own.return_20, own.return_60
+        if base:
+            # 같은 날끼리 견준다. 기준 ETF 에 이 ETF 의 마지막 날이 없으면 이 두 칸만 비운다
+            returns = math.nan, math.nan
+            if days[-1] in base_closes:
+                shared = [day for day in days if day in base_closes]
+                relative = strength(_prices(closes, shared), _prices(base_closes, shared))
+                returns = relative.return_20, relative.return_60
+        return_20, return_60, rsi, from_average = to_nullable(
+            np.array([*returns, own.rsi, own.from_average])
         )
-        values = to_nullable(np.array([s.return_20, s.return_60, s.rsi, s.from_average]))
-        return_20, return_60, rsi, from_average = values
-        comparable = bool(base_closes) or base is None  # 견줄 것을 못 받았으면 그 두 칸을 비운다
         return Etf(
             code=code,
             name=name,
             change_rate=change_rate,
             as_of=days[-1],
-            return_20=return_20 if comparable else None,
-            return_60=return_60 if comparable else None,
+            return_20=return_20,
+            return_60=return_60,
             rsi=rsi,
             from_average=from_average,
         )
+
+
+def _prices(closes: Closes, days: list[date]) -> np.ndarray:
+    return np.array([closes[day] for day in days], dtype=np.float64)

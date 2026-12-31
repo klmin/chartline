@@ -196,6 +196,17 @@ async def test_late_etf_keeps_its_own_day() -> None:
     assert set(days.values()) == {YESTERDAY}
 
 
+async def test_late_base_leaves_rsi_and_average_of_the_day() -> None:
+    market = Market()
+    fresh = {item.code: item for item in (await settled(market.service())).items}
+    market.lasts[SPY] = YESTERDAY - timedelta(days=1)
+    for item in (await settled(market.service())).items:
+        same = fresh[item.code]
+        assert item.as_of == YESTERDAY
+        assert (item.rsi, item.from_average) == (same.rsi, same.from_average)
+        assert (item.return_20, item.return_60) == (None, None)
+
+
 async def test_failure_keeps_last_value() -> None:
     market = Market()
     service = market.service()
