@@ -279,6 +279,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete Me
+         * @description chartline 에 둔 것을 모두 지운다. 인증 서버의 계정은 그대로다
+         */
+        delete: operations["delete_me_api_me_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/data": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Data
+         * @description 적어 둔 것 모두
+         */
+        get: operations["get_data_api_me_data_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/data/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Put Data
+         * @description 읽었던 version 이 그대로일 때만 바꾼다
+         */
+        put: operations["put_data_api_me_data__kind__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/symbols": {
         parameters: {
             query?: never;
@@ -423,6 +483,11 @@ export interface components {
     schemas: {
         /** Account */
         Account: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
             /** Nickname */
             nickname: string;
         };
@@ -561,6 +626,13 @@ export interface components {
             t: string;
             /** V */
             v: number | null;
+        };
+        /** Change */
+        Change: {
+            /** Value */
+            value: unknown;
+            /** Version */
+            version: number;
         };
         /** Chart */
         Chart: {
@@ -722,6 +794,43 @@ export interface components {
             /** Period */
             period: number;
         };
+        /** Entry[Any] */
+        Entry_Any_: {
+            /** Value */
+            value: unknown;
+            /** Version */
+            version: number;
+        };
+        /** Entry[Holdings] */
+        Entry_Holdings_: {
+            value: components["schemas"]["Holdings"] | null;
+            /** Version */
+            version: number;
+        };
+        /** Entry[MyPrices] */
+        Entry_MyPrices_: {
+            value: components["schemas"]["MyPrices"] | null;
+            /** Version */
+            version: number;
+        };
+        /** Entry[Notes] */
+        Entry_Notes_: {
+            value: components["schemas"]["Notes"] | null;
+            /** Version */
+            version: number;
+        };
+        /** Entry[Sales] */
+        Entry_Sales_: {
+            value: components["schemas"]["Sales"] | null;
+            /** Version */
+            version: number;
+        };
+        /** Entry[Watchlist] */
+        Entry_Watchlist_: {
+            value: components["schemas"]["Watchlist"] | null;
+            /** Version */
+            version: number;
+        };
         /** FillOut */
         FillOut: {
             /** Price */
@@ -791,6 +900,18 @@ export interface components {
             /** Status */
             status: string;
         };
+        /** Holding */
+        Holding: {
+            /** Code */
+            code: string;
+            /** Name */
+            name: string;
+            /** Price */
+            price: number;
+            /** Quantity */
+            quantity: number;
+        };
+        Holdings: components["schemas"]["Holding"][];
         /**
          * IchimokuLines
          * @description 일목균형표(ADR 0030). periods 는 전환선·기준선·선행스팬 2 의 기간이다.
@@ -844,6 +965,11 @@ export interface components {
                 [key: string]: (number | null)[];
             };
         };
+        /**
+         * Kind
+         * @enum {string}
+         */
+        Kind: "watchlist" | "my_prices" | "holdings" | "notes" | "sales";
         /** LoggedOut */
         LoggedOut: {
             /** Redirect To */
@@ -938,6 +1064,20 @@ export interface components {
              */
             years: components["schemas"]["YearReturns"][];
         };
+        /** MyPrice */
+        MyPrice: {
+            /** Alert */
+            alert?: ("open" | "closed") | null;
+            /** From */
+            from?: number | null;
+            /** Memo */
+            memo: string;
+            /** Price */
+            price: number;
+        };
+        MyPrices: {
+            [key: string]: components["schemas"]["MyPrice"][];
+        };
         /** NextEarnings */
         NextEarnings: {
             /**
@@ -955,6 +1095,9 @@ export interface components {
              * @description 회사가 확정하지 않았거나 확정했는지 모른다
              */
             estimated: boolean;
+        };
+        Notes: {
+            [key: string]: string;
         };
         /** OverviewGroup */
         OverviewGroup: {
@@ -1176,6 +1319,24 @@ export interface components {
             /** Version */
             version: number;
         };
+        /** Sale */
+        Sale: {
+            /** Code */
+            code: string;
+            /** Cost */
+            cost: number;
+            /** Date */
+            date: string;
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Price */
+            price: number;
+            /** Quantity */
+            quantity: number;
+        };
+        Sales: components["schemas"]["Sale"][];
         /** ScheduledEarnings */
         ScheduledEarnings: {
             /** Code */
@@ -1358,6 +1519,14 @@ export interface components {
             /** Values */
             values: (number | null)[];
         };
+        /** UserDataEntries */
+        UserDataEntries: {
+            holdings: components["schemas"]["Entry_Holdings_"];
+            my_prices: components["schemas"]["Entry_MyPrices_"];
+            notes: components["schemas"]["Entry_Notes_"];
+            sales: components["schemas"]["Entry_Sales_"];
+            watchlist: components["schemas"]["Entry_Watchlist_"];
+        };
         /** ValidationError */
         ValidationError: {
             /** Context */
@@ -1400,6 +1569,14 @@ export interface components {
             /** Value Area Share */
             value_area_share: number;
         };
+        /** WatchItem */
+        WatchItem: {
+            /** Code */
+            code: string;
+            /** Name */
+            name: string;
+        };
+        Watchlist: components["schemas"]["WatchItem"][];
         /** YearDividends */
         YearDividends: {
             /** Amount */
@@ -1884,6 +2061,171 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+        };
+    };
+    delete_me_api_me_delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                origin?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 로그인하지 않음 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 다른 사이트에서 보낸 요청 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description DB 장애 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_data_api_me_data_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserDataEntries"];
+                };
+            };
+            /** @description 로그인하지 않음 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description DB 장애 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    put_data_api_me_data__kind__put: {
+        parameters: {
+            query?: never;
+            header?: {
+                origin?: string | null;
+            };
+            path: {
+                kind: components["schemas"]["Kind"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Change"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Entry_Any_"];
+                };
+            };
+            /** @description 로그인하지 않음 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 다른 사이트에서 보낸 요청 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 다른 기기가 먼저 바꿨다. 지금 서버의 값 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Entry_Any_"];
+                };
+            };
+            /** @description 너무 큼 */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 모양이 틀림 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description DB 장애 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

@@ -43,6 +43,7 @@ from app.services.trailing_dividends import TrailingDividendService
 from app.services.trends import TrendService
 from app.user.auth import open_auth
 from app.user.auth_router import router as auth_router
+from app.user.data_router import router as user_data_router
 
 # HTTP 클라이언트의 요청 로그(INFO)에는 쿼리 문자열의 인증키가 그대로 남는다
 logging.getLogger("httpx2").setLevel(logging.WARNING)
@@ -198,6 +199,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(dividends_router)
     app.include_router(earnings_router)
     app.include_router(auth_router)
+    app.include_router(user_data_router)
 
     @app.get("/health", response_model=Health)
     def health() -> Health:

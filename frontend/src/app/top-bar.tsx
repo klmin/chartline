@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
+import { Account } from "./account";
 import { SymbolSearch } from "./symbol-search";
 import { ThemeButton } from "./theme-button";
 
@@ -43,6 +44,7 @@ export function TopBar() {
       </nav>
       {/* 이 바는 화면을 옮겨도 남는다. 화면마다 새 검색 칸을 두어 친 글자와 열린 목록을 넘기지 않는다 */}
       {!comparing && <SymbolSearch key={path} autoFocus={path === "/"} onPick={leaveInput} />}
+      <Account />
       <ThemeButton />
     </div>
   );

@@ -18,14 +18,40 @@ export async function apiGet<T>(path: string, query: Query = {}, signal?: AbortS
   for (const [key, value] of Object.entries(query)) {
     if (value !== undefined) url.searchParams.set(key, String(value));
   }
-  let response: Response;
+  const response = await request(url, { signal, headers: { Accept: "application/json" } });
+  if (!response.ok) throw failed(response);
+  return (await response.json()) as T;
+}
+
+const failed = ({ status }: Response) =>
+  new ApiError(status, `요청이 실패했습니다(HTTP ${status})`);
+
+async function request(url: string | URL, init: RequestInit): Promise<Response> {
   try {
-    response = await fetch(url, { signal, headers: { Accept: "application/json" } });
+    return await fetch(url, init);
   } catch (error) {
-    if (signal?.aborted) throw error;
+    if (init.signal?.aborted && init.signal.reason?.name !== "TimeoutError") throw error;
     throw new ApiError(0, "서버에 연결하지 못했습니다");
   }
-  if (!response.ok)
-    throw new ApiError(response.status, `요청이 실패했습니다(HTTP ${response.status})`);
-  return (await response.json()) as T;
+}
+
+const SEND_TIMEOUT_MS = 20_000;
+
+/** 바꾸는 요청. 본문이 없는 응답(204)은 undefined. accept 에 든 상태는 실패로 보지 않고 본문을 준다 */
+export async function apiSend<T>(
+  method: "PUT" | "POST" | "DELETE",
+  path: string,
+  { body, accept }: { body?: unknown; accept?: number } = {},
+): Promise<{ status: number; data: T }> {
+  const response = await request(apiBaseUrl() + path, {
+    method,
+    signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
+    headers: { Accept: "application/json", "Content-Type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  if (!response.ok && response.status !== accept) throw failed(response);
+  const text = await response.text().catch(() => {
+    throw new ApiError(0, "서버의 답을 끝까지 받지 못했습니다");
+  });
+  return { status: response.status, data: (text ? JSON.parse(text) : undefined) as T };
 }

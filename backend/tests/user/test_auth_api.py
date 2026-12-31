@@ -15,6 +15,8 @@ from app.user.oidc import Identity, LogoutNotice
 from app.user.sessions import SignedInUser
 from tests.user.fake_issuer import CLIENT_KEY, SITE, FakeIssuer
 
+USER_ID = uuid4()
+
 
 class MemorySessions:
     def __init__(self) -> None:
@@ -35,7 +37,7 @@ class MemorySessions:
     async def find(self, token: str) -> SignedInUser | None:
         self.check()
         identity = self.saved.get(token)
-        return SignedInUser(uuid4(), identity.nickname) if identity else None
+        return SignedInUser(USER_ID, identity.nickname) if identity else None
 
     async def sign_out(self, token: str) -> str | None:
         self.check()
@@ -56,6 +58,7 @@ class Browser:
         app.state.auth = Auth(
             self.issuer.client(),
             self.sessions,
+            None,  # 적어 둔 것은 test_data_api.py 에서 본다
             CLIENT_KEY,
             SITE,
         )
@@ -91,7 +94,7 @@ def test_log_in_and_out(browser: Browser) -> None:
     response = browser.log_in()
 
     assert (response.status_code, response.headers["location"]) == (303, f"{SITE}/")
-    assert browser.me == {"nickname": "길동"}
+    assert browser.me == {"id": str(USER_ID), "nickname": "길동"}
     assert LOGIN_COOKIE not in browser.http.cookies
 
     redirect_to = browser.log_out().json()["redirect_to"]
@@ -133,7 +136,7 @@ def test_login_return_works_once(browser: Browser) -> None:
     browser.log_in()
 
     assert browser.come_back().headers["location"] == f"{SITE}/?login=failed"
-    assert browser.me == {"nickname": "길동"}
+    assert browser.me == {"id": str(USER_ID), "nickname": "길동"}
 
 
 def test_logging_in_again_ends_the_old_session(browser: Browser) -> None:
@@ -203,3 +206,13 @@ def test_without_keys_login_is_off() -> None:
     assert http.get("/api/auth/me").json() == {"login_enabled": False, "user": None}
     assert http.get("/api/auth/login").status_code == 404
     assert http.get("/api/auth/jwks").status_code == 404
+
+
+def test_never_cached(browser: Browser) -> None:
+    """실패한 응답과 돌려보내는 응답에도 붙는다"""
+    browser.log_in()
+    signed_in = browser.http.get("/api/auth/me")
+    browser.sessions.down = True
+
+    for response in (signed_in, browser.http.get("/api/auth/me"), browser.log_out(None)):
+        assert response.headers["cache-control"] == "no-store"

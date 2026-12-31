@@ -9,6 +9,7 @@ import httpx2
 
 from app.core.config import Settings
 from app.core.db import create_db_engine
+from app.user.data import UserDataStore
 from app.user.oidc import ClientKey, OidcClient
 from app.user.sessions import SessionStore
 
@@ -19,6 +20,7 @@ CALLBACK_PATH = "/api/auth/callback"
 class Auth:
     oidc: OidcClient
     sessions: SessionStore
+    data: UserDataStore
     key: ClientKey
     public_url: str
 
@@ -39,7 +41,7 @@ async def open_auth(settings: Settings) -> AsyncIterator[Auth | None]:
                 key=key,
                 redirect_uri=settings.public_url + CALLBACK_PATH,
             )
-            yield Auth(oidc, SessionStore(engine), key, settings.public_url)
+            yield Auth(oidc, SessionStore(engine), UserDataStore(engine), key, settings.public_url)
     finally:
         await engine.dispose()
 

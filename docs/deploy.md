@@ -105,6 +105,10 @@ gcloud compute ssh chartline --zone=asia-northeast3-a --tunnel-through-iap --com
 gcloud compute ssh chartline --zone=asia-northeast3-a --tunnel-through-iap --command='sudo docker exec chartline-db psql -U chartline -c "select count(*) from users"'
 ```
 
+회원이 적어 둔 것(`user_data` 의 `value`)은 보유 내역이라 꺼내 보지 않는다.
+
+**한 사람의 것 지우기.** 회원이 화면에서 직접 지운다. 세션과 적어 둔 것도 함께 지워지고, 백업에서는 7일 안에 사라진다. 인증 서버의 계정은 그대로다
+
 **백업 확인.** 매일 새벽 4시에 서버의 디스크를 통째로 떠 7일 둔다(`deploy/gcp/backup.tf`)
 
 ```bash

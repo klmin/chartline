@@ -8,7 +8,7 @@ export type Holdings = readonly Holding[];
 export const HOLDINGS_MAX = WATCHLIST_MAX; // 서버의 시세 API 도 40개까지다
 export const MIN_AMOUNT = 1e-12; // 0 만 막는다. 0.00001달러인 코인도 있다
 
-/** 관심종목처럼 브라우저에 두고 서버로 보내지 않는다(ADR 0018) */
+/** 관심종목처럼 브라우저에 둔다. 로그인하면 계정에도 저장한다(ADR 0038) */
 export const holdings = createStoredValue("chartline.holdings", (stored) => parseHoldings(stored));
 
 /** 적은 대로 둔다. 자릿수를 깎으면 싼 코인을 많이 가졌을 때 손익이 달라진다 */

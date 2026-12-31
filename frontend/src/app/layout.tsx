@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import "pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css";
 import "./globals.css";
 
 import { THEME_SCRIPT } from "@/lib/theme";
 
+import { AccountNotices } from "./account";
 import { PriceAlerts } from "./price-alerts";
 import { Providers } from "./providers";
 import { TopBar } from "./top-bar";
@@ -26,11 +28,12 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       <body>
         <Providers>
           <TopBar />
+          <AccountNotices />
           <PriceAlerts />
           {children}
           <footer className="site-note">
             시세는 Yahoo Finance 에서 받으며 늦거나 빠질 수 있습니다. 규칙으로 계산한 참고값이며
-            투자 권유가 아닙니다.
+            투자 권유가 아닙니다. <Link href="/privacy">개인정보 처리방침</Link>
           </footer>
         </Providers>
       </body>

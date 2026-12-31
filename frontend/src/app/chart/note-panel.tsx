@@ -1,5 +1,6 @@
 import { useState } from "react";
 
+import { useStorageNote } from "@/lib/hooks/use-storage-note";
 import { useStoredValue } from "@/lib/hooks/use-stored-value";
 import { cleanNote, NOTE_MAX, notes, NOTES_MAX, setNote } from "@/lib/notes";
 
@@ -14,6 +15,7 @@ export function NotePanel({
   known: boolean;
 }) {
   const { value: all, saved } = useStoredValue(notes);
+  const note = useStorageNote();
   const text = all?.[code] ?? "";
   const [draft, setDraft] = useState<string>();
   if (!known && !text && draft === undefined) return null;
@@ -44,11 +46,8 @@ export function NotePanel({
           </p>
         </>
       )}
-      {!saved && <p role="status">브라우저에 저장하지 못했습니다. 이 탭에서만 유지됩니다.</p>}
-      <p className="muted">
-        적는 대로 지금 쓰는 브라우저나 앱에만 저장하고 서버로 보내지 않습니다. 첫 화면의 내보내기에
-        함께 들어갑니다.
-      </p>
+      {!saved && <p role="status">{note.unsaved}</p>}
+      <p className="muted">적는 대로 {note.kept} 첫 화면의 내보내기에 함께 들어갑니다.</p>
     </section>
   );
 }

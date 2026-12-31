@@ -17,7 +17,7 @@ export type Sales = readonly Sale[];
 
 export const SALES_MAX = 1000;
 
-/** 보유처럼 브라우저에 두고 서버로 보내지 않는다(ADR 0031) */
+/** 보유처럼 브라우저에 둔다. 로그인하면 계정에도 저장한다(ADR 0038) */
 export const sales = createStoredValue("chartline.sales", (stored) => parseSales(stored));
 
 const isAmount = (raw: unknown) => typeof raw === "number" && Number.isFinite(raw) && raw > 0;

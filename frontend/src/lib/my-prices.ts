@@ -21,7 +21,7 @@ export const MIN_PRICE = 10 ** -DIGITS;
 /** 적은 가격이 없을 때(같은 참조라 차트를 다시 만들지 않는다) */
 export const NO_PRICES: readonly MyPrice[] = [];
 
-/** 관심종목처럼 브라우저에 둔다(ADR 0018) */
+/** 관심종목처럼 브라우저에 둔다. 로그인하면 계정에도 저장한다(ADR 0038) */
 export const myPrices = createStoredValue("chartline.my-prices", parseMyPrices);
 
 /** 형식이 틀린 항목을 버린다. 같은 가격은 뒤의 것이 남는다 */

@@ -1344,3 +1344,113 @@ main:not(.home) > .symbol-search {
 .reminder > span {
   flex: 1 1 260px;
 }
+
+.top-bar > .account {
+  margin-left: auto;
+}
+
+.top-bar > .account + button {
+  margin-left: 0;
+}
+
+.account .button {
+  display: block;
+  white-space: nowrap;
+}
+
+.account details {
+  position: relative;
+}
+
+.account summary {
+  display: flex;
+  padding: 5px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  list-style: none;
+}
+
+.account summary::-webkit-details-marker {
+  display: none;
+}
+
+.account summary::after {
+  margin-left: 6px;
+  color: var(--muted);
+  content: "▾";
+}
+
+.account summary span {
+  max-width: 8em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.account details > div {
+  position: absolute;
+  z-index: 11; /* 좁으면 아래 줄에 있는 검색 칸과 그 목록 위 */
+  top: calc(100% + 6px);
+  right: 0;
+  display: grid;
+  width: max-content;
+  padding: 6px;
+  box-shadow: 0 4px 16px light-dark(rgb(16 24 40 / 16%), rgb(0 0 0 / 50%));
+}
+
+.account details > div > * {
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 8px;
+  color: var(--text);
+  text-align: left;
+  text-decoration: none;
+}
+
+.account details > div > :hover {
+  background: var(--accent-soft);
+}
+
+.account-notices:not(:empty) {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 12px 20px 0;
+}
+
+.account-notices .reminder {
+  flex-wrap: nowrap;
+  margin: 0 0 8px;
+}
+
+.account-notices .reminder > span {
+  flex-basis: 0;
+}
+
+.account-notices button {
+  flex: none;
+}
+
+.modal {
+  box-sizing: border-box;
+  width: min(480px, calc(100vw - 32px));
+  color: var(--text);
+}
+
+.modal::backdrop {
+  background: rgb(0 0 0 / 45%);
+}
+
+.modal ul {
+  padding-left: 18px;
+}
+
+.modal .tools {
+  margin-top: 16px;
+}
+
+.modal .primary {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+}

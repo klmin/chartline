@@ -1,5 +1,6 @@
 import type { FormEvent } from "react";
 
+import { useStorageNote } from "@/lib/hooks/use-storage-note";
 import {
   addPrice,
   gapText,
@@ -30,6 +31,7 @@ export function MyPricesPanel({
   /** 차트의 마지막 종가 */
   close?: number;
 }) {
+  const note = useStorageNote();
   const full = prices.length >= MY_PRICES_MAX;
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -104,9 +106,9 @@ export function MyPricesPanel({
       )}
       {full && <p>종목마다 {MY_PRICES_MAX}개까지입니다. 하나를 지우고 추가하세요.</p>}
       <AlertSwitch />
-      {!saved && <p role="status">브라우저에 저장하지 못했습니다. 이 탭에서만 유지됩니다.</p>}
+      {!saved && <p role="status">{note.unsaved}</p>}
       <p className="muted">
-        직접 적은 가격을 차트에 실선으로 그립니다. 지금 쓰는 브라우저나 앱에만 저장됩니다.
+        직접 적은 가격을 차트에 실선으로 그립니다. {note.kept}
         액면분할이 있으면 차트의 과거 가격은 바뀌지만 적은 가격은 그대로이니 고쳐 적으세요.
       </p>
     </section>

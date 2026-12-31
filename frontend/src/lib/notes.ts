@@ -7,7 +7,7 @@ export type Notes = Readonly<Record<string, string>>;
 export const NOTE_MAX = 500; // 글자
 export const NOTES_MAX = 200; // 종목
 
-/** 관심종목처럼 브라우저에 두고 서버로 보내지 않는다(ADR 0018) */
+/** 관심종목처럼 브라우저에 둔다. 로그인하면 계정에도 저장한다(ADR 0038) */
 export const notes = createStoredValue("chartline.notes", (stored) => parseNotes(stored));
 
 export const cleanNote = (text: string) => text.trim().slice(0, NOTE_MAX);

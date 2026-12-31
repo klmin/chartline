@@ -8,7 +8,7 @@ export const WATCHLIST_MAX = 40; // 서버의 시세 API 도 40개까지다(ADR 
 /** 대문자로 맞춘 종목 코드 */
 export const SYMBOL_CODE = /^[A-Z0-9.\-=^]{1,20}$/; // 서버와 같은 형식. 어긋난 항목 하나로 시세 요청 전체가 거절된다
 
-/** 브라우저에 저장하는 관심종목(ADR 0018) */
+/** 브라우저에 저장하는 관심종목(ADR 0018). 로그인하면 계정에도 저장한다(ADR 0038) */
 export const watchlist = createStoredValue("chartline.watchlist", (stored) =>
   parseWatchlist(stored),
 );

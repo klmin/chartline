@@ -1,0 +1,13 @@
+/* 읽는 글이라 줄이 너무 길어지지 않게 한다 */
+.page {
+  max-width: 760px;
+  overflow-wrap: anywhere;
+  word-break: keep-all;
+}
+
+.page ul {
+  display: grid;
+  gap: 6px;
+  margin: 8px 0;
+  padding-left: 20px;
+}

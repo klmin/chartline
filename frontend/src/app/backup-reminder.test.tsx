@@ -2,6 +2,7 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { copyOwner } from "@/lib/account-copy";
 import { backupState } from "@/lib/backup-reminder";
 import { saveFile } from "@/lib/download";
 import { notes } from "@/lib/notes";
@@ -88,5 +89,15 @@ describe("BackupReminder", () => {
     show();
     expect(text()).toContain("아직 파일로");
     expect(saveFile).not.toHaveBeenCalled();
+  });
+
+  it("계정에 저장하는 사람에게는 알리지 않는다", () => {
+    notes.update(() => ({ AAPL: "산 이유" }));
+    backupState.update(() => ({ exported: null, digest: "", remindFrom: "2026-12-29" }));
+    copyOwner.update(() => "me");
+    show();
+    expect(text()).toBeUndefined();
+    act(() => copyOwner.clear());
+    expect(text()).toContain("아직 파일로");
   });
 });
