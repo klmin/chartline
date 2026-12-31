@@ -62,6 +62,7 @@ import { volumeBars } from "@/lib/volume-bars";
 
 import { DayInfo } from "./day-info";
 import { CloudPrimitive } from "./cloud-primitive";
+import { EXTREME_ROOM, ExtremesPrimitive } from "./extremes-primitive";
 import { LineLabelsPrimitive } from "./line-labels-primitive";
 import { VolumeBarsPrimitive } from "./volume-bars-primitive";
 
@@ -87,9 +88,9 @@ type BarDividends = ReadonlyMap<string, number>;
 type BarEarnings = ReadonlyMap<string, string>;
 
 /**
- * 메인 창: 캔들 + 금액선(수평선, 매물대는 가로 막대도) + 이동평균·볼린저밴드·일목균형표.
+ * 메인 창: 캔들 + 보이는 구간의 최고·최저 + 금액선(수평선, 매물대는 가로 막대도) + 이동평균·볼린저밴드·일목균형표.
  * 거래량(과 거래량 이평)은 바로 아래 창에 두고, 그 자리에 이름과 고른 날의 값을 적는다.
- * 이 두 창 지표의 이름은 왼쪽 위 범례에 둔다 — 가격축에는 금액선 이름표만 남긴다.
+ * 이 두 창 지표의 이름은 차트 위 범례에 둔다 — 가격축에는 금액선 이름표만 남긴다.
  * RSI·MACD·스토캐스틱·ATR 은 그 아래 창(pane)으로 — 같은 차트라 시간축이 함께 움직인다.
  * 봉이 늘거나 지표 조합, 화면 색이 바뀌면 차트를 다시 만든다(창 구성도 바뀐다). 보던 구간과 손으로 맞춘 가격축은 그대로 둔다(로그 눈금의 가격축은 새로 맞춘다).
  * 1분마다 받는 새 시세처럼 값만 바뀌면 그 자리에서 바꾼다. 십자선이 남고, 끄는 도중에도 끊기지 않는다.
@@ -374,7 +375,13 @@ function draw(
     autoscaleInfoProvider: (original: () => AutoscaleInfo | null) => {
       const base = original();
       return base?.priceRange
-        ? { ...base, priceRange: priceRangeWith(base.priceRange, [...lines, ...mine]) }
+        ? {
+            priceRange: priceRangeWith(base.priceRange, [...lines, ...mine]),
+            margins: {
+              above: (base.margins?.above ?? 0) + EXTREME_ROOM,
+              below: (base.margins?.below ?? 0) + EXTREME_ROOM,
+            },
+          }
         : base;
     },
   });
@@ -390,6 +397,9 @@ function draw(
     const last = c.candles.at(-1);
     price.applyOptions({ priceLineColor: last && last.c >= last.o ? colors.upLabel : "" });
   });
+  const extremes = new ExtremesPrimitive(colors, precision);
+  bind((c) => extremes.setData(c.candles));
+  price.attachPrimitive(extremes);
   const drawLine = (at: number, title: string, color: string, lineStyle: LineStyle) =>
     price.createPriceLine({
       price: at,

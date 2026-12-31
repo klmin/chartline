@@ -1267,7 +1267,8 @@ describe("ChartView", () => {
 
     fireEvent.click(screen.getByRole("checkbox", { name: "매물대" }));
     await vi.waitFor(() => expect(screen.queryByRole("region", { name: "매물대" })).toBeNull());
-    expect(primitives).toEqual([]);
+    expect(attached(VolumeBarsPrimitive)).toEqual([]);
+    expect(attached(LineLabelsPrimitive)).toEqual([]);
     expect(screen.queryByText(/이름표는 겹치면 일부만/)).toBeNull();
   });
 

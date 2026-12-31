@@ -667,29 +667,28 @@ button:disabled {
 }
 
 .price-chart {
-  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
   height: clamp(520px, calc(100vh - 300px), 900px);
 }
 
 .price-chart > div {
-  height: 100%;
+  flex: 1;
+  min-height: 0;
 }
 
+/* 차트 안에 겹치면 좁은 화면에서 최고가 글자를 가린다 */
 .price-chart ul {
-  position: absolute;
-  top: 4px;
-  left: 8px;
-  z-index: 3; /* 차트 캔버스 위 */
   display: flex;
   flex-wrap: wrap;
   gap: 2px 12px;
-  max-width: 70%;
+  order: -1;
   margin: 0;
-  padding: 0;
+  padding: 0 8px;
   color: var(--muted);
   font-size: 12px;
   list-style: none;
-  pointer-events: none;
 }
 
 .price-chart i {
