@@ -1,7 +1,7 @@
-import { copyOwner, unsentOf } from "@/lib/account-copy";
 import type { createAccountStatus } from "@/lib/account-status";
 import type { AccountApi } from "@/lib/api/account";
 import { ApiError } from "@/lib/api/client";
+import { copyOwner } from "@/lib/owned-value";
 import type { SyncedValue } from "@/lib/synced-value";
 
 const TYPING_MS = 800; // 메모를 적는 동안 글자마다 보내지 않는다
@@ -46,7 +46,7 @@ export function createSync({
   let timer: ReturnType<typeof setTimeout> | undefined;
 
   const isMine = () => copyOwner.current().value === userId;
-  const unsent = () => (isMine() ? values.filter((value) => value.unsent()) : []);
+  const unsent = () => (isMine() ? values.filter((value) => value.isUnsent(userId)) : []);
   const tellAll = (texts: readonly string[]) => texts.forEach(status.tell);
 
   const plan = (ms: number) => {
@@ -67,50 +67,54 @@ export function createSync({
     if ((await whoami()) !== userId || stopped) throw new NotMine();
   };
 
-  /** 사본을 비우기 전에 떼어 둘, 보내지 못한 것 */
-  const packUnsent = () => {
-    const left = values.filter((value) => value.unsent());
-    if (left.length === 0) return undefined;
-    return Object.fromEntries(left.map((value) => [value.kind, value.pack()]));
+  /** 화면에서 물러난 사람의 사본을 치운다. 보내지 못한 것이 있으면 다시 로그인할 때까지 남긴다 */
+  const putAway = (owner: string) => {
+    const left = values.filter((value) => value.putAway(owner));
+    if (left.length === 0) return;
+    status.tell(
+      left.every((value) => !value.heldOwners().includes(owner))
+        ? "이 브라우저를 쓰던 계정에 저장하지 못한 것이 있어 따로 두었습니다. 그 계정으로 로그인하면 이어서 저장합니다."
+        : "이 브라우저를 쓰던 계정에 저장하지 못한 것이 있는데 브라우저에도 저장하지 못했습니다. 이 탭을 닫으면 사라집니다.",
+    );
   };
 
-  /** 사본을 이 사람의 것으로 바꾼다. 합칠지 물어야 하면 false */
-  const takeOver = (data: Awaited<ReturnType<AccountApi["data"]>>): boolean => {
-    const previous = copyOwner.current().value;
-    const written = previous === null && values.some((value) => value.differs(data[value.kind]!));
-    if (written && joining === undefined) return false;
-    const joins = written && joining ? values.map((value) => value.detach()) : [];
-    const left = previous === null ? undefined : packUnsent();
+  /** 이 탭에만 남은, 물러난 사람의 것도 브라우저에 다시 써 본다 */
+  const putAwayHeld = () => {
+    const owners = new Set(values.flatMap((value) => value.heldOwners()));
+    owners.delete(copyOwner.current().value ?? "");
+    owners.forEach(putAway);
+  };
 
-    values.forEach((value) => value.clear());
-    copyOwner.update(() => userId);
-    if (previous !== null && left) {
-      unsentOf(previous).update(() => left);
-      status.tell(
-        "이 브라우저를 쓰던 다른 계정에 저장하지 못한 것이 있어 따로 두었습니다. 그 계정으로 로그인하면 이어서 저장합니다.",
-      );
-    }
-    const kept = unsentOf(userId);
-    for (const value of values) {
-      const own = kept.current().value[value.kind];
-      if (own) value.unpack(own);
-      tellAll(value.receive(data[value.kind]!));
-    }
-    kept.clear();
-    if (joins.length > 0) {
+  const receive = async () => {
+    const known = values.map((value) => value.versionOf(userId));
+    const data = await api.data();
+    await check();
+    // 로그인하지 않고 적은 것이 있으면 합칠지 물어야 한다
+    const written = !isMine() && values.some((value) => value.differs(data[value.kind]!));
+    if (written && joining === undefined) return false;
+
+    values.forEach((value, i) => tellAll(value.receive(userId, data[value.kind]!, known[i]!)));
+    if (isMine()) return true;
+    if (written && joining) {
       status.tell("이 브라우저에 적어 둔 것을 계정에 합쳤습니다.");
-      tellAll(joins.flatMap((join) => join()));
+      tellAll(values.flatMap((value) => value.join(userId)));
     }
+    const previous = copyOwner.current().value;
+    copyOwner.update(() => userId);
+    if (previous !== null) putAway(previous);
+    // 합친 것을 브라우저에 쓰지 못했으면 적어 둔 것을 지우지 않는다
+    if (!joining || values.every((value) => !value.heldOwners().includes(userId)))
+      values.forEach((value) => value.clearLocal());
     return true;
   };
 
   const push = async (value: SyncedValue) => {
-    for (let i = 0; value.unsent() && !value.refused(); i++) {
+    for (let i = 0; value.isUnsent(userId) && !value.isRefused(userId); i++) {
       if (i === TRIES) throw new ApiError(409, "다른 기기와 계속 부딪힌다");
       try {
-        tellAll(await value.send((...args) => api.put(userId, ...args)));
+        tellAll(await value.send(userId, (...args) => api.put(userId, ...args)));
       } catch (error) {
-        if (!value.refused()) throw error;
+        if (!value.isRefused(userId)) throw error;
       }
       if (stopped) throw new NotMine();
     }
@@ -119,14 +123,13 @@ export function createSync({
   const work = async () => {
     if (stopped) return;
     await check();
-    if (stale || !isMine()) {
-      const data = await api.data();
-      await check();
-      if (isMine()) values.forEach((value) => tellAll(value.receive(data[value.kind]!)));
-      else if (!takeOver(data)) return status.set({ asking: true });
+    values.forEach((value) => value.rewrite(userId));
+    if (stale || !isMine() || values.some((value) => value.isUnsure(userId))) {
+      if (!(await receive())) return status.set({ asking: true });
       stale = false;
       freshAt = Date.now();
     }
+    putAwayHeld();
     joining = undefined; // 다른 탭의 답이 먼저였으면 버린다
     status.set({ asking: false });
     for (const value of values) await push(value);
@@ -134,7 +137,7 @@ export function createSync({
 
   const describe = () => {
     const waiting = unsent();
-    const refused = waiting.filter((value) => value.refused());
+    const refused = waiting.filter((value) => value.isRefused(userId));
     if (refused.length > 0)
       return `서버가 받지 않아 계정에 저장하지 못했습니다: ${refused.map(({ label }) => label).join(", ")}. 이 브라우저에는 남아 있습니다. 너무 길거나 많은 것을 고치면 다시 저장합니다.`;
     if (failures > 0 && waiting.length > 0)
@@ -163,25 +166,20 @@ export function createSync({
     stopped = false;
     stale = true;
     let seen = copyOwner.current().value;
-    const onOwner = () => {
+    const onStorage = () => {
       const now = copyOwner.current().value;
-      if (now !== seen) plan(0); // 다른 탭에서 합칠지 골랐거나 로그아웃했다
+      if (now !== seen)
+        plan(0); // 다른 탭에서 합칠지 골랐거나 로그아웃했다
+      else if (!timer && unsent().length > 0) plan(OTHER_TAB_MS);
       seen = now;
     };
     const onVisibility = () => {
       if (document.visibilityState === "visible") refresh();
       else if (unsent().length > 0) plan(0); // 닫을지도 모르니 기다리지 않는다
     };
-    const stops = [
-      copyOwner.subscribe(onOwner),
-      ...values.map((value) =>
-        value.subscribe((elsewhere) => {
-          if (!elsewhere) plan(TYPING_MS);
-          else if (!timer && unsent().length > 0) plan(OTHER_TAB_MS);
-        }),
-      ),
-    ];
+    const stops = values.map((value) => value.onEdit(() => plan(TYPING_MS)));
     document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("storage", onStorage);
     window.addEventListener("focus", refresh);
     window.addEventListener("online", refresh);
     plan(0);
@@ -190,8 +188,10 @@ export function createSync({
       clearTimeout(timer);
       stops.forEach((stop) => stop());
       document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("storage", onStorage);
       window.removeEventListener("focus", refresh);
       window.removeEventListener("online", refresh);
+      putAwayHeld();
       status.set({ asking: false, syncing: null, stuck: null });
     };
   };
@@ -208,21 +208,15 @@ export function createSync({
       if (unsent().length > 0) await run();
       return unsent().length === 0;
     },
-    /**
-     * 로그아웃하거나 지운다. 요청이 되면 사본을 비운다. 다른 탭이 빈 사본을 서버로 보내지 않게 잠그고 주인부터 지운다.
-     * keep 이면 그사이 다른 탭에서 적은 것을 다시 로그인할 때까지 따로 둔다
-     */
+    /** 로그아웃하거나 지운다. 요청이 되면 사본을 지운다. keep 이면 보내지 못한 것은 다시 로그인할 때까지 따로 둔다 */
     leave: <T>(request: () => Promise<T>, keep: boolean): Promise<T> =>
       oneAtATime(async () => {
         const result = await request();
         stopped = true;
         clearTimeout(timer);
-        if (isMine()) {
-          const left = keep ? packUnsent() : undefined;
-          copyOwner.clear();
-          values.forEach((value) => value.clear());
-          if (left) unsentOf(userId).update(() => left);
-        }
+        if (isMine()) copyOwner.update(() => null);
+        if (keep) putAway(userId);
+        else values.forEach((value) => value.remove(userId));
         return result;
       }),
   };

@@ -1,4 +1,4 @@
-import { createStoredValue } from "@/lib/stored-value";
+import { createOwnedValue } from "@/lib/owned-value";
 import { SYMBOL_CODE } from "@/lib/watchlist";
 
 /** 종목 코드(대문자) → 직접 적은 메모 */
@@ -8,7 +8,7 @@ export const NOTE_MAX = 500; // 글자
 export const NOTES_MAX = 200; // 종목
 
 /** 관심종목처럼 브라우저에 둔다. 로그인하면 계정에도 저장한다(ADR 0038) */
-export const notes = createStoredValue("chartline.notes", (stored) => parseNotes(stored));
+export const notes = createOwnedValue("chartline.notes", (stored) => parseNotes(stored));
 
 export const cleanNote = (text: string) => text.trim().slice(0, NOTE_MAX);
 

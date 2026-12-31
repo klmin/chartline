@@ -36,4 +36,6 @@ export const accountApi: AccountApi = {
 export const logout = () =>
   apiSend<components["schemas"]["LoggedOut"]>("POST", "/api/auth/logout").then(({ data }) => data);
 
-export const deleteMyData = () => apiSend<undefined>("DELETE", "/api/me");
+/** 다른 탭에서 다른 사람으로 바뀌었으면 지우지 않고 401 이다 */
+export const deleteMyData = (userId: string) =>
+  apiSend<undefined>("DELETE", `/api/me?user_id=${encodeURIComponent(userId)}`);

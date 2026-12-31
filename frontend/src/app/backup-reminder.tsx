@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 
-import { copyOwner } from "@/lib/account-copy";
+import { copyOwner } from "@/lib/owned-value";
 import {
   backupState,
   daysBetween,

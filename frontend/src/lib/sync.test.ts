@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import type { Holding } from "./holdings";
+import { parseNotes } from "./notes";
 
 const KINDS = ["watchlist", "my_prices", "holdings", "notes", "sales"];
 const own = (quantity: number, price = 10): Holding => ({ code: "A", name: "A", quantity, price });
@@ -18,6 +19,8 @@ function createServer() {
     lose: false,
     puts: [] as string[],
     hold: undefined as Promise<void> | undefined,
+    /** 받기의 답이 늦게 온다 */
+    late: undefined as Promise<void> | undefined,
     of,
     /** 다른 기기가 저장한 것 */
     set(kind: string, value: unknown, id = "me") {
@@ -31,9 +34,16 @@ let stops: (() => void)[] = [];
 /** 새로 연 탭. 모듈을 새로 읽어 메모리의 것은 사라지고 localStorage 만 남는다 */
 async function openTab(user = server.user!) {
   vi.resetModules();
-  const [{ createSync }, copy, { createAccountStatus }, { ApiError }] = await Promise.all([
+  const [
+    { createSync },
+    { createSyncedValues },
+    { copyOwner },
+    { createAccountStatus },
+    { ApiError },
+  ] = await Promise.all([
     import("./sync"),
     import("./account-copy"),
+    import("./owned-value"),
     import("./account-status"),
     import("./api/client"),
   ]);
@@ -49,36 +59,45 @@ async function openTab(user = server.user!) {
     if (server.fail !== undefined) throw new ApiError(server.fail, "실패");
     if (server.user === null) throw new ApiError(401, "실패");
   };
-  const sync = createSync({
-    userId: user,
-    values: copy.createSyncedValues(),
-    status,
-    whoami: async () => {
-      if (server.fail === 0) throw new ApiError(0, "오프라인");
-      return server.user;
-    },
-    api: {
-      data: async () => {
-        refuse();
-        return structuredClone(server.of(server.user!));
+  const create = (userId: string) =>
+    createSync({
+      userId,
+      values: createSyncedValues(),
+      status,
+      whoami: async () => {
+        if (server.fail === 0) throw new ApiError(0, "오프라인");
+        return server.user;
       },
-      put: async (userId, kind, value, version) => {
-        server.puts.push(kind);
-        const sent = structuredClone(value);
-        await server.hold;
-        refuse();
-        if (server.user !== userId) throw new ApiError(401, "다른 사람이다");
-        const entry = server.of(server.user!)[kind]!;
-        if (entry.version !== version) return { ...structuredClone(entry), conflict: true };
-        server.of(server.user!)[kind] = { value: sent, version: version + 1 };
-        if (server.lose) throw new ApiError(0, "답을 받지 못했다");
-        return { value: sent, version: version + 1, conflict: false };
+      api: {
+        data: async () => {
+          refuse();
+          const data = structuredClone(server.of(server.user!));
+          await server.late;
+          return data;
+        },
+        put: async (userId, kind, value, version) => {
+          server.puts.push(kind);
+          const sent = structuredClone(value);
+          await server.hold;
+          refuse();
+          if (server.user !== userId) throw new ApiError(401, "다른 사람이다");
+          const entry = server.of(server.user!)[kind]!;
+          if (entry.version !== version) return { ...structuredClone(entry), conflict: true };
+          server.of(server.user!)[kind] = { value: sent, version: version + 1 };
+          if (server.lose) throw new ApiError(0, "답을 받지 못했다");
+          return { value: sent, version: version + 1, conflict: false };
+        },
       },
-    },
-  });
+    });
+  const sync = create(user);
   const stop = sync.start();
   stops.push(stop);
   return {
+    /** 새로 열지 않은 채 다른 탭의 로그인을 알고 사람을 바꾼다 */
+    signIn: (userId: string) => {
+      stop();
+      stops.push(create(userId).start());
+    },
     sync,
     status,
     stop,
@@ -86,7 +105,7 @@ async function openTab(user = server.user!) {
     notes,
     watchlist,
     myPrices,
-    owner: copy.copyOwner,
+    owner: copyOwner,
     buy: (quantity: number) =>
       holdings.update((all) => tradeHolding(all, "A", (now) => buyMore(now, quantity, 10))),
     quantity: () => holdings.current().value[0]?.quantity,
@@ -97,7 +116,29 @@ const comeBack = () => window.dispatchEvent(new Event("focus"));
 
 const storageEvent = (key: string) => window.dispatchEvent(new StorageEvent("storage", { key }));
 
+/** 브라우저에 쓰지 못하게 하고, 되돌리는 함수를 준다 */
+function blockStorage() {
+  const full = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+    throw new DOMException("가득 참", "QuotaExceededError");
+  });
+  return () => full.mockRestore();
+}
+
 beforeEach(() => {
+  // 탭끼리 알리는 길. 새로 연 탭까지 이 테스트의 탭에만 닿는다
+  const channels: Channel[] = [];
+  class Channel extends EventTarget {
+    constructor(readonly name: string) {
+      super();
+      channels.push(this);
+    }
+    postMessage(data: unknown) {
+      for (const other of channels)
+        if (other !== this && other.name === this.name)
+          other.dispatchEvent(new MessageEvent("message", { data: structuredClone(data) }));
+    }
+  }
+  vi.stubGlobal("BroadcastChannel", Channel);
   // 잠금은 탭끼리 함께 쓴다
   let tail: Promise<unknown> = Promise.resolve();
   const request = (_: string, work: () => Promise<unknown>) => {
@@ -116,6 +157,7 @@ afterEach(() => {
   stops = [];
   vi.useRealTimers();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 it("받아서 보이고, 바꾸면 바로 적용한 뒤 바뀐 종류만 보낸다", async () => {
@@ -191,7 +233,7 @@ it("저장은 됐는데 답만 받지 못했으면 어느 탭이 이어 보내�
     else await later(1_000);
     server.lose = false;
     if (sender === "바꾼 탭이 닫힘") a.stop();
-    storageEvent("chartline.holdings");
+    storageEvent("chartline.holdings.me");
     await later(70_000);
     expect(saved("holdings")).toEqual([own(15)]);
     expect([a.quantity(), b.quantity()]).toEqual([15, 15]);
@@ -204,14 +246,12 @@ it("저장은 됐는데 답만 받지 못했으면 어느 탭이 이어 보내�
 it("브라우저에 저장하지 못한 변경도 계정에 한 번만 저장하고, 다른 탭의 새 값을 덮지 않는다", async () => {
   const [a, b] = [await openTab(), await openTab()];
   await later();
-  const full = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
-    throw new DOMException("가득 참", "QuotaExceededError");
-  });
+  const unblock = blockStorage();
   a.buy(5);
   await later();
   expect(saved("holdings")).toEqual([own(15)]);
   expect(a.holdings.current()).toEqual({ value: [own(15)], saved: false });
-  full.mockRestore();
+  unblock();
   b.notes.update(() => ({ B: "다른 탭" }));
   comeBack();
   await later();
@@ -229,11 +269,9 @@ it("저장하지 못하는 동안 다른 탭이 저장한 것과 합친다", asy
   const [a, b] = [await openTab(), await openTab()];
   await later();
   server.fail = 503;
-  const full = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
-    throw new DOMException("가득 참", "QuotaExceededError");
-  });
+  const unblock = blockStorage();
   a.notes.update((all) => ({ ...all, A: "a" }));
-  full.mockRestore();
+  unblock();
   b.notes.update((all) => ({ ...all, B: "b" }));
   server.fail = undefined;
   comeBack();
@@ -394,7 +432,7 @@ it("두 탭에서 함께 답했으면 진 탭의 답을 다음에 쓰지 않는�
   await later();
   expect(saved("notes")).toEqual({ A: "브라우저" });
   // 다른 탭에서 사본의 주인이 사라졌고, 그 뒤에 새로 적었다
-  b.owner.clear();
+  b.owner.update(() => null);
   localStorage.setItem("chartline.notes", JSON.stringify({ B: "새로" }));
   storageEvent("chartline.account");
   await later();
@@ -424,7 +462,7 @@ it("다른 사람의 사본은 섞지 않고, 그 사람이 보내지 못한 것
   await later();
   expect(saved("holdings")).toEqual([own(15)]);
   expect(again.notes.current().value).toEqual({});
-  expect(Object.keys(localStorage).filter((key) => key.includes("unsent"))).toEqual([]);
+  expect(Object.keys(localStorage).filter((key) => key.endsWith(".other"))).toEqual([]);
 });
 
 it("다른 탭에서 다른 사람으로 바뀌었으면 그 계정에 보내지 않는다", async () => {
@@ -447,7 +485,7 @@ it("두 탭에서 바꾼 것이 모두 남고, 한 탭이 닫혀도 다른 탭�
 
   a.buy(4);
   a.stop();
-  storageEvent("chartline.holdings");
+  storageEvent("chartline.holdings.me");
   await later();
   expect(saved("holdings")).toEqual([own(17)]);
 });
@@ -462,10 +500,10 @@ it("로그아웃하면 사본과 주인을 지우고, 열려 있던 다른 탭�
     server.user = null;
   }, true);
   await later();
-  expect(Object.keys(localStorage)).toEqual(["chartline.theme"]);
+  expect({ ...localStorage }).toEqual({ "chartline.theme": '"dark"', "chartline.account": "null" });
 
   server.user = "me"; // 쿠키가 남아 있던 경우
-  storageEvent("chartline.holdings");
+  storageEvent("chartline.holdings.me");
   comeBack();
   await later();
   expect(saved("holdings")).toEqual([own(11)]);
@@ -515,3 +553,249 @@ it("맞추고 있을 때만 그렇다고 한다", async () => {
   await later(70_000);
   expect(tab.status.current().syncing).toBe(true);
 });
+
+it("브라우저에 쓰지 못한 탭의 것은 다른 사람이 로그인해도 그 계정으로 가지 않고, 주인이 돌아오면 저장한다", async () => {
+  const tab = await openTab();
+  await later();
+  const unblock = blockStorage();
+  server.fail = 0;
+  tab.notes.update(() => ({ A: "내 것" }));
+  await later(100);
+  unblock();
+  server.fail = undefined;
+  server.user = "other";
+  await openTab();
+  await later();
+  tab.signIn("other");
+  await later();
+  expect(saved("notes", "other")).toBeNull();
+  expect(tab.notes.current()).toEqual({ value: {}, saved: true });
+
+  server.user = "me";
+  await openTab();
+  await later();
+  expect(saved("notes")).toEqual({ A: "내 것" });
+});
+
+it("브라우저에 쓰지 못했던 탭이 다시 로그인해도 다른 기기의 것을 지우지 않는다", async () => {
+  const tab = await openTab();
+  await later();
+  const unblock = blockStorage();
+  tab.notes.update(() => ({ A: "이 기기" }));
+  await later();
+  unblock();
+  server.user = null;
+  await later(100);
+  tab.stop();
+  server.set("notes", { A: "이 기기", B: "다른 기기" });
+  server.user = "me";
+  await openTab();
+  await later();
+  tab.signIn("me");
+  await later();
+  expect(saved("notes")).toEqual({ A: "이 기기", B: "다른 기기" });
+  expect(tab.notes.current().value).toEqual({ A: "이 기기", B: "다른 기기" });
+});
+
+it("브라우저에 쓰지 못하는 동안에도 탭끼리 같은 것을 고치고, 새로 연 탭도 이어받는다", async () => {
+  const [a, b] = [await openTab(), await openTab()];
+  await later();
+  server.fail = 503;
+  a.notes.update(() => ({ A: "처음" }));
+  const unblock = blockStorage();
+  b.notes.update((all) => ({ ...all, B: "b" }));
+  a.notes.update(({ B }) => ({ B: B! }));
+  const c = await openTab();
+  expect(c.notes.current()).toEqual({ value: { B: "b" }, saved: false });
+  server.fail = undefined;
+  await later(70_000);
+  expect(saved("notes")).toEqual({ B: "b" });
+  unblock();
+  comeBack();
+  await later();
+  expect(localStorage.getItem("chartline.notes.me")).toContain('"B":"b"');
+  expect(a.notes.current()).toEqual({ value: { B: "b" }, saved: true });
+});
+
+it("답을 받지 못한 것을 되돌려도, 새로 고치거나 다른 기기가 그 위에 덧써도 되살아나지 않는다", async () => {
+  for (const reload of [false, true]) {
+    localStorage.clear();
+    server = createServer();
+    server.set("notes", { A: "a" });
+    let tab = await openTab();
+    await later();
+    server.lose = true;
+    tab.notes.update(() => ({ A: "고침", B: "b" }));
+    await later(900);
+    server.lose = false;
+    server.set("notes", { A: "고침", B: "b", C: "다른 기기" });
+    tab.notes.update(() => ({ A: "a" }));
+    expect(tab.status.current().stuck).not.toBeNull();
+    if (reload) {
+      tab.stop();
+      tab = await openTab();
+    }
+    await later(70_000);
+    expect(saved("notes")).toEqual({ A: "a", C: "다른 기기" });
+    expect(tab.notes.current().value).toEqual({ A: "a", C: "다른 기기" });
+    expect(tab.status.current().notices).toEqual([]);
+    tab.stop();
+  }
+});
+
+it("답을 받지 못했으면 되돌려 base 와 같아져도 보내지 못한 것으로 센다", async () => {
+  const tab = await openTab();
+  await later();
+  server.lose = true;
+  tab.notes.update(() => ({ A: "a" }));
+  await later(900);
+  server.fail = 503;
+  tab.notes.update(() => ({}));
+  expect(await tab.sync.flush()).toBe(false);
+  expect(tab.status.current().stuck).toContain("아직 저장하지 못한");
+});
+
+it("물러난 사람의 것을 브라우저에 두지 못했으면 두었다고 하지 않고, 쓸 수 있게 되면 둔다", async () => {
+  for (const how of ["다른 사람", "로그아웃"]) {
+    localStorage.clear();
+    server = createServer();
+    const tab = await openTab();
+    await later();
+    const unblock = blockStorage();
+    server.fail = 0;
+    tab.notes.update(() => ({ A: "내 것" }));
+    await later(100);
+    server.fail = undefined;
+    if (how === "로그아웃") await tab.sync.leave(async () => {}, true);
+    server.user = "other";
+    tab.signIn("other");
+    await later();
+    const notices = () => tab.status.current().notices.join();
+    expect(notices()).toContain("이 탭을 닫으면 사라집니다");
+    expect(notices()).not.toContain("따로 두었습니다");
+    expect(tab.notes.current().value).toEqual({});
+    unblock();
+    comeBack();
+    await later();
+    expect(notices()).toContain("따로 두었습니다");
+    expect(localStorage.getItem("chartline.notes.me")).toContain("내 것");
+    expect(saved("notes", "other")).toBeNull();
+    stops.forEach((stop) => stop());
+    server.user = "me";
+  }
+});
+
+it("합친 것을 브라우저에 쓰지 못했으면 로그인 전에 적은 것을 지우지 않는다", async () => {
+  localStorage.setItem("chartline.notes", JSON.stringify({ A: "브라우저" }));
+  const tab = await openTab();
+  await later();
+  const unblock = blockStorage();
+  tab.sync.answer(true);
+  await later(10);
+  unblock();
+  expect(localStorage.getItem("chartline.notes")).toContain("브라우저");
+});
+
+it("잠금이 없는 브라우저에서 늦게 온 답이 더 나중 것을 되돌리지 않는다", async () => {
+  Object.defineProperty(navigator, "locks", { configurable: true, value: undefined });
+  server.set("notes", { A: "처음" });
+  const b = await openTab();
+  await later();
+  let release = () => {};
+  server.late = new Promise((resolve) => (release = resolve));
+  const a = await openTab();
+  await later(100);
+  server.late = undefined;
+  b.notes.update(() => ({ A: "나중" }));
+  await later();
+  expect(saved("notes")).toEqual({ A: "나중" });
+  release();
+  await later();
+  expect(a.notes.current().value).toEqual({ A: "나중" });
+  expect(saved("notes")).toEqual({ A: "나중" });
+  expect([a, b].flatMap((tab) => tab.status.current().notices)).toEqual([]);
+});
+
+it("잠금이 없는 브라우저에서 로그아웃한 뒤 온 답이 치운 사본을 다시 만들지 않는다", async () => {
+  Object.defineProperty(navigator, "locks", { configurable: true, value: undefined });
+  server.set("notes", { A: "처음" });
+  const [a, b] = [await openTab(), await openTab()];
+  await later();
+  let release = () => {};
+  server.hold = new Promise((resolve) => (release = resolve));
+  a.notes.update(() => ({ A: "나중" }));
+  await later(1_000);
+  await b.sync.leave(async () => {}, false);
+  release();
+  await later(100);
+  expect(Object.keys(localStorage)).toEqual(["chartline.account"]);
+  expect(saved("notes")).toEqual({ A: "나중" });
+});
+
+it("무작위: 끊기고, 답을 잃고, 브라우저에 쓰지 못하고, 사람이 바뀌어도 적은 것이 남고 섞이지 않는다", async () => {
+  const random = (seed: number) => () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+  for (let seed = 1; seed <= 12; seed++) {
+    const next = random(seed * 7919);
+    const pick = (count: number) => Math.floor(next() * count);
+    const log: string[] = [];
+    localStorage.clear();
+    server = createServer();
+    let tabs = [await openTab(), await openTab()];
+    await later();
+    let unblock: (() => void) | undefined;
+    /** 사람마다 마지막으로 적은 것. 탭마다 다른 종목만 고치므로 부딪힐 일이 없다 */
+    const wrote: Record<string, Record<string, string>> = { me: {}, other: {} };
+    const recover = async () => {
+      unblock?.();
+      unblock = undefined;
+      server.fail = undefined;
+      server.lose = false;
+      await later(70_000);
+      for (const kind of KINDS) for (const { owner } of tabs) storageEvent(`${kind}.${owner}`);
+      comeBack();
+      await later();
+    };
+    for (let step = 0; step < 25; step++) {
+      const [turn, which] = [pick(12), pick(2)];
+      const tab = tabs[which]!;
+      const user = tab.owner.current().value!;
+      const code = `${user.toUpperCase()}${which}${pick(2)}`;
+      log.push(`${turn}/${which}/${code}`);
+      if (turn < 5) {
+        const text = turn < 2 ? "" : `${step}`;
+        tab.notes.update((all) => parseNotes({ ...all, [code]: text }));
+        if (text) wrote[user]![code] = text;
+        else delete wrote[user]![code];
+      } else if (turn < 7) await later([30, 900, 4_000, 9_000][pick(4)]);
+      else if (turn === 7) server.fail = server.fail === undefined ? [0, 503][pick(2)] : undefined;
+      else if (turn === 8) server.lose = !server.lose;
+      else if (turn === 9) {
+        if (unblock) unblock();
+        unblock = unblock ? undefined : blockStorage();
+      } else if (turn === 10) {
+        tab.stop();
+        tabs[which] = await openTab();
+      } else {
+        if (unblock) await recover(); // 쓰지 못한 채 모든 탭을 닫으면 사라진다
+        stops.forEach((stop) => stop());
+        server.user = server.user === "me" ? "other" : "me";
+        server.fail = undefined;
+        tabs = [await openTab(), await openTab()];
+        await later();
+      }
+      await later(2);
+    }
+    await recover();
+    for (const user of ["me", "other", "me"]) {
+      stops.forEach((stop) => stop());
+      server.user = user;
+      tabs = [await openTab(), await openTab()];
+      await later(70_000);
+      const why = `seed ${seed} ${user}: ${log.join(" ")}`;
+      expect(saved("notes", user) ?? {}, why).toEqual(wrote[user]);
+      for (const { notes } of tabs) expect(notes.current().value, why).toEqual(wrote[user]);
+    }
+    stops.forEach((stop) => stop());
+    stops = [];
+  }
+}, 30_000);

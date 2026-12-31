@@ -1,4 +1,4 @@
-import { copyOwner } from "@/lib/account-copy";
+import { copyOwner } from "@/lib/owned-value";
 
 import { useAccountStatus } from "./use-account-status";
 import { useStoredValue } from "./use-stored-value";

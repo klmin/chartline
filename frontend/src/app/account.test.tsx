@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-import { copyOwner } from "@/lib/account-copy";
+import { copyOwner } from "@/lib/owned-value";
 import { accountStatus } from "@/lib/account-status";
 import { notes } from "@/lib/notes";
 
@@ -56,9 +56,9 @@ afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
   assign.mockClear();
+  copyOwner.update(() => null);
+  notes.update(() => ({}));
   localStorage.clear();
-  notes.clear();
-  copyOwner.clear();
   accountStatus.set({ asking: false, syncing: null, stuck: null, notices: [] });
 });
 
@@ -114,8 +114,28 @@ it("확인을 받고 내 데이터를 지운다. 실패하면 사본을 둔다",
   press("내 데이터 지우기");
   press("지우기");
   await screen.findByRole("link", { name: "klmin.dev 계정으로 로그인" });
+  expect(vi.mocked(fetch).mock.calls.map(([url]) => String(url))).toContainEqual(
+    expect.stringMatching(/\/api\/me\?user_id=me$/),
+  );
   expect(notes.current().value).toEqual({});
   expect(notice()).not.toContain("로그인이 끝났습니다");
+});
+
+it("보내다가 알릴 것이 생기면 로그아웃을 멈추고 보인 뒤, 다시 누르면 로그아웃한다", async () => {
+  answers["POST /api/auth/logout"] = { body: { redirect_to: "/" } };
+  show();
+  await waitFor(() => expect(copyOwner.current().value).toBe("me"));
+  const other = { AAPL: "다른 기기" };
+  answers["PUT /api/me/data/notes"] = { status: 409, body: { value: other, version: 1 } };
+  notes.update(() => ({ AAPL: "산 이유" }));
+  press("로그아웃");
+  await waitFor(() => expect(notice()).toContain('다른 기기의 값은 "다른 기기"'));
+  await waitFor(() => expect(notice()).toContain("다시 로그아웃하세요"));
+  expect(assign).not.toHaveBeenCalled();
+  answers["PUT /api/me/data/notes"] = { body: { value: { AAPL: "산 이유" }, version: 2 } };
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  press("로그아웃");
+  await waitFor(() => expect(assign).toHaveBeenCalledWith("/"));
 });
 
 it("로그인에 실패하고 돌아오면 알리고 주소에서 지운다", async () => {
@@ -158,13 +178,15 @@ it("합칠지 묻는 창에서 취소하고 로그아웃하면 브라우저의 �
   expect(copyOwner.current().value).toBeNull();
 });
 
-it("지우기의 답을 잃고 다시 눌러 401 이 오면 지우지 못했다고 하지 않는다", async () => {
+it("지우기에 401 이 오면(답을 잃었거나 다른 사람으로 바뀌었다) 사본을 두고, 지우지 못했다고 하지 않는다", async () => {
   show();
   await waitFor(() => expect(copyOwner.current().value).toBe("me"));
+  notes.update(() => ({ AAPL: "산 이유" }));
   answers["DELETE /api/me"] = { status: 401 };
   answers["GET /api/auth/me"] = { body: { login_enabled: true, user: null } };
   press("내 데이터 지우기");
   press("지우기");
   await waitFor(() => expect(notice()).toContain("다시 로그인해 확인하세요"));
   expect(notice()).not.toContain("지우지 못했습니다");
+  expect(notes.current().value).toEqual({ AAPL: "산 이유" });
 });

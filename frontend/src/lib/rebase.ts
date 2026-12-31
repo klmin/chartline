@@ -102,6 +102,7 @@ const content = <E extends string | object>(auto: Shape<never, E>["auto"], item:
 
 /**
  * base 에서 mine 으로 바꾼 항목만 theirs 위에 얹는다. 둘 다 고친 항목은 mine 이 남는다.
+ * pending 은 보냈지만 답을 받지 못한 값이다. theirs 에 그대로 있는 항목은 도착한 것이라 base 대신 쓴다.
  * both 는 그때 덮은 theirs 의 값, dropped 는 자리가 없어 들지 못한 항목이다
  */
 export function rebase<T, E extends string | object>(
@@ -109,13 +110,28 @@ export function rebase<T, E extends string | object>(
   base: T,
   mine: T,
   theirs: T,
+  pending: T = base,
 ) {
   const { auto = [], entries, build, name, show = String } = shape;
+  /** 저절로 바뀌는 필드만 when 이면 one 의 것으로, 아니면 other 의 것으로 바꾼다 */
+  const withAuto = (item: E, when: (field: keyof E) => boolean, one?: E, other?: E): E => {
+    if (auto.length === 0) return item; // 글은 필드가 없다
+    const fields = auto.map((field) => [field, (when(field) ? one : other)?.[field]]);
+    return Object.assign({}, item, Object.fromEntries(fields));
+  };
   const [before, after, other] = [base, mine, theirs].map((value) => new Map(entries(value))) as [
     Map<string, E>,
     Map<string, E>,
     Map<string, E>,
   ];
+  const sent = new Map(entries(pending));
+  for (const key of new Set([...before.keys(), ...sent.keys()])) {
+    const [old, item, now] = [before.get(key), sent.get(key), other.get(key)];
+    if (content(auto, item) !== content(auto, now)) continue;
+    const arrived = (field: keyof E) => same(item?.[field], now?.[field]);
+    if (item === undefined) before.delete(key);
+    else before.set(key, withAuto(item, arrived, item, old));
+  }
   const next = new Map(other);
   const both: string[] = [];
   for (const key of new Set([...before.keys(), ...after.keys()])) {
@@ -131,11 +147,8 @@ export function rebase<T, E extends string | object>(
       continue;
     }
     // 저절로 바뀐 필드는 어느 쪽 내용이 남든 바꾼 쪽의 것을 쓴다
-    const fields = auto.map((field) => {
-      const theirs = now !== undefined && same(old?.[field], own[field]);
-      return [field, (theirs ? now : own)[field]];
-    });
-    next.set(key, auto.length > 0 ? Object.assign({}, kept, Object.fromEntries(fields)) : kept);
+    const changed = (field: keyof E) => now === undefined || !same(old?.[field], own[field]);
+    next.set(key, withAuto(kept, changed, own, now));
   }
 
   // 자리는 서버에 있던 것이 먼저 갖는다. 순서는 그 뒤에 맞춘다

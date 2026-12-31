@@ -2,7 +2,7 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { copyOwner } from "@/lib/account-copy";
+import { copyOwner } from "@/lib/owned-value";
 import { accountStatus } from "@/lib/account-status";
 import { backupState } from "@/lib/backup-reminder";
 import { saveFile } from "@/lib/download";
@@ -96,11 +96,12 @@ describe("BackupReminder", () => {
     notes.update(() => ({ AAPL: "산 이유" }));
     backupState.update(() => ({ exported: null, digest: "", remindFrom: "2026-12-29" }));
     copyOwner.update(() => "me");
+    notes.update(() => ({ AAPL: "산 이유" }));
     show();
     expect(text()).toBeUndefined();
     act(() => accountStatus.set({ syncing: false }));
     expect(text()).toContain("계정에 저장하지 못한 채");
-    act(() => copyOwner.clear());
+    act(() => copyOwner.update(() => null));
     expect(text()).toContain("아직 파일로");
   });
 });

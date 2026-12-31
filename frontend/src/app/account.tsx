@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
-import { copyOwner, createSyncedValues } from "@/lib/account-copy";
+import { createSyncedValues } from "@/lib/account-copy";
 import { accountStatus } from "@/lib/account-status";
 import {
   accountApi,
@@ -19,6 +19,7 @@ import { ApiError } from "@/lib/api/client";
 import { exportBackup } from "@/lib/backup-store";
 import { useAccountStatus } from "@/lib/hooks/use-account-status";
 import { useStoredValue } from "@/lib/hooks/use-stored-value";
+import { copyOwner } from "@/lib/owned-value";
 import { createSync } from "@/lib/sync";
 
 import { Modal } from "./modal";
@@ -116,17 +117,26 @@ function SignedIn({ user }: { user: User }) {
   const signedOut = () =>
     client.setQueryData<Me>(meQuery.queryKey, { login_enabled: true, user: null });
 
-  /** ask 면 저장하지 못한 것이 있을 때 먼저 묻는다 */
-  const leave = (ask: boolean) =>
+  /** keep 이 아니면 저장하지 못한 것도 지운다 */
+  const leave = (keep: boolean) =>
     attempt("로그아웃하는 중입니다", "로그아웃하지 못했습니다.", async () => {
-      if (ask && !(await sync.flush())) return setDialog("logout");
-      const { redirect_to } = await sync.leave(logout, ask);
+      const { redirect_to } = await sync.leave(logout, keep);
       signedOut();
       window.location.assign(redirect_to);
     });
+  /** 남은 것을 보내 본 뒤, 사람이 볼 것이 있으면 로그아웃하지 않고 먼저 보인다 */
+  const logOut = () =>
+    attempt("로그아웃하는 중입니다", "로그아웃하지 못했습니다.", async () => {
+      const { notices } = accountStatus.current();
+      const sent = await sync.flush();
+      if (accountStatus.current().notices !== notices)
+        accountStatus.tell("확인할 것이 생겨 로그아웃하지 않았습니다. 읽고 다시 로그아웃하세요.");
+      else if (sent) await leave(true);
+      else setDialog("logout");
+    });
   const erase = () =>
     attempt("지우는 중입니다", "지우지 못했습니다.", async () => {
-      await sync.leave(deleteMyData, false);
+      await sync.leave(() => deleteMyData(user.id), false);
       signedOut();
       accountStatus.tell("chartline 에 둔 데이터를 모두 지우고 로그아웃했습니다.");
     });
@@ -144,7 +154,7 @@ function SignedIn({ user }: { user: User }) {
           <span>{user.nickname}</span>
         </summary>
         <div className="card">
-          <button type="button" onClick={() => void leave(true)}>
+          <button type="button" onClick={() => void logOut()}>
             로그아웃
           </button>
           <button
@@ -187,7 +197,7 @@ function SignedIn({ user }: { user: User }) {
             <button type="button" onClick={exportBackup}>
               먼저 파일로 내보내기
             </button>
-            <button type="button" onClick={() => void leave(false)}>
+            <button type="button" onClick={() => void leave(true)}>
               취소하고 로그아웃
             </button>
           </div>
