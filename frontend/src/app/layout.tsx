@@ -9,6 +9,7 @@ import { THEME_SCRIPT } from "@/lib/theme";
 import { PriceAlerts } from "./price-alerts";
 import { Providers } from "./providers";
 import { TopBar } from "./top-bar";
+import { VisitSignal } from "./visit-signal";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -43,6 +44,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
               </>
             )}
           </footer>
+          <VisitSignal />
         </Providers>
       </body>
     </html>

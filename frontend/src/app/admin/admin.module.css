@@ -1,0 +1,144 @@
+.page {
+  max-width: 1280px;
+}
+
+.page > header {
+  justify-content: space-between;
+}
+
+.totals dl {
+  display: flex;
+  gap: 32px;
+  margin: 0 0 16px;
+}
+
+.totals dt {
+  color: var(--muted);
+}
+
+.totals dd {
+  margin: 0;
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.chart {
+  margin-bottom: 8px;
+}
+
+.bars {
+  display: flex;
+  gap: 2px;
+  height: 140px;
+  border-top: 1px dashed var(--border);
+  border-bottom: 1px solid var(--border);
+}
+
+.bars > div {
+  position: relative;
+  display: flex;
+  flex: 1;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.bars > div:hover {
+  background: var(--accent-soft);
+}
+
+.bars i {
+  width: 100%;
+  max-width: 32px;
+  border-radius: 4px 4px 0 0;
+  background: var(--accent);
+}
+
+.tip {
+  position: absolute;
+  z-index: 1;
+  bottom: calc(100% + 4px);
+  left: 50%;
+  display: none;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--card);
+  box-shadow: var(--shadow);
+  font-size: 12px;
+  white-space: nowrap;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.bars > div:hover .tip {
+  display: block;
+}
+
+/* 양 끝에서 화면 밖으로 나가지 않게 한다 */
+.bars > div:nth-child(-n + 4) .tip {
+  left: 0;
+  transform: none;
+}
+
+.bars > div:nth-last-child(-n + 4) .tip {
+  right: 0;
+  left: auto;
+  transform: none;
+}
+
+.ends {
+  display: flex;
+  justify-content: space-between;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.rankings {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  gap: 12px;
+}
+
+.ranking {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ranking li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 12px;
+}
+
+.ranking span {
+  overflow-wrap: anywhere;
+}
+
+.ranking strong {
+  font-variant-numeric: tabular-nums;
+}
+
+.ranking i {
+  grid-column: 1 / -1;
+  height: 6px;
+  border-radius: 0 4px 4px 0;
+  background: var(--accent);
+}
+
+.logs {
+  width: 100%;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.pages {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: center;
+  margin-top: 12px;
+}

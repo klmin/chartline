@@ -13,6 +13,7 @@ from app.services.company.assembly import assemble_company
 from app.services.economy.assembly import assemble_economy
 from app.services.market.assembly import assemble_market
 from app.user.auth import open_auth
+from app.visit.visits import open_visits
 
 USER_AGENT = "chartline/0.1"
 
@@ -27,6 +28,7 @@ def create_lifespan(settings: Settings) -> Callable[[FastAPI], AbstractAsyncCont
                 )
             )
             app.state.auth = await stack.enter_async_context(open_auth(settings))
+            app.state.visits = await stack.enter_async_context(open_visits(settings))
             assembly = Assembly(settings, client, app.state, stack)
             chart = assemble_chart(assembly)
             assemble_company(assembly, chart)

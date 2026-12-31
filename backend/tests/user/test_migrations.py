@@ -4,7 +4,12 @@ from alembic import command
 from alembic.config import Config
 from sqlalchemy import create_engine, inspect, text
 
-TABLES = {"users", "sessions", "user_data"}
+TABLES = {"users", "sessions", "user_data"} | {
+    "visit_days",
+    "visit_counts",
+    "visitor_hashes",
+    "visit_logs",
+}
 
 
 def tables(url: str) -> set[str]:
@@ -36,5 +41,5 @@ def test_leaves_a_newer_database_alone(alembic: Config, database_url: str) -> No
     assert tables(database_url) == TABLES
     with engine.begin() as connection:
         assert connection.scalar(text("select version_num from alembic_version")) == "later"
-        connection.execute(text("update alembic_version set version_num = '0001'"))
+        connection.execute(text("update alembic_version set version_num = '0002'"))
     engine.dispose()

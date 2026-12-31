@@ -1,9 +1,9 @@
 from functools import lru_cache
 from pathlib import Path
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import SecretStr
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic import SecretStr, field_validator
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 # 저장소 루트의 .env(로컬 개발용, 커밋하지 않는다). 셸 환경변수가 파일보다 우선한다.
 ROOT_ENV_FILE = Path(__file__).resolve().parents[3] / ".env"
@@ -24,6 +24,8 @@ class Settings(BaseSettings):
     auth_client_id: str = "chartline"
     auth_private_key: SecretStr | None = None
     public_url: str = "https://chart.klmin.dev"  # 로그인하고 돌아오는 곳. 끝에 / 를 쓰지 않는다
+    # 방문 통계를 볼 사람의 인증 서버 회원번호(sub, ADR 0045). 쉼표로 나눈다. 비우면 아무도 보지 못하고 방문도 모으지 않는다
+    admin_subjects: Annotated[frozenset[str], NoDecode] = frozenset()
     # 공공데이터포털 인증키(국내 종목 마스터, ADR 0007). 없으면 국내 검색을 끈다. 로그·응답에 넣지 않는다
     data_go_kr_service_key: SecretStr | None = None
     # 한국투자증권 Open API(ADR 0014). 이 앱키로 주문도 되므로 로그·예외·응답에 넣지 않는다
@@ -36,6 +38,13 @@ class Settings(BaseSettings):
     bls_api_key: SecretStr | None = None
     bea_api_key: SecretStr | None = None
     http_timeout_seconds: float = 10.0
+
+    @field_validator("admin_subjects", mode="before")
+    @classmethod
+    def split_by_comma(cls, value: object) -> object:
+        if not isinstance(value, str):
+            return value
+        return {subject.strip() for subject in value.split(",")} - {""}
 
 
 @lru_cache

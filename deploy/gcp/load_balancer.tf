@@ -67,7 +67,8 @@ resource "google_compute_backend_service" "api" {
   custom_response_headers         = local.security_headers
 
   # 로드 밸런서는 방문자가 보낸 값 뒤에 덧붙인다. 앞에 가짜 IP 를 넣어 요청 수 제한을 피하지 못하게 실제 IP 로 덮어쓴다
-  custom_request_headers = ["X-Forwarded-For:{client_ip_address}"]
+  # 나라도 같은 방법으로 받는다(ADR 0045). 모르면 빈 값이 온다
+  custom_request_headers = ["X-Forwarded-For:{client_ip_address}", "X-Client-Region:{client_region}"]
 
   dynamic "backend" {
     for_each = google_compute_network_endpoint_group.api

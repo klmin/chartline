@@ -4,6 +4,46 @@
  */
 
 export interface paths {
+    "/api/admin/visit-logs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Visit Logs
+         * @description 접속 기록을 최근 것부터
+         */
+        get: operations["get_visit_logs_api_admin_visit_logs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/visits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Visit Stats
+         * @description 오늘까지 days 일의 방문. 하루는 한국 시간으로 나눈다
+         */
+        get: operations["get_visit_stats_api_admin_visits_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/backchannel-logout": {
         parameters: {
             query?: never;
@@ -554,6 +594,26 @@ export interface paths {
         get: operations["get_profile_api_symbols__code__profile_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/visits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Visit
+         * @description 화면을 열었다. 봇과 관리자는 세지 않는다
+         */
+        post: operations["post_visit_api_visits_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1248,6 +1308,11 @@ export interface components {
                 [key: string]: (number | null)[];
             };
         };
+        /**
+         * Kind
+         * @enum {string}
+         */
+        Kind: "source" | "path" | "symbol" | "country" | "device" | "browser";
         /** Leverage */
         Leverage: {
             /** Quoted At */
@@ -1370,6 +1435,17 @@ export interface components {
              */
             years: components["schemas"]["YearReturns"][];
         };
+        /**
+         * NewVisit
+         * @description 화면(frontend/src/lib/visits.ts)이 보낸다. 유입은 호스트나 utm_source 만 받는다
+         */
+        NewVisit: {
+            path: components["schemas"]["Page"];
+            /** Source */
+            source?: string | null;
+            /** Symbol */
+            symbol?: string | null;
+        };
         /** NextEarnings */
         NextEarnings: {
             /**
@@ -1437,6 +1513,12 @@ export interface components {
             /** Session */
             session?: ("pre" | "regular" | "post" | "closed") | null;
         };
+        /**
+         * Page
+         * @description 세는 화면. 화면을 더하고 여기에 빠뜨리면 frontend/src/app/admin/names.test.ts 가 실패한다
+         * @enum {string}
+         */
+        Page: "/" | "/chart" | "/compare" | "/sectors" | "/ranking" | "/calendar" | "/about" | "기타";
         /** PairCorrelation */
         PairCorrelation: {
             /** A */
@@ -2070,6 +2152,72 @@ export interface components {
             /** Error Type */
             type: string;
         };
+        /** VisitCount */
+        VisitCount: {
+            /** Count */
+            count: number;
+            /** Key */
+            key: string;
+        };
+        /** VisitDayCount */
+        VisitDayCount: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Views */
+            views: number;
+            /** Visitors */
+            visitors: number;
+        };
+        /** VisitLogEntry */
+        VisitLogEntry: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Browser */
+            browser: string;
+            /** Country */
+            country: string;
+            /** Device */
+            device: string;
+            /** Id */
+            id: number;
+            /**
+             * Ip
+             * Format: ipvanyaddress
+             */
+            ip: string;
+            /** Path */
+            path: string;
+            /** Source */
+            source: string | null;
+        };
+        /** VisitLogPage */
+        VisitLogPage: {
+            /** Items */
+            items: components["schemas"]["VisitLogEntry"][];
+            /** Next Before */
+            next_before: number | null;
+        };
+        /** VisitStats */
+        VisitStats: {
+            /** Daily Limit */
+            daily_limit: number;
+            /** Days */
+            days: components["schemas"]["VisitDayCount"][];
+            /** Top */
+            top: {
+                [key: string]: components["schemas"]["VisitCount"][];
+            };
+            /** Views */
+            views: number;
+            /** Visitors */
+            visitors: number;
+        };
         /**
          * VolumeProfileOut
          * @description 매물대(ADR 0017). start_date 부터 as_of 까지의 하루 거래량을 그날의 저가~고가에 고르게 나눠 어림한 값이다.
@@ -2157,6 +2305,68 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    get_visit_logs_api_admin_visit_logs_get: {
+        parameters: {
+            query?: {
+                before?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VisitLogPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_visit_stats_api_admin_visits_get: {
+        parameters: {
+            query?: {
+                days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VisitStats"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     backchannel_logout_api_auth_backchannel_logout_post: {
         parameters: {
             query?: never;
@@ -3161,6 +3371,53 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    post_visit_api_visits_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                origin?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewVisit"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 다른 사이트에서 보낸 요청 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 너무 큼 */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
     };

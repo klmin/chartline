@@ -19,6 +19,7 @@ ALLOWED: dict[str, set[str]] = {
     "app.services.market": SERVICES | {"app.services.chart", "app.services.company"},
     "app.services.economy": SERVICES,
     "app.user": {"app.core"},
+    "app.visit": {"app.core", "app.user", "app.services"},
 }
 ENTRY = {"app.desktop", "app.migrations"}  # 앱을 켜는 쪽이라 무엇이든 부른다
 OUTSIDE = {"fastapi", "starlette", "sqlalchemy", "httpx2", "yfinance"}  # 계산식이 모르는 것
