@@ -46,6 +46,7 @@ export function MarketOverview() {
               </li>
             ))}
           </ul>
+          {group.note && <p className="muted">참고값이며 매매 신호가 아닙니다.</p>}
         </div>
       ))}
     </section>

@@ -13,6 +13,7 @@ import {
 const WIDTH = 320;
 const MARGIN = 12;
 const GAP = 6;
+let closeShown: (() => void) | undefined; // 한 번에 하나만 연다
 const LEAVE_MS = 150; // 단추에서 설명으로 마우스를 옮기는 사이에 닫히지 않게 한다
 
 /** 단추가 화면 아래쪽에 있으면 위로 연다. 어느 쪽이든 화면을 넘지 않는다 */
@@ -50,15 +51,21 @@ export function Info({ about, children }: { about: string; children: ReactNode }
   }, [shown]);
   useEffect(() => {
     if (!shown) return;
+    const close = () => setOpen(false);
+    closeShown?.();
+    closeShown = close;
     const closeOutside = (event: Event) => {
-      if (!(event.target instanceof Node && root.current?.contains(event.target))) setOpen(false);
+      if (!(event.target instanceof Node && root.current?.contains(event.target))) close();
     };
-    const onKey = (event: KeyboardEvent) => event.key === "Escape" && setOpen(false);
+    const onKey = (event: KeyboardEvent) => event.key === "Escape" && close();
     document.addEventListener("pointerdown", closeOutside);
+    document.addEventListener("focusin", closeOutside);
     document.addEventListener("scroll", closeOutside, true); // 단추만 움직이고 설명은 남는다
     document.addEventListener("keydown", onKey);
     return () => {
+      if (closeShown === close) closeShown = undefined;
       document.removeEventListener("pointerdown", closeOutside);
+      document.removeEventListener("focusin", closeOutside);
       document.removeEventListener("scroll", closeOutside, true);
       document.removeEventListener("keydown", onKey);
     };

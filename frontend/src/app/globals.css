@@ -1443,15 +1443,6 @@ main:not(.home) > .symbol-search {
   font-size: 12px;
 }
 
-/* 정보 단추가 혼자 다음 줄로 가지 않는다 */
-.sentiment td:first-child {
-  padding-right: 24px;
-}
-
-.sentiment td:first-child .info {
-  position: absolute;
-}
-
 .sentiment .score {
   text-align: center;
 }

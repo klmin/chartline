@@ -61,6 +61,7 @@ describe("Info", () => {
   it.each([
     ["Esc", () => fireEvent.keyDown(document, { key: "Escape" })],
     ["바깥을 누르면", () => fireEvent.pointerDown(document.body)],
+    ["초점이 떠나면", () => fireEvent.focusIn(document.body)],
     ["화면이 움직이면", () => fireEvent.scroll(document)],
   ])("%s 닫는다", (_, close) => {
     fireEvent.click(button());
@@ -68,5 +69,15 @@ describe("Info", () => {
     expect(isOpen()).toBe(true);
     close();
     expect(isOpen()).toBe(false);
+  });
+
+  it("한 번에 하나만 연다", () => {
+    render(<Info about="실적">예상일입니다.</Info>);
+    fireEvent.click(button());
+    fireEvent.click(screen.getByRole("button", { name: "실적 설명" }));
+    expect(isOpen()).toBe(false);
+    expect(screen.getByRole("button", { expanded: true }).getAttribute("aria-label")).toBe(
+      "실적 설명",
+    );
   });
 });
