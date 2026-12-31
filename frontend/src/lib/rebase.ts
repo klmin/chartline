@@ -1,20 +1,23 @@
 import { mergers } from "@/lib/backup";
-import { type Holding, type Holdings, parseHoldings } from "@/lib/holdings";
+import { exactPriceText, type Holding, type Holdings, parseHoldings } from "@/lib/holdings";
 import { type MyPrice, type MyPrices, parseMyPrices } from "@/lib/my-prices";
 import { type Notes, NOTES_MAX, parseNotes } from "@/lib/notes";
 import { parseSales, type Sale, type Sales } from "@/lib/sales";
+import { isCoin } from "@/lib/symbol-name";
 import { parseWatchlist, type WatchItem, type Watchlist } from "@/lib/watchlist";
 
 /** 저장한 값을 항목으로 나눠 견주는 방법. 두 기기에서 바꾼 것을 항목마다 합친다 */
-export type Shape<T, E> = {
+export type Shape<T, E extends string | object> = {
   parse: (stored: unknown) => T;
   entries: (value: T) => [key: string, item: E][];
   build: (items: ReadonlyMap<string, E>) => T;
   /** 앞의 것을 그대로 두고 뒤에만 있는 것을 더한다 */
   merge: (now: T, added: T) => T;
-  /** 사람이 적은 내용. 저절로 바뀌는 것(알림 표시, 이름)은 두 기기에서 달라도 알리지 않는다 */
-  content: (item: E) => unknown;
+  /** 저절로 바뀌는 필드(알림 표시, 이름). 이것만 바꾼 것은 고친 것으로 세지 않는다 */
+  auto?: readonly (keyof E)[];
   name: (item: E, key: string) => string;
+  /** 다른 기기의 값을 보고 고칠 수 있게 적는 글 */
+  show?: (item: E) => string;
   /** 순서에도 뜻이 있는지. DB 는 객체의 키 순서를 지키지 않는다 */
   ordered: boolean;
 };
@@ -24,7 +27,7 @@ export const watchlistShape: Shape<Watchlist, WatchItem> = {
   entries: (list) => list.map((item) => [item.code, item]),
   build: (items) => parseWatchlist([...items.values()]),
   merge: mergers.watchlist,
-  content: () => "",
+  auto: ["name"],
   name: ({ name }) => name,
   ordered: true,
 };
@@ -34,8 +37,10 @@ export const holdingsShape: Shape<Holdings, Holding> = {
   entries: (list) => list.map((item) => [item.code, item]),
   build: (items) => parseHoldings([...items.values()]),
   merge: mergers.holdings,
-  content: ({ quantity, price }) => [quantity, price],
+  auto: ["name"],
   name: ({ name }) => name,
+  show: ({ code, quantity, price }) =>
+    `${quantity.toLocaleString("ko-KR", { maximumFractionDigits: 12 })}${isCoin(code) ? "개" : "주"}, ${exactPriceText(code, price)}`,
   ordered: true,
 };
 
@@ -44,7 +49,6 @@ export const salesShape: Shape<Sales, Sale> = {
   entries: (list) => list.map((item) => [item.id, item]),
   build: (items) => parseSales([...items.values()]),
   merge: mergers.sales,
-  content: (sale) => sale,
   name: ({ date, name }) => `${date} ${name}`,
   ordered: true,
 };
@@ -55,8 +59,8 @@ export const notesShape: Shape<Notes, string> = {
   // 숫자뿐인 코드는 객체에서 늘 앞에 오므로 넘치는 것을 먼저 자른다
   build: (items) => parseNotes(Object.fromEntries([...items].slice(0, NOTES_MAX))),
   merge: mergers.notes,
-  content: (text) => text,
   name: (_, code) => code,
+  show: (text) => `"${text}"`,
   ordered: false,
 };
 
@@ -75,68 +79,86 @@ export const pricesShape: Shape<MyPrices, MyPrice & { code: string }> = {
     return parseMyPrices(all);
   },
   merge: mergers.prices,
-  content: ({ memo }) => memo,
+  auto: ["from", "alert"],
   name: (_, key) => key,
+  show: ({ memo }) => `메모 "${memo}"`,
   ordered: false,
 };
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 /** 내용이 같으면 같은 글이다 */
-export function textOf<T, E>({ entries, ordered }: Shape<T, E>, value: T): string {
+export function textOf<T, E extends string | object>(
+  { entries, ordered }: Shape<T, E>,
+  value: T,
+): string {
   const items = entries(value);
   return JSON.stringify(ordered ? items : items.toSorted(([a], [b]) => (a < b ? -1 : 1)));
 }
 
-/** base 에서 mine 으로 바꾼 것만 theirs 위에 얹는다. 같은 항목을 둘 다 바꿨으면 mine 이 남는다 */
-export function rebase<T, E>(shape: Shape<T, E>, base: T, mine: T, theirs: T): T {
-  const before = new Map(shape.entries(base));
-  const after = new Map(shape.entries(mine));
-  const next = new Map(shape.entries(theirs));
-  for (const key of before.keys()) if (!after.has(key)) next.delete(key);
-  for (const [key, item] of after) if (!same(before.get(key), item)) next.set(key, item);
+/** 사람이 적은 내용만 */
+const content = <E extends string | object>(auto: Shape<never, E>["auto"], item: E | undefined) =>
+  JSON.stringify(item, (field, value) => (auto?.includes(field as keyof E) ? undefined : value));
 
-  const moved = !same(
-    [...before.keys()].filter((key) => after.has(key)),
-    [...after.keys()].filter((key) => before.has(key)),
-  );
-  if (!shape.ordered || !moved) return shape.build(next);
-  const placed = [...after.keys()].filter((key) => next.has(key));
-  return shape.build(
-    new Map([...new Set([...placed, ...next.keys()])].map((key) => [key, next.get(key)!])),
-  );
-}
+/**
+ * base 에서 mine 으로 바꾼 항목만 theirs 위에 얹는다. 둘 다 고친 항목은 mine 이 남는다.
+ * both 는 그때 덮은 theirs 의 값, dropped 는 자리가 없어 들지 못한 항목이다
+ */
+export function rebase<T, E extends string | object>(
+  shape: Shape<T, E>,
+  base: T,
+  mine: T,
+  theirs: T,
+) {
+  const { auto = [], entries, build, name, show = String } = shape;
+  const [before, after, other] = [base, mine, theirs].map((value) => new Map(entries(value))) as [
+    Map<string, E>,
+    Map<string, E>,
+    Map<string, E>,
+  ];
+  const next = new Map(other);
+  const both: string[] = [];
+  for (const key of new Set([...before.keys(), ...after.keys()])) {
+    const [old, own, now] = [before.get(key), after.get(key), other.get(key)];
+    const [was, wrote, has] = [old, own, now].map((item) => content(auto, item));
+    if (wrote !== was && has !== was && has !== wrote)
+      both.push(
+        `${name((own ?? old)!, key)}: ${now === undefined ? "다른 기기에서는 지웠습니다" : `다른 기기의 값은 ${show(now)}`}`,
+      );
+    const kept = wrote === was ? now : own;
+    if (own === undefined || kept === undefined) {
+      if (kept === undefined) next.delete(key);
+      continue;
+    }
+    // 저절로 바뀐 필드는 어느 쪽 내용이 남든 바꾼 쪽의 것을 쓴다
+    const fields = auto.map((field) => {
+      const theirs = now !== undefined && same(old?.[field], own[field]);
+      return [field, (theirs ? now : own)[field]];
+    });
+    next.set(key, auto.length > 0 ? Object.assign({}, kept, Object.fromEntries(fields)) : kept);
+  }
 
-/** 두 기기에서 서로 다르게 바꾼 항목과, 바꿨지만 자리가 없어 result 에 들지 못한 항목의 이름 */
-export function clashes<T, E>(shape: Shape<T, E>, base: T, mine: T, theirs: T, result: T) {
-  const [before, after, other, final] = [base, mine, theirs, result].map(
-    (value) => new Map(shape.entries(value)),
-  ) as [Map<string, E>, Map<string, E>, Map<string, E>, Map<string, E>];
-  const content = (items: Map<string, E>, key: string) =>
-    items.has(key) ? JSON.stringify(shape.content(items.get(key)!)) : undefined;
-  const changed = [...new Set([...before.keys(), ...after.keys()])].filter(
-    (key) => content(before, key) !== content(after, key),
-  );
-  const name = (key: string) => shape.name((after.get(key) ?? before.get(key))!, key);
-  return {
-    both: changed
-      .filter((key) => {
-        const now = content(other, key);
-        return now !== content(before, key) && now !== content(after, key);
-      })
-      .map(name),
-    dropped: changed.filter((key) => after.has(key) && !final.has(key)).map(name),
-  };
+  // 자리는 서버에 있던 것이 먼저 갖는다. 순서는 그 뒤에 맞춘다
+  let value = build(next);
+  const placed = new Map(entries(value));
+  const order = [...after.keys()];
+  const unmoved = [...new Set([...before.keys(), ...order])].filter((key) => after.has(key));
+  if (shape.ordered && !same(order, unmoved)) {
+    const keys = new Set([...order, ...placed.keys()].filter((key) => placed.has(key)));
+    value = build(new Map([...keys].map((key) => [key, placed.get(key)!])));
+  }
+  const dropped = [...next].flatMap(([key, item]) => (placed.has(key) ? [] : [name(item, key)]));
+  return { value, both, dropped };
 }
 
 /** added 의 항목 가운데 now 에 없거나 내용이 다른 것의 이름 */
-export function unlike<T, E>(shape: Shape<T, E>, now: T, added: T): string[] {
-  const items = new Map(shape.entries(now));
-  return shape
-    .entries(added)
-    .filter(([key, item]) => {
-      const own = items.get(key);
-      return own === undefined || !same(shape.content(own), shape.content(item));
-    })
-    .map(([key, item]) => shape.name(item, key));
+export function unlike<T, E extends string | object>(
+  { entries, auto, name }: Shape<T, E>,
+  now: T,
+  added: T,
+): string[] {
+  const items = new Map(entries(now));
+  return entries(added).flatMap(([key, item]) =>
+    content(auto, items.get(key)) === content(auto, item) ? [] : [name(item, key)],
+  );
 }

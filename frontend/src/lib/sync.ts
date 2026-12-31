@@ -67,19 +67,25 @@ export function createSync({
     if ((await whoami()) !== userId || stopped) throw new NotMine();
   };
 
+  /** 사본을 비우기 전에 떼어 둘, 보내지 못한 것 */
+  const packUnsent = () => {
+    const left = values.filter((value) => value.unsent());
+    if (left.length === 0) return undefined;
+    return Object.fromEntries(left.map((value) => [value.kind, value.pack()]));
+  };
+
   /** 사본을 이 사람의 것으로 바꾼다. 합칠지 물어야 하면 false */
   const takeOver = (data: Awaited<ReturnType<AccountApi["data"]>>): boolean => {
     const previous = copyOwner.current().value;
     const written = previous === null && values.some((value) => value.differs(data[value.kind]!));
     if (written && joining === undefined) return false;
     const joins = written && joining ? values.map((value) => value.detach()) : [];
-    const left = previous === null ? [] : values.filter((value) => value.unsent());
-    const packed = Object.fromEntries(left.map((value) => [value.kind, value.pack()]));
+    const left = previous === null ? undefined : packUnsent();
 
     values.forEach((value) => value.clear());
     copyOwner.update(() => userId);
-    if (previous !== null && left.length > 0) {
-      unsentOf(previous).update(() => packed);
+    if (previous !== null && left) {
+      unsentOf(previous).update(() => left);
       status.tell(
         "이 브라우저를 쓰던 다른 계정에 저장하지 못한 것이 있어 따로 두었습니다. 그 계정으로 로그인하면 이어서 저장합니다.",
       );
@@ -95,7 +101,6 @@ export function createSync({
       status.tell("이 브라우저에 적어 둔 것을 계정에 합쳤습니다.");
       tellAll(joins.flatMap((join) => join()));
     }
-    joining = undefined;
     return true;
   };
 
@@ -113,7 +118,6 @@ export function createSync({
 
   const work = async () => {
     if (stopped) return;
-    // 보내기 전에도 묻는다. 끊긴 것을 여기서 알면 보낸 것이 서버에 들어갔는지 모르는 일이 줄어든다
     await check();
     if (stale || !isMine()) {
       const data = await api.data();
@@ -123,6 +127,7 @@ export function createSync({
       stale = false;
       freshAt = Date.now();
     }
+    joining = undefined; // 다른 탭의 답이 먼저였으면 버린다
     status.set({ asking: false });
     for (const value of values) await push(value);
   };
@@ -134,6 +139,8 @@ export function createSync({
       return `서버가 받지 않아 계정에 저장하지 못했습니다: ${refused.map(({ label }) => label).join(", ")}. 이 브라우저에는 남아 있습니다. 너무 길거나 많은 것을 고치면 다시 저장합니다.`;
     if (failures > 0 && waiting.length > 0)
       return "계정에 아직 저장하지 못한 것이 있습니다. 이 브라우저에 두고 다시 보냅니다.";
+    if (failures > 0 && status.current().asking)
+      return "계정에 연결하지 못했습니다. 이 브라우저의 것은 그대로 있고, 다시 시도하고 있습니다.";
     return null;
   };
 
@@ -149,7 +156,7 @@ export function createSync({
       failures += 1;
       plan(Math.min(RETRY_MS.first * 2 ** (failures - 1), RETRY_MS.max));
     }
-    if (!stopped) status.set({ stuck: describe() });
+    if (!stopped) status.set({ stuck: describe(), syncing: failures === 0 && isMine() });
   };
 
   const start = () => {
@@ -185,7 +192,7 @@ export function createSync({
       document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("focus", refresh);
       window.removeEventListener("online", refresh);
-      status.set({ asking: false, stuck: null });
+      status.set({ asking: false, syncing: null, stuck: null });
     };
   };
 
@@ -201,15 +208,20 @@ export function createSync({
       if (unsent().length > 0) await run();
       return unsent().length === 0;
     },
-    /** 로그아웃하거나 지운다. 요청이 되면 사본을 비운다. 다른 탭이 빈 사본을 서버로 보내지 않게 잠그고 주인부터 지운다 */
-    leave: <T>(request: () => Promise<T>): Promise<T> =>
+    /**
+     * 로그아웃하거나 지운다. 요청이 되면 사본을 비운다. 다른 탭이 빈 사본을 서버로 보내지 않게 잠그고 주인부터 지운다.
+     * keep 이면 그사이 다른 탭에서 적은 것을 다시 로그인할 때까지 따로 둔다
+     */
+    leave: <T>(request: () => Promise<T>, keep: boolean): Promise<T> =>
       oneAtATime(async () => {
         const result = await request();
         stopped = true;
         clearTimeout(timer);
         if (isMine()) {
+          const left = keep ? packUnsent() : undefined;
           copyOwner.clear();
           values.forEach((value) => value.clear());
+          if (left) unsentOf(userId).update(() => left);
         }
         return result;
       }),

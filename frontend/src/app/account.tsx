@@ -15,6 +15,7 @@ import {
   meQuery,
   type User,
 } from "@/lib/api/account";
+import { ApiError } from "@/lib/api/client";
 import { exportBackup } from "@/lib/backup-store";
 import { useAccountStatus } from "@/lib/hooks/use-account-status";
 import { useStoredValue } from "@/lib/hooks/use-stored-value";
@@ -26,12 +27,15 @@ const RETRY_MS = 30_000;
 
 /** 로그인을 쓰지 않는 서버(PC 앱, 개발 서버)이거나 아직 모르면 undefined */
 function useMe(): Me | undefined {
-  const { value: owner } = useStoredValue(copyOwner);
-  const { data } = useQuery({
+  const { data, isPending } = useQuery({
     ...meQuery,
-    // 로그인했던 사람만 다시 묻는다. 서버가 돌아오면 이어서 저장한다
-    refetchInterval: ({ state }) => (state.error && owner ? RETRY_MS : false),
+    // 서버가 돌아오면 이어서 저장한다
+    refetchInterval: ({ state }) => (state.error ? RETRY_MS : false),
   });
+  const alone = !isPending && !(data?.login_enabled && data.user);
+  useEffect(() => {
+    if (alone) accountStatus.set({ syncing: false });
+  }, [alone]);
   return data?.login_enabled ? data : undefined;
 }
 
@@ -61,9 +65,11 @@ export function Account() {
 
 function SignedIn({ user }: { user: User }) {
   const client = useQueryClient();
-  const { asking } = useAccountStatus();
+  const { asking, stuck } = useAccountStatus();
   const [dialog, setDialog] = useState<"logout" | "delete">();
-  const [busy, setBusy] = useState(false);
+  /** 하는 동안 적은 것은 갈 곳이 없어 화면을 막는다 */
+  const [busy, setBusy] = useState<string>();
+  const [problem, setProblem] = useState<string>();
   const menu = useRef<HTMLDetailsElement>(null);
   const [sync] = useState(() =>
     createSync({
@@ -83,34 +89,44 @@ function SignedIn({ user }: { user: User }) {
     return () => document.removeEventListener("pointerdown", closeOutside);
   }, []);
 
-  const attempt = async (failure: string, work: () => Promise<void>) => {
-    if (menu.current) menu.current.open = false;
-    setBusy(true);
+  /** 누른 단추가 메뉴와 함께 사라진다. 창을 닫으면 초점이 이리로 돌아온다 */
+  const closeMenu = () => {
+    if (!menu.current?.open) return;
+    menu.current.open = false;
+    menu.current.querySelector("summary")?.focus();
+  };
+  const attempt = async (doing: string, failure: string, work: () => Promise<void>) => {
+    closeMenu();
+    setBusy(doing);
+    setProblem(undefined);
     try {
       await work();
-    } catch {
-      accountStatus.tell(failure);
+    } catch (error) {
+      const ended = error instanceof ApiError && error.status === 401;
+      if (ended) void client.invalidateQueries({ queryKey: meQuery.queryKey });
+      const text = ended
+        ? "로그인이 이미 끝나 있습니다. 다시 로그인해 확인하세요."
+        : `${failure} 잠시 뒤 다시 시도하세요.`;
+      if (asking) setProblem(text);
+      else accountStatus.tell(text);
     } finally {
-      setBusy(false);
+      setBusy(undefined);
     }
   };
   const signedOut = () =>
     client.setQueryData<Me>(meQuery.queryKey, { login_enabled: true, user: null });
 
-  const leave = () =>
-    attempt("로그아웃하지 못했습니다. 잠시 뒤 다시 시도하세요.", async () => {
-      const { redirect_to } = await sync.leave(logout);
+  /** ask 면 저장하지 못한 것이 있을 때 먼저 묻는다 */
+  const leave = (ask: boolean) =>
+    attempt("로그아웃하는 중입니다", "로그아웃하지 못했습니다.", async () => {
+      if (ask && !(await sync.flush())) return setDialog("logout");
+      const { redirect_to } = await sync.leave(logout, ask);
       signedOut();
       window.location.assign(redirect_to);
     });
-  const askLeave = () =>
-    attempt("로그아웃하지 못했습니다. 잠시 뒤 다시 시도하세요.", async () => {
-      if (await sync.flush()) await leave();
-      else setDialog("logout");
-    });
   const erase = () =>
-    attempt("지우지 못했습니다. 잠시 뒤 다시 시도하세요.", async () => {
-      await sync.leave(deleteMyData);
+    attempt("지우는 중입니다", "지우지 못했습니다.", async () => {
+      await sync.leave(deleteMyData, false);
       signedOut();
       accountStatus.tell("chartline 에 둔 데이터를 모두 지우고 로그아웃했습니다.");
     });
@@ -120,35 +136,27 @@ function SignedIn({ user }: { user: User }) {
     <>
       <details
         ref={menu}
-        onKeyDown={({ key, currentTarget }) => {
-          if (key !== "Escape") return;
-          currentTarget.open = false;
-          currentTarget.querySelector("summary")?.focus();
+        onKeyDown={({ key }) => {
+          if (key === "Escape") closeMenu();
         }}
       >
         <summary aria-label={`${user.nickname} 계정 메뉴`}>
           <span>{user.nickname}</span>
         </summary>
         <div className="card">
-          <button type="button" disabled={busy} onClick={askLeave}>
+          <button type="button" onClick={() => void leave(true)}>
             로그아웃
           </button>
           <button
             type="button"
-            disabled={busy}
             onClick={() => {
-              if (menu.current) menu.current.open = false;
+              closeMenu();
               setDialog("delete");
             }}
           >
             내 데이터 지우기
           </button>
-          <Link
-            href="/privacy"
-            onClick={() => {
-              if (menu.current) menu.current.open = false;
-            }}
-          >
+          <Link href="/privacy" onClick={closeMenu}>
             개인정보 처리방침
           </Link>
         </div>
@@ -168,6 +176,7 @@ function SignedIn({ user }: { user: User }) {
               <b>계정의 것만 쓰기</b>: 이 브라우저에 적어 둔 것은 지워지고 되돌릴 수 없습니다.
             </li>
           </ul>
+          {(problem ?? stuck) && <p role="alert">{problem ?? stuck}</p>}
           <div className="tools">
             <button type="button" className="primary" onClick={() => sync.answer(true)}>
               합치기
@@ -177,6 +186,9 @@ function SignedIn({ user }: { user: User }) {
             </button>
             <button type="button" onClick={exportBackup}>
               먼저 파일로 내보내기
+            </button>
+            <button type="button" onClick={() => void leave(false)}>
+              취소하고 로그아웃
             </button>
           </div>
         </Modal>
@@ -198,7 +210,7 @@ function SignedIn({ user }: { user: User }) {
               type="button"
               onClick={() => {
                 cancel();
-                void leave();
+                void leave(false);
               }}
             >
               그래도 로그아웃
@@ -230,6 +242,11 @@ function SignedIn({ user }: { user: User }) {
               지우기
             </button>
           </div>
+        </Modal>
+      )}
+      {busy && (
+        <Modal title={busy}>
+          <p>잠시만 기다려 주세요.</p>
         </Modal>
       )}
     </>

@@ -13,6 +13,7 @@ import {
 import { exportBackup } from "@/lib/backup-store";
 import { isoDate } from "@/lib/chart-data";
 import { holdings } from "@/lib/holdings";
+import { useAccountStatus } from "@/lib/hooks/use-account-status";
 import { useStoredValue } from "@/lib/hooks/use-stored-value";
 import { useToday } from "@/lib/hooks/use-today";
 import { myPrices } from "@/lib/my-prices";
@@ -20,7 +21,7 @@ import { notes } from "@/lib/notes";
 import { sales } from "@/lib/sales";
 import { watchlist } from "@/lib/watchlist";
 
-/** 내보낸 지 오래됐고 그 뒤 바뀐 것이 있으면 알린다. 브라우저 기록을 지우면 되살릴 수 없다. 계정에 저장하면 알리지 않는다 */
+/** 내보낸 지 오래됐고 그 뒤 바뀐 것이 있으면 알린다. 브라우저 기록을 지우면 되살릴 수 없다. 계정과 맞추고 있으면 알리지 않는다 */
 export function BackupReminder() {
   const { value: state } = useStoredValue(backupState);
   const { value: watched } = useStoredValue(watchlist);
@@ -29,11 +30,12 @@ export function BackupReminder() {
   const { value: memos } = useStoredValue(notes);
   const { value: sold } = useStoredValue(sales);
   const { value: owner } = useStoredValue(copyOwner);
+  const { syncing } = useAccountStatus();
   const [done, setDone] = useState<string>();
   const box = useRef<HTMLDivElement>(null);
   const today = useToday();
   const backup =
-    owner === null && watched && prices && own && memos && sold
+    (owner === null || syncing === false) && watched && prices && own && memos && sold
       ? { watchlist: watched, prices, holdings: own, notes: memos, sales: sold }
       : undefined;
   const first = backup !== undefined && !state && !isEmpty(backup);
@@ -55,7 +57,8 @@ export function BackupReminder() {
             {state.exported
               ? `마지막으로 내보낸 지 ${daysBetween(state.exported, today)}일 지났고, 그 뒤 바뀐 것이 있습니다.`
               : "아직 파일로 내보낸 적이 없습니다."}{" "}
-            인터넷 사용 기록을 지우면 적어 둔 것이 모두 사라집니다.
+            인터넷 사용 기록을 지우면 {owner && "계정에 저장하지 못한 채 "}적어 둔 것이 모두
+            사라집니다.
           </span>
           <button
             type="button"

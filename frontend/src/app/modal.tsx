@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useId, useRef } from "react";
+import { type ReactNode, useId, useLayoutEffect, useRef } from "react";
 
 /** 답해야 넘어가는 창. onCancel 이 없으면 Esc 로 닫히지 않는다 */
 export function Modal({
@@ -12,7 +12,8 @@ export function Modal({
 }) {
   const box = useRef<HTMLDialogElement>(null);
   const id = useId();
-  useEffect(() => {
+  // 창이 문서에서 빠지기 전에 닫아야 초점이 열기 전 자리로 돌아간다
+  useLayoutEffect(() => {
     const dialog = box.current;
     dialog?.showModal();
     return () => dialog?.close();
