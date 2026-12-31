@@ -24,6 +24,7 @@ export function SymbolInfo({
   code: string;
   /** 차트와 같은 끝 날짜. 배당 칸과 같은 응답을 쓴다 */
   to: string;
+  /** 받는 중이면 undefined, 예정이 없으면 null */
   next: Earnings["next"] | undefined;
   earningsFailed: boolean;
 }) {
@@ -74,6 +75,8 @@ export function SymbolInfo({
             </>
           ) : earningsFailed ? (
             "받지 못했습니다"
+          ) : next === undefined ? (
+            "…"
           ) : (
             UNKNOWN
           )}

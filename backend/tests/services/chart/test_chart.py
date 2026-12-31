@@ -1,3 +1,4 @@
+import asyncio
 import random
 from datetime import UTC, date, datetime, timedelta
 
@@ -197,6 +198,43 @@ async def test_not_found_is_not_cached() -> None:
     for _ in range(2):
         with pytest.raises(CandlesNotFoundError):
             await chart.daily("X", date(2026, 1, 1), TODAY)
+    assert len(candles.calls) == 2
+
+
+async def test_requests_at_once_share_one_fetch() -> None:
+    # 화면을 열면 차트와 수익률, 배당이 같은 일봉을 함께 묻는다
+    release = asyncio.Event()
+
+    class Slow(FakeCandles):
+        async def daily(self, code: str, start: date, end: date) -> DailyCandles:
+            self.calls.append((code, start, end))
+            await release.wait()
+            return DailyCandles(candles=self.candles)
+
+    candles = Slow()
+    chart = service(candles)
+    first, second = (
+        asyncio.create_task(chart.candles("A", date(2026, 1, 1), TODAY)) for _ in range(2)
+    )
+    await asyncio.sleep(0)
+    first.cancel()  # 먼저 물은 사람이 화면을 닫아도 나머지는 받는다
+    await asyncio.sleep(0)
+    release.set()
+
+    assert (await second).candles == [CANDLE]
+    assert len(candles.calls) == 1
+
+
+async def test_failure_reaches_everyone_waiting_and_is_asked_again() -> None:
+    candles = FakeCandles(CandlesNotFoundError("X"))
+    chart = service(candles)
+    asked = [chart.candles("X", date(2026, 1, 1), TODAY) for _ in range(2)]
+
+    results = await asyncio.gather(*asked, return_exceptions=True)
+
+    assert all(isinstance(result, CandlesNotFoundError) for result in results)
+    candles.error = None
+    assert (await chart.candles("X", date(2026, 1, 1), TODAY)).candles == [CANDLE]
     assert len(candles.calls) == 2
 
 
