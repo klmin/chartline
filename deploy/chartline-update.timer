@@ -1,0 +1,9 @@
+[Unit]
+Description=chartline 새 이미지를 5분마다 확인
+
+[Timer]
+OnBootSec=1min
+OnUnitInactiveSec=5min
+
+[Install]
+WantedBy=timers.target

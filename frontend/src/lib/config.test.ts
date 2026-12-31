@@ -11,4 +11,8 @@ describe("apiBaseUrl", () => {
   it("끝의 슬래시를 뗀다", () => {
     expect(apiBaseUrl("https://api.example.com//")).toBe("https://api.example.com");
   });
+
+  it("슬래시만 주면 화면과 같은 주소", () => {
+    expect(apiBaseUrl("/")).toBe("");
+  });
 });
