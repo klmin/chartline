@@ -5,6 +5,8 @@ RUN corepack enable
 COPY frontend/package.json frontend/pnpm-lock.yaml frontend/pnpm-workspace.yaml ./
 RUN pnpm install --frozen-lockfile
 COPY frontend/ ./
+# 브라우저에 보이는 공개용 키(ADR 0041). 없으면 로고 없이 동작한다
+ARG NEXT_PUBLIC_LOGO_DEV_KEY
 RUN NEXT_PUBLIC_API_BASE_URL=/ pnpm build
 
 FROM python:3.13-slim

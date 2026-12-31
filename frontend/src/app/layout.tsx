@@ -35,6 +35,13 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
             <br />
             TradingView Lightweight Charts™ Copyright (c) 2025 TradingView, Inc.{" "}
             <a href="https://www.tradingview.com/">https://www.tradingview.com/</a>
+            {/* Logo.dev 가 이 링크를 확인한다. noreferrer 를 붙이면 인정하지 않는다(ADR 0041) */}
+            {process.env.NEXT_PUBLIC_LOGO_DEV_KEY && (
+              <>
+                <br />
+                회사 로고: <a href="https://logo.dev">Logo.dev</a>
+              </>
+            )}
           </footer>
         </Providers>
       </body>
