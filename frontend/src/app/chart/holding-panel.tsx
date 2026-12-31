@@ -17,6 +17,7 @@ import {
   setHolding,
   unitPriceText,
 } from "@/lib/holdings";
+import { useStorageNote } from "@/lib/hooks/use-storage-note";
 import { useStoredValue } from "@/lib/hooks/use-stored-value";
 import { addSale, isDay, newSale, type Sale, sales, SALES_MAX } from "@/lib/sales";
 import { isCoin } from "@/lib/symbol-name";
@@ -37,6 +38,7 @@ export function HoldingPanel({
 }) {
   const { value: list, saved } = useStoredValue(holdings);
   const { saved: recorded } = useStoredValue(sales); // 다 팔아 아래 칸이 사라져도 알려야 한다
+  const note = useStorageNote();
   const own = list?.find((item) => item.code === code);
   const full = !own && (list?.length ?? 0) >= HOLDINGS_MAX;
   const [message, setMessage] = useState<string>();
@@ -56,8 +58,8 @@ export function HoldingPanel({
   return (
     <section aria-label="보유" className="card my-prices">
       <InfoTitle title="보유" titleRef={title}>
-        첫 화면의 보유 종목에 모아 보입니다. 지금 쓰는 브라우저나 앱에만 저장하고 서버로 보내지
-        않습니다. 수수료·세금·배당은 넣지 않습니다. 액면분할이 있으면 수량과 가격을 고쳐 적으세요.
+        첫 화면의 보유 종목에 모아 보입니다. {note.kept} 수수료·세금·배당은 넣지 않습니다.
+        액면분할이 있으면 수량과 가격을 고쳐 적으세요.
       </InfoTitle>
       {own && <Summary own={own} close={close} />}
       {full ? (
@@ -84,9 +86,11 @@ export function HoldingPanel({
         />
       )}
       {message && <p role="status">{message}</p>}
-      {!saved && <p role="status">브라우저에 저장하지 못했습니다. 이 탭에서만 유지됩니다.</p>}
+      {!saved && <p role="status">{note.unsaved}</p>}
       {!recorded && (
-        <p role="alert">판 기록을 저장하지 못했습니다. 이 탭을 닫으면 사라지니 따로 적어 두세요.</p>
+        <p role="alert">
+          판 기록을 저장하지 못했습니다. 이 탭을 닫으면 사라질 수 있으니 따로 적어 두세요.
+        </p>
       )}
     </section>
   );

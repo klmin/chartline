@@ -41,14 +41,23 @@ export function parseBackup(text: string): Backup | null {
   }
 }
 
-/** 지금 것을 그대로 두고 파일에만 있는 것을 뒤에 더한다. 자리가 없으면 넣지 않는다 */
+/** 지금 것을 그대로 두고 added 에만 있는 것을 뒤에 더한다. 자리가 없으면 넣지 않는다 */
+export const mergers = {
+  watchlist: (now: Watchlist, added: Watchlist) => added.reduce(addTo, now),
+  prices: mergePrices,
+  // 같은 종목은 앞의 것이 남는다
+  holdings: (now: Holdings, added: Holdings) => parseHoldings([...now, ...added]),
+  notes: mergeNotes,
+  sales: (now: Sales, added: Sales) => parseSales([...now, ...added]),
+};
+
 export function merge(current: Backup, added: Backup): Backup {
   return {
-    watchlist: added.watchlist.reduce(addTo, current.watchlist),
-    prices: mergePrices(current.prices, added.prices),
-    holdings: parseHoldings([...current.holdings, ...added.holdings]), // 같은 종목은 앞의 것이 남는다
-    notes: mergeNotes(current.notes, added.notes),
-    sales: parseSales([...current.sales, ...added.sales]),
+    watchlist: mergers.watchlist(current.watchlist, added.watchlist),
+    prices: mergers.prices(current.prices, added.prices),
+    holdings: mergers.holdings(current.holdings, added.holdings),
+    notes: mergers.notes(current.notes, added.notes),
+    sales: mergers.sales(current.sales, added.sales),
   };
 }
 

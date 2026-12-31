@@ -10,6 +10,7 @@ const PAGES: Record<components["schemas"]["Page"], string> = {
   "/calendar": "경제 일정",
   "/risk": "위험 지표",
   "/about": "소개",
+  "/privacy": "개인정보 처리방침",
   기타: "기타",
 };
 

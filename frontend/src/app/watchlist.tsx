@@ -6,6 +6,7 @@ import { useState } from "react";
 import { quoteQueries } from "@/lib/api/quotes";
 import { backupState } from "@/lib/backup-reminder";
 import { holdings } from "@/lib/holdings";
+import { useStorageNote } from "@/lib/hooks/use-storage-note";
 import { useStoredValue } from "@/lib/hooks/use-stored-value";
 import { useTrends } from "@/lib/hooks/use-trends";
 import { useWatchlist } from "@/lib/hooks/use-watchlist";
@@ -32,6 +33,7 @@ export function Watchlist() {
   const { value: order, saved: orderSaved } = useStoredValue(watchOrder);
   const { value: picked, saved: groupSaved } = useStoredValue(watchGroup);
   const [sorting, setSorting] = useState(false);
+  const note = useStorageNote();
   const groups = groupsIn(items ?? []);
   const group = groups.find(({ key }) => key === picked)?.key ?? "all"; // 고른 묶음이 비면 모두 보인다
   const several = (items?.length ?? 0) > 1;
@@ -42,8 +44,11 @@ export function Watchlist() {
       <header>
         <InfoTitle title="관심종목">
           <p>
-            다른 PC 나 브라우저에는 보이지 않습니다. 내보내기는 관심종목, 내 가격선, 보유 종목,
-            메모, 판 기록을 파일로 저장하고, 가져오기는 지금 목록을 둔 채 파일의 것을 더합니다.
+            {note.account
+              ? "보이는 순서와 묶음은 이 브라우저에만 남습니다."
+              : "다른 PC 나 브라우저에는 보이지 않습니다."}{" "}
+            내보내기는 관심종목, 내 가격선, 보유 종목, 메모, 판 기록을 파일로 저장하고, 가져오기는
+            지금 목록을 둔 채 파일의 것을 더합니다.
           </p>
           <p>
             시세는 1분마다 받는 야후의 비공식 값이라 늦거나 틀릴 수 있습니다. 시각은 그 값이 나온
@@ -107,10 +112,12 @@ export function Watchlist() {
         notesSaved &&
         salesSaved &&
         backupSaved
-      ) && <p role="status">브라우저에 저장하지 못했습니다. 이 탭에서만 유지됩니다.</p>}
+      ) && <p role="status">{note.unsaved}</p>}
       <p>
         <small>
-          이 브라우저나 앱에만 저장되고, 인터넷 사용 기록을 지우면 사라질 수 있습니다.
+          {note.account
+            ? note.kept
+            : "이 브라우저나 앱에만 저장되고, 인터넷 사용 기록을 지우면 사라질 수 있습니다."}
           <LastExport />
         </small>
       </p>

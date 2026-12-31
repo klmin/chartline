@@ -47,6 +47,7 @@ import { IndicatorSettings } from "./indicator-settings";
 import { LineSettings } from "./line-settings";
 import { Dividends } from "./dividends";
 import { MarketIcon } from "../market-icon";
+import { PerAccount } from "../per-account";
 import { HoldingPanel } from "./holding-panel";
 import { LinesPanel } from "./lines-panel";
 import { MyPricesPanel } from "./my-prices";
@@ -333,11 +334,13 @@ function SymbolChart({ code }: { code: string }) {
               />
             ))}
           </div>
-          <MyPricesPanel code={symbolCode} prices={mine} saved={saved} close={close} />
-          {holdable && close !== undefined && (
-            <HoldingPanel code={symbolCode} name={data.symbol.name} close={close} />
-          )}
-          <NotePanel key={`note-${symbolCode}`} code={symbolCode} known={close !== undefined} />
+          <PerAccount>
+            <MyPricesPanel code={symbolCode} prices={mine} saved={saved} close={close} />
+            {holdable && close !== undefined && (
+              <HoldingPanel code={symbolCode} name={data.symbol.name} close={close} />
+            )}
+            <NotePanel key={`note-${symbolCode}`} code={symbolCode} known={close !== undefined} />
+          </PerAccount>
           {hasLines && interval !== "1d" && (
             <p className="muted">금액선은 봉을 바꿔도 일봉으로 계산합니다.</p>
           )}

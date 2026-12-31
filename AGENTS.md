@@ -15,7 +15,7 @@ AI 코딩 도구(Claude Code, Codex 등)가 이 저장소에서 작업·리뷰�
 | 프론트 | Next.js + TypeScript, TradingView Lightweight Charts | 0001 |
 | 백엔드 | Python + FastAPI (모듈러 모놀리스 하나) | 0001, 0002 |
 | 분석 | pandas, SciPy, TA-Lib | 0004 |
-| DB | PostgreSQL + SQLAlchemy, Alembic. 로그인한 사람의 것만 둔다(만드는 중) | 0038 |
+| DB | PostgreSQL + SQLAlchemy, Alembic. 로그인한 사람의 것만 둔다 | 0038 |
 | 시세 | yfinance 로 시작, 제공처 포트 뒤에(나중에 한국투자증권) | 0003 |
 
 ```

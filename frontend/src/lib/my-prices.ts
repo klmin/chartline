@@ -1,5 +1,5 @@
 import { pricePrecision } from "@/lib/price-lines";
-import { createStoredValue } from "@/lib/stored-value";
+import { createOwnedValue } from "@/lib/owned-value";
 import { SYMBOL_CODE } from "@/lib/watchlist";
 
 /** 사용자가 직접 적은 가격(산 가격, 목표가 등). 계산한 금액선과 달리 근거가 없다 */
@@ -21,8 +21,8 @@ export const MIN_PRICE = 10 ** -DIGITS;
 /** 적은 가격이 없을 때(같은 참조라 차트를 다시 만들지 않는다) */
 export const NO_PRICES: readonly MyPrice[] = [];
 
-/** 관심종목처럼 브라우저에 둔다(ADR 0018) */
-export const myPrices = createStoredValue("chartline.my-prices", parseMyPrices);
+/** 관심종목처럼 브라우저에 둔다. 로그인하면 계정에도 저장한다(ADR 0038) */
+export const myPrices = createOwnedValue("chartline.my-prices", parseMyPrices);
 
 /** 형식이 틀린 항목을 버린다. 같은 가격은 뒤의 것이 남는다 */
 export function parseMyPrices(stored: unknown): MyPrices {

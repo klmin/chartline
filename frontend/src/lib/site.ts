@@ -35,6 +35,11 @@ export const PAGES = {
     description:
       "chartline 이 무엇을 보여 주는지, 지지선과 매수 가격을 어떻게 계산하는지, 시세는 어디에서 받는지 설명합니다.",
   },
+  "/privacy": {
+    title: "개인정보 처리방침",
+    description:
+      "chartline 이 무엇을 왜 보관하고 언제 지우는지, 다른 곳에 무엇이 전달되는지 적었습니다.",
+  },
 } as const satisfies Record<string, { title: string; description: string }>;
 
 export type PagePath = keyof typeof PAGES;
