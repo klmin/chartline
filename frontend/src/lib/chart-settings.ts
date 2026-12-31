@@ -1,6 +1,6 @@
 import type { Chart } from "@/lib/api/chart";
 import { INTERVALS, VIEW_RANGES, type ViewRangeKey } from "@/lib/chart-data";
-import { DEFAULT_TOGGLES, type Toggles } from "@/lib/indicators";
+import { DEFAULT_TOGGLES, INDICATORS, type IndicatorParams, type Toggles } from "@/lib/indicators";
 import {
   DEFAULT_LINE_TOGGLES,
   LINE_SETS,
@@ -13,7 +13,7 @@ import { createStoredValue } from "@/lib/stored-value";
 /** 브라우저에 기억하는 차트 화면 설정. 모든 종목에 함께 쓴다 */
 export type ChartSettings = {
   range: ViewRangeKey;
-  /** 봉: 일·주·월 */
+  /** 봉: 일·주·월·년 */
   interval: Chart["interval"];
   /** 가격축을 로그 눈금으로 */
   log: boolean;
@@ -26,6 +26,8 @@ export type ChartSettings = {
   /** 실적 발표일을 점으로 찍는다 */
   earnings: boolean;
   toggles: Toggles;
+  /** 바꾼 지표 기간. lineParams 처럼 기본값과 다른 것만 둔다 */
+  indicatorParams: IndicatorParams;
   lineToggles: LineToggles;
   /** 기본값과 다른 파라미터만 둔다. 서버의 기본값이 바뀌면 나머지는 새 기본값을 따른다 */
   lineParams: LineSetParams;
@@ -40,6 +42,7 @@ export const DEFAULT_SETTINGS: ChartSettings = {
   dividends: false,
   earnings: false,
   toggles: DEFAULT_TOGGLES,
+  indicatorParams: {},
   lineToggles: DEFAULT_LINE_TOGGLES,
   lineParams: {},
 };
@@ -51,6 +54,7 @@ export function parseSettings(stored: unknown): ChartSettings {
   const own = record(stored);
   const { range, interval, log, turnover, cost, dividends, earnings, toggles, lineToggles } = own;
   const params = record(own.lineParams);
+  const periods = record(own.indicatorParams);
   return {
     range: VIEW_RANGES.find(({ key }) => key === range)?.key ?? DEFAULT_SETTINGS.range,
     interval: INTERVALS.find(({ key }) => key === interval)?.key ?? DEFAULT_SETTINGS.interval,
@@ -60,6 +64,12 @@ export function parseSettings(stored: unknown): ChartSettings {
     dividends: dividends === true,
     earnings: earnings === true,
     toggles: mergeToggles(DEFAULT_TOGGLES, toggles),
+    indicatorParams: Object.fromEntries(
+      INDICATORS.flatMap(({ key }) => {
+        const value = periods[key];
+        return typeof value === "string" && /^[\d.,]{1,40}$/.test(value) ? [[key, value]] : [];
+      }),
+    ),
     lineToggles: mergeToggles(DEFAULT_LINE_TOGGLES, lineToggles),
     lineParams: Object.fromEntries(
       LINE_SETS.map(({ key }) => [key, parseParams(params[key])] as const).filter(

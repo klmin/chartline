@@ -106,6 +106,17 @@ export function linesOf(lines: readonly PriceLine[], formula: string): PriceLine
 /** 선을 그리지 않을 때 넘긴다(같은 참조라 차트를 다시 만들지 않는다) */
 export const NO_LINES: readonly PriceLine[] = [];
 
+/** 켜 둔 묶음의 선. 뺄 것이 없으면 받은 목록을 그대로 준다(같은 참조라 차트를 다시 만들지 않는다) */
+export function linesOn(
+  lines: readonly PriceLine[] = NO_LINES,
+  toggles: LineToggles,
+): readonly PriceLine[] {
+  const formulas = new Set(LINE_SETS.filter((s) => toggles[s.key]).map((s) => s.formula));
+  const on = lines.filter((line) => formulas.has(line.formula.name));
+  if (on.length === 0) return NO_LINES;
+  return on.length === lines.length ? lines : on;
+}
+
 /** 선이 없어 응답에 근거가 없을 때, 계산식 목록의 기본값과 바꾼 값으로 근거를 만든다 */
 export function requestedRef(formula: Formula, params: LineParams = {}): FormulaRef {
   return {

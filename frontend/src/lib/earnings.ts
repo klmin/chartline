@@ -6,6 +6,7 @@ import type { Watchlist } from "@/lib/watchlist";
 function periodStart(day: string, interval: Chart["interval"]): string {
   if (interval === "1d") return day;
   if (interval === "1mo") return `${day.slice(0, 7)}-01`;
+  if (interval === "1y") return `${day.slice(0, 4)}-01-01`;
   const date = new Date(day); // 날짜만 적으면 UTC 자정이다
   date.setUTCDate(date.getUTCDate() - ((date.getUTCDay() + 6) % 7));
   return date.toISOString().slice(0, 10);

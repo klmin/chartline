@@ -8,7 +8,7 @@ export type Trend = "up" | "down" | "flat";
 
 /** 국내 관례: 상승 빨강, 하락 파랑 */
 export const TREND_COLORS: Record<Trend, ThemeColor | undefined> = {
-  up: { light: "#e03131", dark: "#ff8787" },
+  up: { light: "#e03131", dark: "#fa5252" },
   down: { light: "#1c7ed6", dark: "#4dabf7" },
   flat: undefined,
 };

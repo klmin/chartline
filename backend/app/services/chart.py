@@ -61,7 +61,7 @@ def warmup_start(start: date, request: IndicatorRequest, interval: Interval = "1
     if request.empty:
         return first
     bars = max(request.warmup_bars, MIN_WARMUP_BARS) * TRADING_DAYS[interval]
-    # 월봉은 수십 년을 거슬러 date 범위를 벗어날 수 있다. 1900년 앞의 일봉은 없다
+    # 월봉·연봉은 수십 년을 거슬러 date 범위를 벗어날 수 있다. 1900년 앞의 일봉은 없다
     return first - min(to_calendar_days(bars), first - EARLIEST)
 
 

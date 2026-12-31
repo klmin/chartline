@@ -36,10 +36,11 @@ export function DayInfo({
   if (!day) return null;
   const change = changeAt(candles, index);
   const color = change ? TREND_COLORS[change.trend] : undefined;
+  const [up, down] = [TREND_COLORS.up, TREND_COLORS.down].map((c) => c && cssColor(c));
   const items: [name: string, value: string, color?: string][] = [
     ["시가", formatPrice(day.o, precision)],
-    ["고가", formatPrice(day.h, precision)],
-    ["저가", formatPrice(day.l, precision)],
+    ["고가", formatPrice(day.h, precision), up],
+    ["저가", formatPrice(day.l, precision), down],
     ["종가", formatPrice(day.c, precision)],
     ["등락", change?.text ?? "–", color && cssColor(color)],
     ["거래량", day.v == null ? "–" : formatPrice(day.v, 0)],
