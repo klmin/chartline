@@ -1,12 +1,13 @@
-import type { Metadata } from "next";
 import { Suspense } from "react";
+
+import { pageMetadata } from "@/lib/site";
 
 import { Leverage } from "../leverage";
 import { MarketBreadth } from "../market-breadth";
 import { MarketEtfs } from "../market-etfs";
 import { SectorIndexes } from "../sector-indexes";
 
-export const metadata: Metadata = { title: "업종" };
+export const metadata = pageMetadata("/sectors");
 
 export default function SectorsPage() {
   return (

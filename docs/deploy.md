@@ -139,3 +139,12 @@ gcloud compute snapshots list --filter='sourceDisk~/chartline$' --sort-by=~creat
 | 사이트 전체가 안 열림 | 도메인의 A 레코드가 `terraform output -raw ip` 와 같은지, 인증서가 `ACTIVE` 인지 |
 
 서버를 재시작하면 컨테이너는 저절로 켜지고, API 만 1~2분 멈춘다.
+
+## 검색에 나오게 하기
+
+화면마다 제목, 설명, 대표 주소가 있고 `sitemap.xml` 과 `robots.txt` 는 빌드할 때 만든다. 검색에 내보낼 화면을 더하려면 `frontend/src/lib/site.ts` 의 `PAGES` 에 한 줄을 넣는다. 종목마다 주소가 다른 차트와 비교는 내보내지 않는다(ADR 0046).
+
+검색 회사에 사이트를 알리는 일은 처음 한 번 손으로 한다.
+
+1. [Google Search Console](https://search.google.com/search-console): "도메인"으로 `klmin.dev` 를 넣고, 받은 TXT 값을 Cloudflare 의 DNS 에 넣는다. 확인되면 Sitemaps 에 `https://chart.klmin.dev/sitemap.xml` 을 넣는다
+2. [네이버 서치어드바이저](https://searchadvisor.naver.com): `https://chart.klmin.dev` 를 넣고 받은 확인용 HTML 파일(`naver*.html`)을 고치지 말고 `frontend/public/` 에 두어 배포한다. 확인되면 요청 > 사이트맵 제출에 같은 주소를 넣는다

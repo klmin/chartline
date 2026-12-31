@@ -1,9 +1,9 @@
-import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/site";
 
 import { EconomicCalendar } from "../economic-calendar";
 import { OutsideLinks } from "../outside-links";
 
-export const metadata: Metadata = { title: "경제 일정" };
+export const metadata = pageMetadata("/calendar");
 
 export default function CalendarPage() {
   return (
