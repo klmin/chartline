@@ -7,6 +7,7 @@ services:
     pull_policy: never
     environment:
       DATA_GO_KR_SERVICE_KEY: ${DATA_GO_KR_SERVICE_KEY:-}
+      FED_OUTLOOK_ENABLED: ${FED_OUTLOOK_ENABLED:-}
     mem_limit: 1g
     read_only: true
     tmpfs: /tmp

@@ -1,4 +1,5 @@
 import { EarningsSchedule } from "./earnings-schedule";
+import { FedRates } from "./fed-rates";
 import { Holdings } from "./holdings";
 import { MarketOverview } from "./market-overview";
 import { MarketSentiment } from "./market-sentiment";
@@ -14,7 +15,10 @@ export default function Home() {
       <Holdings />
       <Sales />
       <MarketOverview />
-      <MarketSentiment />
+      <div className="aside">
+        <MarketSentiment />
+        <FedRates />
+      </div>
     </main>
   );
 }
