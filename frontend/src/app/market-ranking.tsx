@@ -13,6 +13,7 @@ import { valueText } from "@/lib/ranking";
 import { tickerText } from "@/lib/symbol-name";
 import { cssColor } from "@/lib/theme";
 
+import { InfoTitle } from "./info";
 import { SymbolName } from "./symbol-name";
 
 const MARKETS: Record<RankingQuery["market"], string> = { us: "미국", kr: "국내" };
@@ -39,9 +40,9 @@ export function MarketRanking() {
     window.history.replaceState(null, "", `${path}?${new URLSearchParams(query)}`);
   return (
     <section aria-label="종목 순위" className="card">
-      <h2>
-        {MARKETS[market]} {ORDERS[by]} 순위
-      </h2>
+      <InfoTitle title={`${MARKETS[market]} ${ORDERS[by]} 순위`}>
+        <About market={market} by={by} />
+      </InfoTitle>
       <div className="tools">
         <Choices
           label="시장"
@@ -98,14 +99,20 @@ function Choices<K extends string>({
 
 function Table({ ranking }: { ranking: Ranking }) {
   const [all, setAll] = useState(false);
-  const { market, by, at, stale, items } = ranking;
+  const { market, by, source, at, stale, items } = ranking;
   const approximate = market === "us" && by === "turnover";
   return (
     <>
       <p className="muted">
         {market === "us"
           ? `${timeText(at)} 기준 지연 시세(많게는 20분 늦습니다)`
-          : `${at} 하루 시세(하루 한 번, 다음 영업일 오후에 나옵니다)`}
+          : `${at} 하루 시세`}
+        {` · 출처 ${source}`}
+        {market === "kr" && "(공공데이터포털)"}
+      </p>
+      <p className="muted">
+        {approximate && "거래대금은 어림값이라 급등락한 종목은 실제와 많이 다를 수 있습니다. "}
+        순위는 매매 신호가 아닙니다.
       </p>
       {stale && <p role="status">새 값을 받지 못해 마지막으로 받은 순위를 보입니다.</p>}
       <table>
@@ -132,7 +139,6 @@ function Table({ ranking }: { ranking: Ranking }) {
           {all ? `${SHOWN}위까지만 보기` : `${items.length - SHOWN}개 더 보기`}
         </button>
       )}
-      <Notes {...ranking} />
     </>
   );
 }
@@ -158,36 +164,33 @@ function Row({ item, value }: { item: Ranking["items"][number]; value: string })
   );
 }
 
-function Notes({ market, by, source }: Ranking) {
+function About({ market, by }: RankingQuery) {
+  if (market === "kr")
+    return (
+      <>
+        <p>코스피와 코스닥의 주식입니다. ETF 와 코넥스는 넣지 않았습니다.</p>
+        <p>하루 한 번, 다음 영업일 오후에 나오는 값입니다.</p>
+        {by === "market_cap" && <p>우선주는 보통주와 따로 셉니다.</p>}
+      </>
+    );
   return (
-    <ul className="muted">
-      {market === "us" ? (
-        <>
-          <li>
-            나스닥, 뉴욕, 아메리칸 거래소의 1달러 이상인 주식입니다. ETF 와 시가총액을 모르는 종목은
-            넣지 않았습니다.
-          </li>
-          {by === "turnover" && (
-            <li>
-              거래대금은 (고가+저가+현재가)÷3 에 거래량을 곱한 어림값입니다. 하루에 크게 움직인
-              종목은 실제와 많이 다를 수 있고, 비슷한 종목끼리는 순서가 바뀔 수 있습니다.
-            </li>
-          )}
-          {by === "market_cap" && (
-            <li>
-              같은 회사의 주식이 여럿이면(GOOGL 과 GOOG) 거래대금이 가장 큰 하나로 셉니다. 외국
-              회사도 미국에 상장했으면 회사 전체의 시가총액으로 들어갑니다.
-            </li>
-          )}
-          <li>{source} 의 비공식 시세라 틀릴 수 있습니다.</li>
-        </>
-      ) : (
-        <>
-          <li>코스피와 코스닥의 주식입니다. ETF 와 코넥스는 넣지 않았습니다.</li>
-          {by === "market_cap" && <li>우선주는 보통주와 따로 셉니다.</li>}
-          <li>출처: {source}(공공데이터포털)</li>
-        </>
+    <>
+      <p>
+        나스닥, 뉴욕, 아메리칸 거래소의 1달러 이상인 주식입니다. ETF 와 시가총액을 모르는 종목은
+        넣지 않았습니다. 비공식 시세라 틀릴 수 있습니다.
+      </p>
+      {by === "turnover" && (
+        <p>
+          거래대금은 (고가+저가+현재가)÷3 에 거래량을 곱해 어림합니다. 비슷한 종목끼리는 순서가 바뀔
+          수 있습니다.
+        </p>
       )}
-    </ul>
+      {by === "market_cap" && (
+        <p>
+          같은 회사의 주식이 여럿이면(GOOGL 과 GOOG) 거래대금이 가장 큰 하나로 셉니다. 외국 회사도
+          미국에 상장했으면 회사 전체의 시가총액으로 들어갑니다.
+        </p>
+      )}
+    </>
   );
 }

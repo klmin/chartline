@@ -18,6 +18,23 @@ class _Loaded[T]:
     ttl: float
 
 
+class Pause:
+    """실패한 뒤 다시 부르지 않는 동안. 한 제공처의 값 여럿이 하나를 함께 쓰면 하나가 실패할 때 모두 쉰다"""
+
+    def __init__(self) -> None:
+        self.error: ProviderError | None = None
+        self._until = 0.0
+
+    def start(self, until: float, error: ProviderError) -> None:
+        self._until, self.error = until, error
+
+    def end(self) -> None:
+        self.error = None
+
+    def active(self, now: float) -> bool:
+        return self.error is not None and now < self._until
+
+
 class Latest[T]:
     """보는 사람이 있을 때만 받고, 동시에 온 요청은 한 번 받은 것을 나눠 쓴다. 받지 못하면 retry_seconds 동안 다시 부르지 않는다"""
 
@@ -29,6 +46,7 @@ class Latest[T]:
         ttl_seconds: float | Callable[[], float],  # 함수면 받을 때마다 묻는다
         retry_seconds: float = 60.0,
         wait_seconds: float = 10.0,
+        pause: Pause | None = None,
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
         self._name = name
@@ -38,7 +56,7 @@ class Latest[T]:
         self._wait = wait_seconds
         self._clock = clock
         self._loaded: _Loaded[T] | None = None
-        self._failure: tuple[float, ProviderError] | None = None  # 다시 받아도 되는 때, 까닭
+        self._pause = pause or Pause()
         self._task: asyncio.Task[None] | None = None
         self._started = 0.0
 
@@ -53,7 +71,7 @@ class Latest[T]:
 
     async def get(self, max_age: float | None = None) -> tuple[T, bool]:
         """값과, 그 값이 낡았는지. max_age 를 주면 ttl 대신 쓴다. 한 번도 받지 못했으면 ProviderError"""
-        if not self._fresh(max_age) and self._may_load():
+        if not self._fresh(max_age) and not self._pause.active(self._clock()):
             if self._task is None:
                 self._started = self._clock()
                 self._task = asyncio.create_task(self._refresh(), name=self._name)
@@ -61,7 +79,7 @@ class Latest[T]:
             left = self._started + self._wait - self._clock()
             await asyncio.wait({self._task}, timeout=max(left, 0))
         if self._loaded is None:
-            raise self._failure[1] if self._failure else ProviderError(f"{self._name}: timeout")
+            raise self._pause.error or ProviderError(f"{self._name}: timeout")
         return self._loaded.value, not self._fresh(max_age)
 
     async def get_or_none(self) -> T | None:
@@ -77,9 +95,6 @@ class Latest[T]:
         age = self._loaded.ttl if max_age is None else max_age
         return self._clock() < self._loaded.at + age
 
-    def _may_load(self) -> bool:
-        return self._failure is None or self._clock() >= self._failure[0]
-
     def _next_ttl(self) -> float:
         return self._ttl() if callable(self._ttl) else self._ttl
 
@@ -87,12 +102,12 @@ class Latest[T]:
         try:
             value = await self._load()
             self._loaded = _Loaded(value, self._clock(), self._next_ttl())
-            self._failure = None
+            self._pause.end()
         except Exception as error:  # 뒤에서 이어질 수 있는 작업이라 여기서 남긴다
             failure = (
                 error if isinstance(error, ProviderError) else ProviderError(type(error).__name__)
             )
             log.warning("%s 를 받지 못했다: %s", self._name, failure)
-            self._failure = self._clock() + min(self._next_ttl(), self._retry), failure
+            self._pause.start(self._clock() + min(self._next_ttl(), self._retry), failure)
         finally:
             self._task = None

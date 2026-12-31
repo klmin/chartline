@@ -139,13 +139,18 @@ class YahooStocks:
         quote: Fetch = fetch_quote,
     ) -> None:
         self._timeout = timeout_seconds
-        self._caller = ThreadedCaller(
-            name="yahoo-stocks",
-            timeout_seconds=timeout_seconds * 2,  # 풀이 차서 기다리는 시간까지
-            max_concurrency=max_concurrency,
-            retry=retry,
-            retryable=retryable,
-        )
+
+        def caller(name: str) -> ThreadedCaller:
+            return ThreadedCaller(
+                name=name,
+                timeout_seconds=timeout_seconds * 2,  # 풀이 차서 기다리는 시간까지
+                max_concurrency=max_concurrency,
+                retry=retry,
+                retryable=retryable,
+            )
+
+        # 종목을 많이 물어도 순위가 밀리지 않게 나눈다
+        self._screens, self._quotes = caller("yahoo-screens"), caller("yahoo-stocks")
         self._screen = screen
         self._quote = quote
 
@@ -164,12 +169,13 @@ class YahooStocks:
             rows = _rows(self._quote(code, self._timeout), "quoteResponse", "result")
             return next((s for row in rows if (s := to_stock(row)) and s.code == code), None)
 
-        return await self._caller.run(load)
+        return await self._quotes.run(load)
 
     async def _top(self, sort: str, low: float, high: float | None = None) -> list[Stock]:
-        return await self._caller.run(
+        return await self._screens.run(
             lambda: to_stocks(self._screen(query(sort, low, high), self._timeout))
         )
 
     def close(self) -> None:
-        self._caller.close()
+        self._screens.close()
+        self._quotes.close()

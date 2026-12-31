@@ -3,12 +3,15 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-import { isMarketPath } from "./market-tabs";
 import { SymbolSearch } from "./symbol-search";
 import { ThemeButton } from "./theme-button";
 
+/** 더하려면 화면 폴더를 만들고 여기에 한 줄을 넣는다. 펼치는 메뉴는 휴대폰과 자판에서 쓰기 어려워 두지 않는다 */
 const MENU = [
   { href: "/", label: "시황" },
+  { href: "/sectors", label: "업종" },
+  { href: "/ranking", label: "순위" },
+  { href: "/calendar", label: "경제 일정" },
   { href: "/compare", label: "종목 비교" },
 ] as const;
 
@@ -35,7 +38,7 @@ export function TopBar() {
             key={href}
             href={href}
             aria-current={
-              (href === "/" ? isMarketPath(path) : path.startsWith(href)) ? "page" : undefined
+              (href === "/" ? path === href : path.startsWith(href)) ? "page" : undefined
             }
           >
             {label}
@@ -43,10 +46,10 @@ export function TopBar() {
         ))}
       </nav>
       {/* 이 바는 화면을 옮겨도 남는다. 화면마다 새 검색 칸을 두어 친 글자와 열린 목록을 넘기지 않는다.
-          시황판의 탭끼리는 같은 칸을 둔다. 새로 두면 누른 탭에서 초점을 뺏는다 */}
+          메뉴의 화면끼리는 같은 칸을 둔다. 새로 두면 누른 메뉴에서 초점을 뺏는다(검색 칸이 없던 비교 화면에서 올 때는 새로 둔다) */}
       {!comparing && (
         <SymbolSearch
-          key={isMarketPath(path) ? "/" : path}
+          key={MENU.some(({ href }) => href === path) ? "/" : path}
           autoFocus={path === "/"}
           onPick={leaveInput}
         />

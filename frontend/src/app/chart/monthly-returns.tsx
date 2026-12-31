@@ -7,6 +7,8 @@ import { signedPercent } from "@/lib/backtest";
 import { TREND_COLORS } from "@/lib/market-overview";
 import { cssColor } from "@/lib/theme";
 
+import { InfoTitle } from "../info";
+
 const SHOWN_YEARS = 10;
 const FULL_COLOR = 0.2; // 이만큼 오르내리면 가장 진하다
 const MAX_SHARE = 45; // 배경에 섞는 비율(%). 더 진하면 글자가 읽히지 않는다
@@ -29,7 +31,11 @@ export function MonthlyReturns({ code, to }: { code: string; to: string }) {
       ) : (
         <>
           <Periods periods={data.periods} />
-          <h3>월별 수익률</h3>
+          <InfoTitle title="월별 수익률(%)" level="h3">
+            앞 달 마지막 종가 대비이고 수정주가 기준입니다. 평균과 오른 해는 {oldest}년부터 끝난
+            달만 모은 것입니다. 해마다 값이 하나뿐이라 표본이 적고, 앞으로도 그렇다는 뜻이 아닙니다.
+          </InfoTitle>
+          {data.ongoing && <p className="muted">기울인 값은 {data.ongoing} 까지의 값입니다.</p>}
           <div className="scroll" role="region" aria-label="월별 수익률 표" tabIndex={0}>
             <table>
               <thead>
@@ -79,12 +85,6 @@ export function MonthlyReturns({ code, to }: { code: string; to: string }) {
               {all ? `최근 ${SHOWN_YEARS}년만 보기` : `${oldest}년부터 모두 보기`}
             </button>
           )}
-          <p className="muted">
-            단위 %. 앞 달 마지막 종가 대비이고 수정주가 기준입니다.
-            {data.ongoing && ` 기울인 값은 ${data.ongoing} 까지의 값입니다.`} 평균과 오른 해는{" "}
-            {oldest}년부터 끝난 달만 모은 것입니다. 해마다 값이 하나뿐이라 표본이 적고, 앞으로도
-            그렇다는 뜻이 아닙니다.
-          </p>
         </>
       )}
     </section>
@@ -105,7 +105,12 @@ function Periods({ periods }: { periods: Data["periods"] }) {
   if (known.length === 0) return null;
   return (
     <>
-      <h3>기간별 수익률</h3>
+      <InfoTitle title="기간별 수익률(%)" level="h3">
+        마지막 봉에서 그만큼 거슬러 간 날까지의 마지막 종가 대비이고 수정주가 기준입니다. 해는 그
+        전해 마지막 종가부터입니다. 적립식은 그날부터 달마다 같은 금액을 샀을 때 넣은 돈 대비
+        수익률이고, 수수료는 넣지 않습니다. 최대 낙폭은 기간 안의 고점(종가)에서 가장 크게 내린
+        폭입니다.
+      </InfoTitle>
       <div className="scroll" role="region" aria-label="기간별 수익률 표" tabIndex={0}>
         <table>
           <thead>
@@ -146,12 +151,6 @@ function Periods({ periods }: { periods: Data["periods"] }) {
           </tbody>
         </table>
       </div>
-      <p className="muted">
-        단위 %. 마지막 봉에서 그만큼 거슬러 간 날까지의 마지막 종가 대비이고 수정주가 기준입니다.
-        해는 그 전해 마지막 종가부터입니다. 적립식은 그날부터 달마다 같은 금액을 샀을 때 넣은 돈
-        대비 수익률이고, 수수료는 넣지 않습니다. 최대 낙폭은 기간 안의 고점(종가)에서 가장 크게 내린
-        폭입니다.
-      </p>
     </>
   );
 }

@@ -1,10 +1,13 @@
 """거래량·거래대금·시가총액 순위와 종목 하나의 회사 값(ADR 0042)."""
 
+import math
 import re
+import time
 from collections.abc import Awaitable, Callable, Iterable
 from dataclasses import dataclass
 from datetime import date, datetime
 from typing import Literal
+from weakref import WeakValueDictionary
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -14,7 +17,7 @@ from app.market.http import ProviderError
 from app.market.popular import POPULAR_ENTRIES
 from app.market.port import StockListSource, StockScreenSource
 from app.market.schemas import Stock
-from app.services.latest import Latest
+from app.services.latest import Latest, Pause
 
 MarketKey = Literal["us", "kr"]
 RankBy = Literal["volume", "turnover", "market_cap"]
@@ -82,21 +85,36 @@ class Market:
     rank_age: float  # 종목 하나를 볼 때 이만큼 지난 시총 순위는 새로 받지 않는다
 
 
-def us_market(source: StockScreenSource) -> Market:
-    known: TtlCache[str, Latest[Stock | None]] = TtlCache(ttl_seconds=24 * HOURS, max_entries=512)
+def us_market(
+    source: StockScreenSource,
+    *,
+    kept: int = 512,  # 마지막 값을 두는 종목 수
+    clock: Callable[[], float] = time.monotonic,
+) -> Market:
+    # 시간이 지나도 버리지 않는다. 장애가 길어도 마지막 값을 보인다
+    recent: TtlCache[str, Latest[Stock | None]] = TtlCache(ttl_seconds=math.inf, max_entries=kept)
+    # recent 에서 밀려나도 받는 중이면 남아 있어 두 번 부르지 않는다
+    alive: WeakValueDictionary[str, Latest[Stock | None]] = WeakValueDictionary()
+    pause = Pause()  # 야후가 막히면 종목을 바꿔도 막힌다
 
     async def find(code: str) -> tuple[Stock | None, bool]:
-        latest = known.get(code)
+        latest = alive.get(code)
         if latest is None:
-            latest = Latest(f"us-stock {code}", lambda: source.stock(code), ttl_seconds=1 * HOURS)
-            known.set(code, latest)
+            latest = alive[code] = Latest(
+                f"us-stock {code}",
+                lambda: source.stock(code),
+                ttl_seconds=1 * HOURS,
+                pause=pause,
+                clock=clock,
+            )
+        recent.set(code, latest)
         return await latest.get()
 
     return Market(
         source=source.name,
         currency="USD",
-        largest=Latest("us-largest", source.largest, ttl_seconds=5 * MINUTES),
-        busiest=Latest("us-busiest", source.busiest, ttl_seconds=5 * MINUTES),
+        largest=Latest("us-largest", source.largest, ttl_seconds=5 * MINUTES, clock=clock),
+        busiest=Latest("us-busiest", source.busiest, ttl_seconds=5 * MINUTES, clock=clock),
         find=find,
         rank_age=1 * HOURS,
     )

@@ -69,6 +69,7 @@ it("거래대금은 어림이라고 적고, 고른 것을 주소에 남긴다", 
   const replace = vi.spyOn(window.history, "replaceState");
   show("by=이상한값", () => Response.json({ ...RANKING, by: "turnover" }));
   expect(await screen.findByText("어림")).toBeTruthy();
+  expect(screen.getByText(/^거래대금은 어림값이라.*매매 신호가 아닙니다/)).toBeTruthy();
   expect(screen.getByRole("button", { name: "거래대금" }).getAttribute("aria-pressed")).toBe(
     "true",
   );
@@ -91,7 +92,8 @@ it("국내는 기준 날짜와 출처를 적는다", async () => {
   );
   expect(await screen.findByText(/^2026-12-30 하루 시세/)).toBeTruthy();
   expect(screen.getByText("1.2조원")).toBeTruthy();
-  expect(screen.getByText("출처: 금융위원회 주식시세정보(공공데이터포털)")).toBeTruthy();
+  expect(screen.getByText(/출처 금융위원회 주식시세정보\(공공데이터포털\)/)).toBeTruthy();
+  expect(screen.getByText("순위는 매매 신호가 아닙니다.")).toBeTruthy();
   expect(screen.getByText(/마지막으로 받은 순위/)).toBeTruthy();
   expect(screen.queryByText("어림")).toBeNull();
 });

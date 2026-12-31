@@ -18,6 +18,7 @@ import { moveIn, removeFrom, type Watchlist as Items, watchlist } from "@/lib/wa
 
 import { BackupReminder, LastExport } from "./backup-reminder";
 import { BackupTools } from "./backup-tools";
+import { InfoTitle } from "./info";
 import { QuoteCard } from "./quote-card";
 
 export function Watchlist() {
@@ -39,7 +40,16 @@ export function Watchlist() {
   return (
     <section aria-label="관심종목" className="card overview">
       <header>
-        <h2>관심종목</h2>
+        <InfoTitle title="관심종목">
+          <p>
+            다른 PC 나 브라우저에는 보이지 않습니다. 내보내기는 관심종목, 내 가격선, 보유 종목,
+            메모, 판 기록을 파일로 저장하고, 가져오기는 지금 목록을 둔 채 파일의 것을 더합니다.
+          </p>
+          <p>
+            시세는 1분마다 받는 야후의 비공식 값이라 늦거나 틀릴 수 있습니다. 시각은 그 값이 나온
+            때입니다. 프리마켓과 애프터마켓의 등락은 바로 앞 정규장 종가 대비입니다.
+          </p>
+        </InfoTitle>
         <div className="tools">
           {several && order && (
             <select
@@ -100,9 +110,7 @@ export function Watchlist() {
       ) && <p role="status">브라우저에 저장하지 못했습니다. 이 탭에서만 유지됩니다.</p>}
       <p>
         <small>
-          지금 쓰는 브라우저나 앱에만 저장됩니다. 다른 PC 나 브라우저에는 보이지 않고, 인터넷 사용
-          기록을 지우면 사라질 수 있습니다. 내보내기는 관심종목, 내 가격선, 보유 종목, 메모, 판
-          기록을 파일로 저장하고, 가져오기는 지금 목록을 둔 채 파일의 것을 더합니다.
+          이 브라우저나 앱에만 저장되고, 인터넷 사용 기록을 지우면 사라질 수 있습니다.
           <LastExport />
         </small>
       </p>
@@ -191,12 +199,6 @@ function Cards({
           </li>
         ))}
       </ul>
-      <p>
-        <small>
-          1분마다 받는 야후의 비공식 시세라 늦거나 틀릴 수 있습니다. 시각은 그 값이 나온 때입니다.
-          프리마켓과 애프터마켓의 등락은 바로 앞 정규장 종가 대비입니다.
-        </small>
-      </p>
     </>
   );
 }

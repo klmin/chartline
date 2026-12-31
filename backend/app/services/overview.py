@@ -60,7 +60,7 @@ class YieldEntry:
 YIELD_NOTE = (
     "장단기 금리차는 10년물 금리에서 2년물이나 3개월물 금리를 뺀 값입니다. 보통은 만기가 긴 쪽이 높아 "
     "플러스이고, 마이너스(역전)면 짧은 쪽이 더 높다는 뜻입니다. 역전은 앞으로 경기가 나빠져 금리가 내릴 것으로 "
-    "보는 사람이 많을 때 나타나지만, 침체가 늘 뒤따르지는 않습니다. 참고값이며 매매 신호가 아닙니다."
+    "보는 사람이 많을 때 나타나지만, 침체가 늘 뒤따르지는 않습니다."
 )
 GROUPS: tuple[tuple[str, tuple[Entry | YieldEntry, ...]], ...] = (
     (
@@ -106,8 +106,8 @@ GROUPS: tuple[tuple[str, tuple[Entry | YieldEntry, ...]], ...] = (
             Entry("^TNX", "percent"),
             YieldEntry("US20Y", "미 국채 20년", 20),
             Entry("^TYX", "percent"),
-            YieldEntry("US10Y-US2Y", "장단기 금리차 (10년-2년)", 10, minus=2),
-            YieldEntry("US10Y-US3M", "장단기 금리차 (10년-3개월)", 10, minus=0.25),
+            YieldEntry("US10Y-US2Y", "금리차 10년-2년", 10, minus=2),
+            YieldEntry("US10Y-US3M", "금리차 10년-3개월", 10, minus=0.25),
         ),
     ),
     (

@@ -1,3 +1,4 @@
+import asyncio
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
@@ -34,6 +35,8 @@ class Us:
             stock("WFC-PD"),
         ]
         self.error: ProviderError | None = None
+        self.stock_error: ProviderError | None = None
+        self.gate: asyncio.Event | None = None
         self.calls: list[str] = []
 
     async def _list(self, name: str) -> list[Stock]:
@@ -50,6 +53,10 @@ class Us:
 
     async def stock(self, code: str) -> Stock | None:
         self.calls.append(code)
+        if self.gate:
+            await self.gate.wait()
+        if self.stock_error:
+            raise self.stock_error
         extra = [stock("TINY", 1)]
         return next((s for s in [*self.stocks, *extra] if s.code == code), None)
 
@@ -137,6 +144,57 @@ async def test_profile_without_cap_or_ranking() -> None:
     apple = await service.profile("AAPL")
     assert apple is not None
     assert (apple.market_cap, apple.market_cap_rank, apple.outside) == (400, None, None)
+
+
+async def test_one_failed_stock_pauses_the_others_but_not_the_ranking() -> None:
+    us, now = Us(), 0.0
+    market = us_market(us, clock=lambda: now)
+    service = RankingService({"us": market})
+    assert await market.find("AAPL") == (us.stocks[0], False)
+    now, us.stock_error = 2 * 3600, ProviderError("down")
+    for code in ("NVDA", "GOOG", "NVDA"):
+        with pytest.raises(ProviderError, match="down"):
+            await market.find(code)
+    assert await market.find("AAPL") == (us.stocks[0], True)
+    assert us.calls == ["AAPL", "NVDA"]
+
+    us.stock_error = None
+    assert (await service.ranking("us", "volume")).items
+    now += 60
+    assert await market.find("GOOG") == (us.stocks[2], False)
+    assert await market.find("AAPL") == (us.stocks[0], False)
+
+
+async def test_last_value_stays_until_pushed_out_by_other_stocks() -> None:
+    us, now = Us(), 0.0
+    market = us_market(us, kept=2, clock=lambda: now)
+    await market.find("AAPL")
+    now, us.stock_error = 30 * 24 * 3600, ProviderError("down")
+    assert await market.find("AAPL") == (us.stocks[0], True)
+    now, us.stock_error = now + 60, None
+    await market.find("NVDA")
+    await market.find("GOOG")
+    us.calls.clear()
+    await market.find("NVDA")
+    assert us.calls == []
+    await market.find("AAPL")
+    assert us.calls == ["AAPL"]
+
+
+async def test_stock_pushed_out_while_loading_is_not_asked_twice() -> None:
+    us = Us()
+    us.gate = asyncio.Event()
+    market = us_market(us, kept=1)
+    waiting = [asyncio.create_task(market.find("AAPL"))]
+    await asyncio.sleep(0)
+    waiting.append(asyncio.create_task(market.find("NVDA")))
+    await asyncio.sleep(0)
+    waiting.append(asyncio.create_task(market.find("AAPL")))
+    await asyncio.sleep(0)
+    us.gate.set()
+    first, _, again = await asyncio.gather(*waiting)
+    assert first == again == (us.stocks[0], False)
+    assert us.calls == ["AAPL", "NVDA"]
 
 
 async def test_unknown_or_unavailable() -> None:

@@ -3,6 +3,8 @@ import { useState } from "react";
 import { useStoredValue } from "@/lib/hooks/use-stored-value";
 import { cleanNote, NOTE_MAX, notes, NOTES_MAX, setNote } from "@/lib/notes";
 
+import { InfoTitle } from "../info";
+
 /** 왜 샀는지, 언제 팔지 적어 두는 칸. 적는 대로 저장해 화면을 옮겨도 남는다 */
 export function NotePanel({
   code,
@@ -22,7 +24,10 @@ export function NotePanel({
   const full = !text && Object.keys(all ?? {}).length >= NOTES_MAX;
   return (
     <section aria-label="메모" className="card note">
-      <h2>메모</h2>
+      <InfoTitle title="메모">
+        적는 대로 지금 쓰는 브라우저나 앱에만 저장하고 서버로 보내지 않습니다. 첫 화면의 내보내기에
+        함께 들어갑니다.
+      </InfoTitle>
       {full ? (
         <p>메모는 {NOTES_MAX}종목까지입니다. 다른 종목의 메모를 비우고 적으세요.</p>
       ) : (
@@ -45,10 +50,6 @@ export function NotePanel({
         </>
       )}
       {!saved && <p role="status">브라우저에 저장하지 못했습니다. 이 탭에서만 유지됩니다.</p>}
-      <p className="muted">
-        적는 대로 지금 쓰는 브라우저나 앱에만 저장하고 서버로 보내지 않습니다. 첫 화면의 내보내기에
-        함께 들어갑니다.
-      </p>
     </section>
   );
 }

@@ -84,7 +84,7 @@ describe("Watchlist", () => {
       ["없음", "–", "–"],
     ]);
     expect(screen.getAllByRole("link")[2]!.getAttribute("href")).toBe("/chart?code=%5ETNX");
-    expect(screen.getByText(/지금 쓰는 브라우저나 앱에만 저장됩니다/)).toBeTruthy();
+    expect(screen.getByText(/이 브라우저나 앱에만 저장되고/)).toBeTruthy();
   });
 
   it.each([

@@ -53,6 +53,7 @@ it("미국 주식의 값을 보이고 모르는 값은 그렇다고 적는다", 
   await waitFor(() => expect(valueOf("배당수익률")).toBe("0.32%"));
   expect(valueOf("다음 실적 발표")).toBe("2027-01-28(예상)28일 뒤");
   expect(valueOf("PBR")).toBe("제공되지 않음");
+  expect(screen.getByText(/^지연 시세 .* 출처 Yahoo Finance$/)).toBeTruthy();
   expect(valueOf("상장주식수")).toBe("145.3억주");
   expect(screen.getByRole("link", { name: "야후 뉴스", hidden: true })).toBeTruthy();
 });

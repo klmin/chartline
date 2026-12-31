@@ -1,4 +1,6 @@
+import asyncio
 import math
+import threading
 from datetime import UTC, datetime
 from typing import Any
 
@@ -128,6 +130,24 @@ class Yahoo:
 
     def source(self) -> YahooStocks:
         return YahooStocks(timeout_seconds=1, retry=NO_WAIT, screen=self.screen, quote=self.quote)
+
+
+async def test_slow_stocks_do_not_hold_the_ranking() -> None:
+    release = threading.Event()
+
+    def slow_quote(code: str, timeout: float) -> Any:
+        release.wait(5)
+        return {}
+
+    source = YahooStocks(
+        timeout_seconds=1, retry=NO_WAIT, screen=lambda *_: body(row()), quote=slow_quote
+    )
+    asking = [asyncio.create_task(source.stock(code)) for code in ("A", "B", "C")]
+    await asyncio.sleep(0.05)
+    assert await asyncio.wait_for(source.largest(), 0.5)
+    release.set()
+    await asyncio.gather(*asking, return_exceptions=True)
+    source.close()
 
 
 async def test_busiest_merges_price_bands() -> None:

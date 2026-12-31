@@ -65,6 +65,7 @@ class Fake:
         self.errors: dict[str, Exception] = {}
         self.calls: list[str] = []
         self.years: set[tuple[int, int]] = set()
+        self.missing_year: int | None = None  # 이 해를 물으면 요청 전체가 실패한다
         self.now = NOW
         self.seconds = 0.0
 
@@ -98,6 +99,8 @@ class FakeSeries:
     ) -> dict[str, dict[date, float]]:
         self._fake.called(self.name)
         self._fake.years.add((first_year, last_year))
+        if last_year == self._fake.missing_year:
+            raise ProviderError("값이 없는 해")
         assert set(codes) == set(SERIES[self._group])
         assert len(codes) == len(set(codes))
         return SERIES[self._group]
@@ -227,6 +230,41 @@ async def test_missing_bea_dates_are_reported() -> None:
     assert result.bea_dates_missing
     assert "GDP" not in {event.name for event in result.events}
     assert result.indicators[0].latest is not None
+
+
+async def test_gdp_is_asked_right_after_the_release_even_if_dates_came_late() -> None:
+    fake = Fake()
+    fake.now = datetime(2027, 1, 28, 12, 0, tzinfo=UTC)  # GDP 90분 전
+    fake.errors["dates"] = ProviderError("down")
+    service = fake.service("gdp")
+    result = await service.current()
+    assert (result.bea_dates_missing, result.indicators[0].failed) == (True, False)
+
+    del fake.errors["dates"]
+    fake.wait(economy.RETRY_SECONDS)
+    assert not (await service.current()).bea_dates_missing
+    before = fake.calls.count("gdp")
+    fake.wait(3600)  # 발표 시각
+    await service.current()
+    assert fake.calls.count("gdp") == before
+    fake.wait(economy.AFTER_RELEASE_SECONDS)
+    await service.current()
+    assert fake.calls.count("gdp") == before + 1
+
+
+@pytest.mark.parametrize(
+    ("month", "asked"),
+    [(1, {(2025, 2026)}), (2, {(2025, 2027), (2025, 2026)}), (3, {(2025, 2027)})],
+)
+async def test_year_without_values_does_not_fail_the_rest(
+    month: int, asked: set[tuple[int, int]]
+) -> None:
+    fake = Fake()
+    fake.now = datetime(2027, month, 2, tzinfo=UTC)
+    fake.missing_year = 2027 if month < 3 else None
+    result = await fake.service("labor").current()
+    assert result.indicators[0].latest is not None
+    assert fake.years == asked
 
 
 async def test_slow_source_does_not_hold_the_rest(monkeypatch: pytest.MonkeyPatch) -> None:

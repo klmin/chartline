@@ -8,7 +8,7 @@ export const metadata: Metadata = { title: "순위", robots: { index: false } };
 
 export default function RankingPage() {
   return (
-    <main className="ranking">
+    <main className="home ranking">
       <h1 className="visually-hidden">순위</h1>
       <Suspense>
         <MarketRanking />
