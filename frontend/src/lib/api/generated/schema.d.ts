@@ -239,6 +239,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/market/rates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Rates
+         * @description 미국 기준금리와 연준 일정(ADR 0040). 확률은 선물 가격으로 직접 계산한 참고값이고 매매 신호가 아니다
+         */
+        get: operations["get_rates_api_market_rates_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/market/sentiment": {
         parameters: {
             query?: never;
@@ -836,6 +856,61 @@ export interface components {
             /** Version */
             version: number;
         };
+        /** FedMeeting */
+        FedMeeting: {
+            /**
+             * Decides
+             * @description 거짓이면 금리를 정하지 않는 회의다
+             */
+            decides: boolean;
+            /**
+             * End
+             * Format: date
+             */
+            end: string;
+            /**
+             * Ends At
+             * Format: date-time
+             * @description 결정을 발표하는 시각
+             */
+            ends_at: string;
+            /**
+             * Start
+             * Format: date
+             * @description 미국 동부 날짜
+             */
+            start: string;
+        };
+        /**
+         * FedRates
+         * @description 제공처마다 따로 받는다. 받지 못한 것은 null 이다
+         */
+        FedRates: {
+            /**
+             * Meetings
+             * @description 끝나지 않은 회의, 가까운 순
+             */
+            meetings: components["schemas"]["FedMeeting"][];
+            /** News */
+            news: components["schemas"]["PressRelease"][] | null;
+            outlook: components["schemas"]["RateOutlook"] | null;
+            /**
+             * Outlook Missing
+             * @description outlook 이 없는 까닭. 설정으로 껐으면 둘 다 null
+             */
+            outlook_missing: string | null;
+            rate: components["schemas"]["PolicyRate"] | null;
+            /**
+             * Releases
+             * @description 지표마다 다음 발표 하나, 가까운 순
+             */
+            releases: components["schemas"]["ReleaseDate"][] | null;
+            /**
+             * Schedule Changed On
+             * @description meetings 를 확인한 뒤에 연준이 새 일정을 낸 날
+             */
+            schedule_changed_on: string | null;
+        };
         /** FillOut */
         FillOut: {
             /** Price */
@@ -1241,6 +1316,38 @@ export interface components {
             start_date: string;
         };
         /**
+         * PolicyRate
+         * @description 하루의 연방기금 목표 범위(low~high)와 실제로 거래된 실효금리. 모두 %(ADR 0040)
+         */
+        PolicyRate: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Effective */
+            effective: number;
+            /** High */
+            high: number;
+            /** Low */
+            low: number;
+        };
+        /**
+         * PressRelease
+         * @description 연준 보도자료. title 은 영어 원문이다
+         */
+        PressRelease: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Title */
+            title: string;
+            /** Url */
+            url: string;
+        };
+        /**
          * PriceLineOut
          * @description 금액선 하나(수평선). 날짜는 거래소 현지 날짜다. 종류에 해당하지 않는 값은 null 이다.
          *
@@ -1297,6 +1404,55 @@ export interface components {
              * Format: date
              */
             valid_from: string;
+        };
+        /** RateOutcome */
+        RateOutcome: {
+            /**
+             * Change Bp
+             * @description 0 은 동결, 양수는 인상
+             */
+            change_bp: number;
+            /**
+             * Probability
+             * @description 0.05 단위로 반올림했다. 1 은 확실하다는 뜻이 아니다
+             */
+            probability: number;
+        };
+        /**
+         * RateOutlook
+         * @description 다음 금리 결정의 어림 확률. 선물 가격으로 직접 계산한 참고값이고 CME FedWatch 가 아니다
+         */
+        RateOutlook: {
+            /**
+             * After
+             * @description 선물이 가리키는 회의 뒤 평균 금리(%)
+             */
+            after: number;
+            /**
+             * At
+             * Format: date-time
+             * @description 쓴 선물 시세 가운데 가장 이른 시각
+             */
+            at: string;
+            /**
+             * Before
+             * @description 회의 전 금리(%)
+             */
+            before: number;
+            /** Contracts */
+            contracts: string[];
+            /** Outcomes */
+            outcomes: components["schemas"]["RateOutcome"][];
+        };
+        /** ReleaseDate */
+        ReleaseDate: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Name */
+            name: string;
         };
         /** ReturnPoint */
         ReturnPoint: {
@@ -2012,6 +2168,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    get_rates_api_market_rates_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FedRates"];
+                };
             };
         };
     };
