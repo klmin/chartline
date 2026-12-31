@@ -2001,9 +2001,7 @@
         "description": "화면(frontend/src/lib/visits.ts)이 보낸다. 유입은 호스트나 utm_source 만 받는다",
         "properties": {
           "path": {
-            "pattern": "^/[a-z0-9/-]{0,60}$",
-            "title": "Path",
-            "type": "string"
+            "$ref": "#/components/schemas/Page"
           },
           "source": {
             "anyOf": [
@@ -2219,6 +2217,18 @@
         ],
         "title": "OverviewQuote",
         "type": "object"
+      },
+      "Page": {
+        "description": "세는 화면. 화면을 더하고 여기에 빠뜨리면 frontend/src/app/admin/names.test.ts 가 실패한다",
+        "enum": [
+          "/",
+          "/chart",
+          "/compare",
+          "/sectors",
+          "기타"
+        ],
+        "title": "Page",
+        "type": "string"
       },
       "PairCorrelation": {
         "properties": {

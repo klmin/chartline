@@ -1320,8 +1320,7 @@ export interface components {
          * @description 화면(frontend/src/lib/visits.ts)이 보낸다. 유입은 호스트나 utm_source 만 받는다
          */
         NewVisit: {
-            /** Path */
-            path: string;
+            path: components["schemas"]["Page"];
             /** Source */
             source?: string | null;
             /** Symbol */
@@ -1394,6 +1393,12 @@ export interface components {
             /** Session */
             session?: ("pre" | "regular" | "post" | "closed") | null;
         };
+        /**
+         * Page
+         * @description 세는 화면. 화면을 더하고 여기에 빠뜨리면 frontend/src/app/admin/names.test.ts 가 실패한다
+         * @enum {string}
+         */
+        Page: "/" | "/chart" | "/compare" | "/sectors" | "기타";
         /** PairCorrelation */
         PairCorrelation: {
             /** A */

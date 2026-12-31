@@ -1,17 +1,18 @@
 """방문 신호를 받고(누구나), 통계와 접속 기록을 준다(관리자만). ADR 0045"""
 
 from datetime import date, datetime
+from enum import StrEnum
 from ipaddress import ip_address
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, Response
-from pydantic import BaseModel, ConfigDict, Field, IPvAnyAddress
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, IPvAnyAddress
 
 from app.core.db import DbError
 from app.market.router import CODE_PATTERN
 from app.user.auth_router import current_user, same_origin, unavailable
 from app.user.sessions import SignedInUser
-from app.visit.store import DAILY_LIMIT, Kind, Visit
+from app.visit.store import DAILY_LIMIT, OTHER, Kind, Visit
 from app.visit.user_agent import browser_of, device_of, is_bot
 from app.visit.visits import Visits
 
@@ -22,12 +23,26 @@ UNKNOWN_COUNTRY = "ZZ"  # 로드 밸런서가 모르면 빈 값을 보낸다. CL
 router = APIRouter(tags=["visits"])
 
 
+class Page(StrEnum):
+    """세는 화면. 화면을 더하고 여기에 빠뜨리면 frontend/src/app/admin/names.test.ts 가 실패한다"""
+
+    HOME = "/"
+    CHART = "/chart"
+    COMPARE = "/compare"
+    SECTORS = "/sectors"
+    OTHER = OTHER
+
+
+def _page(path: object) -> Page:
+    return next((page for page in Page if page == path), Page.OTHER)
+
+
 class NewVisit(BaseModel):
     """화면(frontend/src/lib/visits.ts)이 보낸다. 유입은 호스트나 utm_source 만 받는다"""
 
     model_config = ConfigDict(strict=True, extra="forbid")
 
-    path: str = Field(pattern=r"^/[a-z0-9/-]{0,60}$")
+    path: Annotated[Page, BeforeValidator(_page)]
     symbol: str | None = Field(None, pattern=CODE_PATTERN)
     source: str | None = Field(None, pattern=r"^[a-z0-9._-]{1,100}$")
 

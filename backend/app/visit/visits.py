@@ -13,7 +13,7 @@ from app.visit.store import VisitStore
 
 logger = logging.getLogger(__name__)
 
-PURGE_SECONDS = 3600
+TIDY_SECONDS = 300  # 모아 둔 종목을 쓰고 기한이 지난 것을 지우는 간격
 
 
 @dataclass(frozen=True)
@@ -37,7 +37,7 @@ async def open_visits(settings: Settings) -> AsyncIterator[Visits | None]:
     engine = create_db_engine(settings.database_url.get_secret_value())
     store = VisitStore(engine)
     # 모으기를 꺼도 전에 모은 것은 기한에 지운다
-    purging = asyncio.create_task(_purge_regularly(store))
+    tidying = asyncio.create_task(_tidy_regularly(store))
     try:
         yield (
             Visits(store, settings.auth_issuer, settings.admin_subjects)
@@ -45,15 +45,21 @@ async def open_visits(settings: Settings) -> AsyncIterator[Visits | None]:
             else None
         )
     finally:
-        purging.cancel()
-        await asyncio.gather(purging, return_exceptions=True)
+        tidying.cancel()
+        await asyncio.gather(tidying, return_exceptions=True)
+        await _tidy(store)  # 아직 쓰지 않은 종목을 마저 쓴다
         await engine.dispose()
 
 
-async def _purge_regularly(store: VisitStore) -> None:
+async def _tidy_regularly(store: VisitStore) -> None:
     while True:
-        try:
-            await store.purge()
-        except DbError as error:
-            logger.warning("기한이 지난 방문 기록을 지우지 못했다: %s", error)
-        await asyncio.sleep(PURGE_SECONDS)
+        await _tidy(store)
+        await asyncio.sleep(TIDY_SECONDS)
+
+
+async def _tidy(store: VisitStore) -> None:
+    try:
+        await store.purge()
+        await store.flush()
+    except DbError as error:
+        logger.warning("방문 기록을 정리하지 못했다: %s", error)

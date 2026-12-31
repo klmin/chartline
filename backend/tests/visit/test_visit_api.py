@@ -15,6 +15,7 @@ from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
 from app.core.config import Settings
 from app.core.db import DbError
 from app.main import create_app
+from app.public import create_public_app
 from app.user.auth_router import SESSION_COOKIE
 from app.user.sessions import SignedInUser
 from app.visit.store import Stats, Visit
@@ -113,9 +114,6 @@ def test_unknown_country(site: Site, region: str) -> None:
     "body",
     [
         {},
-        {"path": "chart"},
-        {"path": "/chart?code=AAPL"},
-        {"path": "/" + "a" * 61},
         {"path": "/", "symbol": "<script>"},
         {"path": "/", "source": "https://google.com/search?q=secret"},
         {"path": "/", "source": ""},
@@ -125,6 +123,13 @@ def test_unknown_country(site: Site, region: str) -> None:
 def test_rejects_odd_values(site: Site, body: dict[str, str]) -> None:
     assert site.browser().post("/api/visits", json=body).status_code == 422
     assert not site.store.saved
+
+
+@pytest.mark.parametrize("path", ["/wp-login.php", "/chart?code=AAPL", "chart", 1])
+def test_unknown_page_is_other(site: Site, path: object) -> None:
+    site.browser().post("/api/visits", json={"path": path})
+
+    assert [visit.path for visit in site.store.saved] == ["기타"]
 
 
 def test_rejects_large_body(site: Site) -> None:
@@ -196,6 +201,24 @@ def test_looks_missing_to_everyone_else(site: Site, session: str | None, path: s
 
     assert (response.status_code, response.json()) == (404, {"detail": "Not Found"})
     assert response.json() == site.browser().get("/api/none").json()
+
+
+@pytest.mark.parametrize("method", ["GET", "HEAD", "POST", "DELETE"])
+def test_public_server_does_not_tell_it_apart(tmp_path: Path, method: str) -> None:
+    (tmp_path / "404.html").write_text("화면의 404")
+    app = create_public_app(Settings(_env_file=None), tmp_path)
+    app.state.auth = SimpleNamespace(sessions=MemorySessions(), public_url=SITE)
+    app.state.visits = Visits(MemoryStore(), ISSUER, frozenset({"me"}))
+    member = TestClient(app, base_url=SITE, cookies={SESSION_COOKIE: "member"})
+
+    answers = [
+        (response.status_code, response.content, dict(response.headers))
+        for path in (*ADMIN_PATHS, "/api/admin/visits/", "/api/admin/none", "/api/none")
+        for response in [member.request(method, path)]
+    ]
+
+    assert answers[0][0] == 404
+    assert all(answer == answers[0] for answer in answers)
 
 
 def test_admin_sees(site: Site) -> None:

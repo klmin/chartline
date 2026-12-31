@@ -2,7 +2,7 @@
 
 https://chart.klmin.dev 가 지금 어떻게 떠 있고, 어떻게 바뀌고, 문제가 생기면 무엇을 보는지 적는다. 이유는 [ADR 0037](adr/0037-load-balancer-blue-green.md), 처음부터 만드는 순서와 지우기는 [deploy/gcp/README.md](../deploy/gcp/README.md).
 
-**2027-03-29 까지 [지운다](../deploy/gcp/README.md#지우기).** 서버와 DB 만 저절로 삭제되고 로드 밸런서, NAT, IP, 버킷, 디스크 스냅샷은 남아 요금이 나온다. 스냅샷에는 회원이 적어 둔 것이 들어 있으니 꼭 지운다.
+**2027-03-29 까지 [지운다](../deploy/gcp/README.md#지우기).** 서버와 DB 만 저절로 삭제되고 로드 밸런서, NAT, IP, 버킷, 디스크 스냅샷은 남아 요금이 나온다. 스냅샷에는 회원이 적어 둔 것과 방문자의 IP 가 들어 있으니 꼭 지운다.
 
 ## 구성
 
@@ -109,22 +109,34 @@ gcloud compute ssh chartline --zone=asia-northeast3-a --tunnel-through-iap --com
 
 https://chart.klmin.dev/admin 에서 관리자만 본다([ADR 0045](adr/0045-visit-stats.md)). `ADMIN_SUBJECTS` 가 비어 있으면 화면이 열리지 않고 방문도 모으지 않는다.
 
-**켜기.** 개인정보 처리방침에 방문 기록을 먼저 적는다. 나라를 받으려면 `terraform apply` 도 한다
+**켜기.** 개인정보 처리방침에 방문 기록을 먼저 적는다. 순서를 지킨다
 
-1. https://chart.klmin.dev/api/auth/login 으로 한 번 로그인한다
-2. 내 회원번호(`subject`)를 본다. 마지막으로 로그인한 사람이 맨 위다
+1. **`terraform apply` 를 먼저 한다.** 하지 않으면 나라가 모두 "모름"이고, 방문자가 지어낸 나라를 그대로 믿는다. `X-Client-Region` 이 보이면 된다
+
+   ```bash
+   gcloud compute backend-services describe chartline-api --global --format='value(customRequestHeaders)'
+   ```
+
+2. https://chart.klmin.dev/api/auth/login 으로 한 번 로그인한다
+3. 내 회원번호(`subject`)를 본다. 마지막으로 로그인한 사람이 맨 위다
 
    ```bash
    gcloud compute ssh chartline --zone=asia-northeast3-a --tunnel-through-iap --command='sudo docker exec chartline-db psql -U chartline -c "select u.nickname, u.subject, s.created_at from sessions s join users u on u.id = s.user_id order by s.created_at desc limit 3"'
    ```
 
-3. 서버의 `/opt/chartline/deploy/.env` 에 `ADMIN_SUBJECTS=<회원번호>` 를 넣고, 떠 있는 이미지로 `release.sh` 를 다시 돌린다
+4. 서버의 `/opt/chartline/deploy/.env` 에 `ADMIN_SUBJECTS=<회원번호>` 를 넣고, 떠 있는 이미지로 `release.sh` 를 다시 돌린다
 
-**끄기.** 그 줄을 지우고 `release.sh` 를 다시 돌린다. 이미 모은 것은 기한에 지워진다. 접속 기록을 바로 지우려면
+**끄기.** 그 줄을 지우고 `release.sh` 를 다시 돌린 뒤 아래 명령으로 비운다. 비우지 않아도 기한에는 지워진다
+
+**이 기능이 없는 이미지로 되돌렸을 때.** 지우는 코드도 없어 IP 가 기한 없이 남는다. **되돌린 뒤 꼭 비운다**
 
 ```bash
-gcloud compute ssh chartline --zone=asia-northeast3-a --tunnel-through-iap --command='sudo docker exec chartline-db psql -U chartline -c "truncate visit_logs, visitor_hashes"'
+gcloud compute ssh chartline --zone=asia-northeast3-a --tunnel-through-iap --command='sudo docker exec chartline-db psql -U chartline -c "truncate visit_logs, visitor_hashes" -c "update visit_days set salt = substring(salt for 0)"'
 ```
+
+접속 기록, 방문자 해시, 소금이 지워지고 통계는 남는다. 비운 날에 다시 켜면 다음 날부터 센다.
+
+**스냅샷에는 남는다.** 비워도 앞서 뜬 스냅샷에는 7일까지 남는다. 서버를 지운 뒤의 스냅샷은 저절로 지워지지 않으니 손으로 지운다([지우기](../deploy/gcp/README.md#지우기))
 
 ## DB
 

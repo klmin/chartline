@@ -1,14 +1,16 @@
+import type { components } from "@/lib/api/generated/schema";
 import { DIRECT } from "@/lib/visits";
 
-const PAGES: Record<string, string> = {
+const PAGES: Record<components["schemas"]["Page"], string> = {
   "/": "시황",
   "/chart": "차트",
   "/compare": "종목 비교",
   "/sectors": "업종",
+  기타: "기타",
 };
 
-/** 이름을 정하지 않은 화면은 주소로 보인다 */
-export const pageName = (path: string) => PAGES[path] ?? path;
+/** 나중에 없앤 화면은 주소로 보인다 */
+export const pageName = (path: string) => (PAGES as Record<string, string>)[path] ?? path;
 
 export const sourceName = (source: string) => (source === DIRECT ? "직접 입력·즐겨찾기" : source);
 

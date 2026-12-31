@@ -70,6 +70,7 @@ export function VisitReport() {
         {data.days.length > 1 && <DailyVisitors days={data.days} />}
         <p className="muted">
           방문자는 하루 단위로 셉니다. 같은 사람이 이틀 오면 두 명입니다. 봇과 관리자는 뺍니다.
+          종목은 5분쯤 늦게 더합니다.
         </p>
       </section>
       <div className={styles.rankings}>
