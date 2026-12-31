@@ -3,6 +3,7 @@
 두 주소 모두 인증값(crumb)이 필요하다. 회사 정보 주소(quoteSummary)는 401 로 막는다."""
 
 import asyncio
+import re
 from collections.abc import Callable
 from datetime import UTC, datetime
 from itertools import pairwise
@@ -92,7 +93,7 @@ def to_stock(row: Any) -> Stock | None:
     company = row.get("longName") or row.get("shortName")
     return Stock(
         code=code,
-        name=company or code,
+        name=short_name(company) if company else code,
         company=company,
         price=price,
         change_rate=None if percent is None else percent / 100,
@@ -104,6 +105,19 @@ def to_stock(row: Any) -> Stock | None:
         pbr=pbr if pbr is not None and pbr >= MIN_PBR else None,
         at=datetime.fromtimestamp(time, UTC),
     )
+
+
+_CLASS = re.compile(r",? (Class [A-Z] )?(Common|Ordinary) (Stock|Shares?)$", re.IGNORECASE)
+_LEGAL = re.compile(
+    r"(?<!&)(?<!^News),? (Inc|Incorporated|Corp|Corporation|Co|Limited|Ltd|plc|PBC|N\.V|S\.A)\.?$",
+    re.IGNORECASE,
+)
+
+
+def short_name(company: str) -> str:
+    """화면에 적을 이름. 뜻을 더하지 않고 자리만 차지하는 법인 표기와 주식 종류를 뗀다.
+    "& Co." 와 News Corporation 은 떼면 이름이 깨져 둔다"""
+    return _LEGAL.sub("", _CLASS.sub("", company)) or company
 
 
 def _rows(body: Any, *path: str | int) -> list[Any]:

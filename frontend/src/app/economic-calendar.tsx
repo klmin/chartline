@@ -9,8 +9,10 @@ import {
   type RateDecision,
   type Reading,
 } from "@/lib/api/economy";
+import { daysLeftText, koreaDaysLeft } from "@/lib/earnings";
 import { periodText, rangeText, valueText } from "@/lib/economy";
 import { changeText, koreaTimeText } from "@/lib/fed-rates";
+import { useKoreaToday } from "@/lib/hooks/use-today";
 
 import { InfoTitle } from "./info";
 import { NewYorkFedNotice } from "./new-york-fed-notice";
@@ -71,11 +73,16 @@ function Events({
 }
 
 function EventList({ events }: Pick<Calendar, "events">) {
+  const today = useKoreaToday(); // 화면을 켜 둔 채 자정을 넘겨도 맞는다
   return (
     <ul>
       {events.map(({ name, at }) => (
         <li key={name + at}>
-          {name} <time dateTime={at}>{koreaTimeText(at)}</time>
+          {name}{" "}
+          <span>
+            {today && <small>{daysLeftText(koreaDaysLeft(at, today))}</small>}{" "}
+            <time dateTime={at}>{koreaTimeText(at)}</time>
+          </span>
         </li>
       ))}
     </ul>
@@ -129,10 +136,13 @@ function Decision({ decision }: { decision: RateDecision | null }) {
       {decision ? (
         <p>
           <strong>{changeText(decision.change_bp)}</strong>{" "}
-          {decision.change_bp === 0
-            ? rangeText(decision.low, decision.high)
-            : `${rangeText(decision.previous_low, decision.previous_high)} → ${rangeText(decision.low, decision.high)}`}
-          <small>{decision.decided_on} 회의(미국 날짜). 새 결정은 하루이틀 늦게 보입니다.</small>
+          <span className="nowrap">
+            {decision.change_bp !== 0 &&
+              `${rangeText(decision.previous_low, decision.previous_high)} → `}
+            <b>{rangeText(decision.low, decision.high)}</b>
+          </span>
+          <small>{decision.decided_on} 회의(미국 날짜)</small>
+          <small>새 결정은 하루이틀 늦게 보입니다.</small>
         </p>
       ) : (
         <p>마지막 결정을 받지 못했습니다.</p>
@@ -168,20 +178,32 @@ function Sources({ indicators }: Pick<Calendar, "indicators">) {
   const bls = indicators.find(({ agency }) => agency === "bls");
   const bea = indicators.some(({ agency }) => agency === "bea");
   return (
-    <p className="muted">
-      출처: 뉴욕 연준(금리 결정)
-      {bls && ", 미국 노동통계국 BLS(CPI, PPI, 고용, 실업률"}
-      {bls?.received_at && `. ${koreaTimeText(bls.received_at)}에 받음`}
-      {bls && ")"}
-      {bea && ", 미국 경제분석국 BEA(PCE, GDP)"}.{" "}
-      {indicators.length > 0 && "1년 전과 한 달 전 대비는 직접 계산했습니다. "}
-      <span lang="en">
-        {bls &&
-          "BLS.gov cannot vouch for the data or analyses derived from these data after the data have been retrieved from BLS.gov. "}
-        {bea &&
-          "This product uses the Bureau of Economic Analysis (BEA) Data API but is not endorsed or certified by BEA. "}
-      </span>
+    <div className="sources">
+      <h3>출처</h3>
+      <ul>
+        <li>금리 결정: 뉴욕 연준</li>
+        {bls && (
+          <li>
+            CPI, PPI, 고용, 실업률: 미국 노동통계국 BLS
+            {bls.received_at && `(${koreaTimeText(bls.received_at)}에 받음)`}
+          </li>
+        )}
+        {bea && <li>PCE, GDP: 미국 경제분석국 BEA</li>}
+        {indicators.length > 0 && <li>1년 전과 한 달 전 대비: 직접 계산</li>}
+      </ul>
+      {bls && (
+        <p lang="en" className="notice">
+          BLS.gov cannot vouch for the data or analyses derived from these data after the data have
+          been retrieved from BLS.gov.
+        </p>
+      )}
+      {bea && (
+        <p lang="en" className="notice">
+          This product uses the Bureau of Economic Analysis (BEA) Data API but is not endorsed or
+          certified by BEA.
+        </p>
+      )}
       <NewYorkFedNotice />
-    </p>
+    </div>
   );
 }

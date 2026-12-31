@@ -330,6 +330,10 @@ h3 {
   margin-bottom: 0;
 }
 
+.nowrap {
+  white-space: nowrap;
+}
+
 .muted {
   color: var(--muted);
   font-size: 12px;
@@ -1368,6 +1372,68 @@ a.quote:hover {
   font-size: 0.875rem;
 }
 
+.chart-layout .options {
+  display: contents;
+}
+
+@media (max-width: 600px) {
+  /* 단추가 네 줄이 되면 차트가 첫 화면 밖으로 밀린다 */
+  .chart-layout .options {
+    display: flex;
+    flex: 0 0 100%;
+    gap: 8px;
+    order: 1; /* 단추 설명은 봉 단추 옆에 둔다 */
+    overflow-x: auto;
+    margin-inline: -16px;
+    padding: 3px 16px; /* 초점 테두리가 잘리지 않게 */
+    flex-basis: calc(100% + 32px);
+    scrollbar-width: none;
+  }
+
+  .chart-layout .options > * {
+    flex: none;
+  }
+
+  .year-range {
+    display: grid;
+    grid-template-columns: auto minmax(24px, 1fr) auto;
+    gap: 2px 12px;
+  }
+
+  .year-range small {
+    display: grid;
+  }
+
+  .year-range > small {
+    grid-column: 1 / -1;
+  }
+
+  .year-range .end:last-of-type {
+    text-align: right;
+  }
+
+  .year-range .track {
+    width: auto;
+  }
+
+  .day-info dl {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px;
+  }
+
+  /* 비싼 종목과 코인은 한 줄로 적으면 옆 칸을 덮는다 */
+  .day-info .move span {
+    display: block;
+  }
+}
+
+/* 손가락으로 누르기에는 글자 높이가 낮다 */
+@media (pointer: coarse) {
+  summary {
+    padding-block: 8px;
+  }
+}
+
 main:not(.home) > .symbol-search {
   max-width: 480px;
   margin-bottom: 0.75rem;
@@ -1675,6 +1741,11 @@ main:not(.home) > .symbol-search {
   gap: 0 8px;
 }
 
+.events small {
+  margin-right: 6px;
+  color: var(--accent);
+}
+
 .events time {
   color: var(--muted);
   font-variant-numeric: tabular-nums;
@@ -1695,6 +1766,41 @@ main:not(.home) > .symbol-search {
   font-size: 13px;
 }
 
+.fed-rates .dates li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 8px;
+}
+
+/* 출처와 기관이 정한 문구. 값과 섞여 읽히지 않게 떼어 둔다 */
+.sources {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.sources h3 {
+  margin: 0;
+  font-size: 12px;
+}
+
+:is(.results, .fed-rates) .sources ul {
+  display: grid;
+  gap: 2px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sources .notice {
+  margin: 8px 0 0;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
 .results .decision {
   margin: 8px 0 12px;
   padding: 10px 12px;
@@ -1707,7 +1813,16 @@ main:not(.home) > .symbol-search {
 }
 
 .results .decision strong {
-  font-size: 18px;
+  display: block;
+  font-size: 20px;
+}
+
+.results .decision small {
+  margin-top: 4px;
+}
+
+.results .decision small + small {
+  margin-top: 0;
 }
 
 .results th span {

@@ -15,11 +15,16 @@ export function YearRange({
   precision: number;
 }) {
   const end = (name: string, price: number, day: string, color = TREND_COLORS.up) => (
-    <span>
+    <span className="end">
       {name} <b style={{ color: color && cssColor(color) }}>{formatPrice(price, precision)}</b>{" "}
       <small>
         {day}
-        {close !== undefined && price > 0 && ` · 현재가는 ${distanceText(close / price - 1)}`}
+        {close !== undefined && price > 0 && (
+          <>
+            {" "}
+            <span className="nowrap">현재가는 {distanceText(close / price - 1)}</span>
+          </>
+        )}
       </small>
     </span>
   );
@@ -34,9 +39,7 @@ export function YearRange({
       )}
       {end("52주 최고", high, high_date)}
       <small className="muted">
-        {at !== undefined &&
-          `막대의 세로선이 현재가입니다(최저 0%, 최고 100%로 보면 ${Math.round(at * 100)}%). `}
-        일봉의 고가·저가(수정주가) 기준
+        {at !== undefined && "막대의 세로선이 현재가 · "}일봉의 고가·저가(수정주가) 기준
       </small>
     </p>
   );

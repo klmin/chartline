@@ -69,7 +69,7 @@ export function DayInfo({
               <dd style={{ color: colorOf(trend) }}>{formatPrice(day[key], precision)}</dd>
               {change && (
                 <dd className="move" style={{ color: colorOf(change.trend) }}>
-                  {moveText(change, precision)}
+                  {moveText(change.change, precision)} <span>({change.text})</span>
                 </dd>
               )}
             </div>

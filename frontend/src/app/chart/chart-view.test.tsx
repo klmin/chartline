@@ -60,7 +60,7 @@ let created = 0;
 /** 지금 차트의 바탕색 */
 let background: string | undefined;
 /** 지금 차트의 제목 있는 선 → 창 번호(0 은 메인 창) */
-const panes = new Map<string, number>();
+const panes = new Map<number, string>(); // 창마다 왼쪽 위의 글자
 /** 지금 차트에서 이름표를 감춘 선의 제목 */
 const unlabeled = new Set<string>();
 const createPriceLine = vi.fn((options: { price: number; title: string }) => {
@@ -77,7 +77,6 @@ let primitives: object[] = [];
 const attached = <T extends object>(type: new (...args: never[]) => T) =>
   primitives.filter((p): p is T => p instanceof type);
 /** 거래량 창에 적은 이름과 값 */
-let volumeName = "";
 /** 종가 이름표의 색. 비면 마지막 봉의 색이다 */
 let lastLabel: string | undefined;
 /** 지금 차트의 십자선 이동·누르기 처리와 십자선 방식 */
@@ -106,7 +105,6 @@ vi.mock("lightweight-charts", () => {
     },
     pane = 0,
   ) => {
-    if (options?.title) panes.set(options.title, pane);
     if (!scaleModes.has(pane)) scaleModes.set(pane, defaultMode);
     const { color, priceScaleId } = options ?? {};
     const { formatter: format, minMove } = options?.priceFormat ?? {};
@@ -137,7 +135,7 @@ vi.mock("lightweight-charts", () => {
       // 높이 400 인 창, 200원이 1픽셀, 맨 위가 80,000원
       lastValueData: () => ({ noData: false, price: close }),
       priceToCoordinate: (price: number) => (80000 - price) / 200,
-      getPane: () => ({ getHeight: () => 400 }),
+      getPane: () => ({ getHeight: () => 400, index: pane }),
     };
     return api;
   };
@@ -148,9 +146,9 @@ vi.mock("lightweight-charts", () => {
     createSeriesMarkers: (_series: unknown, marks: { time: string }[]) => {
       marked = marks.map(({ time }) => time);
     },
-    createTextWatermark: () => ({
+    createTextWatermark: ({ index }: { index: number }) => ({
       applyOptions: ({ lines }: { lines: { text: string }[] }) => {
-        volumeName = lines.map(({ text }) => text).join("");
+        panes.set(index, lines.flatMap(({ text }) => text || []).join(" | "));
       },
     }),
     LineStyle: { Dashed: 2 },
@@ -762,12 +760,11 @@ describe("ChartView", () => {
     await screen.findByRole("img", { name: "가격 차트" });
 
     expect(Object.fromEntries(panes)).toEqual({
-      RSI14: 2, // 1 은 거래량
-      "MACD 12,26": 3,
-      "시그널 9": 3,
-      "%K 14,3": 4,
-      "%D 3": 4,
-      ATR14: 5,
+      1: "거래량 10",
+      2: "RSI14 55.50",
+      3: "MACD 12,26 1.00 | 시그널 9 1.00",
+      4: "%K 14,3 81.50 | %D 3 70.00",
+      5: "ATR14 0.1234",
     });
     expect(setData).toHaveBeenCalledWith([{ time: "2026-12-14", value: 81.5 }]);
 
@@ -778,6 +775,18 @@ describe("ChartView", () => {
     const macdPane = series.filter((s) => s.pane === 3);
     expect(macdPane.map((s) => s.format?.(-1234.5))).toEqual(Array(3).fill("-1,234.50"));
     expect(macdPane.map((s) => s.minMove)).toEqual(Array(3).fill(0.01));
+  });
+
+  it("값이 작은 종목은 MACD 를 0.00 으로 적지 않는다", async () => {
+    const macd = { fast: 12, slow: 26, signal: 9, macd: [-0.00312], signal_line: [0.0021] };
+    const chart = {
+      ...CHART,
+      indicators: { ...CHART.indicators, macd: { ...macd, histogram: [0] } },
+    };
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json(chart)));
+    renderView();
+    await screen.findByRole("img", { name: "가격 차트" });
+    expect(panes.get(3)).toBe("MACD 12,26 -0.003120 | 시그널 9 0.002100");
   });
 
   it("어두운 화면으로 바꾸면 차트도 어두운 색으로 다시 그린다", async () => {
@@ -934,7 +943,9 @@ describe("ChartView", () => {
       moveTo("2026-12-11");
       for (const text of ["100.00", "130.00", "95.00", "120.00"])
         expect(within(info).getByText(text)).toBeTruthy();
-      expect(within(info).getByText("+20.00 (+20.00%)").style.color).toContain("rgb(224, 49, 49)");
+      const move = within(info).getByText("(+20.00%)").parentElement!;
+      expect(move.textContent).toBe("+20.00 (+20.00%)");
+      expect(move.style.color).toContain("rgb(224, 49, 49)");
     });
 
     it("서버가 거래대금을 주지 않으면 칸을 두지 않는다", async () => {
@@ -955,7 +966,7 @@ describe("ChartView", () => {
       expect(button.getAttribute("aria-pressed")).toBe("true");
       expect(below()).toEqual([230_000_000]);
       moveTo("2026-12-11");
-      expect(volumeName).toBe("거래대금(어림) 2.3억원");
+      expect(panes.get(1)).toBe("거래대금(어림) 2.3억원");
       expect(legend()).toBe("");
       expect(screen.getByText(/거래량 막대에서만/)).toBeTruthy();
 
@@ -967,21 +978,21 @@ describe("ChartView", () => {
       chartSettings.update((s) => ({ ...s, turnover: true }));
       await show(null, { "20": [null, 1500, 1500] });
       expect(series.filter((s) => s.pane === 1)).toHaveLength(2);
-      expect(volumeName).toBe("거래량 –");
+      expect(panes.get(1)).toBe("거래량 –");
       expect(screen.queryByRole("button", { name: "거래대금 막대" })).toBeNull();
     });
 
     it("거래량 창에 이름과 고른 날의 값을 적는다", async () => {
       await show();
-      expect(volumeName).toBe("거래량 –");
+      expect(panes.get(1)).toBe("거래량 –");
       expect(series.find((s) => s.pane === 1)?.format?.(45_870_000)).toBe("4587만");
       moveTo("2026-12-11");
-      expect(volumeName).toBe("거래량 2,000,000");
+      expect(panes.get(1)).toBe("거래량 2,000,000");
       clickOn("2026-12-10");
       moveTo(undefined);
-      expect(volumeName).toBe("거래량 1,000");
+      expect(panes.get(1)).toBe("거래량 1,000");
       fireEvent.click(screen.getByRole("button", { name: "로그 눈금" })); // 차트를 다시 만든다
-      expect(volumeName).toBe("거래량 1,000");
+      expect(panes.get(1)).toBe("거래량 1,000");
     });
 
     it("고가는 빨강, 저가는 파랑으로 적는다", async () => {
@@ -2151,9 +2162,9 @@ describe("ChartView", () => {
     );
     renderView();
     const text = (await screen.findByText(/52주 최고/)).parentElement!.textContent;
-    expect(text).toContain("52주 최저 60,000 2026-01-02 · 현재가는 16.7% 위");
-    expect(text).toContain("52주 최고 100,000 2026-06-25 · 현재가는 30.0% 아래");
-    expect(text).toContain("최고 100%로 보면 25%");
+    expect(text).toContain("52주 최저 60,000 2026-01-02 현재가는 16.7% 위");
+    expect(text).toContain("52주 최고 100,000 2026-06-25 현재가는 30.0% 아래");
+    expect(text).toContain("막대의 세로선이 현재가");
     cleanup();
 
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json(CHART)));

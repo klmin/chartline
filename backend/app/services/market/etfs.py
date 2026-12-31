@@ -31,7 +31,15 @@ CONCURRENCY = 2
 RETRY_SECONDS = 300.0  # 실패한 ETF 는 이만큼 다시 부르지 않는다
 
 GroupKey = Literal[
-    "index", "sector", "theme", "dividend", "bond", "commodity", "country", "domestic"
+    "index",
+    "sector",
+    "industry",
+    "theme",
+    "dividend",
+    "bond",
+    "commodity",
+    "country",
+    "domestic",
 ]
 
 
@@ -53,9 +61,12 @@ GROUPS: dict[GroupKey, Group] = {
         None,
         _names("""
             SPY S&P 500
+            RSP S&P 500 동일가중
             QQQ 나스닥 100
             DIA 다우존스 30
+            MDY 중형주 (S&P 400)
             IWM 중소형주 (러셀 2000)
+            VTI 미국 전체
         """),
     ),
     "sector": Group(
@@ -74,41 +85,62 @@ GROUPS: dict[GroupKey, Group] = {
             XLU 유틸리티
         """),
     ),
-    "theme": Group(
+    "industry": Group(
         SPY,
         _names("""
             SOXX 반도체
             IGV 소프트웨어
+            XBI 바이오
+            PPH 제약
+            IHI 의료기기
+            KRE 지역은행
+            KIE 보험
+            XOP 석유·가스 개발
+            OIH 석유 서비스
+            XRT 소매
+            XHB 주택건설
+            IYT 운송
+            JETS 항공사
+        """),
+    ),
+    "theme": Group(
+        SPY,
+        _names("""
             AIQ AI
             MAGS 매그니피센트7
+            SKYY 클라우드
+            DTCR 데이터센터
             CIBR 사이버보안
             QTUM 양자컴퓨터
             BOTZ 로봇
+            ESPO 게임
+            BLOK 블록체인
             NASA 우주 (Tema)
             UFO 우주 (Procure)
             ARKX 우주·방산 (ARK)
             ITA 항공우주·방산 (iShares)
             SHLD 방산 기술 (Global X)
-            XBI 바이오
+            PAVE 인프라
             GRID 전력망
             URA 원자력·우라늄
             LIT 2차전지
             TAN 태양광
-            KRE 지역은행
-            XHB 주택건설
-            JETS 항공사
+            ICLN 청정에너지
         """),
     ),
     "dividend": Group(
         SPY,
         _names("""
-            SCHD 고배당
+            SCHD 고배당 (Schwab)
+            VYM 고배당 (Vanguard)
             VIG 배당성장
+            JEPI 월배당 커버드콜
         """),
     ),
     "bond": Group(
         None,
         _names("""
+            AGG 미국 종합채권
             SGOV 초단기 국채 (0~3개월)
             SHY 단기 국채 (1~3년)
             IEF 중기 국채 (7~10년)
@@ -123,6 +155,11 @@ GROUPS: dict[GroupKey, Group] = {
         _names("""
             GLD 금
             SLV 은
+            PPLT 백금
+            CPER 구리
+            USO 원유 (WTI)
+            UNG 천연가스
+            DBA 농산물
             GDX 금광 회사
             COPX 구리광산 회사
         """),
@@ -133,7 +170,14 @@ GROUPS: dict[GroupKey, Group] = {
             EWY 한국
             EWJ 일본
             FXI 중국 대형주
+            KWEB 중국 인터넷
+            EWT 대만
             INDA 인도
+            VNM 베트남
+            VGK 유럽
+            EWG 독일
+            EWZ 브라질
+            EEM 신흥국 전체
         """),
     ),
     "domestic": Group(

@@ -2719,7 +2719,7 @@ export interface operations {
     get_etfs_api_market_etfs_get: {
         parameters: {
             query: {
-                group: "index" | "sector" | "theme" | "dividend" | "bond" | "commodity" | "country" | "domestic";
+                group: "index" | "sector" | "industry" | "theme" | "dividend" | "bond" | "commodity" | "country" | "domestic";
             };
             header?: never;
             path?: never;

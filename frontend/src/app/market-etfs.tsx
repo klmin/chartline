@@ -12,15 +12,25 @@ import { RateText } from "./rate-text";
 
 /** 순서대로 단추가 된다. ETF 목록은 서버의 etfs.py 에 있다 */
 const GROUPS: Record<EtfGroupKey, { label: string; note: string }> = {
-  sector: { label: "업종", note: "미국 S&P 500 의 업종을 하나씩 따르는 ETF 입니다." },
+  sector: {
+    label: "업종",
+    note: "미국 S&P 500 을 나눈 11개 업종을 하나씩 따르는 ETF 입니다. 더 좁은 분야는 세부 업종에 있습니다.",
+  },
+  industry: {
+    label: "세부 업종",
+    note: "반도체, 바이오, 은행처럼 업종 안의 한 분야를 담는 ETF 입니다.",
+  },
   theme: {
     label: "테마",
-    note: "미국 증시의 주제별 ETF 입니다. NASA 는 운용사 Tema 의 ETF 코드이고 미국 항공우주국과 관계없습니다.",
+    note: "AI, 우주, 전력망처럼 여러 업종에 걸친 주제를 담는 ETF 입니다. NASA 는 운용사 Tema 의 ETF 코드이고 미국 항공우주국과 관계없습니다.",
   },
-  index: { label: "지수", note: "미국 대표 지수를 따르는 ETF 입니다." },
+  index: {
+    label: "지수",
+    note: "미국 대표 지수를 따르는 ETF 입니다. 대부분 큰 회사의 비중이 크고, 동일가중은 500개 회사를 같은 비중으로 담아 대형주 몇 개의 영향이 작습니다.",
+  },
   dividend: {
     label: "배당",
-    note: "고배당은 배당수익률이 높고 꾸준히 배당한 회사, 배당성장은 배당을 해마다 늘려 온 회사를 담습니다.",
+    note: "고배당은 배당수익률이 높고 꾸준히 배당한 회사, 배당성장은 배당을 해마다 늘려 온 회사를 담습니다. 커버드콜은 옵션을 팔아 다달이 나누는 대신 크게 오를 때 덜 오릅니다.",
   },
   bond: {
     label: "채권",
@@ -28,7 +38,7 @@ const GROUPS: Record<EtfGroupKey, { label: string; note: string }> = {
   },
   commodity: {
     label: "원자재",
-    note: "금과 은은 실물을, 금광과 구리광산은 캐는 회사의 주식을 담습니다.",
+    note: "금, 은, 백금은 실물을, 구리와 원유, 천연가스, 농산물은 선물을, 금광과 구리광산은 캐는 회사의 주식을 담습니다. 선물은 달마다 갈아타는 비용이 있어 오래 두면 현물 가격과 벌어집니다.",
   },
   country: {
     label: "나라",

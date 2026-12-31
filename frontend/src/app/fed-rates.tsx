@@ -146,7 +146,7 @@ function Releases({ releases, bea_dates_missing }: Pick<Rates, "releases" | "bea
   return (
     <>
       <h3>지표 발표(한국 시간)</h3>
-      <ul>
+      <ul className="dates">
         {releases.map(({ name, at }) => (
           <li key={name}>
             {name} <span>{koreaTimeText(at)}</span>
@@ -179,10 +179,16 @@ function News({ news }: Pick<Rates, "news">) {
       ) : (
         <p>보도자료를 받지 못했습니다.</p>
       )}
-      <p className="muted">
-        출처: 뉴욕 연준(금리), 연준(회의, 보도자료), 미국 경제분석국 BEA(GDP, PCE 발표일),
-        예산관리국 OMB(CPI, PPI, 고용 발표일). <NewYorkFedNotice />
-      </p>
+      <div className="sources">
+        <h3>출처</h3>
+        <ul>
+          <li>금리: 뉴욕 연준</li>
+          <li>회의, 보도자료: 연준</li>
+          <li>GDP, PCE 발표일: 미국 경제분석국 BEA</li>
+          <li>CPI, PPI, 고용 발표일: 미국 예산관리국 OMB</li>
+        </ul>
+        <NewYorkFedNotice />
+      </div>
     </>
   );
 }
