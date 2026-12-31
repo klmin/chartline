@@ -10,6 +10,7 @@ import { ThemeButton } from "./theme-button";
 const MENU = [
   { href: "/", label: "시황" },
   { href: "/sectors", label: "업종" },
+  { href: "/calendar", label: "경제 일정" },
   { href: "/compare", label: "종목 비교" },
 ] as const;
 

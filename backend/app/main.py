@@ -11,12 +11,15 @@ from pydantic import BaseModel
 from app.core.cache import TtlCache
 from app.core.config import Settings, get_settings
 from app.market.bea import BeaReleases
+from app.market.bea_table import BeaTable
+from app.market.bls import BlsSeries
 from app.market.effr import NewYorkFedRate
 from app.market.fed import FedPress
 from app.market.fixed import FixedSymbolSource
 from app.market.http import ResilientHttp, RetryPolicy
 from app.market.krx_listing import KrxListingSource
 from app.market.popular import POPULAR_ENTRIES
+from app.market.port import SeriesSource
 from app.market.router import router as market_router
 from app.market.search import SOURCE_TIMEOUT_SECONDS, SymbolSearch
 from app.market.sp500 import Sp500List
@@ -37,6 +40,8 @@ from app.services.dividends_router import router as dividends_router
 from app.services.earnings import EarningsService
 from app.services.earnings_router import router as earnings_router
 from app.services.earnings_schedule import RETRY_SECONDS, EarningsScheduleService
+from app.services.economy import EconomyService, Group
+from app.services.economy_router import router as economy_router
 from app.services.etfs import CONCURRENCY as ETF_CONCURRENCY
 from app.services.etfs import EtfService
 from app.services.formula_router import router as formula_router
@@ -86,6 +91,21 @@ def build_symbol_search(
     # 국내 전체 목록이 있으면 그쪽 이름을 쓴다
     popular = FixedSymbolSource(POPULAR_ENTRIES)
     return SymbolSearch([FixedSymbolSource(), krx, popular, yahoo]), krx, yahoo
+
+
+def build_series_sources(
+    client: httpx2.AsyncClient, settings: Settings
+) -> dict[Group, SeriesSource]:
+    """키가 있는 기관만"""
+    retry = RetryPolicy(attempts=2)
+    sources: dict[Group, SeriesSource] = {}
+    if key := settings.bls_api_key:
+        sources["labor"] = BlsSeries(ResilientHttp(client, name="bls.gov", retry=retry), key)
+    if key := settings.bea_api_key:
+        bea = ResilientHttp(client, name="bea.gov", retry=retry)
+        sources["pce"] = BeaTable(bea, key, "T20804", "M")  # PCE 물가지수
+        sources["gdp"] = BeaTable(bea, key, "T10101", "Q")  # 실질 GDP 의 전기비 연율
+    return sources
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -202,6 +222,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     futures,
                     TtlCache(ttl_seconds=3600),
                 )
+            if not hasattr(app.state, "economy_service"):
+                retry = RetryPolicy(attempts=2)
+                app.state.economy_service = EconomyService(
+                    build_series_sources(client, settings),
+                    BeaReleases(ResilientHttp(client, name="bea.gov", retry=retry)),
+                    NewYorkFedRate(ResilientHttp(client, name="newyorkfed.org", retry=retry)),
+                    TtlCache(ttl_seconds=3600),
+                )
             try:
                 yield
             finally:
@@ -241,6 +269,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(formula_router)
     app.include_router(overview_router)
     app.include_router(rates_router)
+    app.include_router(economy_router)
     app.include_router(quote_router)
     app.include_router(us_market_router)
     app.include_router(backtest_router)

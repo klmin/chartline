@@ -234,8 +234,13 @@ async def test_current() -> None:
     assert result.meetings[0].end == date(2027, 1, 27)  # 끝난 12월 회의는 뺀다
     assert result.outlook is not None
     assert result.outlook_missing is None
-    assert result.releases is not None
-    assert [(r.name, r.at) for r in result.releases] == [("GDP", NOW + timedelta(days=30))]
+    assert [(r.name, r.at) for r in result.releases] == [
+        ("고용", datetime(2027, 1, 8, 13, 30, tzinfo=UTC)),
+        ("CPI(소비자물가)", datetime(2027, 1, 13, 13, 30, tzinfo=UTC)),
+        ("PPI(생산자물가)", datetime(2027, 1, 14, 13, 30, tzinfo=UTC)),
+        ("GDP", NOW + timedelta(days=30)),
+    ]
+    assert not result.bea_dates_missing
     assert result.news is not None
     assert len(result.news) == 3
     assert result.schedule_changed_on is None
@@ -246,17 +251,25 @@ async def test_current() -> None:
 
 @pytest.mark.parametrize(
     ("failing", "field"),
-    [("rate", "rate"), ("dates", "releases"), ("news", "news"), ("quotes", "outlook")],
+    [("rate", "rate"), ("news", "news"), ("quotes", "outlook")],
 )
 async def test_one_failure_leaves_the_rest(failing: str, field: str) -> None:
     provider = Provider()
     provider.errors[failing] = ProviderError("secret")
     result = (await service(provider).current()).model_dump()
 
-    empty = {name for name in ("rate", "releases", "news", "outlook") if result[name] is None}
+    empty = {name for name in ("rate", "news", "outlook") if result[name] is None}
     # 실효금리가 없으면 확률도 견줄 수 없다
     assert empty == ({"rate", "outlook"} if failing == "rate" else {field})
     assert "secret" not in str(result)
+
+
+async def test_without_bea_dates_the_other_releases_stay() -> None:
+    provider = Provider()
+    provider.errors["dates"] = ProviderError("down")
+    result = await service(provider).current()
+    assert result.bea_dates_missing
+    assert [r.name for r in result.releases] == ["고용", "CPI(소비자물가)", "PPI(생산자물가)"]
 
 
 async def test_failure_keeps_last_value_and_waits_before_retrying() -> None:
