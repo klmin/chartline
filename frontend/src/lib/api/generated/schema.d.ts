@@ -428,7 +428,7 @@ export interface paths {
         };
         /**
          * Get Sentiment
-         * @description 미국 시장 심리 게이지(ADR 0029). 직접 만든 참고값이고 매매 신호가 아니다
+         * @description 미국(us)과 한국(kr)의 시장 심리 게이지(ADR 0029, 0047). 직접 만든 참고값이고 매매 신호가 아니다
          */
         get: operations["get_sentiment_api_market_sentiment_get"];
         put?: never;
@@ -2935,7 +2935,9 @@ export interface operations {
     };
     get_sentiment_api_market_sentiment_get: {
         parameters: {
-            query?: never;
+            query?: {
+                market?: "us" | "kr";
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -2949,6 +2951,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MarketSentiment"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
             /** @description 시세 제공처 장애 */

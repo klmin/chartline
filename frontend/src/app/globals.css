@@ -1504,6 +1504,11 @@ main:not(.home) > .symbol-search {
   vertical-align: middle;
 }
 
+.sentiment .segments {
+  width: fit-content;
+  margin: 8px 0;
+}
+
 .sentiment .dial {
   display: block;
   width: min(100%, 240px);
