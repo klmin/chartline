@@ -8,10 +8,8 @@ export function changeAt(candles: readonly Candle[], index: number) {
   const before = candles[index - 1];
   if (!day || !before?.c) return null;
   return changeText("price", {
-    price: day.c,
     change: day.c - before.c,
     change_rate: day.c / before.c - 1,
-    at: day.t,
   });
 }
 

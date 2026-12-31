@@ -4,12 +4,14 @@ import {
   changeText,
   type OverviewItem,
   priceText,
+  sessionText,
   timeText,
   TREND_COLORS,
 } from "@/lib/market-overview";
 import { pricePrecision } from "@/lib/price-lines";
 import { cssColor } from "@/lib/theme";
 
+import { ExtendedPrice } from "./extended-price";
 import { Sparkline } from "./sparkline";
 import { SymbolName } from "./symbol-name";
 
@@ -32,6 +34,7 @@ export function QuoteCard({
 }) {
   const change = quote && changeText(unit, quote);
   const color = change ? TREND_COLORS[change.trend] : undefined;
+  const session = quote && sessionText(quote);
   const content = (
     <>
       <SymbolName code={code} name={name} />
@@ -41,9 +44,11 @@ export function QuoteCard({
       </span>
       {quote && (
         <small>
+          {session && `${session} · `}
           <time dateTime={quote.at}>{timeText(quote.at)}</time>
         </small>
       )}
+      {quote?.extended && <ExtendedPrice code={code} quote={quote} />}
       {note && (note.reached ? <b className="reached">{note.text}</b> : <small>{note.text}</small>)}
       {memo && <small className="memo">{memo}</small>}
       {trend && <Sparkline values={trend} />}
