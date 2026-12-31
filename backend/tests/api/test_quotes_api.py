@@ -31,6 +31,7 @@ def test_quotes() -> None:
             "session": None,
             "extended": None,
         },
+        "day": "2026-12-23",
     }
     assert [(i["code"], i["quote"] is None) for i in body["items"][1:]] == [
         ("AAPL", False),

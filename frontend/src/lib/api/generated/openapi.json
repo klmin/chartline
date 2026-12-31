@@ -3577,6 +3577,19 @@
             "title": "Code",
             "type": "string"
           },
+          "day": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "그 값의 거래소 현지 날짜. 일봉의 날짜와 견준다",
+            "title": "Day"
+          },
           "quote": {
             "anyOf": [
               {
@@ -3600,7 +3613,8 @@
         "required": [
           "code",
           "unit",
-          "quote"
+          "quote",
+          "day"
         ],
         "title": "SymbolQuote",
         "type": "object"

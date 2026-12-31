@@ -639,7 +639,7 @@ button:disabled {
 /* 칸 폭을 고정한다 — 날마다 숫자 길이가 달라도 줄이 바뀌지 않아 차트가 밀리지 않는다 */
 .day-info dl {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
   gap: 4px 8px;
   margin: 0;
 }
@@ -651,6 +651,10 @@ button:disabled {
 
 .day-info dd {
   margin: 0;
+}
+
+.day-info .move {
+  font-size: 12px;
 }
 
 /* "날짜" 이름 옆 */
@@ -667,29 +671,29 @@ button:disabled {
 }
 
 .price-chart {
-  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
   height: clamp(520px, calc(100vh - 300px), 900px);
 }
 
 .price-chart > div {
-  height: 100%;
+  flex: 1;
+  min-height: 0;
+  touch-action: pan-y; /* 두 손가락은 화면이 아니라 차트를 확대한다(pinch.ts) */
 }
 
+/* 차트 안에 겹치면 좁은 화면에서 최고가 글자를 가린다 */
 .price-chart ul {
-  position: absolute;
-  top: 4px;
-  left: 8px;
-  z-index: 3; /* 차트 캔버스 위 */
   display: flex;
   flex-wrap: wrap;
   gap: 2px 12px;
-  max-width: 70%;
+  order: -1;
   margin: 0;
-  padding: 0;
+  padding: 0 8px;
   color: var(--muted);
   font-size: 12px;
   list-style: none;
-  pointer-events: none;
 }
 
 .price-chart i {
@@ -1733,6 +1737,11 @@ main:not(.home) > .symbol-search {
 
   .us-market .scroll :is(th, td) + td {
     padding-left: 4px;
+  }
+
+  /* 두 자리 수라 칸이 좁아 앞 칸에 붙어 보인다 */
+  .us-market .scroll :is(th, td).rsi {
+    padding-left: 11px;
   }
 
   .us-market .scroll tbody th {

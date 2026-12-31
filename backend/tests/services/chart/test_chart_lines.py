@@ -421,6 +421,8 @@ def test_missing_volume_becomes_nan_not_error() -> None:
         ("^HSI", "Asia/Hong_Kong"),
         ("000001.SS", "Asia/Shanghai"),
         ("^STOXX50E", "Europe/Zurich"),
+        ("000001.SZ", "Asia/Shanghai"),
+        ("KRW=X", "Europe/London"),
         ("BTC-USD", "UTC"),
         ("btc-krw", "UTC"),
         ("AAA-WTA", "America/New_York"),
@@ -433,6 +435,8 @@ def test_exchange_zone(code: str, zone: str) -> None:
 def test_exchange_today() -> None:
     assert exchange_today("005930.KS", NOW) == date(2026, 12, 15)
     assert exchange_today("AAPL", NOW) == date(2026, 12, 14)
+    # 환율은 런던 자정에 날이 바뀐다. 뉴욕은 아직 전날이다
+    assert exchange_today("KRW=X", datetime(2027, 1, 1, 0, 30, tzinfo=UTC)) == date(2027, 1, 1)
 
 
 def test_parse_line_params() -> None:

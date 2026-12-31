@@ -2,15 +2,26 @@ import type { Candle, Chart } from "@/lib/api/chart";
 import { changeText } from "@/lib/market-overview";
 import { formatPrice } from "@/lib/price-lines";
 
-/** 앞 봉 종가 대비 등락. 첫 봉이라 앞 봉이 없으면 null */
-export function changeAt(candles: readonly Candle[], index: number) {
-  const day = candles[index];
-  const before = candles[index - 1];
-  if (!day || !before?.c) return null;
-  return changeText("price", {
-    change: day.c - before.c,
-    change_rate: day.c / before.c - 1,
-  });
+/** 그 봉의 값(기본은 종가)이 앞 봉 종가에서 얼마나 움직였는지. 첫 봉이라 앞 봉이 없으면 null */
+export function changeAt(candles: readonly Candle[], index: number, key: PriceKey = "c") {
+  const price = candles[index]?.[key];
+  const before = candles[index - 1]?.c;
+  if (price === undefined || !before) return null;
+  const change = price - before;
+  const text = changeText("price", { change, change_rate: price / before - 1 });
+  return text && { ...text, change };
+}
+
+export type PriceKey = "o" | "h" | "l" | "c";
+
+/** 등락폭과 등락률: "+1,200 (+1.75%)" */
+export function moveText(
+  { change, text }: { change: number; text: string },
+  precision: number,
+): string {
+  const size = formatPrice(Math.abs(change), precision);
+  const sign = Number(size.replaceAll(",", "")) === 0 ? "" : change > 0 ? "+" : "-";
+  return `${sign}${size} (${text})`;
 }
 
 const COMPACT = new Intl.NumberFormat("ko-KR", { notation: "compact", maximumFractionDigits: 1 });

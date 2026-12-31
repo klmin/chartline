@@ -21,8 +21,11 @@ export function iconText(code: string, name: string): string {
   return /^[A-Z]{2,3}(?![A-Za-z])/.exec(name)?.[0] ?? [...name][0]?.toUpperCase() ?? "";
 }
 
-/** 이름 아래에 적을 짧은 코드: 005930, AAPL, BTC. 지수·선물·환율·금리의 코드(^GSPC, 000001.SS, CL=F, US2Y)는 뜻이 없어 적지 않는다 */
+/** 검색 결과와 차트 제목에 적을 전체 코드. 지수·선물·환율·금리의 코드(^GSPC, 000001.SS, CL=F, US2Y)는 뜻이 없어 적지 않는다 */
+export const codeText = (code: string): string | undefined =>
+  /[=^]|^DX-Y|^US\d+Y|^000001\.SS$/.test(code) ? undefined : code;
+
+/** 이름 아래에 적을 짧은 코드: 005930, AAPL, BTC */
 export function tickerText(code: string): string | undefined {
-  if (/[=^]|^DX-Y|^US\d+Y|^000001\.SS$/.test(code)) return undefined;
-  return code.replace(/\.(KS|KQ)$|-USD$/, "");
+  return codeText(code)?.replace(/\.(KS|KQ)$|-USD$/, "");
 }
