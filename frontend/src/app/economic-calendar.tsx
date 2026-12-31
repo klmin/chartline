@@ -12,6 +12,7 @@ import {
 import { periodText, rangeText, valueText } from "@/lib/economy";
 import { changeText, koreaTimeText } from "@/lib/fed-rates";
 
+import { InfoTitle } from "./info";
 import { NewYorkFedNotice } from "./new-york-fed-notice";
 
 const SHOWN = 8; // 먼저 보이는 일정의 수
@@ -47,8 +48,12 @@ function Events({
   const later = events.slice(SHOWN);
   return (
     <section aria-label="다가오는 일정" className="card events">
-      <h2>다가오는 일정</h2>
-      <p className="muted">미국 지표와 금리 결정이 나오는 때입니다. 한국 시간입니다.</p>
+      <InfoTitle title="다가오는 일정">
+        미국 지표와 금리 결정이 나오는 때입니다. CPI, PPI, 고용 날짜는 {bls_dates_checked_on}에
+        확인했고 바뀔 수 있습니다. 시장 예상치는 무료로 공개해도 되는 출처를 찾지 못해 넣지
+        않았습니다. 아래 &quot;외부에서 보기&quot;의 경제 캘린더에서 볼 수 있습니다.
+      </InfoTitle>
+      <p className="muted">한국 시간입니다.</p>
       {failed && <p role="alert">새로 받지 못해 전에 받은 내용을 보입니다.</p>}
       <EventList events={events.slice(0, SHOWN)} />
       {later.length > 0 && (
@@ -58,11 +63,6 @@ function Events({
         </details>
       )}
       {bea_dates_missing && <p role="status">GDP와 PCE 발표일을 받지 못했습니다.</p>}
-      <p className="muted">
-        CPI, PPI, 고용 날짜는 {bls_dates_checked_on}에 확인했습니다. 발표일은 바뀔 수 있습니다. 시장
-        예상치는 없습니다. 무료로 공개해도 되는 출처를 찾지 못해, 아래 &quot;외부에서 보기&quot;에
-        경제 캘린더를 이어 두었습니다.
-      </p>
       <p className="muted">
         출처: 미국 예산관리국 OMB(CPI, PPI, 고용), 경제분석국 BEA(GDP, PCE), 연준(FOMC)
       </p>

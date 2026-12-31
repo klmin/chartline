@@ -71,7 +71,7 @@ describe("MonthlyReturns", () => {
     const ongoing = [...document.querySelectorAll(".ongoing")].map((c) => c.textContent);
     expect(ongoing).toEqual(["+5.1", "-3.1"]);
     expect(screen.getByText(/2026-01-15 까지의 값/)).toBeTruthy();
-    expect(screen.queryByRole("button")).toBeNull();
+    expect(screen.queryByRole("button", { name: /년/ })).toBeNull();
   });
 
   it("기간별 수익률은 시세가 있는 기간만 보인다", async () => {

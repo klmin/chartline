@@ -1,5 +1,7 @@
 import type { Comparison } from "@/lib/api/compare";
 
+import { InfoTitle } from "../info";
+
 const MAX_SHARE = 45; // 배경에 섞는 비율(%). 더 진하면 글자가 읽히지 않는다
 
 /** 종목끼리 얼마나 같이 움직이는지. 계산은 서버가 한다 */
@@ -18,7 +20,12 @@ export function Correlations({
   const [least, most] = [Math.min(...weeks), Math.max(...weeks)];
   return (
     <>
-      <h2>같이 움직인 정도</h2>
+      <InfoTitle title="같이 움직인 정도">
+        주간 수익률의 상관계수입니다. 1에 가까우면 같은 방향으로, -1에 가까우면 반대로 움직였고, 0에
+        가까우면 관계가 약합니다. 위와 같은 기간에서 두 종목이 함께 거래한{" "}
+        {least === most ? most : `${least}~${most}`}주로 계산했습니다. 20주가 안 되면 비웁니다. 지난
+        기간의 값이라 앞으로는 달라질 수 있습니다.
+      </InfoTitle>
       <div className="scroll" role="region" aria-label="상관관계 표" tabIndex={0}>
         <table className="correlations">
           <thead>
@@ -43,12 +50,6 @@ export function Correlations({
           </tbody>
         </table>
       </div>
-      <p className="muted">
-        주간 수익률의 상관계수입니다. 1에 가까우면 같은 방향으로, -1에 가까우면 반대로 움직였고, 0에
-        가까우면 관계가 약합니다. 위와 같은 기간에서 두 종목이 함께 거래한{" "}
-        {least === most ? most : `${least}~${most}`}주로 계산했습니다. 20주가 안 되면 비웁니다. 지난
-        기간의 값이라 앞으로는 달라질 수 있습니다.
-      </p>
     </>
   );
 }

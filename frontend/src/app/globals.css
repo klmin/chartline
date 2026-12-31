@@ -58,31 +58,6 @@ main.home > .aside {
   gap: 12px;
 }
 
-.market-tabs {
-  display: flex;
-  gap: 4px;
-  max-width: 1280px;
-  margin: 0 auto;
-  padding: 12px 20px 0;
-}
-
-.market-tabs a {
-  padding: 6px 16px;
-  border-bottom: 3px solid transparent;
-  color: var(--muted);
-  font-weight: 600;
-  text-decoration: none;
-}
-
-.market-tabs a:hover {
-  color: var(--accent);
-}
-
-.market-tabs a[aria-current="page"] {
-  border-bottom-color: var(--accent);
-  color: var(--accent);
-}
-
 /* 넓은 창에서는 시장 심리와 기준금리를 오른쪽에 둔다 */
 @media (min-width: 1100px) {
   main.home:has(> .aside) {
@@ -237,6 +212,17 @@ main.home > .aside {
 @media (max-width: 700px) {
   .top-bar {
     position: static;
+    gap: 8px;
+  }
+
+  .top-bar nav {
+    order: 1;
+    flex-basis: 100%;
+  }
+
+  .top-bar nav a {
+    padding: 8px;
+    white-space: nowrap;
   }
 
   .top-bar .symbol-search {
@@ -331,6 +317,83 @@ h3 {
 
 summary {
   cursor: pointer;
+}
+
+.info-title {
+  display: flex;
+  gap: 2px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.info-title > :is(h2, h3) {
+  margin-bottom: 0;
+}
+
+.info-title:has(> h3) {
+  margin: 12px 0 6px;
+}
+
+.info-title > h3 {
+  margin-top: 0;
+}
+
+.info {
+  display: inline-flex;
+  vertical-align: middle;
+}
+
+/* 그림은 작아도 누르는 자리는 24px 이다 */
+.info > button {
+  display: grid;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--muted);
+  place-items: center;
+}
+
+.info > button:hover,
+.info > button[aria-expanded="true"] {
+  color: var(--accent);
+}
+
+.info > button svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-linecap: round;
+  stroke-width: 1.5;
+}
+
+.info > [popover] {
+  position: fixed;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 10px 14px;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--card);
+  box-shadow: 0 4px 16px light-dark(rgb(16 24 40 / 16%), rgb(0 0 0 / 50%));
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.6;
+  text-align: left;
+  white-space: normal;
+}
+
+.info > [popover] p {
+  margin: 0;
+}
+
+.info > [popover] p + p {
+  margin-top: 8px;
 }
 
 .scroll {
@@ -556,7 +619,7 @@ button:disabled {
 /* 칸 폭을 고정한다 — 날마다 숫자 길이가 달라도 줄이 바뀌지 않아 차트가 밀리지 않는다 */
 .day-info dl {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
   gap: 4px 8px;
   margin: 0;
 }
@@ -916,7 +979,7 @@ td {
 .overview ul {
   display: grid;
   /* 휴대폰에서도 두 칸은 나온다 */
-  grid-template-columns: repeat(auto-fill, minmax(min(148px, calc(50% - 4px)), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(124px, calc(50% - 4px)), 1fr));
   gap: 8px;
   margin: 0;
   padding: 0;
@@ -1378,6 +1441,15 @@ main:not(.home) > .symbol-search {
   fill: var(--muted);
   stroke: none;
   font-size: 12px;
+}
+
+/* 정보 단추가 혼자 다음 줄로 가지 않는다 */
+.sentiment td:first-child {
+  padding-right: 24px;
+}
+
+.sentiment td:first-child .info {
+  position: absolute;
 }
 
 .sentiment .score {

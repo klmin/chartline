@@ -106,8 +106,8 @@ GROUPS: tuple[tuple[str, tuple[Entry | YieldEntry, ...]], ...] = (
             Entry("^TNX", "percent"),
             YieldEntry("US20Y", "미 국채 20년", 20),
             Entry("^TYX", "percent"),
-            YieldEntry("US10Y-US2Y", "장단기 금리차 (10년-2년)", 10, minus=2),
-            YieldEntry("US10Y-US3M", "장단기 금리차 (10년-3개월)", 10, minus=0.25),
+            YieldEntry("US10Y-US2Y", "금리차 10년-2년", 10, minus=2),
+            YieldEntry("US10Y-US3M", "금리차 10년-3개월", 10, minus=0.25),
         ),
     ),
     (

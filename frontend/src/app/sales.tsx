@@ -17,6 +17,7 @@ import {
 } from "@/lib/sales";
 
 import { Gain } from "./gain";
+import { InfoTitle } from "./info";
 import { SymbolName } from "./symbol-name";
 
 const SHOWN = 10; // 먼저 보이는 수
@@ -41,9 +42,11 @@ export function Sales() {
   };
   return (
     <section aria-label="판 기록" className="card holdings">
-      <h2 ref={title} tabIndex={-1}>
-        판 기록
-      </h2>
+      <InfoTitle title="판 기록" titleRef={title}>
+        종목 차트의 &quot;보유&quot;에서 &quot;팔았어요&quot;를 누르면 남습니다. 지금 쓰는
+        브라우저나 앱에만 저장하고 서버로 보내지 않습니다. 손익은 산 평균 가격으로 세고
+        수수료·세금·배당은 넣지 않아, 세금 신고에 쓸 금액과 다릅니다.
+      </InfoTitle>
       {year && (
         <>
           <label>
@@ -141,11 +144,6 @@ export function Sales() {
       {items.some(({ code }) => !currencyOf(code)) && (
         <p>통화를 알 수 없는 종목은 합계에 넣지 않았습니다.</p>
       )}
-      <p className="muted">
-        종목 차트의 &quot;보유&quot;에서 &quot;팔았어요&quot;를 누르면 남습니다. 지금 쓰는
-        브라우저나 앱에만 저장하고 서버로 보내지 않습니다. 손익은 산 평균 가격으로 세고
-        수수료·세금·배당은 넣지 않아, 세금 신고에 쓸 금액과 다릅니다.
-      </p>
     </section>
   );
 }

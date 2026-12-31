@@ -39,7 +39,7 @@ const OVERVIEW = {
         },
         {
           code: "US10Y-US2Y",
-          name: "장단기 금리차 (10년-2년)",
+          name: "금리차 10년-2년",
           unit: "spread",
           has_chart: false,
           quote: { price: -0.19, change: 0.02, change_rate: null, at: "2026-12-24" },
@@ -95,17 +95,12 @@ describe("MarketOverview", () => {
     expect(screen.getByText("+0.97%").style.color).toContain("rgb(224, 49, 49)");
     expect(screen.getByText("-5.2bp").style.color).toContain("rgb(28, 126, 214)");
     // 일봉이 없는 항목은 차트로 연결하지 않는다
-    const spread = screen.getByText("장단기 금리차 (10년-2년)").closest<HTMLElement>(".quote")!;
-    expect(parts(spread)).toEqual([
-      "장단기 금리차 (10년-2년)",
-      "-0.190%p",
-      "+2.0bp",
-      "12. 24. 하루 한 번",
-    ]);
+    const spread = screen.getByText("금리차 10년-2년").closest<HTMLElement>(".quote")!;
+    expect(parts(spread)).toEqual(["금리차 10년-2년", "-0.190%p", "+2.0bp", "12. 24. 하루 한 번"]);
     expect(spread.closest("a")).toBeNull();
-    // 설명은 그 묶음 아래에 있다
-    const note = screen.getByText(/역전/).closest("div")!;
-    expect(within(note).getByRole("heading").textContent).toBe("환율·금리");
+    // 설명은 그 묶음의 제목 곁에 있다
+    const title = screen.getByText(/역전/).closest<HTMLElement>(".info-title")!;
+    expect(within(title).getByRole("heading").textContent).toBe("환율·금리");
     expect(screen.getByText(/비공식 시세/)).toBeTruthy();
     expect(screen.queryByText("불러오는 중…")).toBeNull();
   });
