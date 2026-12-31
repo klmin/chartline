@@ -44,7 +44,7 @@ export function RiskCharts() {
             <h3>{name}</h3>
             <p className="muted">{meaning}</p>
             <TradingView
-              widget={{ kind: "chart", symbol: `FRED:${symbol}` }}
+              symbol={`FRED:${symbol}`}
               title={name}
               href={`https://www.tradingview.com/symbols/FRED-${symbol}/`}
             />

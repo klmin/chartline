@@ -34,7 +34,7 @@ export type ChartSettings = {
 };
 
 export const DEFAULT_SETTINGS: ChartSettings = {
-  range: "1y",
+  range: "3m",
   interval: "1d",
   log: false,
   turnover: false,

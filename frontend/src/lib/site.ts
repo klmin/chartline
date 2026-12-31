@@ -30,11 +30,6 @@ export const PAGES = {
     description:
       "시장이 불안한지 보여 주는 하이일드 스프레드, VIX, 미국 10년-2년 금리차의 최근 1년 흐름과 뜻을 봅니다.",
   },
-  "/news": {
-    title: "미국 주식, 지수, 환율, 코인 뉴스",
-    description:
-      "미국 주식, 지수, 환율, 코인의 영어 뉴스를 종류별로 봅니다. 국내 증시 뉴스는 네이버 금융으로 이어집니다.",
-  },
   "/about": {
     title: "소개",
     description:

@@ -1779,21 +1779,16 @@ main:not(.home) > .symbol-search {
   margin: 0;
 }
 
-.market-news .segments {
-  width: fit-content;
-  margin: 8px 0;
+.trading-view > div {
+  height: 240px;
 }
 
 .trading-view iframe {
   display: block;
   width: 100%;
-  height: 520px;
+  height: 100%;
   border: 0;
   color-scheme: normal; /* 화면과 다르면 브라우저가 투명한 틀 뒤를 하얗게 칠한다 */
-}
-
-.trading-view.chart iframe {
-  height: 240px;
 }
 
 .trading-view > a {
@@ -1801,11 +1796,6 @@ main:not(.home) > .symbol-search {
   padding: 6px;
   font-size: 13px;
   text-align: center;
-}
-
-.symbol-news summary {
-  cursor: pointer;
-  font-weight: 700;
 }
 
 .outside-links ul {

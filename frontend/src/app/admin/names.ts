@@ -9,7 +9,6 @@ const PAGES: Record<components["schemas"]["Page"], string> = {
   "/ranking": "순위",
   "/calendar": "경제 일정",
   "/risk": "위험 지표",
-  "/news": "뉴스",
   "/about": "소개",
   기타: "기타",
 };

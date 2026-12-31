@@ -9,6 +9,8 @@ import { MarketOverview } from "./market-overview";
 
 vi.mock("@/lib/hooks/use-trends", () => ({ useTrends: () => new Map([["^KS11", [1, 2]]]) }));
 
+vi.mock("@/lib/hooks/use-index-extended", () => ({ useIndexExtended: () => new Map() }));
+
 const AT = "2026-12-23T11:05:40Z";
 const OVERVIEW = {
   source: "yahoo-quote",
