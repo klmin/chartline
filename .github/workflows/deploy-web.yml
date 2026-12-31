@@ -1,0 +1,39 @@
+# 화면을 빌드해 Cloud Storage 에 올린다(ADR 0037). image.yml 이 부른다
+name: Deploy web
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  upload:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: gcp-web
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: frontend/package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+        env:
+          NEXT_PUBLIC_API_BASE_URL: /
+      # 빌드가 끝난 뒤에 인증한다. 의존성의 스크립트가 배포 권한을 쓰지 못한다
+      - uses: google-github-actions/auth@v3
+        with:
+          project_id: ${{ vars.GCP_PROJECT }}
+          workload_identity_provider: ${{ vars.GCP_PROVIDER }}
+          service_account: chartline-deploy-web@${{ vars.GCP_PROJECT }}.iam.gserviceaccount.com
+      - run: ../deploy/gcp/upload-web.sh out "gs://${{ vars.GCP_PROJECT }}-chartline-web"

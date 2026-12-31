@@ -39,3 +39,10 @@ def test_api_requests_are_limited(client: TestClient) -> None:
 
     assert codes[-2:] == [200, 429]
     assert client.get("/").status_code == 200
+
+
+def test_api_is_compressed(client: TestClient) -> None:
+    response = client.get("/api/formulas", headers={"accept-encoding": "gzip"})
+
+    assert response.headers["content-encoding"] == "gzip"
+    assert response.json()

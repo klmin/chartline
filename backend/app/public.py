@@ -6,6 +6,7 @@ uvicorn --factory app.public:create_public_app
 from pathlib import Path
 
 from fastapi import FastAPI
+from starlette.middleware.gzip import GZipMiddleware
 
 from app.core.config import Settings, get_settings
 from app.core.rate_limit import RateLimit
@@ -23,4 +24,5 @@ def create_public_app(settings: Settings | None = None, site: Path = SITE) -> Fa
     app = create_app(settings.model_copy(update={"cors_allow_origins": []}))
     app.mount("/", Site(site))
     app.add_middleware(RateLimit, limit=REQUESTS_PER_MINUTE, path_limits=PATH_REQUESTS_PER_MINUTE)
+    app.add_middleware(GZipMiddleware)  # GCP 의 로드 밸런서는 압축하지 않는다(ADR 0037)
     return app
