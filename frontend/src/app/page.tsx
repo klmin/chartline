@@ -5,6 +5,7 @@ import { FedRates } from "./fed-rates";
 import { Holdings } from "./holdings";
 import { MarketOverview } from "./market-overview";
 import { MarketSentiment } from "./market-sentiment";
+import { PerAccount } from "./per-account";
 import { Sales } from "./sales";
 import { Watchlist } from "./watchlist";
 
@@ -23,10 +24,12 @@ export default function Home() {
     <main className="home">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: WEBSITE }} />
       <h1 className="visually-hidden">시황</h1>
-      <Watchlist />
-      <EarningsSchedule />
-      <Holdings />
-      <Sales />
+      <PerAccount>
+        <Watchlist />
+        <EarningsSchedule />
+        <Holdings />
+        <Sales />
+      </PerAccount>
       <MarketOverview />
       <div className="aside">
         <MarketSentiment />

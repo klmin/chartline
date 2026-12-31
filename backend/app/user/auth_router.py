@@ -2,6 +2,7 @@
 
 import logging
 from typing import Annotated, Any
+from uuid import UUID
 
 from fastapi import APIRouter, Cookie, Depends, Form, Header, HTTPException, Request, Response
 from fastapi.responses import RedirectResponse
@@ -10,6 +11,7 @@ from pydantic import BaseModel
 from app.core.db import DbError
 from app.user.auth import CALLBACK_PATH, Auth
 from app.user.oidc import LoginAttempt, OidcError
+from app.user.private_route import PrivateRoute
 from app.user.sessions import SESSION_LIFETIME, SignedInUser
 
 logger = logging.getLogger(__name__)
@@ -20,14 +22,11 @@ LOGIN_COOKIE = "__Host-login"
 LOGIN_SECONDS = 600
 
 
-async def no_store(response: Response) -> None:
-    response.headers["Cache-Control"] = "no-store"
-
-
-router = APIRouter(prefix="/api/auth", tags=["auth"], dependencies=[Depends(no_store)])
+router = APIRouter(prefix="/api/auth", tags=["auth"], route_class=PrivateRoute)
 
 
 class Account(BaseModel):
+    id: UUID  # 브라우저에 둔 사본이 누구의 것인지 가린다
     nickname: str
 
 
@@ -83,7 +82,7 @@ async def get_me(
     user: Annotated[SignedInUser | None, Depends(current_user)],
 ) -> Me:
     """로그인한 사람"""
-    account = Account(nickname=user.nickname) if user else None
+    account = Account(id=user.id, nickname=user.nickname) if user else None
     return Me(login_enabled=auth is not None, user=account)
 
 
@@ -167,8 +166,7 @@ def failed(auth: Auth, error: OidcError | DbError) -> RedirectResponse:
 
 
 def redirect(url: str) -> RedirectResponse:
-    # 응답을 직접 만들면 no_store 의 헤더가 붙지 않는다
-    return RedirectResponse(url, 303, headers={"Cache-Control": "no-store"})
+    return RedirectResponse(url, 303)
 
 
 def set_cookie(response: Response, name: str, value: str, max_age: int) -> None:

@@ -2,7 +2,7 @@
 
 from datetime import datetime
 from typing import Any, ClassVar
-from uuid import UUID, uuid4
+from uuid import UUID
 
 from sqlalchemy import DateTime, ForeignKey, MetaData, UniqueConstraint, func
 from sqlalchemy.dialects.postgresql import JSONB
@@ -31,7 +31,7 @@ class User(Base):
     __tablename__ = "users"
     __table_args__ = (UniqueConstraint("issuer", "subject"),)
 
-    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    id: Mapped[UUID] = mapped_column(primary_key=True)
     issuer: Mapped[str]
     subject: Mapped[str]
     nickname: Mapped[str]

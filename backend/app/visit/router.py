@@ -34,6 +34,7 @@ class Page(StrEnum):
     CALENDAR = "/calendar"
     RISK = "/risk"
     ABOUT = "/about"
+    PRIVACY = "/privacy"
     OTHER = OTHER
 
 

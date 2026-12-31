@@ -5,7 +5,7 @@ import { isCoin } from "@/lib/symbol-name";
 /** 통화("원", "달러") → 손절할 때 잃어도 되는 금액. 모든 종목과 매매 방식에 함께 쓴다 */
 export type LossLimits = Readonly<Record<string, number>>;
 
-/** 보유 종목처럼 브라우저에 두고 서버로 보내지 않는다(ADR 0031) */
+/** 화면 설정처럼 브라우저에만 두고 서버로 보내지 않는다. 로그인해도 같다(ADR 0031) */
 export const lossLimits = createStoredValue("chartline.loss-limits", parseLossLimits);
 
 function parseLossLimits(stored: unknown): LossLimits {

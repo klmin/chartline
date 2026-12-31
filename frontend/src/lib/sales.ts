@@ -1,5 +1,5 @@
 import { currencyOf, type Holding } from "@/lib/holdings";
-import { createStoredValue } from "@/lib/stored-value";
+import { createOwnedValue } from "@/lib/owned-value";
 import { SYMBOL_CODE } from "@/lib/watchlist";
 
 /** 판 기록 하나. cost 는 팔 때의 산 평균 가격, price 는 판 가격이고 둘 다 한 주의 값이다 */
@@ -17,8 +17,8 @@ export type Sales = readonly Sale[];
 
 export const SALES_MAX = 1000;
 
-/** 보유처럼 브라우저에 두고 서버로 보내지 않는다(ADR 0031) */
-export const sales = createStoredValue("chartline.sales", (stored) => parseSales(stored));
+/** 보유처럼 브라우저에 둔다. 로그인하면 계정에도 저장한다(ADR 0038) */
+export const sales = createOwnedValue("chartline.sales", (stored) => parseSales(stored));
 
 const isAmount = (raw: unknown) => typeof raw === "number" && Number.isFinite(raw) && raw > 0;
 

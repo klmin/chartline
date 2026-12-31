@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
+import { Account } from "./account";
 import { SymbolSearch } from "./symbol-search";
 import { ThemeButton } from "./theme-button";
 
@@ -55,6 +56,7 @@ export function TopBar() {
           onPick={leaveInput}
         />
       )}
+      <Account />
       <ThemeButton />
     </div>
   );

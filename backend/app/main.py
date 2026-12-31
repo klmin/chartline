@@ -21,6 +21,7 @@ from app.services.market.quote_router import router as quote_router
 from app.services.market.ranking_router import router as ranking_router
 from app.services.market.us_market_router import router as us_market_router
 from app.user.auth_router import router as auth_router
+from app.user.data_router import router as user_data_router
 from app.visit.router import router as visit_router
 
 # HTTP 클라이언트의 요청 로그(INFO)에는 쿼리 문자열의 인증키가 그대로 남는다
@@ -56,6 +57,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(dividends_router)
     app.include_router(earnings_router)
     app.include_router(auth_router)
+    app.include_router(user_data_router)
     app.include_router(visit_router)
 
     @app.get("/health", response_model=Health)

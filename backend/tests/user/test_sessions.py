@@ -1,15 +1,11 @@
 """실제 PostgreSQL 로 세션을 본다."""
 
-from collections.abc import AsyncIterator
 from datetime import UTC, datetime, timedelta
 
 import pytest
-from alembic import command
-from alembic.config import Config
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from app.core.db import create_db_engine
 from app.user.oidc import Identity, LogoutNotice
 from app.user.sessions import SessionStore
 from app.user.tables import Session, User
@@ -24,15 +20,6 @@ class Clock:
 
 def identity(subject: str = "s", sid: str | None = "sid", nickname: str = "길동") -> Identity:
     return Identity("i", subject, nickname, sid, id_token=f"token-{sid}")
-
-
-@pytest.fixture
-async def engine(alembic: Config, database_url: str) -> AsyncIterator[AsyncEngine]:
-    # env.py 는 동기로 돈다. 도는 이벤트 루프를 쓰지 않아 여기서 불러도 된다
-    command.upgrade(alembic, "head")
-    engine = create_db_engine(database_url)
-    yield engine
-    await engine.dispose()
 
 
 @pytest.fixture
