@@ -9,7 +9,22 @@ import { MarketOverview } from "./market-overview";
 
 vi.mock("@/lib/hooks/use-trends", () => ({ useTrends: () => new Map([["^KS11", [1, 2]]]) }));
 
-vi.mock("@/lib/hooks/use-index-extended", () => ({ useIndexExtended: () => new Map() }));
+vi.mock("@/lib/hooks/use-index-extended", () => ({
+  useIndexExtended: () =>
+    new Map([
+      [
+        "^KS11",
+        {
+          code: "SPY",
+          quote: {
+            price: 723,
+            session: "post",
+            extended: { price: 722, change_rate: 0.0012, at: "2026-12-31T21:12:00Z" },
+          },
+        },
+      ],
+    ]),
+}));
 
 const AT = "2026-12-23T11:05:40Z";
 const OVERVIEW = {
@@ -86,6 +101,10 @@ describe("MarketOverview", () => {
 
     expect((fetchMock.mock.calls[0]?.[0] as URL).pathname).toBe("/api/market/overview");
     const domestic = within(screen.getByRole("list", { name: "국내" })).getAllByRole("link");
+    // 시간외에는 그 지수를 따라가는 ETF 의 등락이 붙는다
+    const [extended] = domestic[0]!.getElementsByClassName("extended");
+    expect(extended?.textContent).toContain("애프터마켓 SPY +0.12%");
+    extended?.remove();
     expect(domestic.map(parts)).toEqual([
       ["코스피", "5,223.44", "+0.97%", timeText(AT), ""], // 마지막은 추세선
       ["코스닥", "–", "–"], // 받지 못한 항목도 차트로는 갈 수 있다

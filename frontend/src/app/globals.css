@@ -240,6 +240,7 @@ main.home > .aside {
     flex-basis: 100%;
     gap: 0;
     justify-content: space-between;
+    padding: 3px 0; /* 밀리는 칸은 초점 테두리를 자른다 */
     overflow-x: auto; /* 글자를 키운 휴대폰에서는 옆으로 민다 */
   }
 

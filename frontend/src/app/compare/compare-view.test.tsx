@@ -96,7 +96,7 @@ afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
   localStorage.clear();
-  chartSettings.update((s) => ({ ...s, range: "1y" }));
+  chartSettings.update((s) => ({ ...s, compareRange: "1y" }));
 });
 
 describe("CompareView", () => {
