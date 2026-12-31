@@ -1,0 +1,4 @@
+# test-update.sh 가 compose.yml 에 얹는다. CI 러너는 443 을 이미 쓰고 있을 때가 있어 다른 포트로 연다
+services:
+  caddy:
+    ports: !override ["127.0.0.1:18080:80"]
