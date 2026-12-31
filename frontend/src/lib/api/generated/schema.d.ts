@@ -957,7 +957,7 @@ export interface components {
         };
         /**
          * MarketSectors
-         * @description 업종 ETF 기준의 참고값이다. 분할만 반영하고 배당은 반영하지 않은 종가로 계산한다.
+         * @description 업종 ETF 기준의 참고값이다.
          *     20일 상대 수익률이 높은 순. quoted_at 은 change_rate 가운데 가장 최근 시각
          */
         MarketSectors: {

@@ -6,7 +6,9 @@ import pytest
 
 from app.core.cache import TtlCache
 from app.market.http import ProviderError
-from app.market.schemas import Quote
+from app.market.port import CandlesNotFoundError
+from app.market.schemas import Candle, DailyCandles, Quote
+from app.services.breadth import HOLIDAY_RETRY_SECONDS
 from app.services.quotes import QuoteService
 from app.services.sectors import BASE, RETRY_SECONDS, SECTORS, SectorService
 
@@ -28,25 +30,29 @@ class Market:
 
     def __init__(self) -> None:
         self.clock = Clock()
+        self.now = NOW
+        self.last = TODAY - timedelta(days=1)
         self.absent: dict[str, date] = {}
         self.error: Exception | None = None
         self.quote_error: Exception | None = None
-        self.calls = 0
+        self.calls: list[str] = []
+        self.running = self.peak = 0
 
-    async def daily_closes(self, codes: Sequence[str]) -> dict[str, dict[date, float]]:
-        self.calls += 1
+    async def daily(self, code: str, start: date, end: date) -> DailyCandles:
+        self.calls.append(code)
+        self.running += 1
+        self.peak = max(self.peak, self.running)
         await asyncio.sleep(0)
+        self.running -= 1
         if self.error:
             raise self.error
-        days = [TODAY - timedelta(days=n) for n in range(300, -1, -1)]
-        return {
-            code: {
-                day: 9999.0 if day == TODAY else 100 + 0.01 * n * i
-                for i, day in enumerate(days)
-                if day != self.absent.get(code)
-            }
-            for n, code in enumerate(codes)
-        }
+        step = 0.01 * [*SECTORS, BASE].index(code)
+        days = [start + timedelta(days=n) for n in range((self.last - start).days + 1)]
+        closes = {day: 100 + step * i for i, day in enumerate(days) if day != self.absent.get(code)}
+        closes[self.now.date()] = 9999.0
+        return DailyCandles(
+            candles=[Candle(t=t, o=c, h=c, l=c, c=c, v=1) for t, c in closes.items()]
+        )
 
     async def quotes(self, codes: Sequence[str]) -> dict[str, Quote]:
         if self.quote_error:
@@ -61,8 +67,8 @@ class Market:
         return SectorService(
             self,
             QuoteService(self, TtlCache(ttl_seconds=60, clock=self.clock)),
-            TtlCache(ttl_seconds=3600, clock=self.clock),
-            now=lambda: NOW,
+            TtlCache(ttl_seconds=7 * 24 * 3600, max_entries=1, clock=self.clock),
+            now=lambda: self.now,
         )
 
 
@@ -91,33 +97,64 @@ async def test_without_quotes_only_today_is_empty() -> None:
     assert result.items[0].relative_20 is not None
 
 
+async def test_once_per_trading_day() -> None:
+    market = Market()
+    service = market.service()
+    await asyncio.gather(service.current(), service.current())
+    assert sorted(market.calls) == sorted([*SECTORS, BASE])
+    assert market.peak == 2
+    market.clock.now += 20 * 3600
+    await service.current()
+    assert len(market.calls) == 12
+
+    market.now += timedelta(days=1)
+    market.last += timedelta(days=1)
+    assert (await service.current()).as_of == TODAY
+    assert len(market.calls) == 24
+
+
+async def test_day_without_new_bar_is_checked_again_after_hours() -> None:
+    market = Market()
+    market.last -= timedelta(days=1)  # 어제가 휴장일이었다
+    service = market.service()
+    for _ in range(2):
+        assert (await service.current()).as_of == TODAY - timedelta(days=2)
+    assert len(market.calls) == 12
+    market.clock.now += HOLIDAY_RETRY_SECONDS
+    market.last += timedelta(days=1)
+    assert (await service.current()).as_of == TODAY - timedelta(days=1)
+
+
 async def test_failure_keeps_last_value() -> None:
     market = Market()
     service = market.service()
-    first, _ = await asyncio.gather(service.current(), service.current())
-    assert market.calls == 1
+    first = await service.current()
+    market.calls.clear()
 
-    market.clock.now, market.error = 3601, ProviderError("down")
+    market.now += timedelta(days=1)
+    market.error = ProviderError("down")
     for _ in range(2):
         assert (await service.current()).items == first.items
-    assert market.calls == 2
+    calls = len(market.calls)
+    assert calls <= 4  # 하나가 실패하면 나머지를 부르지 않는다
     market.clock.now += RETRY_SECONDS
     market.error = None
     await service.current()
-    assert market.calls == 3
+    assert len(market.calls) == calls + 12
 
 
-async def test_first_failure_is_an_error() -> None:
+@pytest.mark.parametrize("error", [ProviderError("down"), CandlesNotFoundError("XLK")])
+async def test_first_failure_is_an_error(error: Exception) -> None:
     market = Market()
-    market.error = ProviderError("down")
+    market.error = error
     with pytest.raises(ProviderError):
         await market.service().current()
 
 
-async def test_absent_etf_is_an_error() -> None:
-    class Partial(Market):
-        async def daily_closes(self, codes: Sequence[str]) -> dict[str, dict[date, float]]:
-            return await super().daily_closes([code for code in codes if code != BASE])
+async def test_etf_without_bars_is_an_error() -> None:
+    class Empty(Market):
+        async def daily(self, code: str, start: date, end: date) -> DailyCandles:
+            return DailyCandles() if code == "XLB" else await super().daily(code, start, end)
 
-    with pytest.raises(ProviderError, match=BASE):
-        await Partial().service().current()
+    with pytest.raises(ProviderError):
+        await Empty().service().current()

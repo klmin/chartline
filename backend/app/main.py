@@ -41,6 +41,7 @@ from app.services.overview import OverviewService
 from app.services.overview_router import router as overview_router
 from app.services.quote_router import router as quote_router
 from app.services.quotes import QuoteService
+from app.services.sectors import CONCURRENCY as SECTOR_CONCURRENCY
 from app.services.sectors import SectorService
 from app.services.sentiment import SentimentService
 from app.services.trailing_dividends import TrailingDividendService
@@ -95,7 +96,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         ):
             app.state.auth = auth
             krx, yahoo_search, candles, quotes, trends = None, None, None, None, None
-            recent_candles, earnings, closes, breadth = None, None, None, None
+            recent_candles, earnings, closes, sector_candles, breadth = None, None, None, None, None
             if not hasattr(app.state, "symbol_search"):  # 테스트는 미리 넣어 둔다
                 app.state.symbol_search, krx, yahoo_search = build_symbol_search(client, settings)
                 krx.refresh_in_background()  # 첫 목록을 미리 받는다(검색은 기다리지 않는다)
@@ -168,12 +169,20 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 )
                 app.state.quote_service = QuoteService(quotes, TtlCache(ttl_seconds=60))
                 app.state.trend_service = TrendService(trends, TtlCache(ttl_seconds=3600))
-                # 업종과 시장 폭이 동시 호출 제한을 함께 쓴다
                 closes = YahooCloses(
                     timeout_seconds=settings.http_timeout_seconds, retry=RetryPolicy(attempts=2)
                 )
+                # 차트의 캐시와 스레드를 쓰지 않게 따로 받는다
+                sector_candles = YFinanceCandles(
+                    timeout_seconds=settings.http_timeout_seconds,
+                    max_concurrency=SECTOR_CONCURRENCY,
+                    retry=RetryPolicy(attempts=2),
+                )
                 app.state.sector_service = SectorService(
-                    closes, app.state.quote_service, TtlCache(ttl_seconds=3600)
+                    sector_candles,
+                    app.state.quote_service,
+                    # 거래일이 열쇠라 날이 바뀌면 새로 받는다. 긴 주말보다 길게 둔다
+                    TtlCache(ttl_seconds=7 * 24 * 3600, max_entries=1),
                 )
                 breadth = BreadthService(closes, Sp500List(ResilientHttp(client, name="github")))
                 app.state.breadth_service = breadth
@@ -186,6 +195,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     await breadth.aclose()
                 if closes is not None:
                     closes.close()
+                if sector_candles is not None:
+                    sector_candles.close()
                 if yahoo_search is not None:
                     yahoo_search.close()
                 if candles is not None:
