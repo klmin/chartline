@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 export const SITE_URL = "https://chart.klmin.dev";
 export const SITE_NAME = "chartline";
 
-/** 검색에 내보내는 화면. 여기에 한 줄을 넣으면 사이트맵에도 들어간다. 종목마다 주소가 다른 차트와 비교는 넣지 않는다(ADR 0035) */
+/** 검색에 내보내는 화면. 여기에 한 줄을 넣으면 사이트맵에도 들어간다. 종목마다 주소가 다른 차트와 비교는 넣지 않는다(ADR 0046) */
 export const PAGES = {
   "/": {
     title: "chartline - 지지선, 저항선, 분할매수 가격을 보는 주식 차트",
