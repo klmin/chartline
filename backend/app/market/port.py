@@ -8,6 +8,7 @@ from app.market.schemas import (
     PolicyRate,
     PressRelease,
     Quote,
+    Stock,
     Symbol,
     YieldCurve,
 )
@@ -91,3 +92,29 @@ class PressSource(Protocol):
     name: str
 
     async def releases(self) -> list[PressRelease]: ...
+
+
+class StockListSource(Protocol):
+    """한 시장의 모든 주식을 한 번에 준다(ADR 0042). 장애면 ProviderError."""
+
+    name: str
+
+    async def all(self) -> list[Stock]: ...
+
+
+class StockScreenSource(Protocol):
+    """조건에 맞는 주식만 골라 준다(ADR 0042). 순서는 정해지지 않았다. 장애면 ProviderError."""
+
+    name: str
+
+    async def largest(self) -> list[Stock]:
+        """시가총액 상위 100개 회사가 모두 든 목록"""
+        ...
+
+    async def busiest(self) -> list[Stock]:
+        """거래량과 거래대금 상위 100개가 모두 든 목록"""
+        ...
+
+    async def stock(self, code: str) -> Stock | None:
+        """없는 종목이면 None"""
+        ...

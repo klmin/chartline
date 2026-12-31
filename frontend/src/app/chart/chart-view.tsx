@@ -19,7 +19,6 @@ import {
   type ViewRangeKey,
 } from "@/lib/chart-data";
 import { compareHref } from "@/lib/compare";
-import { nextEarningsText } from "@/lib/earnings";
 import { useChartSettings } from "@/lib/hooks/use-chart-settings";
 import { useEarnings } from "@/lib/hooks/use-earnings";
 import { useVisit } from "@/lib/hooks/use-recent-symbols";
@@ -51,6 +50,7 @@ import { MyPricesPanel } from "./my-prices";
 import { MonthlyReturns } from "./monthly-returns";
 import { NotePanel } from "./note-panel";
 import { PriceChart, type PriceChartHandle } from "./price-chart";
+import { SymbolInfo } from "./symbol-info";
 import { WatchButton } from "./watch-button";
 import { YearRange } from "./year-range";
 
@@ -115,7 +115,6 @@ function SymbolChart({ code }: { code: string }) {
     close !== undefined && data?.symbol.kind === "stock",
   );
   const hasEarnings = !!earnings?.days.length;
-  const nextEarnings = earnings && nextEarningsText(earnings);
   const precision = pricePrecision(code, close);
   const missing = data?.missing.filter((day) => day >= view.from) ?? []; // 고른 기간의 것만 알린다
   const hasLines = lineSets.length > 0;
@@ -138,6 +137,14 @@ function SymbolChart({ code }: { code: string }) {
         </Link>
         {data && <p className="muted">{sourceText(data)}</p>}
       </header>
+      {close !== undefined && data?.symbol.kind === "stock" && (
+        <SymbolInfo
+          code={symbolCode}
+          to={isoDate(today)}
+          next={earnings?.next}
+          earningsFailed={earningsFailed}
+        />
+      )}
       {/* 전체 화면에서도 금액선의 근거(옆 칸)를 함께 보인다 */}
       <div ref={layout} className="chart-layout">
         <section aria-label="차트" className="card" data-loading={loading}>
@@ -244,8 +251,6 @@ function SymbolChart({ code }: { code: string }) {
               {data.year_range && (
                 <YearRange range={data.year_range} close={close} precision={precision} />
               )}
-              {nextEarnings && <p className="muted">{nextEarnings}</p>}
-              {earningsFailed && <p className="muted">실적 발표일을 받지 못했습니다.</p>}
               <PriceChart
                 ref={priceChart}
                 chart={data}

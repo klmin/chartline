@@ -239,6 +239,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/market/ranking": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Ranking
+         * @description 거래량·거래대금·시가총액 상위 100개(ADR 0042). 미국은 지연 시세이고 거래대금은 어림이다
+         */
+        get: operations["get_ranking_api_market_ranking_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/market/rates": {
         parameters: {
             query?: never;
@@ -412,6 +432,26 @@ export interface paths {
          * @description 달마다 앞 달 마지막 종가 대비 수익률. 받을 수 있는 전체 기간이다
          */
         get: operations["get_monthly_returns_api_symbols__code__monthly_returns_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/symbols/{code}/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Profile
+         * @description 시가총액과 순위, PER, PBR, 상장주식수(ADR 0042). 국내는 PER 과 PBR 이 없다
+         */
+        get: operations["get_profile_api_symbols__code__profile_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1257,6 +1297,67 @@ export interface components {
              */
             valid_from: string;
         };
+        /** RankedStock */
+        RankedStock: {
+            /**
+             * Change Rate
+             * @description 전 거래일 종가 대비. 0.01 = 1%
+             */
+            change_rate: number | null;
+            /** Code */
+            code: string;
+            /** Name */
+            name: string;
+            /**
+             * Others
+             * @description 시가총액 순위에서 한 줄로 합친 같은 회사의 다른 종목
+             */
+            others: string[];
+            /** Price */
+            price: number;
+            /** Rank */
+            rank: number;
+            /**
+             * Value
+             * @description 순위를 매긴 값: 주, 또는 그 시장의 통화로 된 금액
+             */
+            value: number;
+        };
+        /** Ranking */
+        Ranking: {
+            /**
+             * At
+             * @description 가장 최근 시세의 시각. 날짜뿐이면 하루 한 번 나오는 값
+             */
+            at: string;
+            /**
+             * By
+             * @enum {string}
+             */
+            by: "volume" | "turnover" | "market_cap";
+            /**
+             * Currency
+             * @enum {string}
+             */
+            currency: "USD" | "KRW";
+            /**
+             * Items
+             * @description 100위까지
+             */
+            items: components["schemas"]["RankedStock"][];
+            /**
+             * Market
+             * @enum {string}
+             */
+            market: "us" | "kr";
+            /** Source */
+            source: string;
+            /**
+             * Stale
+             * @description 새로 받지 못해 마지막으로 받은 값을 준다
+             */
+            stale: boolean;
+        };
         /** RateOutcome */
         RateOutcome: {
             /**
@@ -1427,6 +1528,49 @@ export interface components {
             market: string;
             /** Name */
             name: string;
+        };
+        /**
+         * SymbolProfile
+         * @description 모르는 값은 null 이다
+         */
+        SymbolProfile: {
+            /** At */
+            at: string;
+            /** Code */
+            code: string;
+            /**
+             * Currency
+             * @enum {string}
+             */
+            currency: "USD" | "KRW";
+            /** Market Cap */
+            market_cap: number | null;
+            /**
+             * Market Cap Rank
+             * @description 미국은 회사, 국내는 종목마다 센다
+             */
+            market_cap_rank: number | null;
+            /**
+             * Outside
+             * @description 이 순위 밖이다. 순위를 모르면 둘 다 null
+             */
+            outside: number | null;
+            /** Pbr */
+            pbr: number | null;
+            /**
+             * Per
+             * @description 최근 12개월 이익 기준. 적자면 null
+             */
+            per: number | null;
+            /**
+             * Shares
+             * @description 그 종목의 상장주식수
+             */
+            shares: number | null;
+            /** Source */
+            source: string;
+            /** Stale */
+            stale: boolean;
         };
         /**
          * SymbolQuote
@@ -1989,6 +2133,52 @@ export interface operations {
             };
         };
     };
+    get_ranking_api_market_ranking_get: {
+        parameters: {
+            query: {
+                market: "us" | "kr";
+                by: "volume" | "turnover" | "market_cap";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ranking"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description 시세 제공처 장애 */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 국내 자료를 받을 인증키가 없다 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     get_rates_api_market_rates_get: {
         parameters: {
             query?: never;
@@ -2395,6 +2585,59 @@ export interface operations {
             };
             /** @description 시세 제공처 장애 */
             502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_profile_api_symbols__code__profile_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 시세 코드(005930.KS, AAPL) */
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SymbolProfile"];
+                };
+            };
+            /** @description 국내와 미국의 주식이 아니거나 없는 종목 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description 시세 제공처 장애 */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 국내 자료를 받을 인증키가 없다 */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -16,6 +16,7 @@ from app.market.fed import FedPress
 from app.market.fixed import FixedSymbolSource
 from app.market.http import ResilientHttp, RetryPolicy
 from app.market.krx_listing import KrxListingSource
+from app.market.krx_prices import KrxPrices
 from app.market.popular import POPULAR_ENTRIES
 from app.market.router import router as market_router
 from app.market.search import SOURCE_TIMEOUT_SECONDS, SymbolSearch
@@ -23,6 +24,7 @@ from app.market.treasury import TreasuryYields
 from app.market.yahoo_earnings import YahooEarnings
 from app.market.yahoo_quotes import YahooQuotes
 from app.market.yahoo_search import YahooSearchSource
+from app.market.yahoo_stocks import YahooStocks
 from app.market.yfinance_candles import YFinanceCandles
 from app.services.backtest import BacktestService
 from app.services.backtest_router import router as backtest_router
@@ -41,6 +43,8 @@ from app.services.overview import OverviewService
 from app.services.overview_router import router as overview_router
 from app.services.quote_router import router as quote_router
 from app.services.quotes import QuoteService
+from app.services.ranking import Market, MarketKey, RankingService, kr_market, us_market
+from app.services.ranking_router import router as ranking_router
 from app.services.rates import FedRatesService
 from app.services.rates_router import router as rates_router
 from app.services.sentiment import SentimentService
@@ -82,6 +86,19 @@ def build_symbol_search(
     return SymbolSearch([FixedSymbolSource(), krx, popular, yahoo]), krx, yahoo
 
 
+def build_ranking(
+    client: httpx2.AsyncClient, settings: Settings
+) -> tuple[RankingService, YahooStocks]:
+    """인증키가 없으면 국내를 뺀다"""
+    retry = RetryPolicy(attempts=2)
+    yahoo = YahooStocks(timeout_seconds=settings.http_timeout_seconds, retry=retry)
+    markets: dict[MarketKey, Market] = {"us": us_market(yahoo)}
+    if key := settings.data_go_kr_service_key:
+        http = ResilientHttp(client, name="data.go.kr", max_concurrency=1, retry=retry)
+        markets["kr"] = kr_market(KrxPrices(http, key.get_secret_value()))
+    return RankingService(markets), yahoo
+
+
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or get_settings()
 
@@ -95,7 +112,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         ):
             app.state.auth = auth
             krx, yahoo_search, candles, quotes, trends = None, None, None, None, None
-            recent_candles, earnings, futures = None, None, None
+            recent_candles, earnings, futures, stocks = None, None, None, None
             if not hasattr(app.state, "symbol_search"):  # 테스트는 미리 넣어 둔다
                 app.state.symbol_search, krx, yahoo_search = build_symbol_search(client, settings)
                 krx.refresh_in_background()  # 첫 목록을 미리 받는다(검색은 기다리지 않는다)
@@ -183,6 +200,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     futures,
                     TtlCache(ttl_seconds=3600),
                 )
+            if not hasattr(app.state, "ranking_service"):
+                app.state.ranking_service, stocks = build_ranking(client, settings)
             try:
                 yield
             finally:
@@ -202,6 +221,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     trends.close()
                 if futures is not None:
                     futures.close()
+                if stocks is not None:
+                    stocks.close()
 
     app = FastAPI(title="chartline", version="0.1.0", lifespan=lifespan)
     app.add_middleware(
@@ -214,6 +235,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(formula_router)
     app.include_router(overview_router)
     app.include_router(rates_router)
+    app.include_router(ranking_router)
     app.include_router(quote_router)
     app.include_router(backtest_router)
     app.include_router(compare_router)

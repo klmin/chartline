@@ -1,7 +1,7 @@
 """야후 주소 직접 호출. 야후는 일반 HTTP 클라이언트를 자주 429 로 거절해 yfinance 의 세션(내부 클래스 YfData)으로
 부른다(ADR 0012) — 이 파일에서만 쓴다. 2026-12-25 실측: 검색 16번 중 httpx2 는 9번 거절, 이 세션은 0번.
 
-YfData.get 은 인증값(crumb)이 있어야 하는 주소에만 쓴다(get_authorized). 인증값을 먼저 받고 오류면 다시 받아 한 번
+YfData.get 은 인증값(crumb)이 있어야 하는 주소에만 쓴다(get_authorized, post_authorized). 인증값을 먼저 받고 오류면 다시 받아 한 번
 더 부르는데, 그동안 일봉과 함께 쓰는 락을 잡는다. 검색·spark·실적 달력은 인증값이 필요 없다."""
 
 from typing import Any
@@ -23,6 +23,11 @@ def get(url: str, params: dict[str, Any], timeout: float) -> Any:
 def get_authorized(url: str, params: dict[str, Any], timeout: float) -> Any:
     """인증값을 붙여 부른다. timeout 은 요청 하나의 시한이고, 인증값을 받느라 여러 번 요청할 수 있다"""
     return YfData().get(url, params=params, timeout=timeout)
+
+
+def post_authorized(url: str, params: dict[str, Any], body: dict[str, Any], timeout: float) -> Any:
+    """get_authorized 와 같고 body 를 JSON 으로 보낸다"""
+    return YfData().post(url, body=body, params=params, timeout=timeout)
 
 
 def _check(response: Any) -> None:

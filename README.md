@@ -28,6 +28,8 @@
 | 살 수량 | 잃어도 되는 금액과 손절가로 몇 주를 살지 계산 |
 | 배당·실적 발표일 | 연도별 배당과 배당수익률, 지난 실적 발표일과 다음 발표일 |
 | 시황판 | 주요 지수·환율·금리·원자재·코인의 등락, 미국 시장 심리 점수, 미국 기준금리와 다음 회의의 어림 확률 |
+| 순위 | 국내와 미국의 거래량·거래대금·시가총액 상위 100개 |
+| 종목 정보 | 시가총액과 순위, PER·PBR(미국), 상장주식수, 공시와 뉴스 링크 |
 | 관심종목 | 국내·미국·코인으로 나눠 보기, 종목 메모, 실적 발표 일정 |
 | 내 가격선 | 산 가격·목표가를 직접 적어 차트에 긋고, 그 가격에 닿으면 알린다 |
 | 보유 종목 | 평가금액과 손익, 원화로 합친 금액과 비중, 1년 배당, 해마다의 판 기록과 손익 |
@@ -68,7 +70,7 @@ pnpm dev
 
 http://localhost:3000 을 엽니다. API 문서는 http://localhost:8000/docs 에 있습니다.
 
-키 없이도 켜지고, 자주 찾는 종목은 한글 이름으로 찾을 수 있습니다. 국내 전체 종목을 한글 이름으로 찾으려면 공공데이터포털에서 [금융위원회_KRX상장종목정보](https://www.data.go.kr/data/15094775/openapi.do) 활용신청을 하고, 받은 **일반 인증키(Decoding)** 를 저장소 루트의 `.env` 에 `DATA_GO_KR_SERVICE_KEY` 로 넣은 뒤 백엔드를 다시 켭니다. 전체 항목은 [`.env.example`](.env.example) 에 있습니다.
+키 없이도 켜지고, 자주 찾는 종목은 한글 이름으로 찾을 수 있습니다. 국내 전체 종목을 한글 이름으로 찾으려면 공공데이터포털에서 [금융위원회_KRX상장종목정보](https://www.data.go.kr/data/15094775/openapi.do) 활용신청을 하고, 받은 **일반 인증키(Decoding)** 를 저장소 루트의 `.env` 에 `DATA_GO_KR_SERVICE_KEY` 로 넣은 뒤 백엔드를 다시 켭니다. 국내 순위와 시가총액은 같은 키로 [금융위원회_주식시세정보](https://www.data.go.kr/data/15094808/openapi.do)도 활용신청해야 나옵니다. 전체 항목은 [`.env.example`](.env.example) 에 있습니다.
 
 윈도우에서는 `chartline.exe` 하나로 켤 수도 있습니다. 실행 파일은 따로 배포하지 않습니다. 저장소를 포크해 자기 저장소의 Actions 에서 만들며, 방법은 [윈도우 PC 앱](docs/plan/phase9-desktop.md) 문서에 있습니다. 공개 서버의 구성과 배포 과정은 [배포](docs/deploy.md) 문서에 있습니다.
 
@@ -94,6 +96,6 @@ deploy/     공개 서버에 올리는 설정
 ## 데이터와 출처
 
 - 시세는 [yfinance](https://github.com/ranaroussi/yfinance) 로 Yahoo Finance 에서 받습니다. 비공식 경로라 값이 늦거나 빠질 수 있고, 받은 시세를 다시 배포할 권리는 없습니다. 개인 용도로만 쓰세요.
-- 국내 종목 목록은 금융위원회 KRX상장종목정보(공공데이터포털)를 씁니다.
+- 국내 종목 목록은 금융위원회 KRX상장종목정보, 국내 순위와 시가총액은 금융위원회 주식시세정보(공공데이터포털, 공공누리 제1유형)를 씁니다.
 - 미국 기준금리는 뉴욕 연준, 회의 일정과 보도자료는 연준(federalreserve.gov), GDP·PCE 발표일은 미국 경제분석국(BEA)에서 받습니다. 다음 회의의 확률은 야후의 선물 시세로 직접 계산한 어림값이며 CME FedWatch 가 아닙니다. `FED_OUTLOOK_ENABLED=false` 로 확률만 끌 수 있습니다. The Effective Federal Funds Rate data is subject to the [Terms of Use](https://www.newyorkfed.org/privacy/termsofuse) posted at newyorkfed.org. The New York Fed is not responsible for publication of the Effective Federal Funds Rate data by chartline, does not sanction or endorse any particular republication, and has no liability for your use.
 - 차트는 [TradingView Lightweight Charts™](https://github.com/tradingview/lightweight-charts) 로 그립니다. Copyright (c) TradingView, Inc. https://www.tradingview.com/

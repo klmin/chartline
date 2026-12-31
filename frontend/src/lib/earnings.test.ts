@@ -2,13 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { Chart } from "@/lib/api/chart";
 
-import {
-  dayText,
-  daysLeftText,
-  earningsByBar,
-  nextEarningsText,
-  upcomingEarnings,
-} from "./earnings";
+import { dayText, daysLeftText, earningsByBar, upcomingEarnings } from "./earnings";
 
 const bars = (...days: string[]) => days.map((t) => ({ t }));
 const marksOf =
@@ -50,16 +44,6 @@ describe("earningsByBar", () => {
     const daily = bars("2026-10-29", "2026-10-30");
     expect(marks(daily, "2026-07-30", "2026-10-31")).toEqual([]);
     expect(marks([], "2026-07-30")).toEqual([]);
-  });
-});
-
-describe("nextEarningsText", () => {
-  it("확정하지 않은 날은 예상이라고 적는다", () => {
-    const text = (next: { date: string; estimated: boolean } | null) =>
-      nextEarningsText({ source: "x", days: [], next: next && { ...next, days_left: 1 } });
-    expect(text({ date: "2027-01-28", estimated: true })).toBe("다음 실적 발표 2027-01-28(예상)");
-    expect(text({ date: "2027-01-14", estimated: false })).toBe("다음 실적 발표 2027-01-14");
-    expect(text(null)).toBeUndefined();
   });
 });
 

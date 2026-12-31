@@ -35,11 +35,6 @@ export function earningsByBar(
   return found;
 }
 
-/** "다음 실적 발표 2027-01-28(예상)" */
-export function nextEarningsText({ next }: Earnings): string | undefined {
-  return next ? `다음 실적 발표 ${next.date}${next.estimated ? "(예상)" : ""}` : undefined;
-}
-
 export type Upcoming = { code: string; name: string; next: NonNullable<Earnings["next"]> };
 
 /** 관심종목의 다음 발표일을 가까운 순으로. 같은 날이면 관심종목 순서다 */

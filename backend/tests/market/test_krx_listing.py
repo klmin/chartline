@@ -8,8 +8,9 @@ from typing import Any
 import httpx2
 import pytest
 
+from app.market.data_go_kr import parse_items
 from app.market.http import ResilientHttp
-from app.market.krx_listing import KrxListingSource, parse_items, to_symbols
+from app.market.krx_listing import KrxListingSource, to_symbols
 
 from .fakes import NO_WAIT, http_with
 

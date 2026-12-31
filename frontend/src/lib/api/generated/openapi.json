@@ -2170,6 +2170,133 @@
         "title": "PriceLineOut",
         "type": "object"
       },
+      "RankedStock": {
+        "properties": {
+          "change_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "전 거래일 종가 대비. 0.01 = 1%",
+            "title": "Change Rate"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "others": {
+            "description": "시가총액 순위에서 한 줄로 합친 같은 회사의 다른 종목",
+            "items": {
+              "type": "string"
+            },
+            "title": "Others",
+            "type": "array"
+          },
+          "price": {
+            "title": "Price",
+            "type": "number"
+          },
+          "rank": {
+            "title": "Rank",
+            "type": "integer"
+          },
+          "value": {
+            "description": "순위를 매긴 값: 주, 또는 그 시장의 통화로 된 금액",
+            "title": "Value",
+            "type": "number"
+          }
+        },
+        "required": [
+          "rank",
+          "code",
+          "name",
+          "price",
+          "change_rate",
+          "value",
+          "others"
+        ],
+        "title": "RankedStock",
+        "type": "object"
+      },
+      "Ranking": {
+        "properties": {
+          "at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "format": "date",
+                "type": "string"
+              }
+            ],
+            "description": "가장 최근 시세의 시각. 날짜뿐이면 하루 한 번 나오는 값",
+            "title": "At"
+          },
+          "by": {
+            "enum": [
+              "volume",
+              "turnover",
+              "market_cap"
+            ],
+            "title": "By",
+            "type": "string"
+          },
+          "currency": {
+            "enum": [
+              "USD",
+              "KRW"
+            ],
+            "title": "Currency",
+            "type": "string"
+          },
+          "items": {
+            "description": "100위까지",
+            "items": {
+              "$ref": "#/components/schemas/RankedStock"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "market": {
+            "enum": [
+              "us",
+              "kr"
+            ],
+            "title": "Market",
+            "type": "string"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "stale": {
+            "description": "새로 받지 못해 마지막으로 받은 값을 준다",
+            "title": "Stale",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "market",
+          "by",
+          "source",
+          "currency",
+          "at",
+          "stale",
+          "items"
+        ],
+        "title": "Ranking",
+        "type": "object"
+      },
       "RateOutcome": {
         "properties": {
           "change_bp": {
@@ -2528,6 +2655,129 @@
           "kind"
         ],
         "title": "Symbol",
+        "type": "object"
+      },
+      "SymbolProfile": {
+        "description": "모르는 값은 null 이다",
+        "properties": {
+          "at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "format": "date",
+                "type": "string"
+              }
+            ],
+            "title": "At"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "currency": {
+            "enum": [
+              "USD",
+              "KRW"
+            ],
+            "title": "Currency",
+            "type": "string"
+          },
+          "market_cap": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Market Cap"
+          },
+          "market_cap_rank": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "미국은 회사, 국내는 종목마다 센다",
+            "title": "Market Cap Rank"
+          },
+          "outside": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "이 순위 밖이다. 순위를 모르면 둘 다 null",
+            "title": "Outside"
+          },
+          "pbr": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pbr"
+          },
+          "per": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "최근 12개월 이익 기준. 적자면 null",
+            "title": "Per"
+          },
+          "shares": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "그 종목의 상장주식수",
+            "title": "Shares"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "stale": {
+            "title": "Stale",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "code",
+          "source",
+          "currency",
+          "at",
+          "stale",
+          "market_cap",
+          "market_cap_rank",
+          "outside",
+          "per",
+          "pbr",
+          "shares"
+        ],
+        "title": "SymbolProfile",
         "type": "object"
       },
       "SymbolQuote": {
@@ -3466,6 +3716,73 @@
           }
         },
         "summary": "Get Quotes",
+        "tags": [
+          "market"
+        ]
+      }
+    },
+    "/api/market/ranking": {
+      "get": {
+        "description": "거래량·거래대금·시가총액 상위 100개(ADR 0042). 미국은 지연 시세이고 거래대금은 어림이다",
+        "operationId": "get_ranking_api_market_ranking_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "market",
+            "required": true,
+            "schema": {
+              "enum": [
+                "us",
+                "kr"
+              ],
+              "title": "Market",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "by",
+            "required": true,
+            "schema": {
+              "enum": [
+                "volume",
+                "turnover",
+                "market_cap"
+              ],
+              "title": "By",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ranking"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "502": {
+            "description": "시세 제공처 장애"
+          },
+          "503": {
+            "description": "국내 자료를 받을 인증키가 없다"
+          }
+        },
+        "summary": "Get Ranking",
         "tags": [
           "market"
         ]
@@ -4504,6 +4821,61 @@
           }
         },
         "summary": "Get Monthly Returns",
+        "tags": [
+          "market"
+        ]
+      }
+    },
+    "/api/symbols/{code}/profile": {
+      "get": {
+        "description": "시가총액과 순위, PER, PBR, 상장주식수(ADR 0042). 국내는 PER 과 PBR 이 없다",
+        "operationId": "get_profile_api_symbols__code__profile_get",
+        "parameters": [
+          {
+            "description": "시세 코드(005930.KS, AAPL)",
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "description": "시세 코드(005930.KS, AAPL)",
+              "pattern": "^[A-Za-z0-9.\\-=^]{1,20}$",
+              "title": "Code",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SymbolProfile"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "국내와 미국의 주식이 아니거나 없는 종목"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "502": {
+            "description": "시세 제공처 장애"
+          },
+          "503": {
+            "description": "국내 자료를 받을 인증키가 없다"
+          }
+        },
+        "summary": "Get Profile",
         "tags": [
           "market"
         ]
