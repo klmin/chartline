@@ -3,6 +3,7 @@ import Link from "next/link";
 import {
   changeText,
   type OverviewItem,
+  type OverviewQuote,
   priceText,
   sessionText,
   timeText,
@@ -23,11 +24,14 @@ export function QuoteCard({
   quote,
   has_chart = true,
   trend,
+  extended,
   note,
   memo,
 }: Omit<OverviewItem, "has_chart"> & {
   has_chart?: boolean;
   trend?: readonly number[];
+  /** 시간외 거래가 없는 지수를 따라가는 ETF 의 시세 */
+  extended?: { code: string; quote: OverviewQuote };
   note?: { text: string; reached: boolean };
   /** 직접 적은 메모의 첫 줄 */
   memo?: string;
@@ -49,6 +53,7 @@ export function QuoteCard({
         </small>
       )}
       {quote?.extended && <ExtendedPrice code={code} quote={quote} />}
+      {extended && <ExtendedPrice {...extended} changeOnly />}
       {note && (note.reached ? <b className="reached">{note.text}</b> : <small>{note.text}</small>)}
       {memo && <small className="memo">{memo}</small>}
       {trend && <Sparkline values={trend} />}

@@ -13,6 +13,8 @@ import { createStoredValue } from "@/lib/stored-value";
 /** 브라우저에 기억하는 차트 화면 설정. 모든 종목에 함께 쓴다 */
 export type ChartSettings = {
   range: ViewRangeKey;
+  /** 종목 비교의 기간. 상관관계에 주봉이 20개 넘게 있어야 해서 차트보다 길게 시작한다 */
+  compareRange: ViewRangeKey;
   /** 봉: 일·주·월·년 */
   interval: Chart["interval"];
   /** 가격축을 로그 눈금으로 */
@@ -34,7 +36,8 @@ export type ChartSettings = {
 };
 
 export const DEFAULT_SETTINGS: ChartSettings = {
-  range: "1y",
+  range: "3m",
+  compareRange: "1y",
   interval: "1d",
   log: false,
   turnover: false,
@@ -52,11 +55,14 @@ export const chartSettings = createStoredValue("chartline.chart-settings", parse
 /** 다른 버전이 남긴 값일 수 있어 아는 항목 중 형식이 맞는 것만 받는다. 파라미터 범위는 서버가 검사한다 */
 export function parseSettings(stored: unknown): ChartSettings {
   const own = record(stored);
-  const { range, interval, log, turnover, cost, dividends, earnings, toggles, lineToggles } = own;
+  // 두 기간을 나누기 전에는 고르지 않은 기본 기간(1년)도 저장했다. 그 값은 비교에만 이어 쓴다
+  const split = "compareRange" in own;
+  const { interval, log, turnover, cost, dividends, earnings, toggles, lineToggles } = own;
   const params = record(own.lineParams);
   const periods = record(own.indicatorParams);
   return {
-    range: VIEW_RANGES.find(({ key }) => key === range)?.key ?? DEFAULT_SETTINGS.range,
+    range: parseRange(split || own.range !== "1y" ? own.range : undefined, DEFAULT_SETTINGS.range),
+    compareRange: parseRange(split ? own.compareRange : own.range, DEFAULT_SETTINGS.compareRange),
     interval: INTERVALS.find(({ key }) => key === interval)?.key ?? DEFAULT_SETTINGS.interval,
     log: log === true,
     turnover: turnover === true,
@@ -77,6 +83,10 @@ export function parseSettings(stored: unknown): ChartSettings {
       ),
     ),
   };
+}
+
+function parseRange(value: unknown, fallback: ViewRangeKey): ViewRangeKey {
+  return VIEW_RANGES.find(({ key }) => key === value)?.key ?? fallback;
 }
 
 function record(value: unknown): Record<string, unknown> {
