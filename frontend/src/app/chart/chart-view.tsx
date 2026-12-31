@@ -98,7 +98,7 @@ function SymbolChart({ code }: { code: string }) {
     recentStart(today),
   );
   const symbolCode = code.toUpperCase();
-  const { item, receivedAt } = useQuote(symbolCode, !isNotFound(error));
+  const { item, receivedAt } = useQuote(symbolCode, !!received || !isNotFound(error));
   const data = useMemo(() => (received ? withQuote(received, item) : undefined), [received, item]);
 
   // 같은 기간을 다시 눌러도 새 객체라 끌어서 옮긴 화면이 그 기간으로 돌아온다.
@@ -264,7 +264,11 @@ function SymbolChart({ code }: { code: string }) {
           </div>
           {missing.length > 0 && <p role="status">{missingText(missing)}</p>}
           {error && data && (
-            <p role="status">새 시세를 받지 못해 마지막으로 받은 차트를 보입니다.</p>
+            <p role="status">
+              {clipped
+                ? "전체 기간을 받지 못해 최근 봉만 보입니다. 5분마다 다시 시도합니다."
+                : "새 시세를 받지 못해 마지막으로 받은 차트를 보입니다."}
+            </p>
           )}
           {error && !data ? (
             <p role="alert">{errorMessage(error, "차트를 불러오지 못했습니다")}</p>

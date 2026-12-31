@@ -4,6 +4,7 @@ import type { components } from "@/lib/api/generated/schema";
 import { isoDate } from "@/lib/chart-data";
 
 import { apiGet } from "./client";
+import { isNotFound } from "./error-message";
 const REFRESH_MS = 300_000; // 전체 기간이라 크다. 현재가는 useQuote 가 1분마다 받는다
 
 export type Chart = components["schemas"]["Chart"];
@@ -40,9 +41,9 @@ export const chartQueries = {
         return chart;
       },
       networkMode: "always" as const, // 오프라인이면 조용히 멈추지 않고 실패로 알린다
-      // 처음부터 받지 못했으면 다시 묻지 않는다. 오류 안내가 되풀이해 깜박인다
-      refetchInterval: ({ state }: { state: { data?: Chart } }) =>
-        state.data ? REFRESH_MS : (false as const),
+      // 처음부터 없는 종목이면 다시 묻지 않는다
+      refetchInterval: ({ state }: { state: { data?: Chart; error: Error | null } }) =>
+        state.data || !isNotFound(state.error) ? REFRESH_MS : (false as const),
     };
   },
 };

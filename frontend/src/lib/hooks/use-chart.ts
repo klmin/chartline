@@ -24,7 +24,9 @@ export function useChart(
     enabled: from >= recentFrom && full.isPending,
   });
   // 최근에 거래가 없는 종목은 빈 차트가 온다. 시세가 없는 종목인지는 전체를 받아야 안다
-  const first = !full.data && recent.data?.candles.length ? recent : undefined;
+  // 지표를 바꾼 뒤 전체를 받지 못했을 때, 앞의 지표로 받은 최근 봉으로 돌아가지 않는다
+  const usable = full.isPending || !recent.isPlaceholderData;
+  const first = !full.data && usable && recent.data?.candles.length ? recent : undefined;
   const { data, isPlaceholderData } = first ?? full;
   return {
     data,

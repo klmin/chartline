@@ -291,6 +291,7 @@ class ChartService:
         self._candles = candles
         self._search = search
         self._cache = cache
+        self._fetching: dict[str, asyncio.Task[DailyCandles]] = {}
         self._today = today
         self._now = now
         self._lines_cache = lines_cache or TtlCache[str, list[PriceLineOut]](ttl_seconds=3600)
@@ -385,6 +386,15 @@ class ChartService:
         cached = self._cache.get(key)
         if cached is not None:
             return cached
+        # 화면을 열면 차트, 수익률, 배당이 같은 일봉을 한꺼번에 묻는다. 먼저 온 요청이 받는 것을 함께 기다린다
+        task = self._fetching.get(key)
+        if task is None:
+            task = asyncio.create_task(self._fetch(key, code, start, end), name=key)
+            self._fetching[key] = task
+            task.add_done_callback(lambda _: self._fetching.pop(key))
+        return await asyncio.shield(task)  # 한 요청이 끊겨도 나머지는 받는다
+
+    async def _fetch(self, key: str, code: str, start: date, end: date) -> DailyCandles:
         daily = await self._candles.daily(code, start, end)
         if not daily.candles:
             return daily  # 빈 결과는 제공처 장애일 수도 있다(yfinance 가 둘을 같은 예외로 준다) → 캐시하지 않는다

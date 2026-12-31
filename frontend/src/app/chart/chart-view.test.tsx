@@ -2045,6 +2045,35 @@ describe("ChartView", () => {
       await vi.waitFor(() => expect(visible).toEqual({ from: 0, to: 19 }));
     });
 
+    it("전체만 받지 못하면 고른 기간이 다 보이지 않는다고 알린다", async () => {
+      recentFrom = "2024-01-01";
+      const fetchMock = vi.fn(async (url: URL) =>
+        url.searchParams.get("from") === "1970-01-01"
+          ? new Response(null, { status: 502 })
+          : Response.json({ ...CHART, candles: RECENT }),
+      );
+      vi.stubGlobal("fetch", fetchMock);
+      renderView();
+      await shown();
+      fireEvent.click(screen.getByRole("button", { name: "전체" }));
+      expect(await screen.findByText(/최근 봉만 보입니다/, {}, { timeout: 3000 })).toBeTruthy();
+      expect(screen.queryByRole("alert")).toBeNull();
+    });
+
+    it("지표를 바꾼 뒤 전체를 받지 못하면 앞의 지표로 받은 최근 봉을 보이지 않는다", async () => {
+      const release = await open();
+      await shown();
+      await release();
+      await vi.waitFor(() => expect(created).toBe(2));
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async () => new Response(null, { status: 502 })),
+      );
+      fireEvent.click(screen.getByRole("checkbox", { name: "RSI" }));
+      expect(await screen.findByRole("alert", {}, { timeout: 3000 })).toBeTruthy();
+      expect(screen.queryByRole("img", { name: "가격 차트" })).toBeNull();
+    });
+
     it("최근 봉이 없으면 전체를 기다린다. 시세가 없다고 하지 않는다", async () => {
       const release = await open([]);
       await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
