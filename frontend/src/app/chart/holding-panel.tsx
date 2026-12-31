@@ -21,6 +21,7 @@ import { useStoredValue } from "@/lib/hooks/use-stored-value";
 import { addSale, isDay, newSale, type Sale, sales, SALES_MAX } from "@/lib/sales";
 import { isCoin } from "@/lib/symbol-name";
 
+import { InfoTitle } from "../info";
 import { Gain } from "../gain";
 
 /** 이 종목을 얼마나, 얼마에 샀는지 적는 칸. close 는 차트의 마지막 종가다 */
@@ -54,9 +55,10 @@ export function HoldingPanel({
   };
   return (
     <section aria-label="보유" className="card my-prices">
-      <h2 ref={title} tabIndex={-1}>
-        보유
-      </h2>
+      <InfoTitle title="보유" titleRef={title}>
+        첫 화면의 보유 종목에 모아 보입니다. 지금 쓰는 브라우저나 앱에만 저장하고 서버로 보내지
+        않습니다. 수수료·세금·배당은 넣지 않습니다. 액면분할이 있으면 수량과 가격을 고쳐 적으세요.
+      </InfoTitle>
       {own && <Summary own={own} close={close} />}
       {full ? (
         <p>보유 종목은 {HOLDINGS_MAX}개까지입니다. 다른 종목을 지우고 적으세요.</p>
@@ -86,10 +88,6 @@ export function HoldingPanel({
       {!recorded && (
         <p role="alert">판 기록을 저장하지 못했습니다. 이 탭을 닫으면 사라지니 따로 적어 두세요.</p>
       )}
-      <p className="muted">
-        첫 화면의 보유 종목에 모아 보입니다. 지금 쓰는 브라우저나 앱에만 저장하고 서버로 보내지
-        않습니다. 수수료·세금·배당은 넣지 않습니다. 액면분할이 있으면 수량과 가격을 고쳐 적으세요.
-      </p>
     </section>
   );
 }

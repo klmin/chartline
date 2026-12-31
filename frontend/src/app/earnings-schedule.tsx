@@ -10,6 +10,7 @@ import { useWatchlist } from "@/lib/hooks/use-watchlist";
 import { countryOf } from "@/lib/symbol-name";
 import type { Watchlist } from "@/lib/watchlist";
 
+import { InfoTitle } from "./info";
 import { SymbolName } from "./symbol-name";
 
 const SHOWN = 5; // 먼저 보이는 수
@@ -33,7 +34,11 @@ function Schedule({ items }: { items: Watchlist }) {
   const loading = (!data || isPlaceholderData) && !isError;
   return (
     <section aria-label="실적 발표 일정" className="card schedule">
-      <h2>실적 발표 일정</h2>
+      <InfoTitle title="실적 발표 일정">
+        날짜는 거래소 현지 기준입니다. &quot;예상&quot;은 회사가 확정하지 않은 날이라 바뀔 수
+        있습니다. 국내 종목의 잠정 실적은 들어 있지 않습니다.
+        {data && ` 출처 ${data.source}`}
+      </InfoTitle>
       {upcoming.length > 0 && (
         <ul>
           {(all ? upcoming : upcoming.slice(0, SHOWN)).map(({ code, name, next }) => (
@@ -68,11 +73,6 @@ function Schedule({ items }: { items: Watchlist }) {
           <p role="status">{failed}종목의 발표일을 받지 못했습니다. 잠시 뒤 다시 시도합니다.</p>
         )
       )}
-      <p className="muted">
-        날짜는 거래소 현지 기준입니다. &quot;예상&quot;은 회사가 확정하지 않은 날이라 바뀔 수
-        있습니다. 국내 종목의 잠정 실적은 들어 있지 않습니다.
-        {data && ` 출처 ${data.source}`}
-      </p>
     </section>
   );
 }

@@ -143,7 +143,7 @@ export function SymbolSearch({
         aria-expanded={open && options.length > 0}
         aria-controls={id}
         aria-activedescendant={open && index >= 0 ? optionId(index) : undefined}
-        placeholder="종목 이름 또는 코드 (삼성전자, 엔비디아, AAPL, WTI)"
+        placeholder="종목 이름 또는 코드 (삼성전자, AAPL)"
         autoComplete="off"
         value={input}
         maxLength={SYMBOL_QUERY_MAX}
@@ -156,7 +156,7 @@ export function SymbolSearch({
         onKeyDown={onKeyDown}
         autoFocus={autoFocus}
       />
-      <kbd aria-hidden>/</kbd>
+      <kbd aria-hidden>/ 키로 검색</kbd>
       {open && (searching || recent.length > 0) && (
         // 누르는 순간 입력 칸의 초점이 빠져 목록이 먼저 닫히지 않게 한다
         <div className="popup" onMouseDown={(event) => event.preventDefault()}>

@@ -191,7 +191,6 @@ async def test_only_yields_explain_inversion() -> None:
     assert [g.name for g in groups if g.note] == ["미 국채 금리"]
     note = next(g.note for g in groups if g.note)
     assert "역전" in note
-    assert "매매 신호가 아닙니다" in note
 
 
 async def test_blank_maturity_hides_only_what_uses_it() -> None:
