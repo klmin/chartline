@@ -41,6 +41,8 @@ from app.services.quotes import QuoteService
 from app.services.sentiment import SentimentService
 from app.services.trailing_dividends import TrailingDividendService
 from app.services.trends import TrendService
+from app.user.auth import open_auth
+from app.user.auth_router import router as auth_router
 
 # HTTP 클라이언트의 요청 로그(INFO)에는 쿼리 문자열의 인증키가 그대로 남는다
 logging.getLogger("httpx2").setLevel(logging.WARNING)
@@ -80,9 +82,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-        async with httpx2.AsyncClient(
-            timeout=settings.http_timeout_seconds, headers={"User-Agent": USER_AGENT}
-        ) as client:
+        async with (
+            httpx2.AsyncClient(
+                timeout=settings.http_timeout_seconds, headers={"User-Agent": USER_AGENT}
+            ) as client,
+            open_auth(settings) as auth,
+        ):
+            app.state.auth = auth
             krx, yahoo_search, candles, quotes, trends = None, None, None, None, None
             recent_candles, earnings = None, None
             if not hasattr(app.state, "symbol_search"):  # 테스트는 미리 넣어 둔다
@@ -191,6 +197,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(monthly_router)
     app.include_router(dividends_router)
     app.include_router(earnings_router)
+    app.include_router(auth_router)
 
     @app.get("/health", response_model=Health)
     def health() -> Health:

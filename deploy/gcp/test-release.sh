@@ -48,7 +48,7 @@ case "$1 $2 $3" in
 esac
 FAKE
 chmod +x "$tmp/bin/gcloud"
-export PATH="$tmp/bin:$PATH" STATE="$tmp/state" ENV_FILE="$tmp/none" DB_ENV="$tmp/db.env"
+export PATH="$tmp/bin:$PATH" STATE="$tmp/state" ENV_FILE="$tmp/none" DB_ENV="$tmp/db.env" AUTH_KEY="$tmp/auth.pem"
 export DRAIN_SECONDS=0 SETTLE_SECONDS=0 POLL_SECONDS=1 HEALTH_TRIES=3 WAIT_SECONDS=30
 
 docker run --detach --name chartline-registry-gcp --publish 127.0.0.1:5001:5000 registry:2 >/dev/null
@@ -73,12 +73,16 @@ fails() { if ./release.sh "$1"; then echo "실패해야 한다" >&2; exit 1; fi;
 echo "== 처음"
 ./release.sh "$image:good"
 only blue
-[ "$(stat --format %a "$DB_ENV")" = 600 ]
+[ "$(stat --format %a "$DB_ENV" "$AUTH_KEY" | uniq)" = 600 ]
+auth() { curl --fail --silent --noproxy '*' --header 'Cookie: __Host-session=none' "http://localhost:$1/api/auth/$2"; }
+[ "$(auth 8001 me)" = '{"login_enabled":true,"user":null}' ] # DB 에서 세션을 찾아 본 답이다
+jwks=$(auth 8001 jwks)
 [ -z "$(docker port chartline-db)" ]
 sql "insert into users (id, issuer, subject, nickname) values (gen_random_uuid(), 'i', 's', 'n')"
 echo "== 바꾸기"
 ./release.sh "$image:good"
 only green
+[ "$(auth 8002 jwks)" = "$jwks" ] # 배포해도 키가 바뀌지 않는다
 echo "== 켜지지 않는 이미지"
 WAIT_SECONDS=3 fails "$image:bad"
 only green

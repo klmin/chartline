@@ -1,6 +1,19 @@
 {
   "components": {
     "schemas": {
+      "Account": {
+        "properties": {
+          "nickname": {
+            "title": "Nickname",
+            "type": "string"
+          }
+        },
+        "required": [
+          "nickname"
+        ],
+        "title": "Account",
+        "type": "object"
+      },
       "AnyDayOut": {
         "description": "매수 규칙 없이 보유하지 않은 날마다 시가에 사고 같은 폭의 손절·목표에 팔았을 때(ADR 0024 5항)",
         "properties": {
@@ -240,6 +253,19 @@
           "any_day"
         ],
         "title": "BacktestSummary",
+        "type": "object"
+      },
+      "Body_backchannel_logout_api_auth_backchannel_logout_post": {
+        "properties": {
+          "logout_token": {
+            "title": "Logout Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "logout_token"
+        ],
+        "title": "Body_backchannel_logout_api_auth_backchannel_logout_post",
         "type": "object"
       },
       "BollingerBands": {
@@ -1160,6 +1186,19 @@
         "title": "Indicators",
         "type": "object"
       },
+      "LoggedOut": {
+        "properties": {
+          "redirect_to": {
+            "title": "Redirect To",
+            "type": "string"
+          }
+        },
+        "required": [
+          "redirect_to"
+        ],
+        "title": "LoggedOut",
+        "type": "object"
+      },
       "MacdLines": {
         "properties": {
           "fast": {
@@ -1291,6 +1330,30 @@
           "factors"
         ],
         "title": "MarketSentiment",
+        "type": "object"
+      },
+      "Me": {
+        "properties": {
+          "login_enabled": {
+            "title": "Login Enabled",
+            "type": "boolean"
+          },
+          "user": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Account"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "login_enabled",
+          "user"
+        ],
+        "title": "Me",
         "type": "object"
       },
       "MonthSummary": {
@@ -2633,6 +2696,219 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/auth/backchannel-logout": {
+      "post": {
+        "description": "인증 서버가 다른 곳에서 끝난 로그인을 알린다. 쿠키가 아니라 서명으로 확인한다",
+        "operationId": "backchannel_logout_api_auth_backchannel_logout_post",
+        "requestBody": {
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_backchannel_logout_api_auth_backchannel_logout_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "description": "믿을 수 없는 알림"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Backchannel Logout",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/auth/callback": {
+      "get": {
+        "description": "인증 서버가 로그인한 사람을 돌려보내는 곳",
+        "operationId": "callback_api_auth_callback_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "code",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Code",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "state",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "State",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "303": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Callback",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/auth/jwks": {
+      "get": {
+        "description": "chartline 의 공개키. 인증 서버가 chartline 의 서명을 확인할 때 읽는다",
+        "operationId": "get_jwks_api_auth_jwks_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Get Jwks Api Auth Jwks Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Jwks",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/auth/login": {
+      "get": {
+        "description": "인증 서버의 로그인 화면으로 보낸다",
+        "operationId": "login_api_auth_login_get",
+        "responses": {
+          "303": {
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Login",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/auth/logout": {
+      "post": {
+        "operationId": "logout_api_auth_logout_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "origin",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Origin"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoggedOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Logout",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/auth/me": {
+      "get": {
+        "description": "로그인한 사람",
+        "operationId": "get_me_api_auth_me_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Me"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "DB 장애"
+          }
+        },
+        "summary": "Get Me",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
     "/api/compare": {
       "get": {
         "description": "종목마다 기준일(base_date) 종가 대비 수익률. 기준일은 모든 종목에 봉이 생긴 첫날이다.\n수정주가라 배당을 다시 투자한 것과 같고, 환율은 반영하지 않는다",

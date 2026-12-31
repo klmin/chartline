@@ -77,6 +77,24 @@ cd ~/chartline/deploy/gcp && git pull && ./release.sh ghcr.io/klmin/chartline:<�
 
 **공공데이터포털 키 바꾸기.** 서버에 접속해 `sudo nano /opt/chartline/deploy/.env` 로 고치고, 떠 있는 이미지로 `release.sh` 를 다시 돌린다. 컨테이너를 재시작하는 것으로는 바뀌지 않는다
 
+## 로그인
+
+`auth.klmin.dev`(커머스 사가의 인증 서버)가 맡고, chartline 은 세션만 둔다. 인증 서버에 보이는 개인키는 처음 배포할 때 서버의 `/opt/chartline/auth.pem` 에 만든다. 인증 서버는 공개키를 https://chart.klmin.dev/api/auth/jwks 에서 읽는다.
+
+**켜져 있는지**
+
+```bash
+curl -s https://chart.klmin.dev/api/auth/me
+```
+
+**개인키 바꾸기.** 서버의 `auth.pem` 을 지우고 떠 있는 이미지로 `release.sh` 를 다시 돌린다. 인증 서버가 새 공개키를 읽을 때까지 새로 로그인하지 못할 수 있다. 이미 로그인한 사람은 그대로다
+
+**모두 로그아웃시키기**
+
+```bash
+gcloud compute ssh chartline --zone=asia-northeast3-a --tunnel-through-iap --command='sudo docker exec chartline-db psql -U chartline -c "delete from sessions"'
+```
+
 ## DB
 
 모두 Cloud Shell 에서 한다.

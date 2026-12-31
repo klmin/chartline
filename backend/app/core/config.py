@@ -12,12 +12,18 @@ ROOT_ENV_FILE = Path(__file__).resolve().parents[3] / ".env"
 class Settings(BaseSettings):
     """환경변수(또는 루트 .env)로 읽는 설정. 키·비밀값은 기본값을 두지 않는다."""
 
-    model_config = SettingsConfigDict(env_file=ROOT_ENV_FILE, extra="ignore")
+    # .env.example 처럼 값을 비워 둔 것은 없는 것으로 본다
+    model_config = SettingsConfigDict(env_file=ROOT_ENV_FILE, extra="ignore", env_ignore_empty=True)
 
     market_data_provider: Literal["yfinance", "kis"] = "yfinance"
     cors_allow_origins: list[str] = ["http://localhost:3000"]
     # 로그인한 사람의 것을 둔다(ADR 0038). 비밀번호가 들어 있어 로그에 넣지 않는다
     database_url: SecretStr | None = None
+    # 로그인(ADR 0038). 개인키나 DB 가 없으면 끈다. 개인키는 로그·응답에 넣지 않는다
+    auth_issuer: str = "https://auth.klmin.dev"
+    auth_client_id: str = "chartline"
+    auth_private_key: SecretStr | None = None
+    public_url: str = "https://chart.klmin.dev"  # 로그인하고 돌아오는 곳. 끝에 / 를 쓰지 않는다
     # 공공데이터포털 인증키(국내 종목 마스터, ADR 0007). 없으면 국내 검색을 끈다. 로그·응답에 넣지 않는다
     data_go_kr_service_key: SecretStr | None = None
     # 한국투자증권 Open API(ADR 0014). 이 앱키로 주문도 되므로 로그·예외·응답에 넣지 않는다
