@@ -662,7 +662,7 @@ describe("ChartView", () => {
 
   describe("현재가를 받으면", () => {
     const AT = "2026-12-15T05:00:00Z";
-    const receive = async (day: string, quote: object = {}, receivedAt = Date.parse(AT)) => {
+    const receive = async (day: string, quote: object = {}, receivedAt = Date.now()) => {
       const value = { price: 71000, change: 8500, change_rate: 0.136, at: AT, session: null };
       live = { item: { code: "X", unit: "price", day, quote: { ...value, ...quote } }, receivedAt };
       vi.stubGlobal("fetch", serve());
@@ -684,10 +684,18 @@ describe("ChartView", () => {
     });
 
     it("장중인데 늦은 값이면 얼마나 늦었는지 적는다", async () => {
-      const late = Date.parse(AT) + 20 * 60_000;
-      expect(await receive("2026-12-15", { session: "regular" }, late)).toContain(
+      const at = new Date(Date.now() - 20 * 60_000).toISOString();
+      expect(await receive("2026-12-15", { session: "regular", at })).toContain(
         "정규장 · 약 20분 지연",
       );
+    });
+
+    it("현재값만 받지 못하고 있으면 멈춘 값을 쓰지 않는다", async () => {
+      const value = { price: 71000, change: null, change_rate: null, at: AT };
+      live = { item: { code: "X", unit: "price", day: "2026-12-15", quote: value }, receivedAt: 1 };
+      vi.stubGlobal("fetch", serve());
+      renderView();
+      expect(await screen.findByText("70,000", { selector: "strong" })).toBeTruthy();
     });
 
     it("시간외 가격은 정규장 종가와 따로 보인다", async () => {

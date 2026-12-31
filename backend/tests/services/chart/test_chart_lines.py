@@ -421,6 +421,8 @@ def test_missing_volume_becomes_nan_not_error() -> None:
         ("^HSI", "Asia/Hong_Kong"),
         ("000001.SS", "Asia/Shanghai"),
         ("^STOXX50E", "Europe/Zurich"),
+        ("000001.SZ", "Asia/Shanghai"),
+        ("KRW=X", "Europe/London"),
         ("BTC-USD", "UTC"),
         ("btc-krw", "UTC"),
         ("AAA-WTA", "America/New_York"),

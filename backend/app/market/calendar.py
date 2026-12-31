@@ -11,6 +11,9 @@ _SUFFIX_ZONES = {
     "T": "Asia/Tokyo",
     "HK": "Asia/Hong_Kong",
     "SS": "Asia/Shanghai",
+    "SZ": "Asia/Shanghai",
+    "TW": "Asia/Taipei",
+    "TWO": "Asia/Taipei",
 }
 _INDEX_ZONES = {
     "^KS11": "Asia/Seoul",
@@ -23,6 +26,7 @@ _CRYPTO = re.compile(
     r"-(USD|KRW|EUR|JPY|GBP)$"
 )  # BTC-USD, BTC-KRW. 종류주(BRK-B)·신주인수권(-WTA)과 구별한다
 CRYPTO_ZONE = "UTC"  # 쉬는 날이 없고 야후가 UTC 자정에 봉을 나눈다
+CURRENCY_ZONE = "Europe/London"  # 야후가 환율(KRW=X)의 봉을 나누는 기준. 2026-12-31 실측
 DEFAULT_ZONE = "America/New_York"
 
 
@@ -34,6 +38,8 @@ def exchange_zone(code: str) -> ZoneInfo:
     upper = code.upper()
     if is_crypto(upper):
         return ZoneInfo(CRYPTO_ZONE)
+    if upper.endswith("=X"):
+        return ZoneInfo(CURRENCY_ZONE)
     suffix = upper.rsplit(".", 1)[1] if "." in upper else ""
     return ZoneInfo(_INDEX_ZONES.get(upper) or _SUFFIX_ZONES.get(suffix) or DEFAULT_ZONE)
 

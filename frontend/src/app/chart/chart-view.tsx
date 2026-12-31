@@ -7,6 +7,7 @@ import { useMemo, useRef, useState } from "react";
 
 import { type Chart, chartQueries } from "@/lib/api/chart";
 import { errorMessage, isNotFound } from "@/lib/api/error-message";
+import { REFRESH_MS } from "@/lib/api/overview";
 import {
   FIRST_DAY,
   INTERVALS,
@@ -60,6 +61,8 @@ import { YearRange } from "./year-range";
 /** 가질 수 있는 종류. 지수·환율·선물은 한 주의 값이 아니다 */
 const HOLDABLE: ReadonlySet<string> = new Set(["stock", "etf", "crypto"]);
 
+const STALE_QUOTE_MS = 3 * REFRESH_MS;
+
 /** 정적 내보내기라 종목은 경로가 아니라 쿼리(?code=)로 받는다(ADR 0006) */
 export function ChartView() {
   const code = useSearchParams().get("code")?.trim();
@@ -80,6 +83,7 @@ function SymbolChart({ code }: { code: string }) {
   const lineSets = LINE_SETS.filter((s) => lineToggles[s.key]);
   const {
     data: received,
+    dataUpdatedAt,
     error,
     isPending,
     isFetching,
@@ -93,7 +97,9 @@ function SymbolChart({ code }: { code: string }) {
     placeholderData: (previous) => previous, // 지표를 바꾸는 동안 이전 차트를 그대로 둔다
   });
   const symbolCode = code.toUpperCase();
-  const { item, receivedAt } = useQuote(symbolCode, !!received);
+  const { item: quoted, receivedAt } = useQuote(symbolCode, !!received);
+  // 현재값만 받지 못하고 있으면 멈춘 값으로 새 봉을 덮지 않는다
+  const item = dataUpdatedAt - receivedAt < STALE_QUOTE_MS ? quoted : undefined;
   const data = useMemo(() => (received ? withQuote(received, item) : undefined), [received, item]);
 
   // 같은 기간을 다시 눌러도 새 객체라 끌어서 옮긴 화면이 그 기간으로 돌아온다.

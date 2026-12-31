@@ -16,8 +16,10 @@ export function pinchZoom(element: HTMLElement, scale: ITimeScaleApi<Time>) {
     distance: Math.max(Math.hypot(a!.clientX - b!.clientX, a!.clientY - b!.clientY), 1),
     x: (a!.clientX + b!.clientX) / 2 - element.getBoundingClientRect().left,
   });
-  const begin = ({ touches }: TouchEvent) => {
+  const begin = ({ touches, target }: TouchEvent) => {
     if (touches.length === 1) pinched = false;
+    // 첫 손가락에 걸린 길게 누르기를 끈다. 두면 확대하는 도중 십자선이 켜진다
+    if (touches.length === 2) target?.dispatchEvent(new Event("touchcancel"));
     const range = touches.length === 2 ? scale.getVisibleLogicalRange() : null;
     start = range && { ...measure(touches), range };
     pinched ||= !!start;
@@ -35,7 +37,11 @@ export function pinchZoom(element: HTMLElement, scale: ITimeScaleApi<Time>) {
     const left = held - (bars * x) / width;
     scale.setVisibleLogicalRange({ from: left, to: left + bars });
   };
-  const end = () => (start = null);
+  const end = ({ touches }: TouchEvent) => {
+    start = null;
+    // 라이브러리가 이 터치를 누른 것으로 알린 뒤에 푼다
+    if (touches?.length === 0) setTimeout(() => (pinched = false));
+  };
 
   const capture = { capture: true, passive: false };
   element.addEventListener("touchstart", begin, capture);

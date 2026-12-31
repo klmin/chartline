@@ -116,7 +116,7 @@ class MonthlyService:
         last = candles[-1].t if candles else None
         # end 가 달 가운데면 그 달은 잘린 것이라 끝나지 않은 달로 본다
         today = min(exchange_today(code, self._now()), end + timedelta(days=1))
-        # 환율·중국 종목은 뉴욕 날짜로 보므로 다음 달 봉이 먼저 나올 수 있다. 그러면 그 달이 이번 달이다
+        # 시간대를 모르는 거래소는 뉴욕 날짜로 보므로 다음 달 봉이 먼저 나올 수 있다. 그러면 그 달이 이번 달이다
         this_month = max([(today.year, today.month), *closes])
         ongoing = last if last and (last.year, last.month) == this_month else None
         done = {m: r for m, r in returns.items() if m < this_month}
