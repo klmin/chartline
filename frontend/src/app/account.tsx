@@ -269,6 +269,7 @@ export function AccountNotices() {
   const { value: owner } = useStoredValue(copyOwner);
   const { stuck, notices } = useAccountStatus();
   const ended = me?.user === null && owner !== null;
+  const shown = notices.filter((item) => item.owner === undefined || item.owner === owner);
   return (
     <div role="status" aria-label="계정 알림" className="account-notices">
       {ended && (
@@ -277,10 +278,10 @@ export function AccountNotices() {
         </p>
       )}
       {stuck && <p className="reminder">{stuck}</p>}
-      {notices.map((text) => (
-        <p key={text} className="reminder">
-          <span>{text}</span>
-          <button type="button" onClick={() => accountStatus.dismiss(text)}>
+      {shown.map((item) => (
+        <p key={item.text} className="reminder">
+          <span>{item.text}</span>
+          <button type="button" onClick={() => accountStatus.dismiss(item)}>
             닫기
           </button>
         </p>

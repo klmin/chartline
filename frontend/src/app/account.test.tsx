@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { copyOwner } from "@/lib/owned-value";
@@ -83,6 +83,20 @@ it("로그인하지 않았으면 단추를, 전에 로그인했으면 끝났다�
   expect(notice()).toBe("");
   copyOwner.update(() => "me");
   await waitFor(() => expect(notice()).toContain("다시 로그인하면 이어서 저장합니다"));
+});
+
+it("적은 것이 든 알림은 그 사람에게만 보인다", async () => {
+  answers["GET /api/auth/me"] = { status: 503, body: {} };
+  show();
+  act(() => {
+    copyOwner.update(() => "a");
+    accountStatus.tell("다른 기기의 값은 13주", "a");
+    accountStatus.tell("모두에게 알릴 것");
+  });
+  expect(notice()).toContain("13주");
+  act(() => copyOwner.update(() => "b"));
+  expect(notice()).not.toContain("13주");
+  expect(notice()).toContain("모두에게 알릴 것");
 });
 
 it("로그아웃하면 사본을 지우고 옮겨 간다. 저장하지 못한 것이 있으면 먼저 묻는다", async () => {

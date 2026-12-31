@@ -47,7 +47,7 @@ export function createSync({
 
   const isMine = () => copyOwner.current().value === userId;
   const unsent = () => (isMine() ? values.filter((value) => value.isUnsent(userId)) : []);
-  const tellAll = (texts: readonly string[]) => texts.forEach(status.tell);
+  const tellAll = (texts: readonly string[]) => texts.forEach((text) => status.tell(text, userId));
 
   const plan = (ms: number) => {
     if (stopped) return;

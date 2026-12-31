@@ -5,6 +5,7 @@ import { currentBackup, exportBackup } from "@/lib/backup-store";
 import { holdings } from "@/lib/holdings";
 import { myPrices } from "@/lib/my-prices";
 import { notes } from "@/lib/notes";
+import { copyOwner } from "@/lib/owned-value";
 import { sales } from "@/lib/sales";
 import { watchlist } from "@/lib/watchlist";
 
@@ -18,7 +19,9 @@ export function BackupTools() {
   const load = async ({ currentTarget: input }: ChangeEvent<HTMLInputElement>) => {
     const [file] = input.files ?? [];
     if (!file) return;
+    const owner = copyOwner.current().value;
     const added = file.size <= MAX_BYTES ? parseBackup(await file.text().catch(() => "")) : null;
+    if (copyOwner.current().value !== owner) return; // 읽는 사이 계정이 바뀌었다. 다음 사람의 것에 넣지 않는다
     input.value = ""; // 같은 파일을 다시 골라도 알림이 온다
     if (!added) {
       setMessage("chartline 에서 내보낸 파일이 아닙니다.");

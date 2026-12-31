@@ -180,7 +180,7 @@ it("409 면 다른 기기의 것 위에 바꾼 항목만 얹고, 같은 항목�
   await later();
   expect(saved("holdings")).toEqual([own(15), { ...own(1), code: "B", name: "B" }]);
   expect(tab.quantity()).toBe(15);
-  expect(tab.status.current().notices[0]).toContain("A: 다른 기기의 값은 13주, 10달러");
+  expect(tab.status.current().notices[0]?.text).toContain("A: 다른 기기의 값은 13주, 10달러");
 });
 
 it("보내는 동안 바꾼 것은 모아서 다음에 보낸다", async () => {
@@ -670,7 +670,11 @@ it("물러난 사람의 것을 브라우저에 두지 못했으면 두었다고 
     server.user = "other";
     tab.signIn("other");
     await later();
-    const notices = () => tab.status.current().notices.join();
+    const notices = () =>
+      tab.status
+        .current()
+        .notices.map(({ text }) => text)
+        .join();
     expect(notices()).toContain("이 탭을 닫으면 사라집니다");
     expect(notices()).not.toContain("따로 두었습니다");
     expect(tab.notes.current().value).toEqual({});
