@@ -138,6 +138,7 @@ async def test_too_many_missing_stocks_is_a_failure() -> None:
     service.report()
     await service.wait_idle()
     assert service.report().model_dump() == {"breadth": None, "failed": True}
+    assert len(market.calls) <= 3  # 오류 없이 빠져도 남은 묶음은 부르지 않는다
 
 
 async def test_failure_keeps_last_value_and_stops_calling() -> None:

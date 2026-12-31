@@ -165,9 +165,11 @@ class BreadthService:
                 if lost > MAX_MISSING:  # 이미 값을 낼 수 없다. 막힌 제공처를 더 부르지 않는다
                     return
                 try:
-                    received.update(await self._source.daily_closes(batch))
+                    closes = await self._source.daily_closes(batch)
                 except ProviderError:
-                    lost += len(batch)
+                    closes = {}
+                received.update(closes)
+                lost += sum(not closes.get(code) for code in batch)
                 await asyncio.sleep(self._pause)
 
         await asyncio.gather(*(work() for _ in range(CONCURRENCY)))
