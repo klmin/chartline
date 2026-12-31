@@ -1,4 +1,4 @@
-# 공개 서버 이미지(ADR 0035). ARM 러너에서 만들고 배포 설정째로 켜 본 뒤, main 이면 GHCR 에 올린다.
+# 공개 서버 이미지(ADR 0035). ARM 과 x86 러너에서 각각 만들고 배포 설정째로 켜 본 뒤, main 이면 한 이름으로 묶어 GHCR 에 올린다.
 # 서버가 몇 분마다 가져가므로 여기서 서버에 접속하지 않는다(deploy/README.md). 필수 체크(ci-passed)에는 넣지 않는다
 name: Image
 
@@ -28,16 +28,22 @@ concurrency:
   group: image-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+env:
+  REPOSITORY: ghcr.io/${{ github.repository }}
+
 jobs:
   image:
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
-    runs-on: ubuntu-24.04-arm
+    strategy:
+      matrix:
+        include:
+          - { arch: arm64, runner: ubuntu-24.04-arm }
+          - { arch: amd64, runner: ubuntu-24.04 }
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 20
     permissions:
       contents: read
       packages: write
-    env:
-      REPOSITORY: ghcr.io/${{ github.repository }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -50,9 +56,25 @@ jobs:
         if: github.ref == 'refs/heads/main'
         env:
           TOKEN: ${{ github.token }}
+          IMAGE: ${{ env.REPOSITORY }}:${{ github.sha }}-${{ matrix.arch }}
         run: |
           docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<<"$TOKEN"
-          for tag in "$GITHUB_SHA" latest; do
-            docker tag chartline:test "$REPOSITORY:$tag"
-            docker push --quiet "$REPOSITORY:$tag"
-          done
+          docker tag chartline:test "$IMAGE"
+          docker push --quiet "$IMAGE"
+
+  # 둘 다 켜졌을 때만 latest 를 바꾼다. 서버는 자기 CPU 에 맞는 것을 받는다
+  publish:
+    needs: image
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      packages: write
+    steps:
+      - name: Tag
+        env:
+          TOKEN: ${{ github.token }}
+          IMAGE: ${{ env.REPOSITORY }}:${{ github.sha }}
+        run: |
+          docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<<"$TOKEN"
+          docker buildx imagetools create --tag "$IMAGE" --tag "$REPOSITORY:latest" "$IMAGE-arm64" "$IMAGE-amd64"

@@ -1,18 +1,27 @@
 # 공개 서버에 올리기
 
-OCI ARM 서버 한 대에 앱과 Caddy 를 컨테이너로 띄운다. 이유는 [ADR 0035](../docs/adr/0035-public-server.md)에 있다.
+서버 한 대에 앱과 Caddy 를 컨테이너로 띄운다. OCI ARM 서버를 쓰기로 했고([ADR 0035](../docs/adr/0035-public-server.md)), 자리가 날 때까지는 GCP 에 임시로 둔다([ADR 0036](../docs/adr/0036-temporary-gcp.md)).
 
 ```
 브라우저 → Caddy(HTTPS, 압축) → 앱(화면 + API) → 야후, 재무부, 공공데이터포털
-main 머지 → Actions 의 Image 가 ARM 이미지를 GHCR 에 올림 → 서버가 5분마다 확인해 바꿈
+main 머지 → Actions 의 Image 가 이미지(ARM, x86)를 GHCR 에 올림 → 서버가 5분마다 확인해 바꿈
 ```
 
 ## 처음 한 번
 
 ### 1. 서버
+둘 중 하나를 만든다.
+
+**OCI**
 - `VM.Standard.A1.Flex` 1 OCPU, 4GB, Ubuntu 24.04, 공인 IP 있음. "out of host capacity" 가 나오면 장애 도메인을 지정하지 않고 다시 만들거나 나중에 한다
 - 서버가 있는 서브넷의 보안 목록에서 TCP 80, 443 의 수신을 연다(소스 `0.0.0.0/0`). 80 은 인증서를 받을 때 쓴다
-- 접속해서 Docker 를 깐다
+
+**GCP(임시)**
+- Compute Engine `e2-medium`(4GB) 또는 `e2-small`(2GB, 처음 여는 차트가 더 느릴 수 있다), 서울(`asia-northeast3`), Ubuntu 24.04 LTS x86/64, 디스크 20GB. 방화벽에서 HTTP, HTTPS 트래픽을 허용한다
+- 크레딧이 끝난 뒤 요금이 나오지 않게 **서버가 저절로 삭제될 날짜를 정한다.** 가용성 정책 > VM 프로비저닝 모델 고급 설정 > VM 시간 제한 설정에서 날짜를 고르고, 종료할 때 할 일을 **삭제**로 바꾼다(기본은 중지이고, 중지하면 디스크 요금이 남는다). 최대 120일 뒤까지 정할 수 있다
+- 외부 IP 를 고정으로 바꾸지 않는다. 고정 IP 는 서버를 지워도 남아 요금이 나온다
+
+어느 쪽이든 접속해서 Docker 를 깐다.
 
 ```bash
 sudo apt-get update && sudo apt-get install -y docker.io docker-compose-v2 git
@@ -81,7 +90,7 @@ sudo git -C /opt/chartline pull && sudo docker compose -f /opt/chartline/deploy/
 
 ## 설정을 고칠 때
 
-이미지를 만들고 실제로 켜서 본다. CI 의 Image 도 ARM 에서 같은 것을 돌린다.
+이미지를 만들고 실제로 켜서 본다. CI 의 Image 도 ARM 과 x86 에서 같은 것을 돌린다.
 
 ```bash
 docker build -t chartline:test . && deploy/test-update.sh
