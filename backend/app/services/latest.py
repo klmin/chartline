@@ -1,13 +1,21 @@
-"""제공처의 마지막 값을 메모리에 두고 여러 요청이 나눠 쓴다. 새로 받지 못하면 마지막 값을 준다."""
+"""제공처의 마지막 값을 메모리에 두고 여러 요청이 나눠 쓴다. 새로 받지 못하면 마지막 값을 준다(ADR 0040, 0042, 0043)."""
 
 import asyncio
 import logging
 import time
 from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
 
 from app.market.http import ProviderError
 
 log = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True)
+class _Loaded[T]:
+    value: T
+    at: float
+    ttl: float
 
 
 class Latest[T]:
@@ -18,7 +26,7 @@ class Latest[T]:
         name: str,
         load: Callable[[], Awaitable[T]],
         *,
-        ttl_seconds: float,
+        ttl_seconds: float | Callable[[], float],  # 함수면 받을 때마다 묻는다
         retry_seconds: float = 60.0,
         wait_seconds: float = 10.0,
         clock: Callable[[], float] = time.monotonic,
@@ -29,36 +37,62 @@ class Latest[T]:
         self._retry = retry_seconds
         self._wait = wait_seconds
         self._clock = clock
-        self._loaded: tuple[float, T] | None = None
+        self._loaded: _Loaded[T] | None = None
         self._failure: tuple[float, ProviderError] | None = None  # 다시 받아도 되는 때, 까닭
         self._task: asyncio.Task[None] | None = None
+        self._started = 0.0
+
+    @property
+    def value(self) -> T | None:
+        return self._loaded.value if self._loaded else None
+
+    @property
+    def stale(self) -> bool:
+        """get 뒤에도 참이면 새로 받지 못한 것이다"""
+        return not self._fresh()
 
     async def get(self, max_age: float | None = None) -> tuple[T, bool]:
         """값과, 그 값이 낡았는지. max_age 를 주면 ttl 대신 쓴다. 한 번도 받지 못했으면 ProviderError"""
-        ttl = self._ttl if max_age is None else max_age
-        if not self._fresh(ttl) and self._may_load():
-            self._task = self._task or asyncio.create_task(self._refresh(), name=self._name)
-            # 오래 걸리면 기다림만 끊는다. 작업은 이어져 다음 요청이 그 결과를 쓴다
-            await asyncio.wait({self._task}, timeout=self._wait)
+        if not self._fresh(max_age) and self._may_load():
+            if self._task is None:
+                self._started = self._clock()
+                self._task = asyncio.create_task(self._refresh(), name=self._name)
+            # 오래 걸리면 기다림만 끊는다. 작업은 이어져 뒤의 요청이 그 결과를 쓰고, 그때까지는 기다리지 않는다
+            left = self._started + self._wait - self._clock()
+            await asyncio.wait({self._task}, timeout=max(left, 0))
         if self._loaded is None:
             raise self._failure[1] if self._failure else ProviderError(f"{self._name}: timeout")
-        return self._loaded[1], not self._fresh(ttl)
+        return self._loaded.value, not self._fresh(max_age)
 
-    def _fresh(self, ttl: float) -> bool:
-        return self._loaded is not None and self._clock() < self._loaded[0] + ttl
+    async def get_or_none(self) -> T | None:
+        """한 번도 받지 못했으면 None"""
+        try:
+            return (await self.get())[0]
+        except ProviderError:
+            return None
+
+    def _fresh(self, max_age: float | None = None) -> bool:
+        if self._loaded is None:
+            return False
+        age = self._loaded.ttl if max_age is None else max_age
+        return self._clock() < self._loaded.at + age
 
     def _may_load(self) -> bool:
         return self._failure is None or self._clock() >= self._failure[0]
 
+    def _next_ttl(self) -> float:
+        return self._ttl() if callable(self._ttl) else self._ttl
+
     async def _refresh(self) -> None:
         try:
             value = await self._load()
-            self._loaded, self._failure = (self._clock(), value), None
+            self._loaded = _Loaded(value, self._clock(), self._next_ttl())
+            self._failure = None
         except Exception as error:  # 뒤에서 이어질 수 있는 작업이라 여기서 남긴다
             failure = (
                 error if isinstance(error, ProviderError) else ProviderError(type(error).__name__)
             )
             log.warning("%s 를 받지 못했다: %s", self._name, failure)
-            self._failure = self._clock() + self._retry, failure
+            self._failure = self._clock() + min(self._next_ttl(), self._retry), failure
         finally:
             self._task = None

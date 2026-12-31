@@ -28,6 +28,8 @@ def test_quotes() -> None:
             "change": 10.0,
             "change_rate": 0.1,
             "at": "2026-12-23T11:05:40Z",
+            "session": None,
+            "extended": None,
         },
     }
     assert [(i["code"], i["quote"] is None) for i in body["items"][1:]] == [

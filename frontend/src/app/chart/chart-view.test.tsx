@@ -30,6 +30,9 @@ vi.mock("./symbol-info", () => ({
     <p>종목 정보 {earningsFailed ? "실패" : next?.date}</p>
   ),
 }));
+vi.mock("./session-price", () => ({
+  SessionPrice: ({ code }: { code: string }) => <p>장 구분 {code}</p>,
+}));
 /** 따로 요청하는 값이라 여기서 정한다 */
 let earnings: { earnings?: object; failed: boolean } = { failed: false };
 const useEarnings = vi.fn<(code: string, enabled: boolean) => typeof earnings>(() => earnings);
@@ -643,6 +646,24 @@ describe("ChartView", () => {
     const change = await screen.findByText("-1.30%", { selector: "span" });
     expect(change.style.color).toContain("rgb(28, 126, 214)");
     expect(change.parentElement?.textContent).toContain("2026-12-24 종가, 12-22 대비");
+  });
+
+  it.each([
+    ["005930.KS", "stock", true],
+    ["SPY", "etf", true],
+    ["7203.T", "stock", false],
+    ["NQ=F", "future", false],
+    ["BTC-USD", "crypto", false],
+  ])("%s(%s)의 장 구분을 보이는지: %s", async (code, kind, shown) => {
+    params.code = code;
+    const symbol = { ...CHART.symbol, code, kind };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockImplementation(async () => Response.json({ ...CHART, symbol })),
+    );
+    renderView();
+    await screen.findByText("2026-12-14 종가");
+    expect(screen.queryByText(`장 구분 ${code}`) !== null).toBe(shown);
   });
 
   it("봉이 하나면 등락률 없이 종가만 보여 준다", async () => {

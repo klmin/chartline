@@ -58,9 +58,34 @@ main.home > .aside {
   gap: 12px;
 }
 
+.market-tabs {
+  display: flex;
+  gap: 4px;
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 12px 20px 0;
+}
+
+.market-tabs a {
+  padding: 6px 16px;
+  border-bottom: 3px solid transparent;
+  color: var(--muted);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.market-tabs a:hover {
+  color: var(--accent);
+}
+
+.market-tabs a[aria-current="page"] {
+  border-bottom-color: var(--accent);
+  color: var(--accent);
+}
+
 /* 넓은 창에서는 시장 심리와 기준금리를 오른쪽에 둔다 */
 @media (min-width: 1100px) {
-  main.home {
+  main.home:has(> .aside) {
     grid-template-columns: minmax(0, 1fr) 380px;
     align-items: start;
   }
@@ -972,6 +997,28 @@ td {
   margin-bottom: 4px;
 }
 
+/* 정규장 값과 나눠 보인다. 좁은 카드에서는 시각이 아래 줄로 간다 */
+.quote > .extended {
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px dashed var(--border);
+  font-size: 13px;
+}
+
+.extended b {
+  font-weight: 600;
+}
+
+.session small {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+/* 날짜와 시각 사이에서 줄을 바꾸지 않는다 */
+.quote time {
+  white-space: nowrap;
+}
+
 .quote strong {
   font-size: 17px;
   letter-spacing: -0.01em;
@@ -1098,6 +1145,15 @@ td {
   width: 40%;
   height: 40%;
   box-shadow: 0 0 0 1.5px var(--card);
+}
+
+.market-icon > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px var(--border);
 }
 
 a.quote {
@@ -1399,6 +1455,80 @@ main:not(.home) > .symbol-search {
   overflow-wrap: anywhere;
 }
 
+.us-market .tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 6px;
+  margin: 8px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.us-market .tiles li {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.us-market .groups {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.us-market .groups button {
+  padding: 4px 12px;
+  border-radius: 999px;
+}
+
+.us-market .groups button[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.us-market summary h2 {
+  display: inline;
+}
+
+.us-market .warning {
+  margin: 10px 0;
+  padding: 10px 10px 10px 28px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+}
+
+.us-market table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.us-market .scroll {
+  overflow-x: auto;
+}
+
+.us-market th,
+.us-market td {
+  padding: 5px 4px;
+  border-top: 1px solid var(--border);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.us-market thead th {
+  border-top: 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
 .fed-rates .rate strong {
   font-size: 24px;
 }
@@ -1429,6 +1559,165 @@ main:not(.home) > .symbol-search {
   display: block;
   color: var(--muted);
   font-size: 12px;
+}
+
+/* 넓은 창에서는 일정을 왼쪽에, 결과를 오른쪽에 둔다 */
+@media (min-width: 900px) {
+  main.calendar {
+    grid-template-columns: 340px minmax(0, 1fr);
+    align-items: start;
+  }
+
+  main.calendar > .outside-links {
+    grid-column: 1 / -1;
+  }
+}
+
+:is(.events, .outside-links) ul {
+  display: grid;
+  gap: 8px;
+  margin: 8px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.events li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 8px;
+}
+
+.events time {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.outside-links ul {
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+}
+
+:is(.outside-links, .results) small {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.results h3 {
+  margin: 0;
+  font-size: 13px;
+}
+
+.results .decision {
+  margin: 8px 0 12px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--accent-soft);
+}
+
+.results .decision p {
+  margin: 4px 0 0;
+}
+
+.results .decision strong {
+  font-size: 18px;
+}
+
+.results th span {
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.results td {
+  font-variant-numeric: tabular-nums;
+}
+
+/* 칸 사이가 너무 벌어지면 줄을 따라 읽기 어렵다 */
+.sectors .us-market table {
+  max-width: 900px;
+}
+
+@media (max-width: 600px) {
+  .us-market .scroll table {
+    font-size: 12px;
+    letter-spacing: -0.02em;
+  }
+
+  .us-market .scroll :is(th, td) {
+    padding-inline: 1px;
+  }
+
+  .us-market .scroll :is(th, td) + td {
+    padding-left: 4px;
+  }
+
+  .us-market .scroll tbody th {
+    overflow-wrap: anywhere;
+  }
+}
+
+/* 좁은 화면에서는 낱말 사이에서만 줄을 바꾼다 */
+.us-market thead th,
+.us-market tr > :first-child {
+  white-space: normal;
+  word-break: keep-all;
+}
+
+.us-market tr > :first-child {
+  font-weight: inherit;
+  text-align: left;
+}
+
+.leverage tr > :first-child small {
+  display: block;
+  color: var(--muted);
+}
+
+.leverage td > * {
+  display: block;
+}
+
+/* 좁은 화면에서는 이름 아래에 배수 셋씩 두 줄로 둔다. 윗줄이 1·2·3배, 아랫줄이 인버스다 */
+@media (max-width: 700px) {
+  .leverage :is(tbody, th) {
+    display: block;
+  }
+
+  .leverage thead {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+
+  .leverage tbody tr {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    padding: 8px 0;
+    border-top: 1px solid var(--border);
+  }
+
+  .leverage tbody :is(th, td) {
+    padding: 3px 0;
+    border: 0;
+    text-align: left;
+  }
+
+  .leverage tbody th {
+    grid-column: 1 / -1;
+  }
+
+  .leverage td > * {
+    display: inline;
+    margin-right: 4px;
+    font-size: 12px;
+  }
+
+  .leverage td::before {
+    display: block;
+    content: attr(data-label);
+    color: var(--muted);
+    font-size: 11px;
+  }
 }
 
 .trade {
@@ -1480,10 +1769,6 @@ main:not(.home) > .symbol-search {
 
 .reminder > span {
   flex: 1 1 260px;
-}
-
-.ranking-link {
-  justify-self: start;
 }
 
 .ranking {

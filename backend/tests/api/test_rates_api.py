@@ -41,7 +41,7 @@ def test_all_providers_down_still_shows_schedule() -> None:
 def test_setting_turns_off_only_the_outlook(monkeypatch: pytest.MonkeyPatch, enabled: bool) -> None:
     futures: list[object] = []
 
-    def build(rate: object, dates: object, press: object, quotes: object, cache: object) -> None:
+    def build(rate: object, dates: object, press: object, quotes: object) -> None:
         futures.append(quotes)
 
     monkeypatch.setattr("app.main.FedRatesService", build)

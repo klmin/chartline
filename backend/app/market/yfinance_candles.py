@@ -124,8 +124,8 @@ def to_dividends(frame: pd.DataFrame) -> list[Dividend]:
 
 
 def to_daily(frame: pd.DataFrame, *, weekends: bool = False) -> DailyCandles:
-    """인덱스는 거래소 시간대의 자정이라 .date 가 곧 현지 거래일이다. OHLC 가 비거나 무한대이거나 모두 0 인 행은
-    봉으로 쓰지 않고(NaN 을 응답에 넣지 않는다) missing 에 날짜만 남긴다. 주말의 빈 행은 거래일이 아니라 뺀다(달러인덱스는 일요일마다 온다). 쉬지 않는 코인은 weekends 로 남긴다.
+    """인덱스는 거래소 시간대의 자정이라 .date 가 곧 현지 거래일이다. OHLC 에 빈 값, 무한대, 0 이 있는 행은
+    봉으로 쓰지 않고(NaN 을 응답에 넣지 않는다) missing 에 날짜만 남긴다(선물의 오늘 봉은 종가만 있고 나머지가 0 으로 온다). 주말의 빈 행은 거래일이 아니라 뺀다(달러인덱스는 일요일마다 온다). 쉬지 않는 코인은 weekends 로 남긴다.
     같은 날짜가 겹치면(yfinance 가 장중 마지막 봉을 한 번 더 붙이는 경우) 값이 있는 마지막 행만 남긴다"""
     if frame.empty:
         return DailyCandles()
@@ -145,7 +145,7 @@ def to_daily(frame: pd.DataFrame, *, weekends: bool = False) -> DailyCandles:
         strict=True,
     ):
         o, h, l, c = (_number(x) for x in ohlc)  # noqa: E741
-        if o is None or h is None or l is None or c is None or not (o or h or l or c):
+        if not (o and h and l and c):
             empty.add(day)
             continue
         v = None if volume is None else _number(volume)

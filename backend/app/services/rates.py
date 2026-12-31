@@ -1,7 +1,7 @@
 """시황판의 미국 기준금리: 지금 금리, 회의 일정, 다음 회의의 어림 확률, 지표 일정, 연준 보도자료(ADR 0040)."""
 
 import asyncio
-import logging
+import time
 from calendar import monthrange
 from collections.abc import Awaitable, Callable, Sequence
 from datetime import UTC, date, datetime, timedelta
@@ -10,13 +10,11 @@ from pydantic import BaseModel, Field
 
 from app.analysis import fed_outlook
 from app.analysis.fed_outlook import Move
-from app.core.cache import TtlCache
+from app.market import bls_schedule
 from app.market.fomc import CHECKED_ON, MEETINGS, Meeting
-from app.market.http import ProviderError
 from app.market.port import PolicyRateSource, PressSource, QuoteSource, ReleaseDateSource
 from app.market.schemas import PolicyRate, PressRelease, Quote
-
-log = logging.getLogger(__name__)
+from app.services.latest import Latest
 
 TIMEOUT_SECONDS = 3.0  # 한 곳이 느려도 나머지를 기다리게 하지 않는다
 RETRY_SECONDS = 300.0
@@ -70,43 +68,13 @@ class FedRates(BaseModel):
     outlook_missing: str | None = Field(
         description="outlook 이 없는 까닭. 설정으로 껐으면 둘 다 null"
     )
-    releases: list[ReleaseDate] | None = Field(description="지표마다 다음 발표 하나, 가까운 순")
+    releases: list[ReleaseDate] = Field(description="지표마다 다음 발표 하나, 가까운 순")
+    bea_dates_missing: bool = Field(description="GDP·PCE 발표일을 받지 못해 releases 에 없다")
     news: list[PressRelease] | None
 
 
 class OutlookUnavailable(Exception):  # noqa: N818 — 오류가 아니라 값을 내지 않는 까닭이다
     """메시지를 화면에 그대로 보인다"""
-
-
-class _Part[T]:
-    """제공처 하나의 마지막 값. 실패하면 그 값을 두고 한동안 다시 부르지 않는다"""
-
-    def __init__(
-        self,
-        name: str,
-        load: Callable[[], Awaitable[T]],
-        fresh: TtlCache[str, bool],
-        ttl_seconds: float,
-    ) -> None:
-        self._name = name
-        self._load = load
-        self._fresh = fresh
-        self._ttl = ttl_seconds
-        self._last: T | None = None
-        self._refreshing = asyncio.Lock()
-
-    async def get(self) -> T | None:
-        async with self._refreshing:  # 함께 온 요청은 한 번 받은 것을 나눠 쓴다
-            if self._fresh.get(self._name) is None:
-                ttl = self._ttl
-                try:
-                    async with asyncio.timeout(TIMEOUT_SECONDS):
-                        self._last = await self._load()
-                except (ProviderError, TimeoutError) as error:
-                    log.warning("%s 에서 받지 못했다: %s", self._name, error or "timeout")
-                    ttl = RETRY_SECONDS
-                self._fresh.set(self._name, True, ttl_seconds=ttl)
-            return self._last
 
 
 def contract(month: date) -> str:
@@ -210,20 +178,34 @@ class FedRatesService:
         releases: ReleaseDateSource,
         press: PressSource,
         futures: QuoteSource | None,
-        fresh: TtlCache[str, bool],
         *,
         now: Callable[[], datetime] = lambda: datetime.now(UTC),
+        clock: Callable[[], float] = time.monotonic,
     ) -> None:
         self._now = now
         self._futures = futures
-        self._rate = _Part(rate.name, rate.latest, fresh, HOUR)
-        self._releases = _Part(releases.name, releases.dates, fresh, HOUR)
-        self._news = _Part(press.name, press.releases, fresh, TEN_MINUTES)
-        self._quotes = _Part("fed-futures", self._load_quotes, fresh, TEN_MINUTES)
+
+        def part[T](name: str, load: Callable[[], Awaitable[T]], ttl: float) -> Latest[T]:
+            return Latest(
+                name,
+                load,
+                ttl_seconds=ttl,
+                retry_seconds=RETRY_SECONDS,
+                wait_seconds=TIMEOUT_SECONDS,
+                clock=clock,
+            )
+
+        self._rate = part(rate.name, rate.latest, HOUR)
+        self._releases = part(releases.name, releases.dates, HOUR)
+        self._news = part(press.name, press.releases, TEN_MINUTES)
+        self._quotes = part("fed-futures", self._load_quotes, TEN_MINUTES)
 
     async def current(self) -> FedRates:
         rate, dates, news, quotes = await asyncio.gather(
-            self._rate.get(), self._releases.get(), self._news.get(), self._quotes.get()
+            self._rate.get_or_none(),
+            self._releases.get_or_none(),
+            self._news.get_or_none(),
+            self._quotes.get_or_none(),
         )
         now = self._now()
         found, missing = None, None
@@ -242,7 +224,8 @@ class FedRatesService:
             schedule_changed_on=news and _schedule_changed(news),
             outlook=found,
             outlook_missing=missing,
-            releases=None if dates is None else _upcoming(dates, now),
+            releases=_upcoming({**bls_schedule.RELEASES, **(dates or {})}, now),
+            bea_dates_missing=dates is None,
             news=news and news[:NEWS_COUNT],
         )
 

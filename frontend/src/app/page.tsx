@@ -1,5 +1,3 @@
-import Link from "next/link";
-
 import { EarningsSchedule } from "./earnings-schedule";
 import { FedRates } from "./fed-rates";
 import { Holdings } from "./holdings";
@@ -16,9 +14,6 @@ export default function Home() {
       <EarningsSchedule />
       <Holdings />
       <Sales />
-      <Link href="/ranking" className="button ranking-link">
-        거래량·거래대금·시가총액 순위 보기
-      </Link>
       <MarketOverview />
       <div className="aside">
         <MarketSentiment />

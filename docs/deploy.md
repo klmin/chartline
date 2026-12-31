@@ -7,13 +7,21 @@ https://chart.klmin.dev 가 지금 어떻게 떠 있고, 어떻게 바뀌고, �
 ## 구성
 
 ```
-브라우저 → Cloudflare(DNS 만) → 로드 밸런서(HTTPS) ┬ /api/* → 서버의 blue(8001) 또는 green(8002) → Cloud NAT → 야후, 공공데이터포털
-                                                   └ 그 외   → Cloud Storage(화면)
+주소 찾기: 브라우저 → Cloudflare(DNS 만) → 로드 밸런서의 공인 IP
+
+브라우저 ─HTTPS→ 로드 밸런서 ┬ /api/* → [사설망] 서버의 blue(8001) 또는 green(8002) ┬ PostgreSQL(같은 서버)
+                             │                                                      └ Cloud NAT → 야후, 공공데이터포털
+                             └ 그 외   → Cloud CDN(구글 엣지의 캐시) ┬ 있으면 바로 응답
+                                                                     └ 없으면 Cloud Storage(화면)
+
+GitHub Actions ┬ 화면 → Cloud Storage
+               └ API  → IAP → 서버
 ```
 
 | 자리 | 하는 일 |
 |---|---|
 | 로드 밸런서 | HTTPS 를 풀고 주소로 화면과 API 를 나눈다. 방문자 IP 를 정해 앱에 넘긴다 |
+| Cloud CDN | 이름에 해시가 든 JS·CSS 를 가까운 엣지에서 준다. HTML 은 늘 버킷에 물어서 배포 뒤에 비우지 않아도 된다. API 는 캐시하지 않는다([ADR 0044](adr/0044-cloud-cdn.md)) |
 | Cloud Storage | `frontend/out` 을 압축해 둔 것. `/chart` 는 확장자 없는 이름으로도 올려 둔다 |
 | Compute Engine | API 컨테이너 하나와 DB. 공인 IP 가 없고, 배포하는 동안만 둘이 된다 |
 | Cloud NAT | 서버가 밖으로 나가는 길 |
@@ -76,6 +84,8 @@ cd ~/chartline/deploy/gcp && git pull && ./release.sh ghcr.io/klmin/chartline:<�
 **화면 되돌리기.** 되돌리는 PR 을 머지한다
 
 **금리 확률 끄기.** 서버의 `/opt/chartline/deploy/.env` 에 `FED_OUTLOOK_ENABLED=false` 를 넣고 아래처럼 `release.sh` 를 다시 돌린다. 다음 회의의 확률만 빠지고 선물 시세를 받지 않는다(ADR 0040)
+
+**경제 지표 키 넣기.** 같은 파일에 `BLS_API_KEY` 와 `BEA_API_KEY` 를 넣고 `release.sh` 를 다시 돌린다. 없으면 경제 일정 탭에서 그 기관의 지표만 빠진다(ADR 0043)
 
 **공공데이터포털 키 바꾸기.** 서버에 접속해 `sudo nano /opt/chartline/deploy/.env` 로 고치고, 떠 있는 이미지로 `release.sh` 를 다시 돌린다. 컨테이너를 재시작하는 것으로는 바뀌지 않는다
 

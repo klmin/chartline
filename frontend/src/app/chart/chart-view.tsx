@@ -19,6 +19,7 @@ import {
   type ViewRangeKey,
 } from "@/lib/chart-data";
 import { compareHref } from "@/lib/compare";
+import { countryOf } from "@/lib/symbol-name";
 import { useChartSettings } from "@/lib/hooks/use-chart-settings";
 import { useEarnings } from "@/lib/hooks/use-earnings";
 import { useVisit } from "@/lib/hooks/use-recent-symbols";
@@ -50,12 +51,17 @@ import { MyPricesPanel } from "./my-prices";
 import { MonthlyReturns } from "./monthly-returns";
 import { NotePanel } from "./note-panel";
 import { PriceChart, type PriceChartHandle } from "./price-chart";
+import { SessionPrice } from "./session-price";
 import { SymbolInfo } from "./symbol-info";
 import { WatchButton } from "./watch-button";
 import { YearRange } from "./year-range";
 
 /** 가질 수 있는 종류. 지수·환율·선물은 한 주의 값이 아니다 */
 const HOLDABLE: ReadonlySet<string> = new Set(["stock", "etf", "crypto"]);
+
+/** 장을 구분해 보이는 종목: 국내와 미국의 주식·ETF. 나머지는 시세를 따로 묻지 않는다 */
+const hasSessions = ({ code, kind }: Chart["symbol"]) =>
+  (kind === "stock" || kind === "etf") && ["KR", "US"].includes(countryOf(code) ?? "");
 
 /** 정적 내보내기라 종목은 경로가 아니라 쿼리(?code=)로 받는다(ADR 0006) */
 export function ChartView() {
@@ -131,6 +137,7 @@ function SymbolChart({ code }: { code: string }) {
           </span>
         </h1>
         {data && <LastPrice candles={data.candles} precision={precision} />}
+        {data && hasSessions(data.symbol) && <SessionPrice code={symbolCode} />}
         <WatchButton code={code} symbol={data?.symbol} />
         <Link href={compareHref([code])} className="button">
           다른 종목과 비교

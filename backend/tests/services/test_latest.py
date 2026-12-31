@@ -76,3 +76,43 @@ async def test_slow_load_goes_on_after_the_wait() -> None:
     source.gate.set()
     assert await latest.get() == (1, False)
     assert source.calls == 1
+
+
+async def test_only_the_first_waits_for_a_slow_load() -> None:
+    source = Source()
+    latest = source.latest()
+    await latest.get()
+    source.now, source.gate = 100, asyncio.Event()
+    waiting = asyncio.create_task(latest.get())
+    await asyncio.sleep(0)
+    source.now = 105  # 기다릴 시간이 다 지났다
+    assert await asyncio.wait_for(latest.get(), 1) == (1, True)
+    source.gate.set()
+    assert await waiting == (2, False)
+    assert source.calls == 2
+
+
+async def test_ttl_is_asked_on_every_load() -> None:
+    source, ttl = Source(), 100.0
+    latest = Latest(
+        "test", source.load, ttl_seconds=lambda: ttl, retry_seconds=50, clock=lambda: source.now
+    )
+    assert await latest.get_or_none() == 1
+    source.now, ttl = 99, 20
+    assert await latest.get_or_none() == 1  # 받을 때 정한 100초를 지킨다
+    source.now = 100
+    assert await latest.get_or_none() == 2
+    source.now, source.error = 120, ProviderError("down")
+    assert (await latest.get_or_none(), latest.stale) == (2, True)
+    source.now, source.error = 139, None  # 자주 받을 때는 실패해도 그만큼만 쉰다
+    assert (await latest.get_or_none(), latest.stale) == (2, True)
+    source.now = 140
+    assert (await latest.get_or_none(), latest.stale) == (4, False)
+
+
+async def test_none_when_never_received() -> None:
+    source = Source()
+    source.error = ProviderError("down")
+    latest = source.latest()
+    assert await latest.get_or_none() is None
+    assert (latest.value, latest.stale) == (None, True)

@@ -4,6 +4,7 @@ import "./globals.css";
 
 import { THEME_SCRIPT } from "@/lib/theme";
 
+import { MarketTabs } from "./market-tabs";
 import { PriceAlerts } from "./price-alerts";
 import { Providers } from "./providers";
 import { TopBar } from "./top-bar";
@@ -27,6 +28,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <Providers>
           <TopBar />
           <PriceAlerts />
+          <MarketTabs />
           {children}
           <footer className="site-note">
             시세는 Yahoo Finance 에서 받으며 늦거나 빠질 수 있습니다. 규칙으로 계산한 참고값이며
@@ -35,6 +37,13 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
             <br />
             TradingView Lightweight Charts™ Copyright (c) 2025 TradingView, Inc.{" "}
             <a href="https://www.tradingview.com/">https://www.tradingview.com/</a>
+            {/* Logo.dev 가 이 링크를 확인한다. noreferrer 를 붙이면 인정하지 않는다(ADR 0041) */}
+            {process.env.NEXT_PUBLIC_LOGO_DEV_KEY && (
+              <>
+                <br />
+                회사 로고: <a href="https://logo.dev">Logo.dev</a>
+              </>
+            )}
           </footer>
         </Providers>
       </body>
