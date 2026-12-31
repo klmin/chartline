@@ -25,6 +25,11 @@ export const PAGES = {
     description:
       "미국 CPI, PPI, 고용, GDP, PCE 발표와 FOMC 금리 결정을 한국 시간으로 봅니다. 최근 발표 값과 그 전 값도 함께 봅니다.",
   },
+  "/risk": {
+    title: "하이일드 스프레드, VIX, 미국 장단기 금리차와 증시 뉴스",
+    description:
+      "시장이 불안한지 보여 주는 하이일드 스프레드, VIX, 미국 10년-2년 금리차의 최근 1년 흐름과 뜻을 봅니다. 미국 주식, 지수, 환율, 코인의 영어 뉴스도 함께 봅니다.",
+  },
   "/about": {
     title: "소개",
     description:

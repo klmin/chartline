@@ -54,6 +54,7 @@ import { MonthlyReturns } from "./monthly-returns";
 import { NotePanel } from "./note-panel";
 import { PriceChart, type PriceChartHandle } from "./price-chart";
 import { SymbolInfo } from "./symbol-info";
+import { SymbolNews } from "./symbol-news";
 import { WatchButton } from "./watch-button";
 import { YearRange } from "./year-range";
 
@@ -386,6 +387,7 @@ function SymbolChart({ code }: { code: string }) {
             <Dividends code={symbolCode} to={isoDate(today)} />
           </>
         )}
+        <SymbolNews code={symbolCode} />
       </div>
     </>
   );
