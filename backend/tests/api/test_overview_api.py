@@ -48,6 +48,8 @@ def test_overview() -> None:
                 "change": 10.0,
                 "change_rate": 0.1,
                 "at": "2026-12-23T11:05:40Z",
+                "session": None,
+                "extended": None,
             },
         },
         {"code": "^KQ11", "name": "코스닥", "unit": "price", "has_chart": True, "quote": None},
@@ -57,7 +59,14 @@ def test_overview() -> None:
         "name": "미 국채 2년",
         "unit": "percent",
         "has_chart": False,
-        "quote": {"price": 4.85, "change": -0.01, "change_rate": None, "at": "2026-12-24"},
+        "quote": {
+            "price": 4.85,
+            "change": -0.01,
+            "change_rate": None,
+            "at": "2026-12-24",
+            "session": None,
+            "extended": None,
+        },
     }
 
 

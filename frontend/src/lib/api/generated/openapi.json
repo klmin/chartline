@@ -779,6 +779,31 @@
         "title": "EntryOut",
         "type": "object"
       },
+      "ExtendedQuote": {
+        "description": "프리마켓이나 애프터마켓의 마지막 가격. change_rate 는 바로 앞 정규장 종가 대비 비율, at 은 그 5분봉의 시각(UTC)",
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "change_rate": {
+            "title": "Change Rate",
+            "type": "number"
+          },
+          "price": {
+            "title": "Price",
+            "type": "number"
+          }
+        },
+        "required": [
+          "price",
+          "change_rate",
+          "at"
+        ],
+        "title": "ExtendedQuote",
+        "type": "object"
+      },
       "FillOut": {
         "properties": {
           "price": {
@@ -1555,7 +1580,7 @@
         "type": "object"
       },
       "OverviewQuote": {
-        "description": "change 는 전 거래일 종가 대비 등락폭(등락률에서 계산), change_rate 는 비율(0.01 = 1%). 등락을 모르면 둘 다 null.\n금리는 등락률이 뜻이 없어 change 만 있을 수 있다. at 이 날짜뿐이면 하루 한 번 나오는 값이다",
+        "description": "change 는 전 거래일 종가 대비 등락폭(등락률에서 계산), change_rate 는 비율(0.01 = 1%). 등락을 모르면 둘 다 null.\n금리는 등락률이 뜻이 없어 change 만 있을 수 있다. at 이 날짜뿐이면 하루 한 번 나오는 값이다.\nsession 과 extended 의 뜻은 Quote 와 같다",
         "properties": {
           "at": {
             "anyOf": [
@@ -1592,9 +1617,36 @@
             ],
             "title": "Change Rate"
           },
+          "extended": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExtendedQuote"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "price": {
             "title": "Price",
             "type": "number"
+          },
+          "session": {
+            "anyOf": [
+              {
+                "enum": [
+                  "pre",
+                  "regular",
+                  "post",
+                  "closed"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Session"
           }
         },
         "required": [

@@ -4,6 +4,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 SymbolKind = Literal["stock", "etf", "index", "future", "currency", "crypto"]
+Session = Literal["pre", "regular", "post", "closed"]
 
 
 class Symbol(BaseModel):
@@ -54,8 +55,20 @@ class DailyCandles(BaseModel):
     cut: bool = False
 
 
+class ExtendedQuote(BaseModel):
+    """프리마켓이나 애프터마켓의 마지막 가격. change_rate 는 바로 앞 정규장 종가 대비 비율, at 은 그 5분봉의 시각(UTC)"""
+
+    model_config = ConfigDict(frozen=True)
+
+    price: float
+    change_rate: float
+    at: datetime
+
+
 class Quote(BaseModel):
-    """현재값(장이 닫혔으면 마지막 값). change_rate 는 전 거래일 종가 대비 비율(0.01 = 1%), at 은 그 값의 시각(UTC)"""
+    """현재값(장이 닫혔으면 마지막 값). change_rate 는 전 거래일 종가 대비 비율(0.01 = 1%), at 은 그 값의 시각(UTC).
+    session 은 국내와 미국 주식·ETF 에만 있고, 모르면 null 이다. 시간외 가격은 price 에 섞지 않고 extended 에 따로 둔다.
+    extended 는 session 이 pre 나 post 일 때만 있다"""
 
     model_config = ConfigDict(frozen=True)
 
@@ -63,6 +76,8 @@ class Quote(BaseModel):
     price: float
     change_rate: float | None
     at: datetime
+    session: Session | None = None
+    extended: ExtendedQuote | None = None
 
 
 class YieldCurve(BaseModel):

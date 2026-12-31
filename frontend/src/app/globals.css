@@ -966,6 +966,28 @@ td {
   margin-bottom: 4px;
 }
 
+/* 정규장 값과 나눠 보인다. 좁은 카드에서는 시각이 아래 줄로 간다 */
+.quote > .extended {
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px dashed var(--border);
+  font-size: 13px;
+}
+
+.extended b {
+  font-weight: 600;
+}
+
+.session small {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+/* 날짜와 시각 사이에서 줄을 바꾸지 않는다 */
+.quote time {
+  white-space: nowrap;
+}
+
 .quote strong {
   font-size: 17px;
   letter-spacing: -0.01em;
