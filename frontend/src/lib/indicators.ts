@@ -7,31 +7,46 @@ export type IndicatorKey =
   "ma" | "ema" | "bb" | "volume_ma" | "rsi" | "macd" | "stoch" | "atr" | "ichimoku";
 export type Toggles = Record<IndicatorKey, boolean>;
 
-/** 기본 파라미터(phase1-chart.md). 화면에 계산 근거로 함께 보여 준다 */
+/** 기본값과 다른 파라미터만 둔다. 값은 쿼리에 쓰는 글자 그대로다("5,20") */
+export type IndicatorParams = Partial<Record<IndicatorKey, string>>;
+
+const dotted = (param: string) => param.replaceAll(",", "·");
+
+/** 기본 파라미터(phase1-chart.md)와, 화면에 함께 보일 계산 근거 */
 export const INDICATORS: readonly {
   key: IndicatorKey;
   label: string;
   param: string;
-  basis: string;
+  basis: (param: string) => string;
 }[] = [
-  { key: "ma", label: "이동평균", param: "5,20,60,120", basis: "SMA 5·20·60·120" },
-  { key: "ema", label: "지수이평", param: "12,26", basis: "EMA 12·26(첫 값은 SMA 시드)" },
-  { key: "bb", label: "볼린저밴드", param: "20,2", basis: "BB 20, ±2σ(모표준편차)" },
-  { key: "volume_ma", label: "거래량 이평", param: "20", basis: "거래량 SMA 20" },
-  { key: "rsi", label: "RSI", param: "14", basis: "RSI 14(Wilder)" },
-  { key: "macd", label: "MACD", param: "12,26,9", basis: "MACD 12·26·9" },
+  { key: "ma", label: "이동평균", param: "5,20,60,120", basis: (p) => `SMA ${dotted(p)}` },
+  {
+    key: "ema",
+    label: "지수이평",
+    param: "12,26",
+    basis: (p) => `EMA ${dotted(p)}(첫 값은 SMA 시드)`,
+  },
+  {
+    key: "bb",
+    label: "볼린저밴드",
+    param: "20,2",
+    basis: (p) => `BB ${p.replace(",", ", ±")}σ(모표준편차)`,
+  },
+  { key: "volume_ma", label: "거래량 이평", param: "20", basis: (p) => `거래량 SMA ${p}` },
+  { key: "rsi", label: "RSI", param: "14", basis: (p) => `RSI ${p}(Wilder)` },
+  { key: "macd", label: "MACD", param: "12,26,9", basis: (p) => `MACD ${dotted(p)}` },
   {
     key: "stoch",
     label: "스토캐스틱",
     param: "14,3,3",
-    basis: "스토캐스틱 %K 14(평활 3)·%D 3",
+    basis: () => "스토캐스틱 %K 14(평활 3)·%D 3",
   },
-  { key: "atr", label: "ATR", param: "14", basis: "ATR 14(Wilder, 봉 하나의 평균 변동폭)" },
+  { key: "atr", label: "ATR", param: "14", basis: () => "ATR 14(Wilder, 봉 하나의 평균 변동폭)" },
   {
     key: "ichimoku",
     label: "일목균형표",
     param: "9,26,52",
-    basis:
+    basis: () =>
       "일목균형표 9·26·52(오늘을 첫 봉으로 세어 구름은 25봉 앞에, 후행스팬은 25봉 뒤에 나온 종가를 그린다)",
   },
 ];
@@ -49,13 +64,18 @@ export const DEFAULT_TOGGLES: Toggles = {
 };
 
 /** 켠 지표만 쿼리로. 키 순서를 고정해 같은 조합이면 같은 캐시 키가 되게 한다 */
-export function indicatorQuery(toggles: Toggles): Record<string, string> {
-  return Object.fromEntries(INDICATORS.filter((i) => toggles[i.key]).map((i) => [i.key, i.param]));
+export function indicatorQuery(
+  toggles: Toggles,
+  params: IndicatorParams = {},
+): Record<string, string> {
+  return Object.fromEntries(
+    INDICATORS.filter((i) => toggles[i.key]).map((i) => [i.key, params[i.key] ?? i.param]),
+  );
 }
 
-export function basisText(toggles: Toggles): string {
+export function basisText(toggles: Toggles, params: IndicatorParams = {}): string {
   return INDICATORS.filter((i) => toggles[i.key])
-    .map((i) => i.basis)
+    .map((i) => i.basis(params[i.key] ?? i.param))
     .join(" · ");
 }
 
@@ -101,7 +121,7 @@ export function overlays(
     ...averages("EMA", ema, 4),
     ...(bb
       ? [
-          { label: "볼린저밴드", color: band, values: bb.upper },
+          { label: `볼린저밴드 ${bb.period}, ±${bb.k}σ`, color: band, values: bb.upper },
           { color: band, values: bb.middle },
           { color: band, values: bb.lower },
         ]

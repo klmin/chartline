@@ -1,7 +1,7 @@
-import { HK, JP, KR, US } from "country-flag-icons/react/1x1";
+import { CN, EU, HK, JP, KR, US } from "country-flag-icons/react/1x1";
 import type { ReactElement } from "react";
 
-import { countryOf } from "@/lib/symbol-name";
+import { countryOf, iconText } from "@/lib/symbol-name";
 
 const droplet = (
   <svg viewBox="0 0 24 24" fill="currentColor">
@@ -26,38 +26,46 @@ const shape = (svg: ReactElement, color: string) => (
     {svg}
   </span>
 );
-/** 글자는 CSS 로 넣는다: 복사하거나 읽을 때 이름에 섞이지 않는다 */
-const badge = (text: string, color: string) => (
-  <span aria-hidden className="market-icon" style={{ background: color }} data-text={text} />
-);
-/** 두세 글자라 작게 적는다 */
-const maturity = (text: string) => (
+/** 글자는 CSS 로 넣는다: 복사하거나 읽을 때 이름에 섞이지 않는다. 길면 작게 적는다 */
+const badge = (text: string, color: string, corner?: ReactElement) => (
   <span
     aria-hidden
-    className="market-icon maturity"
-    style={{ background: "#475569" }}
+    className={`market-icon${text.length > 3 ? " tiny" : text.length > 1 ? " small" : ""}`}
+    style={{ background: color }}
     data-text={text}
-  />
+  >
+    {corner}
+  </span>
 );
+const maturity = (text: string) => badge(text, "#475569");
 
 /** 국기는 이모지로 쓰지 않는다 — 윈도우는 국기 이모지 대신 "US" 같은 글자를 그린다 */
 const ICONS = new Map<string, ReactElement>([
   ["^GSPC", flag(US)],
   ["^IXIC", flag(US)],
+  ["^NDX", flag(US)],
   ["^DJI", flag(US)],
   ["^RUT", flag(US)],
+  ["^SOX", flag(US)],
   ["^VIX", shape(pulse, "#7c3aed")],
   ["^KS11", flag(KR)],
   ["^KQ11", flag(KR)],
   ["^N225", flag(JP)],
   ["^HSI", flag(HK)],
+  ["000001.SS", flag(CN)],
+  ["^STOXX50E", flag(EU)],
   ["KRW=X", badge("₩", "#0f766e")],
+  ["JPYKRW=X", badge("¥", "#be185d")],
+  ["EURKRW=X", badge("€", "#3b5bdb")],
+  ["JPY=X", badge("¥", "#7c3aed")],
+  ["EURUSD=X", badge("€", "#475569")],
   ["DX-Y.NYB", badge("$", "#15803d")],
   ["US2Y", maturity("2Y")],
   ["^TNX", maturity("10Y")],
   ["US20Y", maturity("20Y")],
   ["^TYX", maturity("30Y")],
   ["US10Y-US2Y", badge("Δ", "#475569")],
+  ["US10Y-US3M", badge("Δ", "#475569")],
   ["CL=F", shape(droplet, "#475569")],
   ["BZ=F", shape(droplet, "#0f766e")],
   ["NG=F", shape(flame, "#2563eb")],
@@ -66,8 +74,6 @@ const ICONS = new Map<string, ReactElement>([
   ["HG=F", badge("Cu", "#9a3412")],
   ["BTC-USD", badge("₿", "#c2640c")],
   ["ETH-USD", badge("Ξ", "#4f5fbf")],
-  ["SOL-USD", badge("S", "#7c3aed")],
-  ["XRP-USD", badge("X", "#475569")],
 ]);
 
 const CORNERS = {
@@ -89,21 +95,12 @@ const COLORS = [
 ] as const;
 /** 같은 종목은 어디서나 같은 색이다 */
 const colorOf = (code: string) =>
-  COLORS[[...code].reduce((sum, c) => (sum * 31 + c.charCodeAt(0)) % 9973, 7) % COLORS.length];
+  COLORS[[...code].reduce((sum, c) => (sum * 31 + c.charCodeAt(0)) % 9973, 7) % COLORS.length]!;
 
-/** 종목의 그림. 시황 항목은 국기나 기호, 그 밖에는 이름의 첫 글자와 상장한 나라의 국기다 */
+/** 종목의 그림. 시황 항목은 국기나 기호, 그 밖에는 티커나 이름의 첫 글자와 상장한 나라의 국기다 */
 export function MarketIcon({ code, name }: { code: string; name: string }) {
   const known = ICONS.get(code);
   if (known) return known;
   const country = countryOf(code);
-  return (
-    <span
-      aria-hidden
-      className="market-icon"
-      style={{ background: colorOf(code) }}
-      data-text={[...name][0]?.toUpperCase()}
-    >
-      {country && CORNERS[country]}
-    </span>
-  );
+  return badge(iconText(code, name), colorOf(code), country && CORNERS[country]);
 }

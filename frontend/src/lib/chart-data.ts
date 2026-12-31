@@ -36,14 +36,19 @@ export const VIEW_RANGES = [...RANGES, { key: "all", label: "전체" }] as const
 
 export type ViewRangeKey = (typeof VIEW_RANGES)[number]["key"];
 
-/** 봉 하나가 담는 기간. date 는 그 봉의 날짜가 뜻하는 것(주봉·월봉은 마지막 거래일) */
+/** 봉 하나가 담는 기간. date 는 그 봉의 날짜가 뜻하는 것(주봉·월봉·연봉은 마지막 거래일) */
 export const INTERVALS = [
   { key: "1d", label: "일", bar: "일봉", date: "날짜" },
   { key: "1w", label: "주", bar: "주봉", date: "마지막 거래일" },
   { key: "1mo", label: "월", bar: "월봉", date: "마지막 거래일" },
+  { key: "1y", label: "년", bar: "연봉", date: "마지막 거래일" },
 ] as const satisfies readonly { key: Chart["interval"]; [text: string]: string }[];
 
 export const intervalOf = (key: Chart["interval"]) => INTERVALS.find((i) => i.key === key)!;
+
+/** 봉을 바꿀 때 함께 쓸 기간. 연봉은 짧은 기간이면 봉이 몇 개뿐이라 전체로 넓힌다 */
+export const rangeOf = (interval: Chart["interval"], range: ViewRangeKey): ViewRangeKey =>
+  interval === "1y" && range !== "10y" ? "all" : range;
 
 /** 서버가 받는 가장 이른 날짜 */
 export const FIRST_DAY = "1970-01-01";

@@ -14,6 +14,7 @@ import {
   isoDate,
   missingText,
   rangeFor,
+  rangeOf,
   VIEW_RANGES,
   type ViewRangeKey,
 } from "@/lib/chart-data";
@@ -26,12 +27,21 @@ import { useStoredValue } from "@/lib/hooks/use-stored-value";
 import { basisText, INDICATORS, indicatorQuery } from "@/lib/indicators";
 import { holdings } from "@/lib/holdings";
 import { myPrices, NO_PRICES } from "@/lib/my-prices";
-import { LINE_GROUPS, LINE_SETS, lineQuery, NO_LINES, pricePrecision } from "@/lib/price-lines";
+import {
+  LINE_GROUPS,
+  LINE_SETS,
+  lineQuery,
+  linesOf,
+  linesOn,
+  pricePrecision,
+} from "@/lib/price-lines";
 
 import { BacktestPanel } from "./backtest-panel";
 import { Chips } from "./chips";
+import { ButtonHelp } from "./button-help";
 import { FullscreenButton } from "./fullscreen-button";
 import { LastPrice } from "./last-price";
+import { IndicatorSettings } from "./indicator-settings";
 import { LineSettings } from "./line-settings";
 import { Dividends } from "./dividends";
 import { MarketIcon } from "../market-icon";
@@ -61,13 +71,14 @@ function SymbolChart({ code }: { code: string }) {
   const [settings, setSettings] = useChartSettings();
   const { range, interval, log, turnover, cost, dividends, toggles, lineToggles, lineParams } =
     settings;
+  const { indicatorParams } = settings;
   const layout = useRef<HTMLDivElement>(null);
   const priceChart = useRef<PriceChartHandle>(null);
   const lineSets = LINE_SETS.filter((s) => lineToggles[s.key]);
   const { data, error, isPending, isFetching, isPlaceholderData } = useQuery({
     ...chartQueries.daily(code, FIRST_DAY, {
       ...(interval !== "1d" && { interval }),
-      ...indicatorQuery(toggles),
+      ...indicatorQuery(toggles, indicatorParams),
       ...lineQuery(lineToggles, lineParams),
     }),
     placeholderData: (previous) => previous, // 지표를 바꾸는 동안 이전 차트를 그대로 둔다
@@ -108,8 +119,9 @@ function SymbolChart({ code }: { code: string }) {
   const precision = pricePrecision(code, close);
   const missing = data?.missing.filter((day) => day >= view.from) ?? []; // 고른 기간의 것만 알린다
   const hasLines = lineSets.length > 0;
-  // 이전 응답을 잠시 보여 주는 동안은 선을 그리지 않는다 — 근거(패널)와 같은 응답의 선만 보인다
-  const lines = hasLines && data && !isPlaceholderData ? data.lines : NO_LINES;
+  // 새 응답을 기다리는 동안은 지난 응답의 선과 근거(패널)를 함께 둔다. 끈 것은 바로 뺀다
+  const lines = useMemo(() => linesOn(data?.lines, lineToggles), [data?.lines, lineToggles]);
+  const loading = isFetching && (isPending || isPlaceholderData); // 1분마다 새로 받는 것은 알리지 않는다
   return (
     <>
       <header>
@@ -128,7 +140,7 @@ function SymbolChart({ code }: { code: string }) {
       </header>
       {/* 전체 화면에서도 금액선의 근거(옆 칸)를 함께 보인다 */}
       <div ref={layout} className="chart-layout">
-        <section aria-label="차트" className="card">
+        <section aria-label="차트" className="card" data-loading={loading}>
           <div className="tools">
             <div role="group" aria-label="기간" className="segments">
               {VIEW_RANGES.map((r) => (
@@ -149,7 +161,9 @@ function SymbolChart({ code }: { code: string }) {
                   type="button"
                   aria-label={bar}
                   aria-pressed={key === interval}
-                  onClick={() => setSettings((s) => ({ ...s, interval: key }))}
+                  onClick={() =>
+                    setSettings((s) => ({ ...s, interval: key, range: rangeOf(key, s.range) }))
+                  }
                 >
                   {label}
                 </button>
@@ -209,10 +223,11 @@ function SymbolChart({ code }: { code: string }) {
               </button>
             )}
             <FullscreenButton target={layout} />
-            {/* 1분마다 새로 받는 것은 알리지 않는다 */}
-            {isFetching && (isPending || isPlaceholderData) && (
-              <span aria-live="polite">불러오는 중…</span>
-            )}
+            <ButtonHelp turnover={!!data?.turnover} />
+            {/* 자리를 차지하면 단추 줄이 바뀌어 차트가 밀린다. 눈에는 카드 위쪽의 줄로 보인다(globals.css) */}
+            <span aria-live="polite" className="visually-hidden">
+              {loading && "불러오는 중…"}
+            </span>
           </div>
           {missing.length > 0 && <p role="status">{missingText(missing)}</p>}
           {error && data && (
@@ -258,10 +273,10 @@ function SymbolChart({ code }: { code: string }) {
             </>
           )}
           {/* 금액선·지표는 참고값이다 — 계산 근거를 함께 보여 준다(AGENTS.md) */}
-          {basisText(toggles) && (
+          {basisText(toggles, indicatorParams) && (
             <p className="muted">
-              계산({intervalOf(shown ?? interval).bar}): {basisText(toggles)}. 받을 수 있는 첫
-              봉부터 계산한다.
+              계산({intervalOf(shown ?? interval).bar}): {basisText(toggles, indicatorParams)}. 받을
+              수 있는 첫 봉부터 계산한다.
             </p>
           )}
         </section>
@@ -274,6 +289,10 @@ function SymbolChart({ code }: { code: string }) {
               onToggle={(key, on) =>
                 setSettings((s) => ({ ...s, toggles: { ...s.toggles, [key]: on } }))
               }
+            />
+            <IndicatorSettings
+              params={indicatorParams}
+              onApply={(params) => setSettings((s) => ({ ...s, indicatorParams: params }))}
             />
             {LINE_GROUPS.map((group) => (
               <Chips
@@ -295,18 +314,22 @@ function SymbolChart({ code }: { code: string }) {
           {hasLines && interval !== "1d" && (
             <p className="muted">금액선은 봉을 바꿔도 일봉으로 계산합니다.</p>
           )}
-          {hasLines && isPlaceholderData && !error && <p>금액선을 계산하는 중…</p>}
           {lineSets.map(({ key, label, formula }) => (
             <div key={key} className="card">
-              {!isPlaceholderData && data && data.candles.length > 0 && (
-                <LinesPanel
-                  set={key}
-                  formula={formula}
-                  params={lineParams[key]}
-                  lines={data.lines}
-                  sizeFor={holdable ? symbolCode : undefined}
-                  precision={precision}
-                />
+              {isPlaceholderData && linesOf(lines, formula).length === 0 ? (
+                <p>금액선을 계산하는 중…</p>
+              ) : (
+                data &&
+                data.candles.length > 0 && (
+                  <LinesPanel
+                    set={key}
+                    formula={formula}
+                    params={lineParams[key]}
+                    lines={lines}
+                    sizeFor={holdable ? symbolCode : undefined}
+                    precision={precision}
+                  />
+                )
               )}
               {/* 계산하지 못해도 남긴다 — 잘못된 설정은 여기서 되돌린다 */}
               <LineSettings

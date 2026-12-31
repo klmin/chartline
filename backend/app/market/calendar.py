@@ -5,12 +5,19 @@ from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
 # yfinance 코드 접미사·지수 → 거래소 시간대. 없으면 미국(뉴욕): 미국 주식·CME 선물(CL=F·GC=F·SI=F)
-_SUFFIX_ZONES = {"KS": "Asia/Seoul", "KQ": "Asia/Seoul", "T": "Asia/Tokyo", "HK": "Asia/Hong_Kong"}
+_SUFFIX_ZONES = {
+    "KS": "Asia/Seoul",
+    "KQ": "Asia/Seoul",
+    "T": "Asia/Tokyo",
+    "HK": "Asia/Hong_Kong",
+    "SS": "Asia/Shanghai",
+}
 _INDEX_ZONES = {
     "^KS11": "Asia/Seoul",
     "^KQ11": "Asia/Seoul",
     "^N225": "Asia/Tokyo",
     "^HSI": "Asia/Hong_Kong",
+    "^STOXX50E": "Europe/Zurich",
 }
 _CRYPTO = re.compile(
     r"-(USD|KRW|EUR|JPY|GBP)$"

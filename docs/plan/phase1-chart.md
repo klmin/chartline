@@ -7,7 +7,7 @@
   - 국내외 자주 찾는 종목 약 190개는 한글 이름을 코드에 둔다(`market/popular.py`). 야후 검색이 한글을 받지 않아 인증키 없이는 "삼성전자"도, 키가 있어도 "엔비디아"는 찾을 수 없었다. 국내 전체를 한글로 찾으려면 여전히 `DATA_GO_KR_SERVICE_KEY` 가 필요하다(ADR 0007, 0025)
 - 일봉 OHLCV(기간 지정, 수정주가)
 - 지표: 이동평균(SMA 5·20·60·120, EMA 선택), 거래량 + 거래량 이평, 볼린저밴드(20, 2), RSI(14), MACD(12, 26, 9), 스토캐스틱(14, 3, 3), ATR(14), 일목균형표(9, 26, 52)
-- 화면: 캔들 + MA·BB + 거래량 막대(메인 창), RSI 창, MACD 창(MACD·시그널·히스토그램), 스토캐스틱 창(%K·%D), ATR 창. 지표 켜기·끄기, 기간 설정
+- 화면: 캔들 + MA·BB(메인 창), 거래량 막대 창, RSI 창, MACD 창(MACD·시그널·히스토그램), 스토캐스틱 창(%K·%D), ATR 창. 지표 켜기·끄기, 기간 설정
 
 하지 않음: 매매 주문, 분봉·실시간(나중에).
 
@@ -58,6 +58,7 @@ GET /api/symbols/005930.KS/chart?from=2025-01-01&to=2026-12-15&interval=1d
   }
 ```
 
+- `interval` 은 `1d`·`1w`·`1mo`·`1y`. 주봉·월봉·연봉은 일봉을 묶어 만들고 날짜는 마지막 거래일이다(phase11 11-8)
 - 지표 배열은 `candles` 와 **같은 길이·같은 인덱스**. 값이 없는 앞부분은 `null`(NaN 을 JSON 에 넣지 않는다)
 - 파라미터 상한: 차트 기간은 1970-01-01 부터 제한 없음(백테스트는 최대 10년), MA 개수 최대 6·기간 2~250(EMA·RSI·MACD·ATR 은 2~100: 워밍업이 기간의 7~14배라서), 형식이 틀린 코드·파라미터는 422, 제공처에 없는 코드는 404
 - 일봉 날짜는 거래소 현지 날짜(`YYYY-MM-DD`)
@@ -87,7 +88,7 @@ GET /api/symbols/005930.KS/chart?from=2025-01-01&to=2026-12-15&interval=1d
 
 ## 프론트
 - Next.js(App Router 또는 Pages Router — 0단계에서 정하고 Electron·정적 내보내기 제약을 ADR 로), TypeScript strict
-- lightweight-charts: 메인 창(캔들, MA·BB 선, 거래량 히스토그램), RSI·MACD·스토캐스틱·ATR 은 별도 창(시간축 동기화)
+- lightweight-charts: 메인 창(캔들, MA·BB 선), 거래량 히스토그램·RSI·MACD·스토캐스틱·ATR 은 별도 창(시간축 동기화)
 - API 타입: 백엔드 `/openapi.json` → `openapi-typescript` 로 생성, 생성 파일은 손으로 고치지 않는다. CI 에서 재생성 결과와 비교
 - 데이터 패칭: TanStack Query
 
