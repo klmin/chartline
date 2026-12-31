@@ -5,6 +5,7 @@ from collections.abc import Callable, Sequence
 from datetime import UTC, datetime
 from typing import Any
 
+from app.market.fixed import PRICE_SCALE
 from app.market.http import DEFAULT_RETRY, RetryPolicy
 from app.market.schemas import Quote
 from app.market.threaded import ThreadedCaller
@@ -29,6 +30,11 @@ def _number(value: Any) -> float | None:
     if isinstance(value, bool) or not isinstance(value, int | float) or not math.isfinite(value):
         return None
     return float(value)
+
+
+def _scaled(code: str, price: float) -> float:
+    scale = PRICE_SCALE.get(code)
+    return round(price * scale, 6) if scale else price  # 8.141 * 100 이 814.1000000000001 이 된다
 
 
 def _session_start(meta: Any) -> float | None:
@@ -61,7 +67,7 @@ def to_quote(row: Any, now: datetime) -> Quote | None:
             return None
         return Quote(
             code=row["symbol"],
-            price=price,
+            price=_scaled(row["symbol"], price),
             change_rate=_change_rate(meta, time, now.timestamp()),
             at=datetime.fromtimestamp(time, UTC),
         )
@@ -89,7 +95,8 @@ def to_closes(body: Any) -> dict[str, list[float]]:
     for row in _rows(body):
         try:
             closes = row["response"][0]["indicators"]["quote"][0]["close"]
-            result[row["symbol"]] = [c for close in closes if (c := _number(close)) is not None]
+            code = row["symbol"]
+            result[code] = [_scaled(code, c) for x in closes if (c := _number(x)) is not None]
         except (LookupError, TypeError):
             continue
     return result

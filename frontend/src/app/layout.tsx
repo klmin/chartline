@@ -34,6 +34,10 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
           <footer className="site-note">
             시세는 Yahoo Finance 에서 받으며 늦거나 빠질 수 있습니다. 규칙으로 계산한 참고값이며
             투자 권유가 아닙니다. <Link href="/privacy">개인정보 처리방침</Link>
+            {/* 라이선스가 요구하는 NOTICE 원문과 링크. 차트 안의 로고를 끈 대신 늘 보인다 */}
+            <br />
+            TradingView Lightweight Charts™ Copyright (c) 2025 TradingView, Inc.{" "}
+            <a href="https://www.tradingview.com/">https://www.tradingview.com/</a>
           </footer>
         </Providers>
       </body>

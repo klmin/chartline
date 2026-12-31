@@ -13,14 +13,13 @@ const GAP_FROM = 4; // 이보다 높은 막대는 사이를 1픽셀 띄운다
 /** 매물대 선과 같은 색(#rrggbb)에 붙이는 농도: 75%, 38%, 18% */
 const ALPHA: Record<VolumeBar["zone"], string> = { poc: "bf", area: "61", rest: "2e" };
 
-/** 가격 창 오른쪽 끝에 봉과 선 뒤로 그리는 매물대 막대(ADR 0019). 창의 bottom(0~1) 아래에는 그리지 않는다 */
+/** 가격 창 오른쪽 끝에 봉과 선 뒤로 그리는 매물대 막대(ADR 0019) */
 export class VolumeBarsPrimitive implements ISeriesPrimitive<Time> {
   private series: SeriesAttachedParameter<Time>["series"] | null = null;
   private readonly views: readonly IPrimitivePaneView[];
 
   constructor(
     private readonly bars: readonly VolumeBar[],
-    private readonly bottom: number,
     private readonly color: string,
   ) {
     const renderer: IPrimitivePaneRenderer = { draw: (target) => this.draw(target) };
@@ -49,7 +48,7 @@ export class VolumeBarsPrimitive implements ISeriesPrimitive<Time> {
       };
       const area = {
         right: bitmapSize.width,
-        bottom: bitmapSize.height * this.bottom,
+        bottom: bitmapSize.height,
         maxWidth: bitmapSize.width * MAX_WIDTH,
       };
       for (const rect of barRects(this.bars, toY, area)) {

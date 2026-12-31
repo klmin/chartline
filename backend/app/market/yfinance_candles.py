@@ -11,6 +11,7 @@ import yfinance as yf
 from numpy.typing import NDArray
 
 from app.market.calendar import is_crypto
+from app.market.fixed import PRICE_SCALE
 from app.market.http import DEFAULT_RETRY, ProviderError, RetryPolicy
 from app.market.port import CandlesNotFoundError
 from app.market.schemas import Candle, DailyCandles, Dividend
@@ -83,6 +84,13 @@ def to_coins(frame: pd.DataFrame) -> pd.DataFrame:
         return frame
     price = (frame["High"] + frame["Low"] + frame["Close"]) / 3
     return frame.assign(Amount=frame["Volume"], Volume=frame["Volume"] / price)
+
+
+def scaled(frame: pd.DataFrame, scale: int) -> pd.DataFrame:
+    """가격의 단위를 바꾼다(PRICE_SCALE). 거래량이 있는 종목에는 쓰지 않는다 — 거래대금은 그대로 둔다"""
+    if frame.empty:
+        return frame
+    return frame.assign(**{name: frame[name] * scale for name in ("Open", "High", "Low", "Close")})
 
 
 def steady(ratio: NDArray[np.float64]) -> NDArray[np.float64]:
@@ -187,6 +195,8 @@ class YFinanceCandles:
             return DailyCandles()
         if is_crypto(code):
             return to_daily(to_coins(frame), weekends=True)
+        if scale := PRICE_SCALE.get(code):
+            frame = scaled(frame, scale)
         return to_daily(frame)
 
     def close(self) -> None:

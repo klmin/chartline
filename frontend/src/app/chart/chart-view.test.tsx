@@ -39,7 +39,6 @@ let marked: string[] = [];
 let series: {
   pane: number;
   color?: string;
-  priceScaleId?: string;
   value?: number;
   format?: (value: number) => string;
   minMove?: number;
@@ -67,6 +66,10 @@ const createPriceLine = vi.fn((options: { price: number; title: string }) => {
 let primitives: object[] = [];
 const attached = <T extends object>(type: new (...args: never[]) => T) =>
   primitives.filter((p): p is T => p instanceof type);
+/** 거래량 창에 적은 이름과 값 */
+let volumeName = "";
+/** 종가 이름표의 색. 비면 마지막 봉의 색이다 */
+let lastLabel: string | undefined;
 /** 지금 차트의 십자선 이동·누르기 처리와 십자선 방식 */
 let moveTo: (time?: string) => void = () => {};
 let clickOn: (time?: string) => void = () => {};
@@ -98,7 +101,7 @@ vi.mock("lightweight-charts", () => {
     const { color, priceScaleId } = options ?? {};
     const { formatter: format, minMove } = options?.priceFormat ?? {};
     let close = 0;
-    const entry: (typeof series)[number] = { pane, color, priceScaleId, format, minMove };
+    const entry: (typeof series)[number] = { pane, color, format, minMove };
     const api = {
       setData: (data: { value?: number; close?: number }[]) => {
         setData(data);
@@ -106,7 +109,9 @@ vi.mock("lightweight-charts", () => {
         entry.value = data.at(-1)?.value;
         if (!series.includes(entry)) series.push(entry);
       },
-      applyOptions: vi.fn(),
+      applyOptions: ({ priceLineColor }: { priceLineColor: string }) => {
+        lastLabel = priceLineColor;
+      },
       createPriceLine,
       attachPrimitive: (primitive: { attached: (param: object) => void }) => {
         primitives.push(primitive);
@@ -133,6 +138,11 @@ vi.mock("lightweight-charts", () => {
     createSeriesMarkers: (_series: unknown, marks: { time: string }[]) => {
       marked = marks.map(({ time }) => time);
     },
+    createTextWatermark: () => ({
+      applyOptions: ({ lines }: { lines: { text: string }[] }) => {
+        volumeName = lines.map(({ text }) => text).join("");
+      },
+    }),
     LineStyle: { Dashed: 2 },
     CrosshairMode: { Normal: 0, Magnet: 1 },
     PriceScaleMode: { Normal: 0, Logarithmic: 1 },
@@ -498,6 +508,11 @@ const applySetting = async (label: string, name: RegExp, value: string) => {
 };
 
 /** "주의할 점"을 눌러야 보이는 안내 */
+const resetButton = (label: string) =>
+  within(screen.getByRole("form", { name: `${label} 설정`, hidden: true })).getByRole("button", {
+    name: "기본값으로",
+    hidden: true,
+  });
 const caution = (panel: HTMLElement) =>
   within(panel).getByText("주의할 점").closest("details")?.textContent;
 
@@ -585,6 +600,27 @@ describe("ChartView", () => {
     expect([second.get("bb"), second.get("macd")]).toEqual(["20,2", null]);
   });
 
+  it("어두운 화면에서 오른 날의 종가 이름표는 흰 글자가 읽히는 색이다", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockImplementation(() => Promise.resolve(Response.json(CHART))),
+    );
+    renderView();
+    await screen.findByRole("img", { name: "가격 차트" });
+    fireEvent.click(screen.getByRole("button", { name: /어둡게/ }));
+    expect(lastLabel).toBe(CHART_COLORS.dark.upLabel);
+  });
+
+  it("단추 설명은 눌러서 편다. 거래대금이 없으면 그 설명을 뺀다", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json(CHART)));
+    renderView();
+    await screen.findByRole("img", { name: "가격 차트" });
+    const help = screen.getByText("단추 설명").closest("details")!;
+    expect(help.open).toBe(false);
+    expect(help.textContent).toMatch(/로그 눈금같은 비율로/);
+    expect(help.textContent).not.toMatch(/거래대금 막대/);
+  });
+
   it("마지막 종가와 앞 봉 대비 등락률을 보여 준다", async () => {
     vi.stubGlobal("fetch", serve());
     renderView();
@@ -629,8 +665,12 @@ describe("ChartView", () => {
     renderView();
     const legend = await screen.findByRole("list", { name: "차트 범례" });
     const items = within(legend).getAllByRole("listitem");
-    expect(items.map((item) => item.textContent)).toEqual(["MA5", "볼린저밴드", "거래량 MA20"]);
-    // 모두 메인 창에, 범례와 같은 색으로. 거래량 이평만 거래량 축을 쓴다
+    expect(items.map((item) => item.textContent)).toEqual([
+      "MA5",
+      "볼린저밴드 20, ±2σ",
+      "거래량 MA20",
+    ]);
+    // 모두 메인 창에, 범례와 같은 색으로. 거래량 이평만 거래량 창에 그린다
     const { lines, band, volumeAverage } = CHART_COLORS.light;
     const colors = [lines[0]!, band, volumeAverage];
     items.forEach((item, i) => {
@@ -638,18 +678,15 @@ describe("ChartView", () => {
       probe.style.background = colors[i]!;
       expect(item.querySelector("i")?.style.background).toBe(probe.style.background);
     });
-    expect(series.slice(1, 6).filter((s) => s.color)).toEqual([
-      { pane: 0, color: lines[0], priceScaleId: undefined, value: undefined },
-      { pane: 0, color: band, priceScaleId: undefined, value: 3 },
-      { pane: 0, color: band, priceScaleId: undefined, value: 2 },
-      { pane: 0, color: band, priceScaleId: undefined, value: 1 },
+    expect(series.filter((s) => s.color && s.pane === 0)).toEqual([
+      { pane: 0, color: lines[0], value: undefined },
+      { pane: 0, color: band, value: 3 },
+      { pane: 0, color: band, value: 2 },
+      { pane: 0, color: band, value: 1 },
     ]);
-    expect(series).toContainEqual({
-      pane: 0,
-      color: volumeAverage,
-      priceScaleId: "volume",
-      value: 10,
-    });
+    expect(series).toContainEqual(
+      expect.objectContaining({ pane: 1, color: volumeAverage, value: 10 }),
+    );
   });
 
   it("아래 창 지표는 서로 다른 창에 그린다", async () => {
@@ -665,20 +702,20 @@ describe("ChartView", () => {
     await screen.findByRole("img", { name: "가격 차트" });
 
     expect(Object.fromEntries(panes)).toEqual({
-      RSI14: 1,
-      "MACD 12,26": 2,
-      "시그널 9": 2,
-      "%K 14,3": 3,
-      "%D 3": 3,
-      ATR14: 4,
+      RSI14: 2, // 1 은 거래량
+      "MACD 12,26": 3,
+      "시그널 9": 3,
+      "%K 14,3": 4,
+      "%D 3": 4,
+      ATR14: 5,
     });
     expect(setData).toHaveBeenCalledWith([{ time: "2026-12-14", value: 81.5 }]);
 
     // 자릿수는 가장 큰 값으로 정한다. 작은 종목(환율)이 0.12 로 뭉개지지 않고, 거래정지로 0 에 가까워져도 길어지지 않는다
-    expect(series.find((s) => s.pane === 4)?.format?.(0.1234)).toBe("0.1234");
+    expect(series.find((s) => s.pane === 5)?.format?.(0.1234)).toBe("0.1234");
 
     // MACD(히스토그램, MACD, 시그널)는 값이 작아 국내 주식도 소수 둘째 자리까지
-    const macdPane = series.filter((s) => s.pane === 2);
+    const macdPane = series.filter((s) => s.pane === 3);
     expect(macdPane.map((s) => s.format?.(-1234.5))).toEqual(Array(3).fill("-1,234.50"));
     expect(macdPane.map((s) => s.minMove)).toEqual(Array(3).fill(0.01));
   });
@@ -848,7 +885,7 @@ describe("ChartView", () => {
 
     it("아래쪽 막대를 거래대금으로 바꾸고, 단위가 다른 거래량 이평은 뺀다", async () => {
       await show(TURNOVER, { "20": [null, 1500, 1500] });
-      const below = () => series.filter((s) => s.priceScaleId === "volume").map((s) => s.value);
+      const below = () => series.filter((s) => s.pane === 1).map((s) => s.value);
       const legend = () => screen.getByRole("list", { name: "차트 범례" }).textContent;
       const button = screen.getByRole("button", { name: "거래대금 막대" });
       expect(below()).toEqual([2_000_000, 1500]);
@@ -857,6 +894,8 @@ describe("ChartView", () => {
       fireEvent.click(button);
       expect(button.getAttribute("aria-pressed")).toBe("true");
       expect(below()).toEqual([230_000_000]);
+      moveTo("2026-12-11");
+      expect(volumeName).toBe("거래대금(어림) 2.3억원");
       expect(legend()).toBe("");
       expect(screen.getByText(/거래량 막대에서만/)).toBeTruthy();
 
@@ -867,8 +906,31 @@ describe("ChartView", () => {
     it("거래대금을 켜 두었어도 거래대금이 없는 종목은 거래량을 그리고 단추를 감춘다", async () => {
       chartSettings.update((s) => ({ ...s, turnover: true }));
       await show(null, { "20": [null, 1500, 1500] });
-      expect(series.filter((s) => s.priceScaleId === "volume")).toHaveLength(2);
+      expect(series.filter((s) => s.pane === 1)).toHaveLength(2);
+      expect(volumeName).toBe("거래량 –");
       expect(screen.queryByRole("button", { name: "거래대금 막대" })).toBeNull();
+    });
+
+    it("거래량 창에 이름과 고른 날의 값을 적는다", async () => {
+      await show();
+      expect(volumeName).toBe("거래량 –");
+      expect(series.find((s) => s.pane === 1)?.format?.(45_870_000)).toBe("4587만");
+      moveTo("2026-12-11");
+      expect(volumeName).toBe("거래량 2,000,000");
+      clickOn("2026-12-10");
+      moveTo(undefined);
+      expect(volumeName).toBe("거래량 1,000");
+      fireEvent.click(screen.getByRole("button", { name: "로그 눈금" })); // 차트를 다시 만든다
+      expect(volumeName).toBe("거래량 1,000");
+    });
+
+    it("고가는 빨강, 저가는 파랑으로 적는다", async () => {
+      const info = await show();
+      const colorOf = (name: string) =>
+        (within(info).getByText(name).nextElementSibling as HTMLElement).style.color;
+      expect(colorOf("고가")).toContain("rgb(224, 49, 49)");
+      expect(colorOf("저가")).toContain("rgb(28, 126, 214)");
+      expect(colorOf("시가")).toBe("");
     });
 
     it("십자선을 움직여도 차트를 다시 만들지 않는다", async () => {
@@ -906,7 +968,7 @@ describe("ChartView", () => {
     expect(within(panel).getAllByRole("row")[1]?.textContent).toMatch(/^182\.50지지/);
   });
 
-  it("새 응답을 기다리는 동안은 지난 선을 그리지 않는다", async () => {
+  it("새 응답을 기다리는 동안 지난 선과 근거를 함께 두고, 끈 것은 바로 뺀다", async () => {
     let release = () => {};
     let holding = false;
     const hold = () => (holding ? new Promise<void>((resolve) => (release = resolve)) : undefined);
@@ -917,14 +979,22 @@ describe("ChartView", () => {
     await screen.findByRole("region", { name: "지지·저항선" });
     expect(srLines()).toHaveLength(2);
 
-    // 켠 채로 지표를 바꾼다: 패널은 계산 중, 차트에는 선이 없다
+    // 켠 채로 지표를 바꾼다: 선과 패널이 그대로 있고 차트를 다시 만들지 않는다
     holding = true;
+    const before = created;
     fireEvent.click(screen.getByRole("checkbox", { name: "RSI" }));
-    expect(await screen.findByText("금액선을 계산하는 중…")).toBeTruthy();
-    expect(srLines()).toEqual([]);
+    expect(await screen.findByText("불러오는 중…")).toBeTruthy();
+    expect(screen.getByRole("region", { name: "지지·저항선" })).toBeTruthy();
+    expect(srLines()).toHaveLength(2);
+    expect(created).toBe(before);
+    // 새로 켠 것만 계산 중이라고 적는다
+    fireEvent.click(screen.getByRole("checkbox", { name: "분할매수" }));
+    expect(screen.getAllByText("금액선을 계산하는 중…")).toHaveLength(1);
+    expect(screen.queryByText(/매수 가격을 낼 수 없습니다/)).toBeNull();
+    fireEvent.click(screen.getByRole("checkbox", { name: "분할매수" }));
     holding = false;
     release();
-    await screen.findByRole("region", { name: "지지·저항선" });
+    await vi.waitFor(() => expect(screen.queryByText("불러오는 중…")).toBeNull());
     expect(srLines()).toHaveLength(2);
 
     // 끄면 sr 없이 다시 받고, 기다리는 동안에도 선·패널이 바로 사라진다
@@ -1338,13 +1408,63 @@ describe("ChartView", () => {
     fireEvent.click(screen.getByRole("checkbox", { name: "매물대" }));
     expect(await screen.findByText("매물대 설정(lookback 60)")).toBeTruthy();
 
-    fireEvent.click(screen.getByRole("button", { name: "기본값으로", hidden: true }));
+    fireEvent.click(resetButton("매물대"));
     expect(await screen.findByText(/계산 volume_profile v1 · lookback 120/)).toBeTruthy();
     const input = screen.getByRole<HTMLInputElement>("spinbutton", {
       name: /lookback/,
       hidden: true,
     });
     expect(input.value).toBe("120");
+  });
+
+  it("지표 기간을 바꾸면 그 값으로 다시 받고, 기본값으로 되돌린다", async () => {
+    const fetchMock = serve();
+    vi.stubGlobal("fetch", fetchMock);
+    chartSettings.update((s) => ({ ...s, toggles: { ...s.toggles, bb: true } }));
+    renderView();
+    await screen.findByRole("img", { name: "가격 차트" });
+    const form = screen.getByRole("form", { name: "지표 기간 설정", hidden: true });
+    const field = (name: string | RegExp) =>
+      within(form).getByRole<HTMLInputElement>("spinbutton", { name, hidden: true });
+    const type = (name: string | RegExp, value: string) =>
+      fireEvent.change(field(name), { target: { value } });
+    const apply = () =>
+      fireEvent.click(within(form).getByRole("button", { name: "적용", hidden: true }));
+    expect(field("이동평균 4").value).toBe("120");
+    expect(field("이동평균 5").value).toBe("");
+
+    // 짧은 것부터 한 번씩만 보낸다
+    type("이동평균 1", "200");
+    type("이동평균 4", "20");
+    type(/배수/, "2.5");
+    type(/RSI/, "21");
+    expect(
+      fetchMock.mock.calls.filter(([url]) => (url as URL).pathname.endsWith("/chart")),
+    ).toHaveLength(1);
+    apply();
+    expect(await screen.findByText("지표 기간 설정(바꿈: 이동평균·볼린저밴드·RSI)")).toBeTruthy();
+    const query = chartQuery(fetchMock, 1);
+    expect([query.get("ma"), query.get("bb"), query.get("rsi"), query.get("macd")]).toEqual([
+      "20,60,200",
+      "20,2.5",
+      "21",
+      "12,26,9",
+    ]);
+    expect(screen.getByText(/SMA 20·60·200 · BB 20, ±2.5σ.* · RSI 21\(Wilder\)/)).toBeTruthy();
+    expect(chartSettings.current().value.indicatorParams).toEqual({
+      ma: "20,60,200",
+      bb: "20,2.5",
+      rsi: "21",
+    });
+
+    // 범위를 벗어나면 적용하지 않는다
+    type(/RSI/, "101");
+    apply();
+    expect(chartSettings.current().value.indicatorParams.rsi).toBe("21");
+
+    fireEvent.click(within(form).getByRole("button", { name: "기본값으로", hidden: true }));
+    expect(chartSettings.current().value.indicatorParams).toEqual({});
+    expect(field(/RSI/).value).toBe("14");
   });
 
   it.each(["", "19", "501", "60.5"])("범위를 벗어난 설정(%s)은 적용하지 않는다", async (value) => {
@@ -1367,7 +1487,7 @@ describe("ChartView", () => {
     await screen.findByRole("img", { name: "가격 차트" });
     fireEvent.click(screen.getByRole("checkbox", { name: "피벗(월)" }));
     await screen.findByText(/계산 pivot_month v1/);
-    expect(screen.queryByText(/설정/)).toBeNull();
+    expect(screen.queryByText(/^피벗\(월\) 설정/)).toBeNull();
   });
 
   it("켜 둔 지표·금액선과 바꾼 설정을 다른 종목에서도 처음부터 쓴다", async () => {
@@ -1410,7 +1530,8 @@ describe("ChartView", () => {
     renderView();
     expect((await screen.findByRole("alert")).textContent).toMatch(/기본값으로 되돌려/);
 
-    fireEvent.click(await screen.findByRole("button", { name: "기본값으로", hidden: true }));
+    await screen.findByRole("form", { name: "매물대 설정", hidden: true });
+    fireEvent.click(resetButton("매물대"));
     expect(await screen.findByRole("region", { name: "매물대" })).toBeTruthy();
   });
 
@@ -1430,7 +1551,7 @@ describe("ChartView", () => {
     await applySetting("매물대", /lookback/, "60");
     await screen.findByRole("alert");
 
-    fireEvent.click(screen.getByRole("button", { name: "기본값으로", hidden: true }));
+    fireEvent.click(resetButton("매물대"));
     expect(await screen.findByRole("region", { name: "매물대" })).toBeTruthy();
     // 입력 칸도 함께 되돌아온다
     const input = screen.getByRole<HTMLInputElement>("spinbutton", {
@@ -1541,6 +1662,22 @@ describe("ChartView", () => {
       expect(screen.queryByText(/금액선은 봉을 바꿔도/)).toBeNull();
       fireEvent.click(screen.getByRole("checkbox", { name: "지지·저항" }));
       expect(screen.getByText(/금액선은 봉을 바꿔도 일봉으로/)).toBeTruthy();
+    });
+
+    it("연봉으로 바꾸면 짧은 기간은 전체로 넓히고, 10년은 둔다", async () => {
+      const { fetchMock } = await open();
+      const range = () =>
+        within(screen.getByRole("group", { name: "기간" }))
+          .getAllByRole("button")
+          .find((b) => b.getAttribute("aria-pressed") === "true")?.textContent;
+      press("연봉");
+      expect(range()).toBe("전체");
+      await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+      expect(chartQuery(fetchMock, 1).get("interval")).toBe("1y");
+      press("10년");
+      press("월봉");
+      press("연봉");
+      expect(range()).toBe("10년");
     });
 
     it("가려진 탭에서 고른 기간은 그려지기 전에 차트를 다시 만들어도 남는다", async () => {

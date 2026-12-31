@@ -77,7 +77,13 @@ async def test_uses_settled_days_shared_by_every_symbol() -> None:
     market.absent["EEM"] = TODAY - timedelta(days=1)
     result = await service(market).current()
     assert result.as_of == TODAY - timedelta(days=2)
-    assert [f.name for f in result.factors] == ["추세", "변동성", "회사채", "신흥국", "상승 폭"]
+    assert [f.name for f in result.factors] == [
+        "S&P 500 추세",
+        "변동성 (VIX)",
+        "하이일드 회사채와 국채 비교",
+        "신흥국과 미국 주식 비교",
+        "여러 종목이 고르게 오르는지",
+    ]
 
     spiked = Market()
     spiked.today_close = 9999

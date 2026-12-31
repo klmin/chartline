@@ -4,6 +4,7 @@ import {
   CandlestickSeries,
   createChart,
   createSeriesMarkers,
+  createTextWatermark,
   CrosshairMode,
   HistogramSeries,
   LineSeries,
@@ -41,6 +42,7 @@ import {
   toVolumeData,
 } from "@/lib/chart-data";
 import { annotate, download } from "@/lib/chart-image";
+import { compactText, volumeText } from "@/lib/day-info";
 import { earningsByBar } from "@/lib/earnings";
 import { useTheme } from "@/lib/hooks/use-theme";
 import { type MyPrice, myPriceNotes, myPriceTitle, NO_PRICES } from "@/lib/my-prices";
@@ -64,7 +66,6 @@ import { LineLabelsPrimitive } from "./line-labels-primitive";
 import { VolumeBarsPrimitive } from "./volume-bars-primitive";
 
 const MIN_BAR_SPACING = 0.01; // 라이브러리 기본값(0.5)은 1,600봉쯤까지만 한 화면에 담는다
-const VOLUME_TOP = 0.8; // 가격 창에서 거래량 막대가 시작하는 높이
 
 export type PriceChartHandle = {
   /** 지금 보이는 차트를 PNG 로 내려받는다 */
@@ -72,7 +73,13 @@ export type PriceChartHandle = {
 };
 
 /** 만들어 둔 차트. 봉이 그대로면 다시 만들지 않고 값만 바꾼다 */
-type Drawing = { api: IChartApi; chart: Chart; update: (chart: Chart) => void };
+type Drawing = {
+  api: IChartApi;
+  chart: Chart;
+  update: (chart: Chart) => void;
+  /** 거래량 창에 적을 이름과 값 */
+  nameVolume: (text: string) => void;
+};
 
 /** 배당락일이 든 봉의 날짜 → 배당금 */
 type BarDividends = ReadonlyMap<string, number>;
@@ -80,9 +87,10 @@ type BarDividends = ReadonlyMap<string, number>;
 type BarEarnings = ReadonlyMap<string, string>;
 
 /**
- * 메인 창: 캔들 + 금액선(수평선, 매물대는 가로 막대도) + 이동평균·볼린저밴드·일목균형표 + 거래량(아래 20% 겹침, 거래량 이평).
- * 메인 창 지표의 이름은 왼쪽 위 범례에 둔다 — 가격축에는 금액선 이름표만 남긴다.
- * RSI·MACD·스토캐스틱·ATR 은 아래 창(pane)으로 — 같은 차트라 시간축이 함께 움직인다.
+ * 메인 창: 캔들 + 금액선(수평선, 매물대는 가로 막대도) + 이동평균·볼린저밴드·일목균형표.
+ * 거래량(과 거래량 이평)은 바로 아래 창에 두고, 그 자리에 이름과 고른 날의 값을 적는다.
+ * 이 두 창 지표의 이름은 왼쪽 위 범례에 둔다 — 가격축에는 금액선 이름표만 남긴다.
+ * RSI·MACD·스토캐스틱·ATR 은 그 아래 창(pane)으로 — 같은 차트라 시간축이 함께 움직인다.
  * 봉이 늘거나 지표 조합, 화면 색이 바뀌면 차트를 다시 만든다(창 구성도 바뀐다). 보던 구간과 손으로 맞춘 가격축은 그대로 둔다(로그 눈금의 가격축은 새로 맞춘다).
  * 1분마다 받는 새 시세처럼 값만 바뀌면 그 자리에서 바꾼다. 십자선이 남고, 끄는 도중에도 끊기지 않는다.
  */
@@ -147,6 +155,8 @@ export function PriceChart({
   const indexOf = useMemo(() => new Map(candles.map(({ t }, i) => [t, i])), [candles]);
   const find = (day?: string) => (day === undefined ? undefined : indexOf.get(day));
   const pinnedIndex = find(pinned);
+  const index = find(hovered) ?? pinnedIndex ?? candles.length - 1;
+  const volumeName = volumeText(chart, index, turnover);
 
   // 값만 바뀐 것은 아래의 refresh 가 맡으므로 chart 가 아니라 shape 를 보고 다시 만든다
   const build = useEffectEvent(() => {
@@ -159,6 +169,7 @@ export function PriceChart({
         textColor: colors.text,
         fontFamily: CHART_FONT,
         panes: { separatorColor: colors.separator },
+        attributionLogo: false, // 출처 문구와 링크는 모든 화면의 아래쪽(layout.tsx)에 있다
       },
       grid: { vertLines: { color: colors.grid }, horzLines: { color: colors.grid } },
       // 기본값(Magnet)은 가로선을 종가에 붙인다. 마우스가 놓인 가격을 그대로 읽게 한다
@@ -166,9 +177,9 @@ export function PriceChart({
       autoSize: true,
       localization: { locale: "ko-KR", dateFormat: "yyyy-MM-dd" },
       timeScale: { borderVisible: false, minBarSpacing: MIN_BAR_SPACING },
-      rightPriceScale: { borderVisible: false },
+      rightPriceScale: { borderVisible: false, entireTextOnly: true }, // 창 끝에서 숫자가 잘리지 않게
     });
-    const update = draw(api, chart, lines, mine, precision, theme, paid, announced, turnover);
+    const drawing = draw(api, chart, lines, mine, precision, theme, paid, announced, turnover);
     if (seen.current) {
       const { range, axis } = seen.current;
       show(api, followLast(range, axis, { bars: candles.length, ahead }));
@@ -178,7 +189,8 @@ export function PriceChart({
     const scale = api.priceScale("right");
     if (log) scale.applyOptions({ mode: PriceScaleMode.Logarithmic });
     else if (held.current) scale.setVisibleRange(held.current);
-    drawn.current = { api, chart, update };
+    drawing.nameVolume(volumeName);
+    drawn.current = { api, chart, ...drawing };
     api.subscribeCrosshairMove((event) => setHovered(dayOf(event)));
     // 같은 날을 다시 누르면 푼다
     api.subscribeClick((event) => {
@@ -205,6 +217,7 @@ export function PriceChart({
     drawn.current.update(next);
   });
   useEffect(() => refresh(chart), [chart]);
+  useEffect(() => drawn.current?.nameVolume(volumeName), [volumeName]);
 
   // 위에서 만든 차트를 맞춘다(효과는 적은 순서대로 돈다). 봉이 바뀔 때는 보던 구간을 둔다
   const fit = useEffectEvent(({ from }: { from: string }) => {
@@ -224,7 +237,15 @@ export function PriceChart({
       const { symbol, source } = chart;
       const day = candles.at(-1)?.t ?? "";
       const name = symbol.name === symbol.code ? symbol.code : `${symbol.name} ${symbol.code}`;
-      const title = [name, intervalOf(chart.interval).bar, day, `출처 ${source}`].join(" · ");
+      const title = [
+        name,
+        intervalOf(chart.interval).bar,
+        day,
+        log && "로그 눈금",
+        `출처 ${source}`,
+      ]
+        .filter(Boolean)
+        .join(" · ");
       const picture = drawn.current.api.takeScreenshot(true); // 금액선 이름표와 매물대까지
       const image = annotate(
         picture,
@@ -236,7 +257,6 @@ export function PriceChart({
     },
   }));
 
-  const index = find(hovered) ?? pinnedIndex ?? candles.length - 1;
   return (
     <>
       <DayInfo
@@ -262,12 +282,13 @@ export function PriceChart({
               {label}
             </li>
           ))}
+          {log && <li>로그 눈금</li>}
         </ul>
       </div>
       {chart.turnover && (
         <p className="muted">
           거래대금은 날마다 평균 가격 × 거래량으로 어림한 값입니다
-          {chart.interval !== "1d" && "(주봉·월봉은 그 합)"}.
+          {chart.interval !== "1d" && "(주봉·월봉·연봉은 그 합)"}.
           {turnover && " 아래쪽 막대는 거래대금이며, 거래량 이평은 거래량 막대에서만 그립니다."}
         </p>
       )}
@@ -307,7 +328,7 @@ function dayOf({ time }: MouseEventParams): string | undefined {
   return typeof time === "string" ? time : undefined;
 }
 
-/** 차트를 그리고, 구성이 같은 새 시세로 값만 바꾸는 함수를 준다 */
+/** 차트를 그리고, 구성이 같은 새 시세로 값만 바꾸는 함수와 거래량 창의 글자를 바꾸는 함수를 준다 */
 function draw(
   api: IChartApi,
   chart: Chart,
@@ -318,7 +339,7 @@ function draw(
   paid: BarDividends,
   announced: BarEarnings,
   turnover: boolean,
-): (chart: Chart) => void {
+): Pick<Drawing, "update" | "nameVolume"> {
   const colors = CHART_COLORS[theme];
   const { candles, indicators } = chart;
   const fills: ((chart: Chart) => void)[] = [];
@@ -332,7 +353,7 @@ function draw(
     values: (chart: Chart) => readonly (number | null)[] | undefined,
     color: string,
     title: string,
-    options?: { priceScaleId?: string; priceFormat?: PriceFormatCustom },
+    options?: { priceFormat?: PriceFormatCustom },
   ) => {
     const s: ISeriesApi<SeriesType> = api.addSeries(
       LineSeries,
@@ -357,14 +378,18 @@ function draw(
         : base;
     },
   });
-  price.priceScale().applyOptions({ scaleMargins: { top: 0.05, bottom: 0.25 } });
+  price.priceScale().applyOptions({ scaleMargins: { top: 0.05, bottom: 0.05 } });
   if (indicators.ichimoku) {
     const { up, down, ichimoku } = colors;
     const cloud = new CloudPrimitive({ up, down, ...ichimoku });
     bind((c) => c.indicators.ichimoku && cloud.setData(c.indicators.ichimoku));
     price.attachPrimitive(cloud);
   }
-  bind((c) => price.setData(toCandleData(c.candles)));
+  bind((c) => {
+    price.setData(toCandleData(c.candles));
+    const last = c.candles.at(-1);
+    price.applyOptions({ priceLineColor: last && last.c >= last.o ? colors.upLabel : "" });
+  });
   const drawLine = (at: number, title: string, color: string, lineStyle: LineStyle) =>
     price.createPriceLine({
       price: at,
@@ -400,27 +425,40 @@ function draw(
   const bars = volumeBars(lines);
   if (bars.length > 0) {
     const color = LINE_KINDS.volume_profile.color[theme];
-    price.attachPrimitive(new VolumeBarsPrimitive(bars, VOLUME_TOP, color));
+    price.attachPrimitive(new VolumeBarsPrimitive(bars, color));
   }
 
-  const volume = api.addSeries(HistogramSeries, {
-    priceScaleId: "volume",
-    priceFormat: { type: "volume" },
-    lastValueVisible: false,
-    priceLineVisible: false,
-  });
-  volume.priceScale().applyOptions({ scaleMargins: { top: VOLUME_TOP, bottom: 0 } });
+  let lastPane = 0;
+  const newPane = () => (lastPane += 1); // 0 은 메인 창
+  const volumePane = newPane();
+  const priceFormat = { type: "custom", minMove: 1, formatter: compactText } as const;
+  const volume = api.addSeries(
+    HistogramSeries,
+    { priceFormat, lastValueVisible: false, priceLineVisible: false },
+    volumePane,
+  );
+  volume.priceScale().applyOptions({ scaleMargins: { top: 0.3, bottom: 0 } }); // 위쪽은 이름 자리
+  const name = createTextWatermark(volume.getPane(), { horzAlign: "left", vertAlign: "top" });
+  const nameVolume = (text: string) =>
+    name.applyOptions({
+      lines: [
+        { text: "", fontSize: 1, lineHeight: 4 }, // 경계선에서 띄운다
+        { text, color: colors.text, fontSize: 12, fontFamily: CHART_FONT },
+      ],
+    });
   bind((c) =>
     volume.setData(toVolumeData(c.candles, colors, turnover ? c.turnover?.values : undefined)),
   );
   shownOverlays(chart, colors, turnover).forEach(({ color, scale }, i) =>
-    line(0, (c) => shownOverlays(c, colors, turnover)[i]?.values, color, "", {
-      ...(scale && { priceScaleId: scale }),
-    }),
+    line(
+      scale ? volumePane : 0,
+      (c) => shownOverlays(c, colors, turnover)[i]?.values,
+      color,
+      "",
+      scale && { priceFormat },
+    ),
   );
 
-  let lastPane = 0;
-  const newPane = () => (lastPane += 1); // 0 은 메인 창
   if (indicators.rsi) {
     const pane = newPane();
     const rsi = line(
@@ -475,9 +513,8 @@ function draw(
     const priceFormat = axisFormat(significantDigits(highest));
     line(newPane(), (c) => c.indicators.atr?.values, colors.atr, `ATR${period}`, { priceFormat });
   }
-  const panes = api.panes();
-  panes.slice(1).forEach((p) => p.setStretchFactor(0.35));
-  return (next) => fills.forEach((fill) => fill(next));
+  api.panes().forEach((p, i) => i > 0 && p.setStretchFactor(0.35));
+  return { update: (next) => fills.forEach((fill) => fill(next)), nameVolume };
 }
 
 /** 소수 둘째 자리까지. 환율·싼 코인처럼 1 보다 훨씬 작으면 유효숫자 네 자리가 보이게 늘린다 */
@@ -494,7 +531,7 @@ function axisFormat(precision: number): PriceFormatCustom {
   };
 }
 
-/** 거래량 자리로 비운 아래쪽에는 음수 눈금이 생긴다. 음수였던 적이 없는 종목이면 지운다(WTI 는 2020년에 음수였다) */
+/** 아래쪽 여백에는 음수 눈금이 생긴다. 음수였던 적이 없는 종목이면 지운다(WTI 는 2020년에 음수였다) */
 function priceAxisFormat(precision: number, candles: Chart["candles"]): PriceFormatCustom {
   const signed = hasNegative(candles);
   return {

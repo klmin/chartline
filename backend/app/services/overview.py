@@ -8,7 +8,7 @@ from itertools import batched
 from math import floor, log10
 from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app.core.cache import TtlCache
 from app.market.fixed import FIXED_SYMBOLS
@@ -44,8 +44,8 @@ class YieldEntry:
 
     code: str
     name: str
-    years: int
-    minus: int | None = None
+    years: float
+    minus: float | None = None
 
     @property
     def unit(self) -> Unit:
@@ -57,10 +57,46 @@ class YieldEntry:
         return None if rate is None or base is None else rate - base
 
 
+YIELD_NOTE = (
+    "장단기 금리차는 10년물 금리에서 2년물이나 3개월물 금리를 뺀 값입니다. 보통은 만기가 긴 쪽이 높아 "
+    "플러스이고, 마이너스(역전)면 짧은 쪽이 더 높다는 뜻입니다. 역전은 앞으로 경기가 나빠져 금리가 내릴 것으로 "
+    "보는 사람이 많을 때 나타나지만, 침체가 늘 뒤따르지는 않습니다. 참고값이며 매매 신호가 아닙니다."
+)
 GROUPS: tuple[tuple[str, tuple[Entry | YieldEntry, ...]], ...] = (
-    ("미국", (Entry("^GSPC"), Entry("^IXIC"), Entry("^DJI"), Entry("^RUT"), Entry("^VIX"))),
-    ("아시아", (Entry("^KS11"), Entry("^KQ11"), Entry("^N225"), Entry("^HSI"))),
-    ("환율", (Entry("KRW=X"), Entry("DX-Y.NYB"))),
+    (
+        "미국",
+        (
+            Entry("^GSPC"),
+            Entry("^IXIC"),
+            Entry("^NDX"),
+            Entry("^DJI"),
+            Entry("^RUT"),
+            Entry("^SOX"),
+            Entry("^VIX"),
+        ),
+    ),
+    (
+        "아시아·유럽",
+        (
+            Entry("^KS11"),
+            Entry("^KQ11"),
+            Entry("^N225"),
+            Entry("^HSI"),
+            Entry("000001.SS"),
+            Entry("^STOXX50E"),
+        ),
+    ),
+    (
+        "환율",
+        (
+            Entry("KRW=X"),
+            Entry("JPYKRW=X"),
+            Entry("EURKRW=X"),
+            Entry("JPY=X"),
+            Entry("EURUSD=X"),
+            Entry("DX-Y.NYB"),
+        ),
+    ),
     (
         "미 국채 금리",
         (
@@ -68,7 +104,8 @@ GROUPS: tuple[tuple[str, tuple[Entry | YieldEntry, ...]], ...] = (
             Entry("^TNX", "percent"),
             YieldEntry("US20Y", "미 국채 20년", 20),
             Entry("^TYX", "percent"),
-            YieldEntry("US10Y-US2Y", "10년-2년 차", 10, minus=2),
+            YieldEntry("US10Y-US2Y", "장단기 금리차 (10년-2년)", 10, minus=2),
+            YieldEntry("US10Y-US3M", "장단기 금리차 (10년-3개월)", 10, minus=0.25),
         ),
     ),
     (
@@ -84,6 +121,7 @@ GROUPS: tuple[tuple[str, tuple[Entry | YieldEntry, ...]], ...] = (
     ),
     ("코인", (Entry("BTC-USD"), Entry("ETH-USD"), Entry("SOL-USD"), Entry("XRP-USD"))),
 )
+NOTES = {"미 국채 금리": YIELD_NOTE}
 UNITS: dict[str, Unit] = {e.code: e.unit for _, entries in GROUPS for e in entries}
 CODES = tuple(e.code for _, entries in GROUPS for e in entries if isinstance(e, Entry))
 
@@ -111,6 +149,7 @@ class OverviewItem(BaseModel):
 class OverviewGroup(BaseModel):
     name: str
     items: list[OverviewItem]
+    note: str | None = Field(description="처음 보는 사람을 위한 설명")
 
 
 class MarketOverview(BaseModel):
@@ -264,5 +303,8 @@ def to_overview(source: str, quotes: dict[str, Quote], curves: Curves | None) ->
 
     return MarketOverview(
         source=source,
-        groups=[OverviewGroup(name=name, items=[item(e) for e in es]) for name, es in GROUPS],
+        groups=[
+            OverviewGroup(name=name, items=[item(e) for e in es], note=NOTES.get(name))
+            for name, es in GROUPS
+        ],
     )

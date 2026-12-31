@@ -12,8 +12,17 @@ export const isCoin = (code: string) => COIN.test(code);
 export const countryOf = (code: string) =>
   isCoin(code) ? undefined : COUNTRIES.find((c) => c.code.test(code))?.country;
 
-/** 이름 아래에 적을 짧은 코드: 005930, AAPL, BTC. 지수·선물·환율·금리의 코드(^GSPC, CL=F, US2Y)는 뜻이 없어 적지 않는다 */
+/**
+ * 그림에 적을 글자. 미국 종목과 코인은 한글 이름의 첫 글자로는 알아보기 어려워 티커를 네 글자까지 적는다: NVDA, BRK, DOGE.
+ * 그 밖에는 이름의 첫 글자이고, 영문 약자로 시작하면 약자다: 삼, SK
+ */
+export function iconText(code: string, name: string): string {
+  if (isCoin(code) || countryOf(code) === "US") return code.split("-")[0]!.slice(0, 4);
+  return /^[A-Z]{2,3}(?![A-Za-z])/.exec(name)?.[0] ?? [...name][0]?.toUpperCase() ?? "";
+}
+
+/** 이름 아래에 적을 짧은 코드: 005930, AAPL, BTC. 지수·선물·환율·금리의 코드(^GSPC, 000001.SS, CL=F, US2Y)는 뜻이 없어 적지 않는다 */
 export function tickerText(code: string): string | undefined {
-  if (/[=^]|^DX-Y|^US\d+Y/.test(code)) return undefined;
+  if (/[=^]|^DX-Y|^US\d+Y|^000001\.SS$/.test(code)) return undefined;
   return code.replace(/\.(KS|KQ)$|-USD$/, "");
 }
