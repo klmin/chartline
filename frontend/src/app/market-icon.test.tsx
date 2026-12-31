@@ -19,12 +19,15 @@ describe("MarketIcon", () => {
     },
   );
 
-  it("그림을 정해 두지 않은 종목은 이름의 첫 글자와 나라의 국기다", () => {
+  it("그림을 정해 두지 않은 종목은 티커나 이름의 첫 글자와 나라의 국기다", () => {
+    const nvidia = icon("NVDA", "엔비디아");
+    expect(nvidia.getAttribute("data-text")).toBe("NVDA");
+    expect(nvidia.querySelector("svg")).toBeTruthy();
     const samsung = icon("005930.KS", "삼성전자");
     expect(samsung.getAttribute("data-text")).toBe("삼");
     expect(samsung.querySelector("svg")).toBeTruthy();
     const doge = icon("DOGE-USD", "dogecoin");
-    expect(doge.getAttribute("data-text")).toBe("D");
+    expect(doge.getAttribute("data-text")).toBe("DOGE");
     expect(doge.querySelector("svg")).toBeNull();
   });
 });

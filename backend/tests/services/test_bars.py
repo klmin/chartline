@@ -46,6 +46,16 @@ def test_months() -> None:
     assert monthly.amounts == [300, 50]
 
 
+def test_years() -> None:
+    yearly = resample(DAILY, "1y")
+
+    assert yearly.candles == [
+        candle("2026-12-31", 10, 20, 8, 19, 20),
+        candle("2027-01-04", 19, 21, 18, 20, 5),  # 끝나지 않은 해는 지금까지의 값이다
+    ]
+    assert yearly.amounts == [300, 50]
+
+
 def test_day_empty_and_unknown_amounts() -> None:
     assert resample(DAILY, "1d") is DAILY
     assert resample(DailyCandles(), "1w") == DailyCandles()
@@ -62,6 +72,7 @@ def test_day_empty_and_unknown_amounts() -> None:
 def test_period_start(day: date, week: date, month: date) -> None:
     assert period_start(day, "1w") == week
     assert period_start(day, "1mo") == month
+    assert period_start(day, "1y") == date(day.year, 1, 1)
     assert period_start(day, "1d") == day
 
 

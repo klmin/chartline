@@ -1,6 +1,6 @@
-"""일봉을 주봉·월봉으로 묶는다. 봉 날짜는 묶은 봉 중 마지막 거래일이다.
+"""일봉을 주봉·월봉·연봉으로 묶는다. 봉 날짜는 묶은 봉 중 마지막 거래일이다.
 
-제공처의 주봉·월봉을 받지 않는 이유: 배당 반영과 빠진 날 처리가 일봉과 달라지고, 일봉 캐시를 함께 쓸 수 없다."""
+제공처의 주봉·월봉·연봉을 받지 않는 이유: 배당 반영과 빠진 날 처리가 일봉과 달라지고, 일봉 캐시를 함께 쓸 수 없다."""
 
 from collections.abc import Iterable
 from datetime import date, timedelta
@@ -9,15 +9,18 @@ from typing import Literal
 
 from app.market.schemas import Candle, DailyCandles, Dividend
 
-Interval = Literal["1d", "1w", "1mo"]
-TRADING_DAYS: dict[Interval, int] = {"1d": 1, "1w": 5, "1mo": 23}  # 봉 하나에 든 거래일의 상한
+Interval = Literal["1d", "1w", "1mo", "1y"]
+# 봉 하나에 든 거래일의 상한
+TRADING_DAYS: dict[Interval, int] = {"1d": 1, "1w": 5, "1mo": 23, "1y": 262}
 
 
 def period_start(day: date, interval: Interval) -> date:
     """그 날이 든 봉의 첫 날짜. 주는 월요일부터다"""
     if interval == "1w":
         return day - timedelta(days=day.weekday())
-    return day.replace(day=1) if interval == "1mo" else day
+    if interval == "1mo":
+        return day.replace(day=1)
+    return day.replace(month=1, day=1) if interval == "1y" else day
 
 
 def _total(values: Iterable[float | None]) -> float | None:
@@ -50,7 +53,7 @@ def dividends_by_bar(
 
 
 def resample(daily: DailyCandles, interval: Interval) -> DailyCandles:
-    """마지막 봉은 그 주·달이 끝나지 않았으면 지금까지의 값이다"""
+    """마지막 봉은 그 주·달·해가 끝나지 않았으면 지금까지의 값이다"""
     if interval == "1d":
         return daily
     # 거래대금은 모르면 통째로 비어 온다

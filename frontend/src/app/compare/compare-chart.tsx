@@ -30,6 +30,7 @@ export function CompareChart({
         background: { color: colors.background },
         textColor: colors.text,
         fontFamily: CHART_FONT,
+        attributionLogo: false, // 출처 문구와 링크는 layout.tsx 에 있다
       },
       grid: { vertLines: { color: colors.grid }, horzLines: { color: colors.grid } },
       crosshair: { mode: CrosshairMode.Normal, vertLine: crosshair, horzLine: crosshair },

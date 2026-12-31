@@ -448,6 +448,54 @@ button:disabled {
   border-bottom: 1px solid var(--border);
 }
 
+/* 이름만으로 알기 어려운 단추의 설명. 펴면 한 줄을 다 쓴다 */
+.button-help[open] {
+  flex-basis: 100%;
+}
+
+.button-help dl {
+  display: grid;
+  gap: 2px 12px;
+  margin: 6px 0 0;
+}
+
+.button-help dt {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.button-help dd {
+  margin: 0 0 6px;
+}
+
+@media (min-width: 700px) {
+  .button-help dl {
+    grid-template-columns: max-content 1fr;
+  }
+}
+
+/* 새로 받는 것이 오래 걸릴 때만 카드 위쪽에 줄을 보인다. 자리를 차지하지 않아 차트가 밀리지 않는다 */
+.card[data-loading="true"] {
+  position: relative;
+}
+
+.card[data-loading="true"]::after {
+  position: absolute;
+  top: 0;
+  right: 14px;
+  left: 14px;
+  height: 2px;
+  background: var(--accent);
+  content: "";
+  animation: late 0.3s 1s both;
+}
+
+@keyframes late {
+  from {
+    opacity: 0;
+  }
+}
+
 .chart-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -506,7 +554,7 @@ button:disabled {
 
 .price-chart {
   position: relative;
-  height: clamp(420px, calc(100vh - 300px), 900px);
+  height: clamp(520px, calc(100vh - 300px), 900px);
 }
 
 .price-chart > div {
@@ -548,7 +596,7 @@ button:disabled {
 }
 
 .chart-layout:fullscreen .price-chart {
-  height: max(420px, calc(100vh - 260px));
+  height: max(520px, calc(100vh - 260px));
 }
 
 /* 옆 칸은 제자리에서 따로 넘긴다 — 표를 넘겨 보는 동안 차트가 보인다 */
@@ -712,6 +760,30 @@ td .reached {
   width: 6em;
 }
 
+.line-settings fieldset {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(52px, 1fr));
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.line-settings legend {
+  margin-bottom: 4px;
+  padding: 0;
+}
+
+.line-settings fieldset input {
+  box-sizing: border-box;
+  width: 100%;
+  padding-inline: 8px;
+}
+
+.chips + .line-settings {
+  margin: -4px 0 12px;
+}
+
 .toggle[aria-pressed="true"],
 .segments button[aria-pressed="true"] {
   background: var(--accent-soft);
@@ -812,7 +884,8 @@ td {
 
 .overview ul {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
+  /* 휴대폰에서도 두 칸은 나온다 */
+  grid-template-columns: repeat(auto-fill, minmax(min(148px, calc(50% - 4px)), 1fr));
   gap: 8px;
   margin: 0;
   padding: 0;
@@ -991,8 +1064,13 @@ td {
   content: attr(data-text);
 }
 
-.market-icon.maturity {
+.market-icon.small {
   font-size: calc(var(--icon, 30px) * 0.36);
+}
+
+.market-icon.tiny {
+  font-size: calc(var(--icon, 30px) * 0.3);
+  letter-spacing: -0.03em;
 }
 
 .market-icon > svg:not(.corner) {
@@ -1009,10 +1087,10 @@ td {
 
 .market-icon .corner {
   position: absolute;
-  right: -2px;
-  bottom: -2px;
-  width: 42%;
-  height: 42%;
+  right: -4px; /* 글자를 가리지 않게 밖으로 뺀다 */
+  bottom: -4px;
+  width: 40%;
+  height: 40%;
   box-shadow: 0 0 0 1.5px var(--card);
 }
 
@@ -1288,6 +1366,10 @@ main:not(.home) > .symbol-search {
 .sentiment table {
   width: 100%;
   font-size: 13px;
+}
+
+.sentiment th {
+  white-space: nowrap;
 }
 
 .sentiment td:nth-child(2) {
