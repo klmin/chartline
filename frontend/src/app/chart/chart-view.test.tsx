@@ -24,6 +24,12 @@ vi.mock("./monthly-returns", () => ({
   MonthlyReturns: ({ code }: { code: string }) => <p>월별 {code}</p>,
 }));
 vi.mock("./dividends", () => ({ Dividends: ({ code }: { code: string }) => <p>배당 {code}</p> }));
+// 다음 발표일을 넘겨받는지만 본다(symbol-info.test.tsx)
+vi.mock("./symbol-info", () => ({
+  SymbolInfo: ({ next, earningsFailed }: { next?: { date: string }; earningsFailed: boolean }) => (
+    <p>종목 정보 {earningsFailed ? "실패" : next?.date}</p>
+  ),
+}));
 vi.mock("./session-price", () => ({
   SessionPrice: ({ code }: { code: string }) => <p>장 구분 {code}</p>,
 }));
@@ -628,7 +634,7 @@ describe("ChartView", () => {
     vi.stubGlobal("fetch", serve());
     renderView();
     const price = await screen.findByText("70,000", { selector: "strong" }); // 12-14 종가 62,500 → 12-15 종가 70,000
-    expect(price.parentElement?.textContent).toBe("70,000 +12.00% 2026-12-15 종가, 12-14 대비");
+    expect(price.parentElement?.textContent).toBe("70,000 +12.00% 2026-12-15 기준, 12-14 대비");
   });
 
   it("내리면 하락 색으로, 봉이 빠진 날이 있으면 실제로 비교한 날을 적는다", async () => {
@@ -639,7 +645,7 @@ describe("ChartView", () => {
     renderView();
     const change = await screen.findByText("-1.30%", { selector: "span" });
     expect(change.style.color).toContain("rgb(28, 126, 214)");
-    expect(change.parentElement?.textContent).toContain("2026-12-24 종가, 12-22 대비");
+    expect(change.parentElement?.textContent).toContain("2026-12-24 기준, 12-22 대비");
   });
 
   it.each([
@@ -656,14 +662,14 @@ describe("ChartView", () => {
       vi.fn().mockImplementation(async () => Response.json({ ...CHART, symbol })),
     );
     renderView();
-    await screen.findByText("2026-12-14 종가");
+    await screen.findByText("2026-12-14 기준");
     expect(screen.queryByText(`장 구분 ${code}`) !== null).toBe(shown);
   });
 
   it("봉이 하나면 등락률 없이 종가만 보여 준다", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json(CHART)));
     renderView();
-    const day = await screen.findByText("2026-12-14 종가");
+    const day = await screen.findByText("2026-12-14 기준");
     expect(day.parentElement?.textContent).not.toMatch(/%|대비/);
   });
 
@@ -1900,7 +1906,7 @@ describe("ChartView", () => {
     const next = { date: "2027-01-28", estimated: true };
     earnings = { earnings: { source: "fake", days: ["2026-12-11"], next }, failed: false };
     renderView();
-    expect(await screen.findByText("다음 실적 발표 2027-01-28(예상)")).toBeTruthy();
+    expect(await screen.findByText("종목 정보 2027-01-28")).toBeTruthy();
     expect(useEarnings).toHaveBeenLastCalledWith("005930.KS", true);
     const info = () => screen.getByRole("group", { name: "고른 날의 시세" }).textContent;
     fireEvent.click(screen.getByRole("button", { name: "배당락일" }));
@@ -1914,7 +1920,7 @@ describe("ChartView", () => {
 
     earnings = { failed: true };
     renderView();
-    expect(await screen.findByText("실적 발표일을 받지 못했습니다.")).toBeTruthy();
+    expect(await screen.findByText("종목 정보 실패")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "실적 발표일" })).toBeNull();
     earnings = { failed: false };
   });

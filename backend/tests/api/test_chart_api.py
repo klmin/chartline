@@ -10,10 +10,10 @@ from app.market.http import ProviderError
 from app.market.port import CandlesNotFoundError
 from app.market.schemas import DailyCandles
 from app.market.search import SymbolSearch
-from app.services.chart import ChartService
+from app.services.chart.chart import ChartService
 from tests.market.fakes import FakeSource, stock
-from tests.services.test_chart import CANDLE, FakeCandles
-from tests.services.test_chart_lines import WaveCandles
+from tests.services.chart.test_chart import CANDLE, FakeCandles
+from tests.services.chart.test_chart_lines import WaveCandles
 
 
 @pytest.fixture

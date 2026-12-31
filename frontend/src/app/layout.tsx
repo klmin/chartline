@@ -6,7 +6,6 @@ import "./globals.css";
 import { SITE_NAME, SITE_URL } from "@/lib/site";
 import { THEME_SCRIPT } from "@/lib/theme";
 
-import { MarketTabs } from "./market-tabs";
 import { PriceAlerts } from "./price-alerts";
 import { Providers } from "./providers";
 import { TopBar } from "./top-bar";
@@ -28,7 +27,6 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <Providers>
           <TopBar />
           <PriceAlerts />
-          <MarketTabs />
           {children}
           <footer className="site-note">
             시세는 Yahoo Finance 에서 받으며 늦거나 빠질 수 있습니다. 규칙으로 계산한 참고값이며

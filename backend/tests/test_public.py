@@ -1,6 +1,7 @@
 from pathlib import Path
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from app import public
@@ -31,7 +32,8 @@ def test_other_origins_cannot_read(client: TestClient) -> None:
 
 @pytest.mark.parametrize("path", public.PATH_REQUESTS_PER_MINUTE)
 def test_limited_paths_exist(client: TestClient, path: str) -> None:
-    assert client.get(path).status_code == 422  # codes 가 없다
+    assert isinstance(client.app, FastAPI)
+    assert path in client.app.openapi()["paths"]
 
 
 def test_api_requests_are_limited(client: TestClient) -> None:

@@ -20,7 +20,7 @@ def test_app_wires_and_closes_yahoo_search(monkeypatch: pytest.MonkeyPatch) -> N
         def close(self) -> None:
             made.append(("close", None))
 
-    monkeypatch.setattr("app.main.YahooSearchSource", Source)
+    monkeypatch.setattr("app.services.chart.assembly.YahooSearchSource", Source)
     # 키가 없으면 국내 목록을 받지 않아 외부를 부르지 않는다
     settings = Settings(_env_file=None, data_go_kr_service_key=SecretStr(""))
     app = create_app(settings)

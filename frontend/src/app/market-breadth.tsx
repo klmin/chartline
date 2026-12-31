@@ -4,6 +4,8 @@ import { useQuery } from "@tanstack/react-query";
 
 import { type BreadthReport, usMarketQueries } from "@/lib/api/us-market";
 
+import { InfoTitle } from "./info";
+
 type Breadth = NonNullable<BreadthReport["breadth"]>;
 
 const percentText = ({ count, total }: Breadth["above_20"]) =>
@@ -30,11 +32,16 @@ export function MarketBreadth() {
   const breadth = data?.breadth;
   return (
     <section aria-label="시장 폭" className="card us-market">
-      <h2>시장 폭 (S&P 500)</h2>
-      <p>
-        지수는 큰 회사 몇 개만 올라도 오릅니다. 시장 폭은 <b>얼마나 많은 종목이 함께 오르는지</b>를
-        봅니다.
-      </p>
+      <InfoTitle title="시장 폭 (S&P 500)">
+        <p>
+          지수는 큰 회사 몇 개만 올라도 오릅니다. 시장 폭은 <b>얼마나 많은 종목이 함께 오르는지</b>
+          를 봅니다.
+        </p>
+        <p>
+          야후의 비공식 시세로 하루 한 번 직접 계산합니다. 배당은 넣지 않은 가격이고, 상장한 지 얼마
+          안 된 종목은 긴 기간의 값에서 뺍니다.
+        </p>
+      </InfoTitle>
       {failed && (
         <p role="alert">
           시장 폭을 {breadth ? "새로 " : ""}계산하지 못했습니다. 나중에 다시 시도합니다.
@@ -64,18 +71,16 @@ export function MarketBreadth() {
           </table>
           <p>
             <small>
-              {breadth.as_of} 종가 기준, {breadth.counted}종목으로 계산했습니다
-              {breadth.missing > 0 && `(${breadth.missing}종목은 시세를 받지 못해 뺐습니다)`}. 하루
-              한 번 계산합니다. 배당은 넣지 않은 가격이고, 상장한 지 얼마 안 된 종목은 긴 기간의
-              값에서 뺍니다. 종목 목록:{" "}
-              <a href="https://en.wikipedia.org/wiki/List_of_S%26P_500_companies">위키백과</a>(CC
-              BY-SA 4.0)
+              {breadth.as_of} 종가 기준, {breadth.counted}종목
+              {breadth.missing > 0 && `(${breadth.missing}종목은 시세를 받지 못해 뺐습니다)`}. 종목
+              목록: <a href="https://en.wikipedia.org/wiki/List_of_S%26P_500_companies">위키백과</a>
+              (CC BY-SA 4.0)
             </small>
           </p>
         </>
       )}
       <p>
-        <small>참고값이며 매매 신호가 아닙니다. 야후의 비공식 시세로 직접 계산합니다.</small>
+        <small>참고값이며 매매 신호가 아닙니다.</small>
       </p>
     </section>
   );

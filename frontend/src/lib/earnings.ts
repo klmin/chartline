@@ -2,7 +2,7 @@ import type { Chart } from "@/lib/api/chart";
 import type { Earnings, EarningsSchedule } from "@/lib/api/earnings";
 import type { Watchlist } from "@/lib/watchlist";
 
-/** 그 날이 든 봉의 첫 날짜. 서버(services/bars.py)와 같다. 주는 월요일부터다 */
+/** 그 날이 든 봉의 첫 날짜. 서버(services/chart/bars.py)와 같다. 주는 월요일부터다 */
 function periodStart(day: string, interval: Chart["interval"]): string {
   if (interval === "1d") return day;
   if (interval === "1mo") return `${day.slice(0, 7)}-01`;
@@ -33,11 +33,6 @@ export function earningsByBar(
     found.set(bar.t, before ? `${before}, ${day}` : day);
   }
   return found;
-}
-
-/** "다음 실적 발표 2027-01-28(예상)" */
-export function nextEarningsText({ next }: Earnings): string | undefined {
-  return next ? `다음 실적 발표 ${next.date}${next.estimated ? "(예상)" : ""}` : undefined;
 }
 
 export type Upcoming = { code: string; name: string; next: NonNullable<Earnings["next"]> };

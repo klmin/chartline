@@ -5,7 +5,6 @@ import { afterEach, expect, it, vi } from "vitest";
 
 import { recentSymbols } from "@/lib/recent-symbols";
 
-import { MarketTabs } from "./market-tabs";
 import { TopBar } from "./top-bar";
 
 let path = "/";
@@ -18,7 +17,6 @@ function renderAt(at: string) {
   const view = () => (
     <QueryClientProvider client={client}>
       <TopBar />
-      <MarketTabs />
     </QueryClientProvider>
   );
   const { rerender } = render(view());
@@ -38,7 +36,7 @@ const current = () =>
 
 it("지금 화면을 메뉴에 표시하고, 첫 화면에서만 검색에 초점을 둔다", () => {
   renderAt("/");
-  expect(current().map((link) => link.textContent)).toEqual(["시황", "시황"]); // 메뉴와 탭
+  expect(current().map((link) => link.textContent)).toEqual(["시황"]);
   expect(document.activeElement).toBe(search());
   cleanup();
 
@@ -47,15 +45,14 @@ it("지금 화면을 메뉴에 표시하고, 첫 화면에서만 검색에 초�
   expect(document.activeElement).not.toBe(search());
 });
 
-it("시황판의 탭을 옮겨도 누른 탭에 초점이 남고, 다른 화면에는 탭이 없다", () => {
+it("메뉴로 화면을 옮겨도 누른 메뉴에 초점이 남는다", () => {
   const go = renderAt("/sectors");
-  expect(current().map((link) => link.textContent)).toEqual(["시황", "업종"]);
-  const tab = screen.getByRole("navigation", { name: "시황판" }).querySelector("a")!;
-  tab.focus();
+  expect(current().map((link) => link.textContent)).toEqual(["업종"]);
+  const home = screen.getByRole("link", { name: "시황" });
+  home.focus();
   go("/");
-  expect(document.activeElement).toBe(tab);
-  go("/chart");
-  expect(screen.queryByRole("navigation", { name: "시황판" })).toBeNull();
+  expect(current()).toEqual([home]);
+  expect(document.activeElement).toBe(home);
 });
 
 it("비교 화면에는 검색을 두지 않는다. 비교에 넣을 종목을 찾는 칸이 따로 있다", () => {

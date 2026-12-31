@@ -179,6 +179,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/market/calendar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Calendar
+         * @description 미국 경제 지표의 발표 일정과 최근 값(ADR 0043). 시장 예상치는 없다
+         */
+        get: operations["get_calendar_api_market_calendar_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/market/dividends": {
         parameters: {
             query?: never;
@@ -291,6 +311,26 @@ export interface paths {
          * @description 고른 종목들의 현재값과 전 거래일 대비 등락(관심종목, ADR 0018). 응답은 요청한 순서다
          */
         get: operations["get_quotes_api_market_quotes_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/market/ranking": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Ranking
+         * @description 거래량·거래대금·시가총액 상위 100개(ADR 0042). 미국은 지연 시세이고 거래대금은 어림이다
+         */
+        get: operations["get_ranking_api_market_ranking_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -500,6 +540,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/symbols/{code}/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Profile
+         * @description 시가총액과 순위, PER, PBR, 상장주식수(ADR 0042). 국내는 PER 과 PBR 이 없다
+         */
+        get: operations["get_profile_api_symbols__code__profile_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -526,6 +586,8 @@ export interface components {
             /** Nickname */
             nickname: string;
         };
+        /** @enum {string} */
+        Agency: "bls" | "bea";
         /**
          * AnyDayOut
          * @description 매수 규칙 없이 보유하지 않은 날마다 시가에 사고 같은 폭의 손절·목표에 팔았을 때(ADR 0024 5항)
@@ -852,6 +914,30 @@ export interface components {
             /** Source */
             source: string;
         };
+        /** EconomicCalendar */
+        EconomicCalendar: {
+            /**
+             * Bea Dates Missing
+             * @description GDP·PCE 발표일을 받지 못해 events 에 없다
+             */
+            bea_dates_missing: boolean;
+            /**
+             * Bls Dates Checked On
+             * Format: date
+             */
+            bls_dates_checked_on: string;
+            decision: components["schemas"]["RateDecision"] | null;
+            /**
+             * Events
+             * @description 앞으로 75일, 가까운 순
+             */
+            events: components["schemas"]["ReleaseDate"][];
+            /**
+             * Indicators
+             * @description API 키가 없는 기관의 지표는 들어 있지 않다
+             */
+            indicators: components["schemas"]["Indicator"][];
+        };
         /**
          * EntryOut
          * @description 매매 방식 계산식의 매수가 근거(ADR 0021~0023). basis 가 ma 면 period 봉 이동평균, high 면 최근 period 봉의 최고가,
@@ -982,6 +1068,11 @@ export interface components {
          */
         FedRates: {
             /**
+             * Bea Dates Missing
+             * @description GDP·PCE 발표일을 받지 못해 releases 에 없다
+             */
+            bea_dates_missing: boolean;
+            /**
              * Meetings
              * @description 끝나지 않은 회의, 가까운 순
              */
@@ -999,7 +1090,7 @@ export interface components {
              * Releases
              * @description 지표마다 다음 발표 하나, 가까운 순
              */
-            releases: components["schemas"]["ReleaseDate"][] | null;
+            releases: components["schemas"]["ReleaseDate"][];
             /**
              * Schedule Changed On
              * @description meetings 를 확인한 뒤에 연준이 새 일정을 낸 날
@@ -1103,6 +1194,35 @@ export interface components {
             span_a: (number | null)[];
             /** Span B */
             span_b: (number | null)[];
+        };
+        /**
+         * Indicator
+         * @description 제공처에서 한 번도 받지 못했으면 latest, previous, received_at 이 모두 null 이다
+         */
+        Indicator: {
+            agency: components["schemas"]["Agency"];
+            /** Basis */
+            basis: string;
+            /**
+             * Failed
+             * @description 마지막 시도가 실패했다. 값은 전에 받은 것이다
+             */
+            failed: boolean;
+            latest: components["schemas"]["Reading"] | null;
+            /** Meaning */
+            meaning: string;
+            /** Name */
+            name: string;
+            period: components["schemas"]["Period"];
+            /** @description 바로 앞 달이나 분기. 뒤에 고친 값이다 */
+            previous: components["schemas"]["Reading"] | null;
+            /** Received At */
+            received_at: string | null;
+            /**
+             * Unit
+             * @enum {string}
+             */
+            unit: "percent" | "thousand";
         };
         /**
          * Indicators
@@ -1344,6 +1464,8 @@ export interface components {
             /** Total Return */
             total_return: number;
         };
+        /** @enum {string} */
+        Period: "month" | "quarter";
         /**
          * PeriodReturns
          * @description 마지막 봉에서 거슬러 잰 수익률. 그만큼의 시세가 없으면 값이 모두 null
@@ -1498,6 +1620,89 @@ export interface components {
              */
             valid_from: string;
         };
+        /** RankedStock */
+        RankedStock: {
+            /**
+             * Change Rate
+             * @description 전 거래일 종가 대비. 0.01 = 1%
+             */
+            change_rate: number | null;
+            /** Code */
+            code: string;
+            /** Name */
+            name: string;
+            /**
+             * Others
+             * @description 시가총액 순위에서 한 줄로 합친 같은 회사의 다른 종목
+             */
+            others: string[];
+            /** Price */
+            price: number;
+            /** Rank */
+            rank: number;
+            /**
+             * Value
+             * @description 순위를 매긴 값: 주, 또는 그 시장의 통화로 된 금액
+             */
+            value: number;
+        };
+        /** Ranking */
+        Ranking: {
+            /**
+             * At
+             * @description 가장 최근 시세의 시각. 날짜뿐이면 하루 한 번 나오는 값
+             */
+            at: string;
+            /**
+             * By
+             * @enum {string}
+             */
+            by: "volume" | "turnover" | "market_cap";
+            /**
+             * Currency
+             * @enum {string}
+             */
+            currency: "USD" | "KRW";
+            /**
+             * Items
+             * @description 100위까지
+             */
+            items: components["schemas"]["RankedStock"][];
+            /**
+             * Market
+             * @enum {string}
+             */
+            market: "us" | "kr";
+            /** Source */
+            source: string;
+            /**
+             * Stale
+             * @description 새로 받지 못해 마지막으로 받은 값을 준다
+             */
+            stale: boolean;
+        };
+        /**
+         * RateDecision
+         * @description 목표 범위(low~high)와 change_bp 는 결정이 실효금리 자료에 나온 뒤에 안다. 0 은 동결, 양수는 인상
+         */
+        RateDecision: {
+            /** Change Bp */
+            change_bp: number;
+            /**
+             * Decided On
+             * Format: date
+             * @description 미국 동부 날짜
+             */
+            decided_on: string;
+            /** High */
+            high: number;
+            /** Low */
+            low: number;
+            /** Previous High */
+            previous_high: number;
+            /** Previous Low */
+            previous_low: number;
+        };
         /** RateOutcome */
         RateOutcome: {
             /**
@@ -1536,6 +1741,20 @@ export interface components {
             contracts: string[];
             /** Outcomes */
             outcomes: components["schemas"]["RateOutcome"][];
+        };
+        /** Reading */
+        Reading: {
+            /**
+             * Period
+             * Format: date
+             * @description 기준 달이나 분기의 첫날
+             */
+            period: string;
+            /**
+             * Value
+             * @description 견줄 기간의 값이 없으면 null
+             */
+            value: number | null;
         };
         /** ReleaseDate */
         ReleaseDate: {
@@ -1703,6 +1922,49 @@ export interface components {
             market: string;
             /** Name */
             name: string;
+        };
+        /**
+         * SymbolProfile
+         * @description 모르는 값은 null 이다
+         */
+        SymbolProfile: {
+            /** At */
+            at: string;
+            /** Code */
+            code: string;
+            /**
+             * Currency
+             * @enum {string}
+             */
+            currency: "USD" | "KRW";
+            /** Market Cap */
+            market_cap: number | null;
+            /**
+             * Market Cap Rank
+             * @description 미국은 회사, 국내는 종목마다 센다
+             */
+            market_cap_rank: number | null;
+            /**
+             * Outside
+             * @description 이 순위 밖이다. 순위를 모르면 둘 다 null
+             */
+            outside: number | null;
+            /** Pbr */
+            pbr: number | null;
+            /**
+             * Per
+             * @description 최근 12개월 이익 기준. 적자면 null
+             */
+            per: number | null;
+            /**
+             * Shares
+             * @description 그 종목의 상장주식수
+             */
+            shares: number | null;
+            /** Source */
+            source: string;
+            /** Stale */
+            stale: boolean;
         };
         /**
          * SymbolQuote
@@ -2155,6 +2417,26 @@ export interface operations {
             };
         };
     };
+    get_calendar_api_market_calendar_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EconomicCalendar"];
+                };
+            };
+        };
+    };
     get_trailing_dividends_api_market_dividends_get: {
         parameters: {
             query: {
@@ -2336,6 +2618,52 @@ export interface operations {
             };
             /** @description 시세 제공처 장애 */
             502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_ranking_api_market_ranking_get: {
+        parameters: {
+            query: {
+                market: "us" | "kr";
+                by: "volume" | "turnover" | "market_cap";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ranking"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description 시세 제공처 장애 */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 국내 자료를 받을 인증키가 없다 */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2776,6 +3104,59 @@ export interface operations {
             };
             /** @description 시세 제공처 장애 */
             502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_profile_api_symbols__code__profile_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 시세 코드(005930.KS, AAPL) */
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SymbolProfile"];
+                };
+            };
+            /** @description 국내와 미국의 주식이 아니거나 없는 종목 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description 시세 제공처 장애 */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 국내 자료를 받을 인증키가 없다 */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

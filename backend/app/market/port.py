@@ -8,6 +8,7 @@ from app.market.schemas import (
     PolicyRate,
     PressRelease,
     Quote,
+    Stock,
     Symbol,
     YieldCurve,
 )
@@ -95,6 +96,14 @@ class PolicyRateSource(Protocol):
     async def latest(self) -> PolicyRate: ...
 
 
+class PolicyRateHistorySource(Protocol):
+    """미국 기준금리의 그날부터 지금까지(ADR 0043). 날짜 오름차순이고 비어 있지 않다. 장애면 ProviderError."""
+
+    name: str
+
+    async def since(self, day: date) -> list[PolicyRate]: ...
+
+
 class ReleaseDateSource(Protocol):
     """경제 지표 이름 → 발표 시각(ADR 0040). 지난 것도 있고 순서는 정해지지 않았다. 장애면 ProviderError."""
 
@@ -109,3 +118,40 @@ class PressSource(Protocol):
     name: str
 
     async def releases(self) -> list[PressRelease]: ...
+
+
+class StockListSource(Protocol):
+    """한 시장의 모든 주식을 한 번에 준다(ADR 0042). 장애면 ProviderError."""
+
+    name: str
+
+    async def all(self) -> list[Stock]: ...
+
+
+class StockScreenSource(Protocol):
+    """조건에 맞는 주식만 골라 준다(ADR 0042). 순서는 정해지지 않았다. 장애면 ProviderError."""
+
+    name: str
+
+    async def largest(self) -> list[Stock]:
+        """시가총액 상위 100개 회사가 모두 든 목록"""
+        ...
+
+    async def busiest(self) -> list[Stock]:
+        """거래량과 거래대금 상위 100개가 모두 든 목록"""
+        ...
+
+    async def stock(self, code: str) -> Stock | None:
+        """없는 종목이면 None"""
+        ...
+
+
+class SeriesSource(Protocol):
+    """경제 지표의 값(ADR 0043). 시리즈 코드 → 기준 기간의 첫날 → 제공처가 준 값. 값이 없는 기간은 빠진다.
+    하나라도 받지 못한 코드가 있거나 장애면 ProviderError."""
+
+    name: str
+
+    async def series(
+        self, codes: Sequence[str], first_year: int, last_year: int
+    ) -> dict[str, dict[date, float]]: ...

@@ -5,7 +5,7 @@ from app.core.config import Settings
 from app.main import create_app
 from app.market.http import ProviderError
 from app.market.search import SymbolSearch
-from tests.services.test_rates import Provider, service
+from tests.services.economy.test_rates import Provider, service
 
 
 def body(provider: Provider) -> dict[str, object]:
@@ -41,10 +41,10 @@ def test_all_providers_down_still_shows_schedule() -> None:
 def test_setting_turns_off_only_the_outlook(monkeypatch: pytest.MonkeyPatch, enabled: bool) -> None:
     futures: list[object] = []
 
-    def build(rate: object, dates: object, press: object, quotes: object, cache: object) -> None:
+    def build(rate: object, dates: object, press: object, quotes: object) -> None:
         futures.append(quotes)
 
-    monkeypatch.setattr("app.main.FedRatesService", build)
+    monkeypatch.setattr("app.services.economy.assembly.FedRatesService", build)
     app = create_app(Settings(_env_file=None, fed_outlook_enabled=enabled))
     app.state.symbol_search = SymbolSearch([])
     with TestClient(app):

@@ -5,6 +5,8 @@ import { useQuery } from "@tanstack/react-query";
 import { overviewQueries } from "@/lib/api/overview";
 import { returnText } from "@/lib/compare";
 
+import { InfoTitle } from "./info";
+
 const BANDS = [
   [2, "극단적 공포"],
   [4, "공포"],
@@ -47,14 +49,14 @@ export function MarketSentiment() {
   const failed = error !== null || (!data && errorUpdateCount > 0);
   return (
     <section aria-label="시장 심리" className="card sentiment">
-      <h2>미국 시장 심리 (공포~탐욕)</h2>
-      <p>
-        <small>
+      <InfoTitle title="미국 시장 심리 (공포~탐욕)">
+        <p>
           미국 증시의 분위기를 이 사이트가 직접 계산한 0~10 점입니다. 0 에 가까울수록 불안해서 파는
-          사람이 많은 공포, 10 에 가까울수록 더 오를 것으로 보고 사는 사람이 많은 탐욕입니다. CNN
-          공포·탐욕 지수나 BofA 지표가 아닙니다.
-        </small>
-      </p>
+          사람이 많은 공포, 10 에 가까울수록 더 오를 것으로 보고 사는 사람이 많은 탐욕입니다.
+        </p>
+        <p>다섯 값마다 최근 1년(252거래일) 중 몇 번째인지를 0~10 점으로 바꾸고 평균합니다.</p>
+        {data && <p>출처 {data.source}</p>}
+      </InfoTitle>
       {failed && (
         <p role="alert">
           시장 심리를 {data ? "새로 " : ""}계산하지 못했습니다. 10분마다 다시 시도합니다.
@@ -99,19 +101,13 @@ export function MarketSentiment() {
                 ))}
               </tbody>
             </table>
-            <p>
-              <small>
-                값마다 최근 1년(252거래일) 중 몇 번째인지를 0~10 점으로 바꾸고, 다섯 점수를
-                평균합니다. 출처 {data.source}
-              </small>
-            </p>
           </details>
         </>
       )}
       <p>
         <small>
-          공개 시세로 직접 계산한 참고값이며 매매 신호가 아닙니다. 과거 시험에서 공포에 사고 탐욕에
-          파는 규칙은 맞지 않았습니다.
+          직접 계산한 참고값이며 매매 신호가 아닙니다. 과거 시험에서 공포에 사고 탐욕에 파는 규칙은
+          맞지 않았습니다. CNN 공포·탐욕 지수나 BofA 지표와도 다릅니다.
         </small>
       </p>
     </section>

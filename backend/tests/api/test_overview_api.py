@@ -7,9 +7,9 @@ from app.main import create_app
 from app.market.http import ProviderError, RetryPolicy
 from app.market.port import QuoteSource, YieldSource
 from app.market.search import SymbolSearch
-from app.services.overview import MarketOverview, OverviewService
+from app.services.market.overview import MarketOverview, OverviewService
 from tests.market.fakes import FakeYields
-from tests.services.test_overview import FakeQuotes, quote
+from tests.services.market.test_overview import FakeQuotes, quote
 
 
 def get(source: FakeQuotes) -> tuple[int, object]:
@@ -105,9 +105,10 @@ def test_app_wires_and_closes_yahoo_quotes(monkeypatch: pytest.MonkeyPatch) -> N
             super().__init__(source, cache, yields, yield_cache)
             ttls.extend((cache._ttl, yield_cache._ttl))
 
-    monkeypatch.setattr("app.main.YahooQuotes", Source)
-    monkeypatch.setattr("app.main.TreasuryYields", lambda http: FakeYields())
-    monkeypatch.setattr("app.main.OverviewService", Service)
+    for feature in ("market", "economy"):
+        monkeypatch.setattr(f"app.services.{feature}.assembly.YahooQuotes", Source)
+    monkeypatch.setattr("app.services.market.assembly.TreasuryYields", lambda http: FakeYields())
+    monkeypatch.setattr("app.services.market.assembly.OverviewService", Service)
     app = create_app()
     app.state.symbol_search = SymbolSearch([])
     app.state.chart_service = None

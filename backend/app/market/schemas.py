@@ -117,3 +117,22 @@ class PressRelease(BaseModel):
     title: str
     url: str
     at: datetime
+
+
+class Stock(BaseModel):
+    """순위와 종목 정보에 쓰는 주식 하나. 모르는 값은 None"""
+
+    model_config = ConfigDict(frozen=True)
+
+    code: str
+    name: str
+    company: str | None = None  # 같으면 한 회사의 다른 종류 주식이다. 시총이 종류마다 따로면 비운다
+    price: FiniteFloat
+    change_rate: FiniteFloat | None  # 0.01 = 1%
+    volume: FiniteFloat
+    turnover: FiniteFloat
+    market_cap: FiniteFloat | None
+    shares: FiniteFloat | None
+    per: FiniteFloat | None = None
+    pbr: FiniteFloat | None = None
+    at: datetime | date  # 날짜뿐이면 하루 한 번 나오는 값이다

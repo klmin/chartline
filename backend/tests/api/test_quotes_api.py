@@ -4,8 +4,8 @@ from httpx2 import Response
 
 from app.core.cache import TtlCache
 from app.main import create_app
-from app.services.quotes import QuoteService
-from tests.services.test_quotes import Source, names
+from app.services.market.quotes import QuoteService
+from tests.services.market.test_quotes import Source, names
 
 
 def get(codes: str | None, source: Source | None = None) -> Response:
