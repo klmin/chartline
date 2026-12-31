@@ -2071,7 +2071,9 @@ export interface operations {
     };
     delete_me_api_me_delete: {
         parameters: {
-            query?: never;
+            query: {
+                user_id: string;
+            };
             header?: {
                 origin?: string | null;
             };

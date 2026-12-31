@@ -1,6 +1,7 @@
 """로그인한 사람이 적어 둔 것(ADR 0038). 받은 값은 로그와 오류 응답에 남기지 않는다."""
 
 from typing import Annotated, Any
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Response
 from fastapi.responses import JSONResponse
@@ -24,6 +25,12 @@ def require_user(user: Annotated[SignedInUser | None, Depends(current_user)]) ->
     if user is None:
         raise HTTPException(401, "로그인하지 않았다")
     return user
+
+
+def same_user(shown: UUID, user: SignedInUser) -> None:
+    """화면이 아는 사람과 쿠키의 사람이 같아야 한다. 다른 탭에서 계정을 바꾸면 달라진다"""
+    if shown != user.id:
+        raise HTTPException(401, "다른 사람으로 로그인했다")
 
 
 RequiredUser = Annotated[SignedInUser, Depends(require_user)]
@@ -64,8 +71,7 @@ async def put_data(
     kind: Kind, change: Change, user: RequiredUser, auth: RequiredAuth
 ) -> JSONResponse:
     """읽었던 version 이 그대로일 때만 바꾼다"""
-    if change.user_id != user.id:
-        raise HTTPException(401, "다른 사람으로 로그인했다")
+    same_user(change.user_id, user)
     try:
         value = clean(kind, change.value)
     except ValidationError:
@@ -78,8 +84,11 @@ async def put_data(
 
 
 @router.delete("", status_code=204, dependencies=[Depends(same_origin)], responses=OTHER_SITE)
-async def delete_me(user: RequiredUser, auth: RequiredAuth, response: Response) -> None:
+async def delete_me(
+    user_id: UUID, user: RequiredUser, auth: RequiredAuth, response: Response
+) -> None:
     """chartline 에 둔 것을 모두 지운다. 인증 서버의 계정은 그대로다"""
+    same_user(user_id, user)
     try:
         await auth.data.delete_user(user.id)
     except DbError as error:

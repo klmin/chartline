@@ -3669,6 +3669,16 @@
         "operationId": "delete_me_api_me_delete",
         "parameters": [
           {
+            "in": "query",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "User Id",
+              "type": "string"
+            }
+          },
+          {
             "in": "header",
             "name": "origin",
             "required": false,

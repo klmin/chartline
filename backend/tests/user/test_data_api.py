@@ -57,9 +57,17 @@ async def me(app: FastAPI, guest: AsyncClient) -> AsyncClient:
     return guest
 
 
+async def user_id(client: AsyncClient) -> str:
+    user = (await client.get("/api/auth/me")).json()["user"]
+    return user["id"] if user else str(uuid4())
+
+
+async def erase(client: AsyncClient) -> Response:
+    return await client.delete("/api/me", params={"user_id": await user_id(client)})
+
+
 async def put(client: AsyncClient, kind: str, value: object, version: int = 0) -> Response:
-    user = (await client.get("/api/auth/me")).json()["user"] or {"id": str(uuid4())}
-    body = {"user_id": user["id"], "value": value, "version": version}
+    body = {"user_id": await user_id(client), "value": value, "version": version}
     return await client.put(f"{DATA}/{kind}", json=body)
 
 
@@ -103,7 +111,7 @@ async def test_other_people_are_untouched(app: FastAPI, me: AsyncClient) -> None
         assert (await other.get(DATA)).json() == EMPTY
         assert (await save(other, {}, 1)).json() == {"value": None, "version": 0}
         assert (await save(other, {"AAPL": "남"})).status_code == 200
-        assert (await other.delete("/api/me")).status_code == 204
+        assert (await erase(other)).status_code == 204
 
     assert (await me.get(DATA)).json()["notes"] == {"value": NOTES, "version": 1}
 
@@ -111,7 +119,7 @@ async def test_other_people_are_untouched(app: FastAPI, me: AsyncClient) -> None
 async def test_deleting_removes_everything(me: AsyncClient, engine: AsyncEngine) -> None:
     await save(me, NOTES)
 
-    response = await me.delete("/api/me")
+    response = await erase(me)
 
     assert response.status_code == 204
     assert response.headers["set-cookie"].startswith(f'{SESSION_COOKIE}=""')
@@ -125,7 +133,7 @@ async def test_deleting_removes_everything(me: AsyncClient, engine: AsyncEngine)
 async def test_same_person_after_deleting(app: FastAPI, me: AsyncClient) -> None:
     before = (await me.get("/api/auth/me")).json()["user"]["id"]
     await save(me, NOTES)
-    await me.delete("/api/me")
+    await erase(me)
 
     await log_in(app, me, "me")
 
@@ -138,7 +146,7 @@ async def test_needs_login_and_our_origin(guest: AsyncClient, app: FastAPI) -> N
         await guest.get(DATA),
         await save(guest, NOTES),
         await save(guest, "모양이 틀림"),
-        await guest.delete("/api/me"),
+        await erase(guest),
     ):
         assert response.status_code == 401
         assert response.headers["cache-control"] == "no-store"
@@ -146,7 +154,7 @@ async def test_needs_login_and_our_origin(guest: AsyncClient, app: FastAPI) -> N
     await log_in(app, guest, "me")
     guest.headers["origin"] = "https://auth.klmin.dev"
     assert (await save(guest, NOTES)).status_code == 403
-    assert (await guest.delete("/api/me")).status_code == 403
+    assert (await erase(guest)).status_code == 403
     assert (await guest.get(DATA)).json() == EMPTY
 
 
@@ -183,6 +191,9 @@ async def test_account_changed_in_another_tab(me: AsyncClient) -> None:
 
     assert (await me.put(f"{DATA}/notes", json=body)).status_code == 401
     assert (await me.get(DATA)).json() == EMPTY
+    await save(me, NOTES)
+    assert (await me.delete("/api/me", params={"user_id": str(uuid4())})).status_code == 401
+    assert (await me.get(DATA)).json()["notes"]["value"] == NOTES
 
 
 async def test_unknown_kind(me: AsyncClient) -> None:
@@ -214,6 +225,6 @@ async def test_database_down(app: FastAPI, me: AsyncClient) -> None:
     dead = create_db_engine("postgresql+psycopg://x@127.0.0.1:1/x")
     app.state.auth = replace(app.state.auth, data=UserDataStore(dead))
 
-    for response in (await me.get(DATA), await save(me, NOTES), await me.delete("/api/me")):
+    for response in (await me.get(DATA), await save(me, NOTES), await erase(me)):
         assert response.status_code == 503
         assert "set-cookie" not in response.headers
