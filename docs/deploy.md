@@ -77,6 +77,8 @@ cd ~/chartline/deploy/gcp && git pull && ./release.sh ghcr.io/klmin/chartline:<�
 
 **금리 확률 끄기.** 서버의 `/opt/chartline/deploy/.env` 에 `FED_OUTLOOK_ENABLED=false` 를 넣고 아래처럼 `release.sh` 를 다시 돌린다. 다음 회의의 확률만 빠지고 선물 시세를 받지 않는다(ADR 0040)
 
+**경제 지표 키 넣기.** 같은 파일에 `BLS_API_KEY` 와 `BEA_API_KEY` 를 넣고 `release.sh` 를 다시 돌린다. 없으면 경제 일정 탭에서 그 기관의 지표만 빠진다(ADR 0043)
+
 **공공데이터포털 키 바꾸기.** 서버에 접속해 `sudo nano /opt/chartline/deploy/.env` 로 고치고, 떠 있는 이미지로 `release.sh` 를 다시 돌린다. 컨테이너를 재시작하는 것으로는 바뀌지 않는다
 
 ## 로그인

@@ -7,6 +7,7 @@ import { usePathname } from "next/navigation";
 const TABS = [
   { href: "/", label: "시황" },
   { href: "/sectors", label: "업종" },
+  { href: "/calendar", label: "경제 일정" },
 ] as const;
 
 export const isMarketPath = (path: string) => TABS.some(({ href }) => href === path);

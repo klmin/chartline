@@ -86,7 +86,7 @@ class ResilientHttp:
     async def get_text(self, url: str, params: Mapping[str, str | int] | None = None) -> str:
         return await self._send("GET", url, lambda response: response.text, params=params)
 
-    async def post_json(self, url: str, body: Mapping[str, str]) -> Any:
+    async def post_json(self, url: str, body: Mapping[str, object]) -> Any:
         return await self._send("POST", url, _json, json=body)
 
     async def _send[T](

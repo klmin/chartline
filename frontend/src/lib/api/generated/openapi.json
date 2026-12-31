@@ -14,6 +14,13 @@
         "title": "Account",
         "type": "object"
       },
+      "Agency": {
+        "enum": [
+          "bls",
+          "bea"
+        ],
+        "type": "string"
+      },
       "AnyDayOut": {
         "description": "매수 규칙 없이 보유하지 않은 날마다 시가에 사고 같은 폭의 손절·목표에 팔았을 때(ADR 0024 5항)",
         "properties": {
@@ -853,6 +860,55 @@
         "title": "EarningsSchedule",
         "type": "object"
       },
+      "EconomicCalendar": {
+        "properties": {
+          "bea_dates_missing": {
+            "description": "GDP·PCE 발표일을 받지 못해 events 에 없다",
+            "title": "Bea Dates Missing",
+            "type": "boolean"
+          },
+          "bls_dates_checked_on": {
+            "format": "date",
+            "title": "Bls Dates Checked On",
+            "type": "string"
+          },
+          "decision": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RateDecision"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "events": {
+            "description": "앞으로 75일, 가까운 순",
+            "items": {
+              "$ref": "#/components/schemas/ReleaseDate"
+            },
+            "title": "Events",
+            "type": "array"
+          },
+          "indicators": {
+            "description": "API 키가 없는 기관의 지표는 들어 있지 않다",
+            "items": {
+              "$ref": "#/components/schemas/Indicator"
+            },
+            "title": "Indicators",
+            "type": "array"
+          }
+        },
+        "required": [
+          "events",
+          "bea_dates_missing",
+          "bls_dates_checked_on",
+          "indicators",
+          "decision"
+        ],
+        "title": "EconomicCalendar",
+        "type": "object"
+      },
       "EntryOut": {
         "description": "매매 방식 계산식의 매수가 근거(ADR 0021~0023). basis 가 ma 면 period 봉 이동평균, high 면 최근 period 봉의 최고가,\nrsi 면 RSI(period)가 과매도 기준(formula.params 의 level)을 다시 넘는 가격이다",
         "properties": {
@@ -1117,6 +1173,11 @@
       "FedRates": {
         "description": "제공처마다 따로 받는다. 받지 못한 것은 null 이다",
         "properties": {
+          "bea_dates_missing": {
+            "description": "GDP·PCE 발표일을 받지 못해 releases 에 없다",
+            "title": "Bea Dates Missing",
+            "type": "boolean"
+          },
           "meetings": {
             "description": "끝나지 않은 회의, 가까운 순",
             "items": {
@@ -1172,19 +1233,12 @@
             ]
           },
           "releases": {
-            "anyOf": [
-              {
-                "items": {
-                  "$ref": "#/components/schemas/ReleaseDate"
-                },
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
             "description": "지표마다 다음 발표 하나, 가까운 순",
-            "title": "Releases"
+            "items": {
+              "$ref": "#/components/schemas/ReleaseDate"
+            },
+            "title": "Releases",
+            "type": "array"
           },
           "schedule_changed_on": {
             "anyOf": [
@@ -1207,6 +1261,7 @@
           "outlook",
           "outlook_missing",
           "releases",
+          "bea_dates_missing",
           "news"
         ],
         "title": "FedRates",
@@ -1489,6 +1544,89 @@
           "ahead_b"
         ],
         "title": "IchimokuLines",
+        "type": "object"
+      },
+      "Indicator": {
+        "description": "제공처에서 한 번도 받지 못했으면 latest, previous, received_at 이 모두 null 이다",
+        "properties": {
+          "agency": {
+            "$ref": "#/components/schemas/Agency"
+          },
+          "basis": {
+            "title": "Basis",
+            "type": "string"
+          },
+          "failed": {
+            "description": "마지막 시도가 실패했다. 값은 전에 받은 것이다",
+            "title": "Failed",
+            "type": "boolean"
+          },
+          "latest": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Reading"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "meaning": {
+            "title": "Meaning",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "period": {
+            "$ref": "#/components/schemas/Period"
+          },
+          "previous": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Reading"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "바로 앞 달이나 분기. 뒤에 고친 값이다"
+          },
+          "received_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Received At"
+          },
+          "unit": {
+            "enum": [
+              "percent",
+              "thousand"
+            ],
+            "title": "Unit",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "basis",
+          "meaning",
+          "unit",
+          "period",
+          "agency",
+          "latest",
+          "previous",
+          "received_at",
+          "failed"
+        ],
+        "title": "Indicator",
         "type": "object"
       },
       "Indicators": {
@@ -2224,6 +2362,13 @@
         "title": "PerformanceOut",
         "type": "object"
       },
+      "Period": {
+        "enum": [
+          "month",
+          "quarter"
+        ],
+        "type": "string"
+      },
       "PeriodReturns": {
         "description": "마지막 봉에서 거슬러 잰 수익률. 그만큼의 시세가 없으면 값이 모두 null",
         "properties": {
@@ -2600,6 +2745,47 @@
         "title": "PriceLineOut",
         "type": "object"
       },
+      "RateDecision": {
+        "description": "목표 범위(low~high)와 change_bp 는 결정이 실효금리 자료에 나온 뒤에 안다. 0 은 동결, 양수는 인상",
+        "properties": {
+          "change_bp": {
+            "title": "Change Bp",
+            "type": "integer"
+          },
+          "decided_on": {
+            "description": "미국 동부 날짜",
+            "format": "date",
+            "title": "Decided On",
+            "type": "string"
+          },
+          "high": {
+            "title": "High",
+            "type": "number"
+          },
+          "low": {
+            "title": "Low",
+            "type": "number"
+          },
+          "previous_high": {
+            "title": "Previous High",
+            "type": "number"
+          },
+          "previous_low": {
+            "title": "Previous Low",
+            "type": "number"
+          }
+        },
+        "required": [
+          "decided_on",
+          "low",
+          "high",
+          "previous_low",
+          "previous_high",
+          "change_bp"
+        ],
+        "title": "RateDecision",
+        "type": "object"
+      },
       "RateOutcome": {
         "properties": {
           "change_bp": {
@@ -2662,6 +2848,34 @@
           "outcomes"
         ],
         "title": "RateOutlook",
+        "type": "object"
+      },
+      "Reading": {
+        "properties": {
+          "period": {
+            "description": "기준 달이나 분기의 첫날",
+            "format": "date",
+            "title": "Period",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "견줄 기간의 값이 없으면 null",
+            "title": "Value"
+          }
+        },
+        "required": [
+          "period",
+          "value"
+        ],
+        "title": "Reading",
         "type": "object"
       },
       "ReleaseDate": {
@@ -3833,6 +4047,28 @@
           }
         },
         "summary": "Get Breadth",
+        "tags": [
+          "market"
+        ]
+      }
+    },
+    "/api/market/calendar": {
+      "get": {
+        "description": "미국 경제 지표의 발표 일정과 최근 값(ADR 0043). 시장 예상치는 없다",
+        "operationId": "get_calendar_api_market_calendar_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EconomicCalendar"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Calendar",
         "tags": [
           "market"
         ]

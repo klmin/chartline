@@ -179,6 +179,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/market/calendar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Calendar
+         * @description 미국 경제 지표의 발표 일정과 최근 값(ADR 0043). 시장 예상치는 없다
+         */
+        get: operations["get_calendar_api_market_calendar_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/market/dividends": {
         parameters: {
             query?: never;
@@ -526,6 +546,8 @@ export interface components {
             /** Nickname */
             nickname: string;
         };
+        /** @enum {string} */
+        Agency: "bls" | "bea";
         /**
          * AnyDayOut
          * @description 매수 규칙 없이 보유하지 않은 날마다 시가에 사고 같은 폭의 손절·목표에 팔았을 때(ADR 0024 5항)
@@ -852,6 +874,30 @@ export interface components {
             /** Source */
             source: string;
         };
+        /** EconomicCalendar */
+        EconomicCalendar: {
+            /**
+             * Bea Dates Missing
+             * @description GDP·PCE 발표일을 받지 못해 events 에 없다
+             */
+            bea_dates_missing: boolean;
+            /**
+             * Bls Dates Checked On
+             * Format: date
+             */
+            bls_dates_checked_on: string;
+            decision: components["schemas"]["RateDecision"] | null;
+            /**
+             * Events
+             * @description 앞으로 75일, 가까운 순
+             */
+            events: components["schemas"]["ReleaseDate"][];
+            /**
+             * Indicators
+             * @description API 키가 없는 기관의 지표는 들어 있지 않다
+             */
+            indicators: components["schemas"]["Indicator"][];
+        };
         /**
          * EntryOut
          * @description 매매 방식 계산식의 매수가 근거(ADR 0021~0023). basis 가 ma 면 period 봉 이동평균, high 면 최근 period 봉의 최고가,
@@ -982,6 +1028,11 @@ export interface components {
          */
         FedRates: {
             /**
+             * Bea Dates Missing
+             * @description GDP·PCE 발표일을 받지 못해 releases 에 없다
+             */
+            bea_dates_missing: boolean;
+            /**
              * Meetings
              * @description 끝나지 않은 회의, 가까운 순
              */
@@ -999,7 +1050,7 @@ export interface components {
              * Releases
              * @description 지표마다 다음 발표 하나, 가까운 순
              */
-            releases: components["schemas"]["ReleaseDate"][] | null;
+            releases: components["schemas"]["ReleaseDate"][];
             /**
              * Schedule Changed On
              * @description meetings 를 확인한 뒤에 연준이 새 일정을 낸 날
@@ -1103,6 +1154,35 @@ export interface components {
             span_a: (number | null)[];
             /** Span B */
             span_b: (number | null)[];
+        };
+        /**
+         * Indicator
+         * @description 제공처에서 한 번도 받지 못했으면 latest, previous, received_at 이 모두 null 이다
+         */
+        Indicator: {
+            agency: components["schemas"]["Agency"];
+            /** Basis */
+            basis: string;
+            /**
+             * Failed
+             * @description 마지막 시도가 실패했다. 값은 전에 받은 것이다
+             */
+            failed: boolean;
+            latest: components["schemas"]["Reading"] | null;
+            /** Meaning */
+            meaning: string;
+            /** Name */
+            name: string;
+            period: components["schemas"]["Period"];
+            /** @description 바로 앞 달이나 분기. 뒤에 고친 값이다 */
+            previous: components["schemas"]["Reading"] | null;
+            /** Received At */
+            received_at: string | null;
+            /**
+             * Unit
+             * @enum {string}
+             */
+            unit: "percent" | "thousand";
         };
         /**
          * Indicators
@@ -1344,6 +1424,8 @@ export interface components {
             /** Total Return */
             total_return: number;
         };
+        /** @enum {string} */
+        Period: "month" | "quarter";
         /**
          * PeriodReturns
          * @description 마지막 봉에서 거슬러 잰 수익률. 그만큼의 시세가 없으면 값이 모두 null
@@ -1498,6 +1580,28 @@ export interface components {
              */
             valid_from: string;
         };
+        /**
+         * RateDecision
+         * @description 목표 범위(low~high)와 change_bp 는 결정이 실효금리 자료에 나온 뒤에 안다. 0 은 동결, 양수는 인상
+         */
+        RateDecision: {
+            /** Change Bp */
+            change_bp: number;
+            /**
+             * Decided On
+             * Format: date
+             * @description 미국 동부 날짜
+             */
+            decided_on: string;
+            /** High */
+            high: number;
+            /** Low */
+            low: number;
+            /** Previous High */
+            previous_high: number;
+            /** Previous Low */
+            previous_low: number;
+        };
         /** RateOutcome */
         RateOutcome: {
             /**
@@ -1536,6 +1640,20 @@ export interface components {
             contracts: string[];
             /** Outcomes */
             outcomes: components["schemas"]["RateOutcome"][];
+        };
+        /** Reading */
+        Reading: {
+            /**
+             * Period
+             * Format: date
+             * @description 기준 달이나 분기의 첫날
+             */
+            period: string;
+            /**
+             * Value
+             * @description 견줄 기간의 값이 없으면 null
+             */
+            value: number | null;
         };
         /** ReleaseDate */
         ReleaseDate: {
@@ -2151,6 +2269,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BreadthReport"];
+                };
+            };
+        };
+    };
+    get_calendar_api_market_calendar_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EconomicCalendar"];
                 };
             };
         };

@@ -2,12 +2,12 @@
 
 import csv
 import io
-import math
 from collections.abc import Callable
 from datetime import date, datetime
 from itertools import dropwhile
 
 from app.market.http import ProviderError, ResilientHttp
+from app.market.numbers import finite
 from app.market.schemas import YieldCurve
 
 URL = (
@@ -15,14 +15,6 @@ URL = (
     "/daily-treasury-rates.csv/{year}/all"
 )
 COLUMNS = {0.25: "3 Mo", 2: "2 Yr", 10: "10 Yr", 20: "20 Yr"}
-
-
-def _rate(text: str | None) -> float | None:
-    try:
-        value = float(text or "")
-    except ValueError:
-        return None
-    return value if math.isfinite(value) else None
 
 
 def to_curves(text: str) -> list[YieldCurve]:
@@ -38,7 +30,7 @@ def to_curves(text: str) -> list[YieldCurve]:
             day = datetime.strptime(row.get("Date") or "", "%m/%d/%Y").date()
         except ValueError:
             continue
-        rates = {years: _rate(row.get(column)) for years, column in COLUMNS.items()}
+        rates = {years: finite(row.get(column)) for years, column in COLUMNS.items()}
         known = {years: rate for years, rate in rates.items() if rate is not None}
         curves.append(YieldCurve(day=day, rates=known))
     return sorted(curves, key=lambda curve: curve.day, reverse=True)

@@ -54,6 +54,8 @@ it("시황판의 탭을 옮겨도 누른 탭에 초점이 남고, 다른 화면�
   tab.focus();
   go("/");
   expect(document.activeElement).toBe(tab);
+  go("/calendar");
+  expect(current().map((link) => link.textContent)).toEqual(["시황", "경제 일정"]);
   go("/chart");
   expect(screen.queryByRole("navigation", { name: "시황판" })).toBeNull();
 });
