@@ -16,10 +16,14 @@ export function pinchZoom(element: HTMLElement, scale: ITimeScaleApi<Time>) {
     distance: Math.max(Math.hypot(a!.clientX - b!.clientX, a!.clientY - b!.clientY), 1),
     x: (a!.clientX + b!.clientX) / 2 - element.getBoundingClientRect().left,
   });
-  const begin = ({ touches, target }: TouchEvent) => {
+  const begin = ({ touches }: TouchEvent) => {
     if (touches.length === 1) pinched = false;
-    // 첫 손가락에 걸린 길게 누르기를 끈다. 두면 확대하는 도중 십자선이 켜진다
-    if (touches.length === 2) target?.dispatchEvent(new Event("touchcancel"));
+    // 손가락에 걸린 길게 누르기를 끈다. 두면 확대하는 도중 십자선이 켜진다. 창마다 따로 걸리고 이 터치에도
+    // 새로 걸릴 수 있어, 라이브러리가 처리한 뒤에 닿아 있는 창마다 알린다
+    if (touches.length === 2) {
+      const targets = new Set([...touches].map(({ target }) => target));
+      setTimeout(() => targets.forEach((it) => it.dispatchEvent(new Event("touchcancel"))));
+    }
     const range = touches.length === 2 ? scale.getVisibleLogicalRange() : null;
     start = range && { ...measure(touches), range };
     pinched ||= !!start;
@@ -37,10 +41,11 @@ export function pinchZoom(element: HTMLElement, scale: ITimeScaleApi<Time>) {
     const left = held - (bars * x) / width;
     scale.setVisibleLogicalRange({ from: left, to: left + bars });
   };
-  const end = ({ touches }: TouchEvent) => {
+  const end = (event: Event) => {
+    if (!("touches" in event)) return; // begin 이 보낸 touchcancel
     start = null;
     // 라이브러리가 이 터치를 누른 것으로 알린 뒤에 푼다
-    if (touches?.length === 0) setTimeout(() => (pinched = false));
+    if ((event as TouchEvent).touches.length === 0) setTimeout(() => (pinched = false));
   };
 
   const capture = { capture: true, passive: false };

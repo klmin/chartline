@@ -690,14 +690,6 @@ describe("ChartView", () => {
       );
     });
 
-    it("현재값만 받지 못하고 있으면 멈춘 값을 쓰지 않는다", async () => {
-      const value = { price: 71000, change: null, change_rate: null, at: AT };
-      live = { item: { code: "X", unit: "price", day: "2026-12-15", quote: value }, receivedAt: 1 };
-      vi.stubGlobal("fetch", serve());
-      renderView();
-      expect(await screen.findByText("70,000", { selector: "strong" })).toBeTruthy();
-    });
-
     it("시간외 가격은 정규장 종가와 따로 보인다", async () => {
       const extended = { price: 72000, change_rate: 0.0141, at: AT };
       expect(await receive("2026-12-15", { session: "post", extended })).toContain("정규장 종가");

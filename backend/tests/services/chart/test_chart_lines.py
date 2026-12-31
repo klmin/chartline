@@ -435,6 +435,8 @@ def test_exchange_zone(code: str, zone: str) -> None:
 def test_exchange_today() -> None:
     assert exchange_today("005930.KS", NOW) == date(2026, 12, 15)
     assert exchange_today("AAPL", NOW) == date(2026, 12, 14)
+    # 환율은 런던 자정에 날이 바뀐다. 뉴욕은 아직 전날이다
+    assert exchange_today("KRW=X", datetime(2027, 1, 1, 0, 30, tzinfo=UTC)) == date(2027, 1, 1)
 
 
 def test_parse_line_params() -> None:

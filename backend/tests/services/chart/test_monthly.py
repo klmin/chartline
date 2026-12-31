@@ -60,10 +60,10 @@ async def test_month_ends_by_exchange_date() -> None:
 
 
 async def test_month_started_before_new_york_is_ongoing() -> None:
-    """뉴욕은 3월 31일인데 환율의 4월 1일 봉이 이미 있다"""
+    """시간대를 모르는 거래소(호주)는 뉴욕 날짜인 3월 31일로 보는데 4월 1일 봉이 이미 있다"""
     days = {date(2026, 2, 27): 100, date(2026, 3, 31): 110, date(2026, 4, 1): 99}
     bars = [bar(day, close) for day, close in days.items()]
-    result = await returns(datetime(2026, 4, 1, 2, tzinfo=UTC), bars, "KRW=X")
+    result = await returns(datetime(2026, 4, 1, 2, tzinfo=UTC), bars, "BHP.AX")
     assert result.ongoing == date(2026, 4, 1)
     assert [s.count for s in result.summary] == [0, 0, 1] + [0] * 9  # 3월은 끝났다
 
