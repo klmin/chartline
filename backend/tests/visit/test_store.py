@@ -150,18 +150,40 @@ async def test_one_address_cannot_use_up_the_day(
     assert (await store.stats(1)).days == [(TODAY + timedelta(days=1), 1, 1)]
 
 
+async def test_one_address_at_once(store: VisitStore, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(module, "DAILY_LIMIT_PER_IP", 2)
+    await asyncio.gather(*(store.record(VISIT) for _ in range(5)))
+    assert (await store.stats(1)).days == [(TODAY, 1, 2)]
+
+
+async def test_uncounted_visits_do_not_use_up_the_address(
+    store: VisitStore, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(module, "DAILY_LIMIT_PER_IP", 1)
+    with monkeypatch.context() as broken:
+        broken.setattr(module, "_add", AsyncMock(side_effect=DbError("down")))
+        with pytest.raises(DbError):
+            await store.record(VISIT)
+    await store.record(replace(VISIT, ip="203.0.113.2"))
+    with monkeypatch.context() as full:
+        full.setattr(module, "DAILY_LIMIT", 1)
+        await store.record(VISIT)
+    await store.record(VISIT)
+    assert (await store.stats(1)).days == [(TODAY, 2, 2)]
+
+
 async def test_folds_too_many_keys(store: VisitStore, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(module, "DAILY_KEYS", 2)
     for i in (0, 1, 2, 3, 0):
         await store.record(replace(VISIT, symbol=f"S{i}", source=f"s{i}"))
     await store.flush()
-    for i in (4, 1):  # 이미 쓴 것까지 합쳐 센다
+    for i in (4, 5, 1):  # 새 종목이 먼저 와도 이미 쓴 종목은 그대로 센다
         await store.record(replace(VISIT, symbol=f"S{i}", source=None))
     await store.flush()
 
     top = (await store.stats(1)).top
     assert top[Kind.SOURCE] == [("s0", 2), (module.OTHER, 2), ("s1", 1)]
-    assert top[Kind.SYMBOL] == [(module.OTHER, 3), ("S0", 2), ("S1", 2)]
+    assert top[Kind.SYMBOL] == [(module.OTHER, 4), ("S0", 2), ("S1", 2)]
 
 
 async def test_keeps_symbols_until_written(
