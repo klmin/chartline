@@ -19,13 +19,16 @@ from app.market.krx_listing import KrxListingSource
 from app.market.popular import POPULAR_ENTRIES
 from app.market.router import router as market_router
 from app.market.search import SOURCE_TIMEOUT_SECONDS, SymbolSearch
+from app.market.sp500 import Sp500List
 from app.market.treasury import TreasuryYields
+from app.market.yahoo_closes import YahooCloses
 from app.market.yahoo_earnings import YahooEarnings
 from app.market.yahoo_quotes import YahooQuotes
 from app.market.yahoo_search import YahooSearchSource
 from app.market.yfinance_candles import YFinanceCandles
 from app.services.backtest import BacktestService
 from app.services.backtest_router import router as backtest_router
+from app.services.breadth import BreadthService
 from app.services.chart import ChartService
 from app.services.compare import CompareService
 from app.services.compare_router import router as compare_router
@@ -34,6 +37,8 @@ from app.services.dividends_router import router as dividends_router
 from app.services.earnings import EarningsService
 from app.services.earnings_router import router as earnings_router
 from app.services.earnings_schedule import RETRY_SECONDS, EarningsScheduleService
+from app.services.etfs import CONCURRENCY as ETF_CONCURRENCY
+from app.services.etfs import EtfService
 from app.services.formula_router import router as formula_router
 from app.services.monthly import MonthlyService
 from app.services.monthly_router import router as monthly_router
@@ -46,6 +51,7 @@ from app.services.rates_router import router as rates_router
 from app.services.sentiment import SentimentService
 from app.services.trailing_dividends import TrailingDividendService
 from app.services.trends import TrendService
+from app.services.us_market_router import router as us_market_router
 from app.user.auth import open_auth
 from app.user.auth_router import router as auth_router
 
@@ -96,6 +102,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             app.state.auth = auth
             krx, yahoo_search, candles, quotes, trends = None, None, None, None, None
             recent_candles, earnings, futures = None, None, None
+            closes, etf_candles, etfs, breadth = None, None, None, None
             if not hasattr(app.state, "symbol_search"):  # 테스트는 미리 넣어 둔다
                 app.state.symbol_search, krx, yahoo_search = build_symbol_search(client, settings)
                 krx.refresh_in_background()  # 첫 목록을 미리 받는다(검색은 기다리지 않는다)
@@ -168,6 +175,18 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 )
                 app.state.quote_service = QuoteService(quotes, TtlCache(ttl_seconds=60))
                 app.state.trend_service = TrendService(trends, TtlCache(ttl_seconds=3600))
+                closes = YahooCloses(
+                    timeout_seconds=settings.http_timeout_seconds, retry=RetryPolicy(attempts=2)
+                )
+                # 차트의 캐시와 스레드를 쓰지 않게 따로 받는다
+                etf_candles = YFinanceCandles(
+                    timeout_seconds=settings.http_timeout_seconds,
+                    max_concurrency=ETF_CONCURRENCY,
+                    retry=RetryPolicy(attempts=2),
+                )
+                etfs = app.state.etf_service = EtfService(etf_candles, app.state.quote_service)
+                breadth = BreadthService(closes, Sp500List(ResilientHttp(client, name="github")))
+                app.state.breadth_service = breadth
             if not hasattr(app.state, "fed_rates_service"):
                 retry = RetryPolicy(attempts=2)
                 if settings.fed_outlook_enabled:
@@ -188,6 +207,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             finally:
                 if krx is not None:
                     await krx.aclose()
+                if breadth is not None:
+                    await breadth.aclose()
+                if etfs is not None:
+                    await etfs.aclose()
+                if closes is not None:
+                    closes.close()
+                if etf_candles is not None:
+                    etf_candles.close()
                 if yahoo_search is not None:
                     yahoo_search.close()
                 if candles is not None:
@@ -215,6 +242,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(overview_router)
     app.include_router(rates_router)
     app.include_router(quote_router)
+    app.include_router(us_market_router)
     app.include_router(backtest_router)
     app.include_router(compare_router)
     app.include_router(monthly_router)
