@@ -1,0 +1,91 @@
+# 배포
+
+https://chart.klmin.dev 가 지금 어떻게 떠 있고, 어떻게 바뀌고, 문제가 생기면 무엇을 보는지 적는다. 이유는 [ADR 0037](adr/0037-load-balancer-blue-green.md), 처음부터 만드는 순서와 지우기는 [deploy/gcp/README.md](../deploy/gcp/README.md).
+
+**2027-03-29 까지 [지운다](../deploy/gcp/README.md#지우기).** 서버만 저절로 삭제되고 로드 밸런서, NAT, IP, 버킷은 남아 요금이 나온다.
+
+## 구성
+
+```
+브라우저 → Cloudflare(DNS 만) → 로드 밸런서(HTTPS) ┬ /api/* → 서버의 blue(8001) 또는 green(8002) → Cloud NAT → 야후, 공공데이터포털
+                                                   └ 그 외   → Cloud Storage(화면)
+```
+
+| 자리 | 하는 일 |
+|---|---|
+| 로드 밸런서 | HTTPS 를 풀고 주소로 화면과 API 를 나눈다. 방문자 IP 를 정해 앱에 넘긴다 |
+| Cloud Storage | `frontend/out` 을 압축해 둔 것. `/chart` 는 확장자 없는 이름으로도 올려 둔다 |
+| Compute Engine | API 컨테이너 하나. 공인 IP 가 없고, 배포하는 동안만 둘이 된다 |
+| Cloud NAT | 서버가 밖으로 나가는 길 |
+| IAP, OS Login | 관리자와 Actions 가 서버에 접속하는 길. 22번은 인터넷에 열려 있지 않다 |
+
+DB 는 없다. 관심종목과 메모는 브라우저에 있고 시세는 메모리에만 두므로, 서버를 잃어도 되살릴 것은 공공데이터포털 키뿐이다.
+
+## 배포되는 과정
+
+`main` 에 머지하면 Actions 의 Image 가 돈다. 손으로 할 일은 없다.
+
+```
+이미지 빌드, 배포 시험(ARM, x86) → GHCR → API 블루그린 ┐
+바뀐 쪽 확인 ──────────────────────────────────────────┴→ 화면 올리기
+```
+
+| 바뀐 것 | 배포하는 것 |
+|---|---|
+| `frontend/`, `deploy/gcp/upload-web.sh` | 화면만. 이미지를 기다리지 않는다 |
+| `backend/app/`, 백엔드 의존성, `Dockerfile`, `release.sh`, `slot.sh` | API 만 |
+| 둘 다 | API 가 성공한 뒤 화면 |
+| 문서, `*.tf` | 없음. `*.tf` 는 Cloud Shell 에서 `terraform apply` 로 적용한다 |
+
+바로 앞 커밋이 아니라 **마지막으로 배포에 성공한 커밋**과 비교한다. 그래서 실패한 배포는 다음 머지 때 다시 한다.
+
+API 는 쉬는 쪽에 새 컨테이너를 띄우고, 로드 밸런서가 정상으로 본 뒤에 옛 쪽을 뗀다. 그 전에 실패하면 새 쪽만 지우므로 사이트는 그대로다.
+
+API 와 화면은 잠깐 버전이 어긋난다. API 는 바로 앞 버전의 화면과도 맞게 바꾼다.
+
+Actions 는 키 없이 GCP 에 로그인한다(Workload Identity 연동). 이 저장소의 `main` 만 되고, 화면용과 API 용 계정이 다르다.
+
+## 운영
+
+모두 Cloud Shell 에서 한다. 서버 안에서 `gcloud` 를 치면 권한이 없다고 나온다.
+
+**떠 있는 컨테이너**
+
+```bash
+gcloud compute ssh chartline --zone=asia-northeast3-a --tunnel-through-iap --command='sudo docker ps --format "{{.Names}} {{.Image}} {{.Status}}"'
+```
+
+**로그.** 떠 있는 쪽의 이름을 넣는다
+
+```bash
+gcloud compute ssh chartline --zone=asia-northeast3-a --tunnel-through-iap --command='sudo docker logs --tail 50 chartline-green'
+```
+
+**로드 밸런서가 보는 상태**
+
+```bash
+gcloud compute backend-services get-health chartline-api --global
+```
+
+**API 되돌리기.** 커밋은 40자로 쓴다. 다음에 API 를 바꿔 머지하면 `main` 의 것으로 다시 바뀌므로 코드도 되돌린다
+
+```bash
+cd ~/chartline/deploy/gcp && git pull && ./release.sh ghcr.io/klmin/chartline:<커밋>
+```
+
+**화면 되돌리기.** 되돌리는 PR 을 머지한다
+
+**공공데이터포털 키 바꾸기.** 서버에 접속해 `sudo nano /opt/chartline/deploy/.env` 로 고치고, 떠 있는 이미지로 `release.sh` 를 다시 돌린다. 컨테이너를 재시작하는 것으로는 바뀌지 않는다
+
+## 막힐 때
+
+| 증상 | 볼 것 |
+|---|---|
+| Actions 의 Push 가 `unknown blob` 으로 실패 | GHCR 업로드 오류. 실패한 작업만 다시 돌린다(첫 배포에서 한 번 났고 다시 돌려 풀렸다) |
+| deploy-api 의 접속이 거부됨 | 서버에 서비스 계정이 다시 붙었는지, OS Login 이 켜져 있는지 |
+| `둘 다 붙어 있는데 정상인 쪽이 없다` | 앞 배포가 끊겼고 앱도 죽었다. 로그를 본 뒤 `release.sh` 를 다시 돌린다 |
+| 한글 종목 검색만 비어 있음 | 로그의 `국내 종목 마스터 갱신 실패`. 400 이면 포털의 API 주소가 바뀌었는지, 403 이면 활용신청 상태를 본다 |
+| 시세가 모두 안 나옴 | 야후가 NAT 의 IP 를 막았는지. 공인 IP 를 붙여 비교한다(`gcloud compute instances add-access-config chartline --zone=asia-northeast3-a`) |
+| 사이트 전체가 안 열림 | 도메인의 A 레코드가 `terraform output -raw ip` 와 같은지, 인증서가 `ACTIVE` 인지 |
+
+서버를 재시작하면 컨테이너는 저절로 켜지고, API 만 1~2분 멈춘다.

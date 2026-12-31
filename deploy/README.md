@@ -1,4 +1,6 @@
-# 공개 서버에 올리기
+# 서버 한 대로 올리기(Caddy)
+
+**지금 사이트는 이 구성이 아니다.** 지금 것은 [docs/deploy.md](../docs/deploy.md)에 있다. 이 문서는 OCI 로 옮길 때와 GCP 서버를 처음 만들 때 쓴다.
 
 서버 한 대에 앱과 Caddy 를 컨테이너로 띄운다. OCI ARM 서버를 쓰기로 했고([ADR 0035](../docs/adr/0035-public-server.md)), 자리가 날 때까지는 GCP 에 임시로 둔다([ADR 0036](../docs/adr/0036-temporary-gcp.md)). GCP 에서 이 구성으로 띄운 뒤 로드 밸런서로 옮기는 방법은 [gcp/README.md](gcp/README.md)에 있다.
 
@@ -69,7 +71,7 @@ sudo /opt/chartline/deploy/update.sh && sudo docker compose -f /opt/chartline/de
 sudo cp /opt/chartline/deploy/chartline-update.* /etc/systemd/system/ && sudo systemctl daemon-reload && sudo systemctl enable --now chartline-update.timer
 ```
 
-https://chart.klmin.dev 를 연다.
+https://chart.klmin.dev 를 연다. GCP 에서 로드 밸런서 구성으로 갈 것이면 타이머는 켜지 않아도 된다.
 
 ## 그 뒤
 

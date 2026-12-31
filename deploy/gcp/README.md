@@ -1,6 +1,6 @@
-# GCP 에서 화면과 API 를 나눠 배포하기
+# GCP 구성을 만들고 지우기
 
-결정과 이유는 [ADR 0037](../../docs/adr/0037-load-balancer-blue-green.md). **2027-03-29 까지 지운다.** 서버만 저절로 삭제되고 나머지는 남아 요금이 나온다.
+2026-12-31 에 8번까지 마쳤다. 평소의 배포, 로그, 되돌리기는 [docs/deploy.md](../../docs/deploy.md). 결정과 이유는 [ADR 0037](../../docs/adr/0037-load-balancer-blue-green.md). **2027-03-29 까지 지운다.** 서버만 저절로 삭제되고 나머지는 남아 요금이 나온다.
 
 ```
 브라우저 → 로드 밸런서 ┬ /api/* → 서버의 blue(8001) 또는 green(8002) → Cloud NAT → 야후
@@ -50,7 +50,7 @@ terraform init -backend-config=bucket=$TF_VAR_project-tfstate && terraform apply
 API 를 켠 직후라 실패하면 1~2분 뒤 `terraform apply` 를 다시 한다.
 
 ### 2. 인증서
-`terraform output dns_authorization` 의 CNAME 을 Cloudflare 에 넣는다(프록시 끔). `ACTIVE` 가 될 때까지 기다린다.
+`terraform output dns_authorization` 의 CNAME 을 Cloudflare 에 넣는다(프록시 끔). `ACTIVE` 가 될 때까지 기다린다. 처음 만들 때 20분 넘게 `PROVISIONING` 이었다.
 
 ```bash
 gcloud certificate-manager certificates describe chartline --format='value(managed.state)'
@@ -113,12 +113,7 @@ gcloud compute firewall-rules delete chartline-web default-allow-ssh default-all
 ```
 
 ### 8. Actions 에서 배포하기
-`terraform output github_variables` 의 두 값을 GitHub 저장소의 Settings > Secrets and variables > Actions > **Variables** 에 넣는다. 그다음 Actions 의 Image 를 `main` 에서 한 번 돌린다. `GCP_PROJECT` 가 없으면 배포 작업은 건너뛴다.
-
-## 그 뒤
-- `main` 에 머지하면 마지막으로 성공한 배포와 비교해 바뀐 쪽만 배포한다. 둘 다 바뀌면 API 가 성공한 뒤 화면을 올린다
-- 되돌리기: `./release.sh ghcr.io/klmin/chartline:<이전 커밋>`
-- 공공데이터포털 키(`/opt/chartline/deploy/.env`)를 바꾸면 `release.sh` 를 다시 돌린다
+`terraform output github_variables` 의 두 값을 GitHub 저장소의 Settings > Secrets and variables > Actions > **Variables** 에 넣는다. 그다음 Actions 의 Image 를 `main` 에서 한 번 돌리거나 PR 을 머지한다. 비교할 배포가 없어 처음에는 둘 다 배포한다. `GCP_PROJECT` 가 없으면 배포 작업은 건너뛴다.
 
 ## 지우기
 도메인이 이 로드 밸런서를 가리키지 않는지 먼저 본다.

@@ -70,7 +70,7 @@ http://localhost:3000 을 엽니다. API 문서는 http://localhost:8000/docs �
 
 키 없이도 켜지고, 자주 찾는 종목은 한글 이름으로 찾을 수 있습니다. 국내 전체 종목을 한글 이름으로 찾으려면 공공데이터포털에서 [금융위원회_KRX상장종목정보](https://www.data.go.kr/data/15094775/openapi.do) 활용신청을 하고, 받은 **일반 인증키(Decoding)** 를 저장소 루트의 `.env` 에 `DATA_GO_KR_SERVICE_KEY` 로 넣은 뒤 백엔드를 다시 켭니다. 전체 항목은 [`.env.example`](.env.example) 에 있습니다.
 
-윈도우에서는 `chartline.exe` 하나로 켤 수도 있습니다. 실행 파일은 따로 배포하지 않습니다. 저장소를 포크해 자기 저장소의 Actions 에서 만들며, 방법은 [윈도우 PC 앱](docs/plan/phase9-desktop.md) 문서에 있습니다. 서버에 올리는 방법은 [deploy](deploy/README.md) 에 있습니다.
+윈도우에서는 `chartline.exe` 하나로 켤 수도 있습니다. 실행 파일은 따로 배포하지 않습니다. 저장소를 포크해 자기 저장소의 Actions 에서 만들며, 방법은 [윈도우 PC 앱](docs/plan/phase9-desktop.md) 문서에 있습니다. 공개 서버의 구성과 배포 과정은 [배포](docs/deploy.md) 문서에 있습니다.
 
 ## 구조
 
@@ -81,7 +81,8 @@ backend/    FastAPI
   app/analysis/   지표와 금액선 계산식. 네트워크를 모르는 순수 함수
   app/services/   시세와 계산을 묶어 API 로 준다
   app/desktop/    윈도우 PC 앱
-deploy/     공개 서버에 올리는 설정(Docker Compose, Caddy)
+deploy/     공개 서버에 올리는 설정
+  gcp/            지금 쓰는 구성(Terraform, 블루그린)
 ```
 
 금액선과 백테스트는 그 시점에 확정된 봉만 씁니다. 뒤늦게 확정되는 고점·저점은 확정된 날부터 쓰고, 오늘 봉은 장이 끝났어도 다음 날부터 씁니다. 이동평균이나 RSI 같은 지표에는 오늘 봉도 들어갑니다.
