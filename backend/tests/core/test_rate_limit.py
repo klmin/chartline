@@ -46,6 +46,15 @@ def test_counts_each_ip_separately() -> None:
     assert second.get("/api/x").status_code == 200
 
 
+def test_path_limit_is_separate() -> None:
+    app = FastAPI()
+    app.add_middleware(RateLimit, limit=5, path_limits={"/api/heavy": 1}, clock=Clock())
+    client = TestClient(app)  # 경로가 없어 제한을 넘지 않으면 404 다
+
+    assert [client.get("/api/heavy").status_code for _ in range(2)] == [404, 429]
+    assert [client.get("/api/x").status_code for _ in range(4)] == [404, 404, 404, 429]
+
+
 def test_pages_are_not_limited() -> None:
     client = TestClient(make_app(Clock()))
 

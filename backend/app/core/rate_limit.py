@@ -2,7 +2,7 @@
 
 import time
 from collections import Counter
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 
 from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Receive, Scope, Send
@@ -18,14 +18,16 @@ class RateLimit:
         app: ASGIApp,
         *,
         limit: int,
+        path_limits: Mapping[str, int] | None = None,
         window_seconds: float = 60,
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
         self.app = app
         self._limit = limit
+        self._path_limits = path_limits or {}  # 한 번에 시세를 많이 부르는 경로는 따로 더 적게
         self._window = window_seconds
         self._clock = clock
-        self._counts: Counter[str] = Counter()
+        self._counts: Counter[tuple[str, str]] = Counter()
         self._resets_at = 0.0
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
@@ -46,5 +48,11 @@ class RateLimit:
             self._resets_at = now + self._window
         client = scope["client"]
         ip = client[0] if client else ""
-        self._counts[ip] += 1
-        return self._counts[ip] > self._limit
+        path = scope["path"]
+        return self._count(ip, API) > self._limit or (
+            path in self._path_limits and self._count(ip, path) > self._path_limits[path]
+        )
+
+    def _count(self, ip: str, path: str) -> int:
+        self._counts[ip, path] += 1
+        return self._counts[ip, path]

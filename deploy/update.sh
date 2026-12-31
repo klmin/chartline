@@ -5,33 +5,38 @@ set -euo pipefail
 cd "$(dirname "$0")"
 
 latest=${IMAGE:-ghcr.io/klmin/chartline:latest}
-current=chartline:current
 failed_file=.failed-image
 
 id() { docker image inspect --format '{{.Id}}' "$1" 2>/dev/null || true; }
-start() { docker compose up --detach --wait --wait-timeout "${WAIT_SECONDS:-120}" app; }
+run() {
+  docker tag "$1" chartline:current
+  docker compose up --detach --wait --wait-timeout "${WAIT_SECONDS:-120}" app
+}
 
+docker compose config --quiet # 설정이 틀렸으면 이미지를 탓하지 않고 멈춘다
 docker pull --quiet "$latest" >/dev/null
 new=$(id "$latest")
-old=$(id "$current")
-if [ "$new" = "$old" ] || [ "$new" = "$(cat "$failed_file" 2>/dev/null)" ]; then
+good=$(id chartline:good) # 마지막으로 켜진 것을 확인한 이미지
+
+if [ "$new" = "$good" ] || [ "$new" = "$(cat "$failed_file" 2>/dev/null)" ]; then
+  # 앞 실행이 바꾸다 끊겼으면 여기서 맞춘다. 이미 돌고 있으면 아무 일도 하지 않는다
+  if [ -n "$good" ]; then run "$good"; fi
   exit 0
 fi
 
-docker tag "$latest" "$current"
-if start; then
-  echo "바꿨다: $new"
+if run "$new"; then
+  docker tag "$new" chartline:good
   rm -f "$failed_file"
   docker image prune --force >/dev/null
+  echo "바꿨다: $new"
   exit 0
 fi
 
-echo "켜지지 않는다: $new" >&2
-docker compose logs --tail 50 app >&2
 echo "$new" >"$failed_file"
-if [ -n "$old" ]; then
-  docker tag "$old" "$current"
-  start
-  echo "되돌렸다: $old" >&2
+echo "켜지지 않는다: $new" >&2
+docker compose logs --tail 50 app >&2 || true
+if [ -n "$good" ]; then
+  run "$good"
+  echo "되돌렸다: $good" >&2
 fi
 exit 1

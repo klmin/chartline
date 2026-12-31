@@ -12,7 +12,7 @@ fi
 cleanup() {
   docker compose down --volumes >/dev/null 2>&1 || true
   docker rm --force chartline-registry >/dev/null 2>&1 || true
-  docker image rm --force chartline:current "$IMAGE" >/dev/null 2>&1 || true
+  docker image rm --force chartline:current chartline:good "$IMAGE" >/dev/null 2>&1 || true
   rm -f .failed-image
 }
 trap cleanup EXIT
@@ -47,4 +47,11 @@ contains /health '"chartline"'
 echo "== 같은 이미지를 다시 시도하지 않는다"
 ./update.sh
 [ "$(running)" = "$good" ]
+
+echo "== 바꾸다 끊겨도 다음에 맞춘다"
+docker tag "$IMAGE" chartline:current
+docker compose up --detach app
+./update.sh
+[ "$(running)" = "$good" ]
+contains /health '"chartline"'
 echo "통과"

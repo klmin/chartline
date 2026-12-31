@@ -1,4 +1,4 @@
-# 공개 서버(ADR 0035). 앱 이미지는 update.sh 가 받아 chartline:current 로 붙인다
+# 공개 서버(ADR 0035). 앱 이미지는 update.sh 가 받아 chartline:current 로 붙인다(chartline:good 은 마지막으로 켜진 이미지)
 name: chartline-public
 
 services:

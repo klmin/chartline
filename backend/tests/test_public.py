@@ -29,6 +29,11 @@ def test_other_origins_cannot_read(client: TestClient) -> None:
     assert "access-control-allow-origin" not in response.headers
 
 
+@pytest.mark.parametrize("path", public.PATH_REQUESTS_PER_MINUTE)
+def test_limited_paths_exist(client: TestClient, path: str) -> None:
+    assert client.get(path).status_code == 422  # codes 가 없다
+
+
 def test_api_requests_are_limited(client: TestClient) -> None:
     codes = [client.get("/api/formulas").status_code for _ in range(public.REQUESTS_PER_MINUTE + 1)]
 

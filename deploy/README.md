@@ -65,6 +65,12 @@ https://chart.klmin.dev 를 연다.
 ## 그 뒤
 
 - **앱:** `main` 에 머지하면 저절로 바뀐다. 새 이미지가 켜지지 않으면 이전 이미지로 되돌리고, 그 이미지는 다시 시도하지 않는다. 기록은 `journalctl -u chartline-update` 에 남는다
+- **건너뛴 이미지를 다시 시도하기:** 이미지가 아니라 서버의 일시적인 문제로 실패했을 때 쓴다
+
+```bash
+sudo rm /opt/chartline/deploy/.failed-image && sudo /opt/chartline/deploy/update.sh
+```
+
 - **이 폴더의 설정과 `.env`:** 저절로 바뀌지 않는다. 서버에서 받아 다시 켠다
 
 ```bash
