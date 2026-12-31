@@ -19,7 +19,7 @@ from app.market.schemas import Symbol
 
 log = logging.getLogger(__name__)
 
-URL = "https://apis.data.go.kr/1160100/service/GetKrxListedInfoService/getItemInfo"
+URL = "https://apis.data.go.kr/1160100/GetKrxListedInfoService_V3/getItemInfo_V3"
 SUFFIX = {
     "KOSPI": ".KS",
     "KOSDAQ": ".KQ",
