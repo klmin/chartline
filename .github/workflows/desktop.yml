@@ -47,6 +47,8 @@ jobs:
 
       - name: Build site
         working-directory: frontend
+        env:
+          NEXT_PUBLIC_LOGO_DEV_KEY: ${{ vars.LOGO_DEV_KEY }}
         run: |
           pnpm install --frozen-lockfile
           pnpm build:desktop
