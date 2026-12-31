@@ -10,6 +10,9 @@ from pydantic import BaseModel
 
 from app.core.cache import TtlCache
 from app.core.config import Settings, get_settings
+from app.market.bea import BeaReleases
+from app.market.effr import NewYorkFedRate
+from app.market.fed import FedPress
 from app.market.fixed import FixedSymbolSource
 from app.market.http import ResilientHttp, RetryPolicy
 from app.market.krx_listing import KrxListingSource
@@ -38,6 +41,8 @@ from app.services.overview import OverviewService
 from app.services.overview_router import router as overview_router
 from app.services.quote_router import router as quote_router
 from app.services.quotes import QuoteService
+from app.services.rates import FedRatesService
+from app.services.rates_router import router as rates_router
 from app.services.sentiment import SentimentService
 from app.services.trailing_dividends import TrailingDividendService
 from app.services.trends import TrendService
@@ -90,7 +95,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         ):
             app.state.auth = auth
             krx, yahoo_search, candles, quotes, trends = None, None, None, None, None
-            recent_candles, earnings = None, None
+            recent_candles, earnings, futures = None, None, None
             if not hasattr(app.state, "symbol_search"):  # 테스트는 미리 넣어 둔다
                 app.state.symbol_search, krx, yahoo_search = build_symbol_search(client, settings)
                 krx.refresh_in_background()  # 첫 목록을 미리 받는다(검색은 기다리지 않는다)
@@ -163,6 +168,21 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 )
                 app.state.quote_service = QuoteService(quotes, TtlCache(ttl_seconds=60))
                 app.state.trend_service = TrendService(trends, TtlCache(ttl_seconds=3600))
+            if not hasattr(app.state, "fed_rates_service"):
+                retry = RetryPolicy(attempts=2)
+                if settings.fed_outlook_enabled:
+                    futures = YahooQuotes(
+                        timeout_seconds=settings.http_timeout_seconds,
+                        max_concurrency=1,
+                        retry=retry,
+                    )
+                app.state.fed_rates_service = FedRatesService(
+                    NewYorkFedRate(ResilientHttp(client, name="newyorkfed.org", retry=retry)),
+                    BeaReleases(ResilientHttp(client, name="bea.gov", retry=retry)),
+                    FedPress(ResilientHttp(client, name="federalreserve.gov", retry=retry)),
+                    futures,
+                    TtlCache(ttl_seconds=3600),
+                )
             try:
                 yield
             finally:
@@ -180,6 +200,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     quotes.close()
                 if trends is not None:
                     trends.close()
+                if futures is not None:
+                    futures.close()
 
     app = FastAPI(title="chartline", version="0.1.0", lifespan=lifespan)
     app.add_middleware(
@@ -191,6 +213,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(market_router)
     app.include_router(formula_router)
     app.include_router(overview_router)
+    app.include_router(rates_router)
     app.include_router(quote_router)
     app.include_router(backtest_router)
     app.include_router(compare_router)
