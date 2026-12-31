@@ -5,8 +5,8 @@ from fastapi import APIRouter, HTTPException, Path, Query, Request
 
 from app.market.http import ProviderError
 from app.market.port import CandlesNotFoundError
-from app.services.chart.chart_router import CODE_PATTERN
 from app.services.chart.monthly import MonthlyReturns, MonthlyService
+from app.services.params import CODE_PATTERN
 
 router = APIRouter(prefix="/api", tags=["market"])
 

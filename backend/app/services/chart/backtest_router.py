@@ -9,12 +9,12 @@ from app.analysis.formulas.split_buy import SPLIT_BUY
 from app.market.http import ProviderError
 from app.market.port import CandlesNotFoundError
 from app.services.chart.backtest import Backtest, BacktestService
-from app.services.chart.chart_router import CODE_PATTERN, MAX_SPAN_DAYS, date_range
 from app.services.chart.indicator_params import (
     MAX_LINE_PARAMS_TEXT,
     InvalidIndicatorParam,
     parse_line_params,
 )
+from app.services.params import CODE_PATTERN, MAX_SPAN_DAYS, date_range
 
 router = APIRouter(prefix="/api", tags=["backtest"])
 

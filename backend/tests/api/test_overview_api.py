@@ -105,9 +105,10 @@ def test_app_wires_and_closes_yahoo_quotes(monkeypatch: pytest.MonkeyPatch) -> N
             super().__init__(source, cache, yields, yield_cache)
             ttls.extend((cache._ttl, yield_cache._ttl))
 
-    monkeypatch.setattr("app.main.YahooQuotes", Source)
-    monkeypatch.setattr("app.main.TreasuryYields", lambda http: FakeYields())
-    monkeypatch.setattr("app.main.OverviewService", Service)
+    for feature in ("market", "economy"):
+        monkeypatch.setattr(f"app.services.{feature}.assembly.YahooQuotes", Source)
+    monkeypatch.setattr("app.services.market.assembly.TreasuryYields", lambda http: FakeYields())
+    monkeypatch.setattr("app.services.market.assembly.OverviewService", Service)
     app = create_app()
     app.state.symbol_search = SymbolSearch([])
     app.state.chart_service = None

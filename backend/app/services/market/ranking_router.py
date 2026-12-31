@@ -3,7 +3,6 @@ from typing import Annotated
 from fastapi import APIRouter, HTTPException, Path, Request
 
 from app.market.http import ProviderError
-from app.services.chart.chart_router import CODE_PATTERN
 from app.services.market.ranking import (
     MarketKey,
     MarketUnavailableError,
@@ -12,6 +11,7 @@ from app.services.market.ranking import (
     RankingService,
     SymbolProfile,
 )
+from app.services.params import CODE_PATTERN
 
 router = APIRouter(prefix="/api", tags=["market"])
 

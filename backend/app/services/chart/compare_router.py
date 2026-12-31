@@ -4,9 +4,8 @@ from typing import Annotated
 from fastapi import APIRouter, HTTPException, Query, Request
 
 from app.market.http import ProviderError
-from app.services.chart.chart_router import DEFAULT_SPAN_DAYS, date_range
 from app.services.chart.compare import MAX_COMPARED, CompareService, Comparison
-from app.services.market.quote_router import parse_codes
+from app.services.params import DEFAULT_SPAN_DAYS, date_range, parse_codes
 
 router = APIRouter(prefix="/api", tags=["market"])
 

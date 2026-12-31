@@ -7,7 +7,7 @@ from app.market.fixed import FIXED_SYMBOLS, FixedSymbolSource
 from app.market.matching import normalize
 from app.market.popular import POPULAR_ENTRIES
 from app.market.yahoo_quotes import MAX_CODES, fetch_quotes
-from app.services.chart.chart_router import CODE_PATTERN
+from app.services.params import CODE_PATTERN
 
 CODES = [entry.symbol.code for entry in POPULAR_ENTRIES]
 

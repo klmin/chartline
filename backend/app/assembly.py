@@ -1,0 +1,37 @@
+"""앱이 도는 동안 쓰는 것을 만들고 닫는 순서. 만드는 법은 기능마다 services/*/assembly.py 에 있다."""
+
+from collections.abc import AsyncIterator, Callable
+from contextlib import AbstractAsyncContextManager, AsyncExitStack, asynccontextmanager
+
+import httpx2
+from fastapi import FastAPI
+
+from app.core.assembly import Assembly
+from app.core.config import Settings
+from app.services.chart.assembly import assemble_chart
+from app.services.company.assembly import assemble_company
+from app.services.economy.assembly import assemble_economy
+from app.services.market.assembly import assemble_market
+from app.user.auth import open_auth
+
+USER_AGENT = "chartline/0.1"
+
+
+def create_lifespan(settings: Settings) -> Callable[[FastAPI], AbstractAsyncContextManager[None]]:
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        async with AsyncExitStack() as stack:
+            client = await stack.enter_async_context(
+                httpx2.AsyncClient(
+                    timeout=settings.http_timeout_seconds, headers={"User-Agent": USER_AGENT}
+                )
+            )
+            app.state.auth = await stack.enter_async_context(open_auth(settings))
+            assembly = Assembly(settings, client, app.state, stack)
+            chart = assemble_chart(assembly)
+            assemble_company(assembly, chart)
+            assemble_market(assembly, chart)
+            assemble_economy(assembly)
+            yield
+
+    return lifespan
