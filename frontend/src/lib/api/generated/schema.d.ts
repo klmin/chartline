@@ -962,6 +962,11 @@ export interface components {
             items: components["schemas"]["OverviewItem"][];
             /** Name */
             name: string;
+            /**
+             * Note
+             * @description 처음 보는 사람을 위한 설명
+             */
+            note: string | null;
         };
         /**
          * OverviewItem

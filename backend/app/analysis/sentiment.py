@@ -58,33 +58,37 @@ def factors(closes: Mapping[str, Series]) -> list[Factor]:
     trend = distance(closes[SP500], TREND_PERIOD)
     return [
         Factor(
-            "추세",
-            f"S&P 500 이 {TREND_PERIOD}일 평균보다 높은 정도",
+            "S&P 500 추세",
+            f"S&P 500 지수가 최근 {TREND_PERIOD}일 평균보다 얼마나 높은가. 높을수록 탐욕",
             trend,
             percentile_score(trend),
         ),
         # 변동성은 낮을수록 탐욕이다
         Factor(
-            "변동성",
-            f"VIX 가 {VIX_PERIOD}일 평균보다 높은 정도(낮을수록 점수가 높다)",
+            "변동성 (VIX)",
+            f"앞으로 주가가 크게 흔들릴 것으로 보는 정도(VIX)가 최근 {VIX_PERIOD}일 평균보다 얼마나 높은가. "
+            "낮을수록 탐욕",
             vix,
             percentile_score(-vix),
         ),
         Factor(
-            "회사채",
-            f"하이일드 회사채(HYG)와 미 국채(IEF)의 {CREDIT_DAYS}일 수익률 차",
+            "하이일드 회사채와 국채 비교",
+            f"신용등급이 낮아 이자가 높은 회사채(HYG)가 안전한 미 국채(IEF)보다 {CREDIT_DAYS}일 동안 "
+            "얼마나 더 올랐나. 더 올랐을수록 탐욕",
             credit,
             percentile_score(credit),
         ),
         Factor(
-            "신흥국",
-            f"신흥국 주식(EEM)과 S&P 500(SPY)의 {RELATIVE_DAYS}일 수익률 차",
+            "신흥국과 미국 주식 비교",
+            f"신흥국 주식(EEM)이 S&P 500(SPY)보다 {RELATIVE_DAYS}일 동안 얼마나 더 올랐나. "
+            "더 올랐을수록 탐욕",
             emerging,
             percentile_score(emerging),
         ),
         Factor(
-            "상승 폭",
-            f"S&P 500 동일가중(RSP)과 시가총액 가중(SPY)의 {RELATIVE_DAYS}일 수익률 차",
+            "여러 종목이 고르게 오르는지",
+            f"S&P 500 을 모두 같은 비중으로 담은 ETF(RSP)가 큰 회사 위주인 ETF(SPY)보다 {RELATIVE_DAYS}일 동안 "
+            "얼마나 더 올랐나. 더 올랐을수록 탐욕",
             breadth,
             percentile_score(breadth),
         ),

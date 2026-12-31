@@ -12,8 +12,8 @@ export const isCoin = (code: string) => COIN.test(code);
 export const countryOf = (code: string) =>
   isCoin(code) ? undefined : COUNTRIES.find((c) => c.code.test(code))?.country;
 
-/** 이름 아래에 적을 짧은 코드: 005930, AAPL, BTC. 지수·선물·환율·금리의 코드(^GSPC, CL=F, US2Y)는 뜻이 없어 적지 않는다 */
+/** 이름 아래에 적을 짧은 코드: 005930, AAPL, BTC. 지수·선물·환율·금리의 코드(^GSPC, 000001.SS, CL=F, US2Y)는 뜻이 없어 적지 않는다 */
 export function tickerText(code: string): string | undefined {
-  if (/[=^]|^DX-Y|^US\d+Y/.test(code)) return undefined;
+  if (/[=^]|^DX-Y|^US\d+Y|^000001\.SS$/.test(code)) return undefined;
   return code.replace(/\.(KS|KQ)$|-USD$/, "");
 }

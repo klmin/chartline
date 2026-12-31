@@ -19,6 +19,15 @@ describe("MarketIcon", () => {
     },
   );
 
+  it.each(["^NDX", "^SOX", "000001.SS", "^STOXX50E", "JPYKRW=X", "EURKRW=X", "JPY=X", "EURUSD=X"])(
+    "%s 는 이름의 첫 글자가 아니라 국기나 기호다",
+    (code) => {
+      const element = icon(code);
+      expect(element.classList.contains("flag") || element.getAttribute("data-text")).toBeTruthy();
+      expect(element.getAttribute("data-text")).not.toBe("이");
+    },
+  );
+
   it("그림을 정해 두지 않은 종목은 이름의 첫 글자와 나라의 국기다", () => {
     const samsung = icon("005930.KS", "삼성전자");
     expect(samsung.getAttribute("data-text")).toBe("삼");

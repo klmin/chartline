@@ -66,12 +66,12 @@ class Quote(BaseModel):
 
 
 class YieldCurve(BaseModel):
-    """하루의 국채 금리. rates 는 만기(년) → 금리(%). 제공처가 비워 둔 만기는 없다"""
+    """하루의 국채 금리. rates 는 만기(년, 3개월은 0.25) → 금리(%). 제공처가 비워 둔 만기는 없다"""
 
     model_config = ConfigDict(frozen=True)
 
     day: date
-    rates: dict[int, float]
+    rates: dict[float, float]
 
 
 class EarningsDates(BaseModel):
