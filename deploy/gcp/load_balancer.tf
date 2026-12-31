@@ -24,6 +24,15 @@ resource "google_compute_backend_bucket" "web" {
   name                    = "chartline-web"
   bucket_name             = google_storage_bucket.web.name
   custom_response_headers = local.security_headers
+
+  # 구글 엣지의 캐시(Cloud CDN). upload-web.sh 가 붙인 Cache-Control 을 따른다: 이름에 해시가 있는 파일만 오래 두고,
+  # HTML 은 늘 버킷에 물어 배포 뒤에 캐시를 비우지 않아도 된다
+  enable_cdn = true
+  cdn_policy {
+    cache_mode        = "USE_ORIGIN_HEADERS"
+    negative_caching  = false # 올리는 사이의 404 를 남기지 않는다
+    serve_while_stale = 0     # 배포 전의 HTML 을 보이지 않는다
+  }
 }
 
 # API. NEG 는 한 IP 를 한 번만 담을 수 있어 blue 와 green 이 하나씩 갖는다. 담고 빼는 것은 release.sh 가 한다
