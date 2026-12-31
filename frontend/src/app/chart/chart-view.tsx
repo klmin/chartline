@@ -1,11 +1,10 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useMemo, useRef, useState } from "react";
 
-import { type Chart, chartQueries } from "@/lib/api/chart";
+import type { Chart } from "@/lib/api/chart";
 import { errorMessage, isNotFound } from "@/lib/api/error-message";
 import {
   FIRST_DAY,
@@ -15,11 +14,13 @@ import {
   missingText,
   rangeFor,
   rangeOf,
+  recentStart,
   VIEW_RANGES,
   type ViewRangeKey,
 } from "@/lib/chart-data";
 import { compareHref } from "@/lib/compare";
 import { codeText } from "@/lib/symbol-name";
+import { useChart } from "@/lib/hooks/use-chart";
 import { useChartSettings } from "@/lib/hooks/use-chart-settings";
 import { useEarnings } from "@/lib/hooks/use-earnings";
 import { useQuote } from "@/lib/hooks/use-quote";
@@ -78,30 +79,33 @@ function SymbolChart({ code }: { code: string }) {
   const layout = useRef<HTMLDivElement>(null);
   const priceChart = useRef<PriceChartHandle>(null);
   const lineSets = LINE_SETS.filter((s) => lineToggles[s.key]);
+  const from = range === "all" ? FIRST_DAY : rangeFor(range, today).from;
   const {
     data: received,
     error,
-    isPending,
-    isFetching,
+    clipped,
     isPlaceholderData,
-  } = useQuery({
-    ...chartQueries.daily(code, FIRST_DAY, {
+    loading,
+  } = useChart(
+    code,
+    {
       ...(interval !== "1d" && { interval }),
       ...indicatorQuery(toggles, indicatorParams),
       ...lineQuery(lineToggles, lineParams),
-    }),
-    placeholderData: (previous) => previous, // 지표를 바꾸는 동안 이전 차트를 그대로 둔다
-  });
+    },
+    from,
+    recentStart(today),
+  );
   const symbolCode = code.toUpperCase();
-  const { item, receivedAt } = useQuote(symbolCode, !!received);
+  const { item, receivedAt } = useQuote(symbolCode, !isNotFound(error));
   const data = useMemo(() => (received ? withQuote(received, item) : undefined), [received, item]);
 
   // 같은 기간을 다시 눌러도 새 객체라 끌어서 옮긴 화면이 그 기간으로 돌아온다.
-  // 봉이 바뀌면 봉 번호의 뜻도 바뀌므로, 새 봉을 받았을 때 고른 기간으로 다시 맞춘다
+  // 봉이 바뀌면 봉 번호의 뜻도 바뀌므로, 새 봉을 받았을 때 고른 기간으로 다시 맞춘다. 모자라던 앞쪽 봉을 받았을 때도 그렇다
   const shown = data?.interval;
   const view = useMemo(
-    () => ({ from: range === "all" ? FIRST_DAY : rangeFor(range, today).from, interval: shown }),
-    [range, today, shown],
+    () => ({ from, interval: shown, clipped, today }),
+    [from, shown, clipped, today],
   );
   const select = (key: ViewRangeKey) => {
     setToday(new Date());
@@ -131,7 +135,6 @@ function SymbolChart({ code }: { code: string }) {
   const hasLines = lineSets.length > 0;
   // 새 응답을 기다리는 동안은 지난 응답의 선과 근거(패널)를 함께 둔다. 끈 것은 바로 뺀다
   const lines = useMemo(() => linesOn(data?.lines, lineToggles), [data?.lines, lineToggles]);
-  const loading = isFetching && (isPending || isPlaceholderData); // 1분마다 새로 받는 것은 알리지 않는다
   return (
     <>
       <header>

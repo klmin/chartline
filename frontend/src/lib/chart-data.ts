@@ -60,6 +60,9 @@ export function rangeFor(key: RangeKey, today: Date = new Date()): { from: strin
   return { from: isoDate(from), to: isoDate(today) };
 }
 
+/** 차트를 처음 열 때 먼저 받는 봉의 시작. 1년까지의 기간을 다 담는다. 해가 바뀔 때만 달라져 서버의 캐시를 함께 쓴다 */
+export const recentStart = (today: Date) => `${today.getFullYear() - 2}-01-01`;
+
 export function isoDate(d: Date): string {
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -87,14 +90,16 @@ export type AxisLength = { bars: number; ahead: number };
 
 /**
  * 봉이나 뒤쪽 자리가 바뀐 뒤에 보일 구간. 마지막 봉을 보고 있었으면 새 마지막 봉을 따라간다.
- * 뒤쪽 자리만 바뀌면 왼쪽 끝은 두고 오른쪽만 늘리거나 줄인다 — 통째로 옮기면 짧은 구간에서 봉이 밀려난다
+ * 뒤쪽 자리만 바뀌면 왼쪽 끝은 두고 오른쪽만 늘리거나 줄인다 — 통째로 옮기면 짧은 구간에서 봉이 밀려난다.
+ * added 는 앞쪽에 더 받은 봉의 수다. 지난 봉을 보고 있었으면 그만큼 번호를 민다
  */
 export function followLast(
   { from, to }: BarRange,
   before: AxisLength,
   after: AxisLength,
+  added = 0,
 ): BarRange {
-  const step = to >= before.bars - 1.5 ? after.bars - before.bars : 0;
+  const step = to >= before.bars - 1.5 ? after.bars - before.bars : added;
   const more = to >= before.bars + before.ahead - 1.5 ? after.ahead - before.ahead : 0;
   return { from: from + step, to: to + step + more };
 }

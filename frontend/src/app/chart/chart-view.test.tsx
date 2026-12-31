@@ -208,6 +208,13 @@ vi.mock("lightweight-charts", () => {
   };
 });
 
+/** 먼저 받는 봉의 시작. 그 시험이 아니면 전체만 받게 한다 */
+let recentFrom = "9999-12-31";
+vi.mock("@/lib/chart-data", async (original) => ({
+  ...(await original<typeof import("@/lib/chart-data")>()),
+  recentStart: () => recentFrom,
+}));
+
 const CHART = {
   symbol: { code: "005930.KS", name: "삼성전자", market: "KOSPI", kind: "stock" },
   interval: "1d",
@@ -1993,7 +2000,62 @@ describe("ChartView", () => {
     expect(within(panel).queryByRole("rowheader")).toBeNull();
   });
 
-  describe("1분마다 새로 받기", () => {
+  describe("최근 봉을 먼저 받기", () => {
+    const bar = CHART.candles[0]!;
+    const OLD = Array.from({ length: 10 }, (_, i) => ({ ...bar, t: `2015-01-${10 + i}` }));
+    const RECENT = Array.from({ length: 10 }, (_, i) => ({ ...bar, t: `2026-12-${10 + i}` }));
+    const open = async (recent: object[] = RECENT) => {
+      recentFrom = "2024-01-01";
+      vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 11, 20) });
+      let release = (() => {}) as (response: Response) => void;
+      const full = new Promise<Response>((resolve) => (release = resolve));
+      const fetchMock = vi.fn(async (url: URL) =>
+        url.searchParams.get("from") === "1970-01-01"
+          ? full
+          : Response.json({ ...CHART, candles: recent }),
+      );
+      vi.stubGlobal("fetch", fetchMock);
+      renderView();
+      await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+      return (candles = [...OLD, ...RECENT]) =>
+        act(async () => release(Response.json({ ...CHART, candles })));
+    };
+    const shown = async () => {
+      await screen.findByRole("img", { name: "가격 차트" });
+      await new Promise(requestAnimationFrame);
+    };
+    afterEach(() => (recentFrom = "9999-12-31"));
+
+    it("최근 봉으로 먼저 그리고, 전체를 받아도 보던 봉을 그대로 둔다", async () => {
+      const release = await open();
+      await shown();
+      expect(visible).toEqual({ from: 0, to: 9 });
+      visible = { from: 2, to: 5 }; // 지난 봉을 보고 있다
+      await release();
+      await vi.waitFor(() => expect(created).toBe(2));
+      expect(visible).toEqual({ from: 12, to: 15 });
+    });
+
+    it("그 사이에 더 긴 기간을 고르면 차트를 둔 채 기다렸다가 그 기간으로 맞춘다", async () => {
+      const release = await open();
+      await shown();
+      fireEvent.click(screen.getByRole("button", { name: "전체" }));
+      expect(visible).toEqual({ from: 0, to: 9 });
+      await release();
+      await vi.waitFor(() => expect(visible).toEqual({ from: 0, to: 19 }));
+    });
+
+    it("최근 봉이 없으면 전체를 기다린다. 시세가 없다고 하지 않는다", async () => {
+      const release = await open([]);
+      await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+      expect(screen.queryByText("시세가 없습니다")).toBeNull();
+      await release(OLD);
+      await shown();
+      expect(visible?.to).toBe(9);
+    });
+  });
+
+  describe("5분마다 새로 받기", () => {
     const BARS = [
       { t: "2026-12-10", o: 100, h: 110, l: 90, c: 100, v: 1000 },
       { t: "2026-12-11", o: 100, h: 130, l: 95, c: 120, v: 2000 },
@@ -2007,7 +2069,7 @@ describe("ChartView", () => {
         rsi: { period: 14, values: [null, rsi] },
       },
     });
-    const minute = () => act(() => vi.advanceTimersByTimeAsync(60_000));
+    const refetch = () => act(() => vi.advanceTimersByTimeAsync(300_000));
     const open = async (first: object = at(120, 55)) => {
       vi.useFakeTimers({ now: new Date(2026, 11, 11, 10) });
       const fetchMock = vi.fn().mockImplementation(async () => Response.json(first));
@@ -2025,7 +2087,7 @@ describe("ChartView", () => {
       visible = { from: 0.5, to: 1 };
 
       fetchMock.mockImplementation(async () => Response.json(at(126, 60)));
-      await minute();
+      await refetch();
       expect(fetchMock).toHaveBeenCalledTimes(2);
       expect(created).toBe(1);
       expect(visible).toEqual({ from: 0.5, to: 1 });
@@ -2039,7 +2101,7 @@ describe("ChartView", () => {
     it("받은 값이 같으면 아무것도 다시 넣지 않는다", async () => {
       const fetchMock = await open();
       setData.mockClear();
-      await minute();
+      await refetch();
       expect(fetchMock).toHaveBeenCalledTimes(2);
       expect(setData).not.toHaveBeenCalled();
     });
@@ -2049,7 +2111,7 @@ describe("ChartView", () => {
       const next = at(120, 55);
       const candles = [...next.candles, { ...BARS[1]!, t: "2026-12-14" }];
       fetchMock.mockImplementation(async () => Response.json({ ...next, candles }));
-      await minute();
+      await refetch();
       expect(created).toBe(2);
     });
 
@@ -2057,7 +2119,7 @@ describe("ChartView", () => {
       const fetchMock = await open();
       let respond: (response: Response) => void = () => {};
       fetchMock.mockImplementation(() => new Promise<Response>((done) => (respond = done)));
-      await minute();
+      await refetch();
       expect(screen.queryByText("불러오는 중…")).toBeNull();
 
       fetchMock.mockImplementation(async () => new Response(null, { status: 502 }));
@@ -2068,7 +2130,7 @@ describe("ChartView", () => {
       expect(created).toBe(1);
 
       fetchMock.mockImplementation(async () => Response.json(at(126, 60)));
-      await minute();
+      await refetch();
       expect(screen.queryByRole("status")).toBeNull();
       expect(values()).toContain(126);
     });
@@ -2076,10 +2138,10 @@ describe("ChartView", () => {
     it("보던 차트가 있으면 404 가 와도 다시 받고, 처음부터 없으면 다시 묻지 않는다", async () => {
       const fetchMock = await open();
       fetchMock.mockImplementation(async () => new Response(null, { status: 404 }));
-      await minute();
+      await refetch();
       expect(screen.getByRole("status").textContent).toContain("마지막으로 받은 차트");
       fetchMock.mockImplementation(async () => Response.json(at(126, 60)));
-      await minute();
+      await refetch();
       expect(values()).toContain(126);
 
       cleanup();
@@ -2088,15 +2150,15 @@ describe("ChartView", () => {
       await act(() => vi.advanceTimersByTimeAsync(5_000));
       expect(screen.getByRole("alert").textContent).toContain("종목을 찾지 못했습니다");
       const asked = fetchMock.mock.calls.length;
-      await minute();
-      await minute();
+      await refetch();
+      await refetch();
       expect(fetchMock).toHaveBeenCalledTimes(asked);
     });
 
     it("보던 차트가 있는데 빈 시세가 오면 실패로 보고 차트를 둔다", async () => {
       const fetchMock = await open();
       fetchMock.mockImplementation(async () => Response.json({ ...at(1, 1), candles: [] }));
-      await minute();
+      await refetch();
       expect(screen.getByRole("status").textContent).toContain("마지막으로 받은 차트");
       expect(screen.queryByText("시세가 없습니다")).toBeNull();
       expect(created).toBe(1);
@@ -2108,7 +2170,7 @@ describe("ChartView", () => {
       const next = at(120, 55);
       const candles = [...next.candles, { ...BARS[1]!, t: "2026-12-14" }];
       fetchMock.mockImplementation(async () => Response.json({ ...next, candles }));
-      await minute();
+      await refetch();
       expect(created).toBe(2);
       expect(prices).toEqual({ from: 80, to: 200 });
 
@@ -2123,7 +2185,7 @@ describe("ChartView", () => {
       vi.setSystemTime(new Date(2026, 11, 12, 0, 1));
       visible = { from: 0.5, to: 1 };
       fetchMock.mockImplementation(async () => new Response(null, { status: 502 }));
-      await minute();
+      await refetch();
       expect(chartQuery(fetchMock, fetchMock.mock.calls.length - 1).get("to")).toBe("2026-12-12");
       expect(screen.queryByRole("alert")).toBeNull();
       expect(created).toBe(1);

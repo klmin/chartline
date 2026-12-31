@@ -81,3 +81,11 @@ it("다른 나라의 주식은 실적일만 보이고 회사 값을 묻지 않�
   cleanup();
   expect(show("7203.T", 404, null).container.textContent).toBe("");
 });
+
+it("다음 실적 발표를 받는 동안에는 제공되지 않는다고 하지 않는다", () => {
+  renderInfo("AAPL", 502, undefined);
+  expect(valueOf("다음 실적 발표")).toBe("…");
+  cleanup();
+  renderInfo("AAPL", 502, null);
+  expect(valueOf("다음 실적 발표")).toBe("제공되지 않음");
+});
