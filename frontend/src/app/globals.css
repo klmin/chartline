@@ -1739,6 +1739,11 @@ main:not(.home) > .symbol-search {
     padding-left: 4px;
   }
 
+  /* 두 자리 수라 칸이 좁아 앞 칸에 붙어 보인다 */
+  .us-market .scroll :is(th, td).rsi {
+    padding-left: 11px;
+  }
+
   .us-market .scroll tbody th {
     overflow-wrap: anywhere;
   }

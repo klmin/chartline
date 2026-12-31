@@ -103,7 +103,7 @@ function EtfTable({ base, base_change_rate, as_of, quoted_at, pending, items }: 
               <th>등락</th>
               <th>20일 {name}</th>
               <th>60일 {name}</th>
-              <th>RSI</th>
+              <th className="rsi">RSI</th>
               <th>50일선 거리</th>
             </tr>
           </thead>
@@ -122,7 +122,7 @@ function EtfTable({ base, base_change_rate, as_of, quoted_at, pending, items }: 
                     <RateText value={value} />
                   </td>
                 ))}
-                <td>{item.rsi?.toFixed(0) ?? "–"}</td>
+                <td className="rsi">{item.rsi?.toFixed(0) ?? "–"}</td>
                 <td>
                   <RateText value={item.from_average} />
                 </td>
