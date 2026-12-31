@@ -1,4 +1,4 @@
-import { HK, JP, KR, US } from "country-flag-icons/react/1x1";
+import { CN, EU, HK, JP, KR, US } from "country-flag-icons/react/1x1";
 import type { ReactElement } from "react";
 
 import { countryOf, iconText } from "@/lib/symbol-name";
@@ -43,20 +43,29 @@ const maturity = (text: string) => badge(text, "#475569");
 const ICONS = new Map<string, ReactElement>([
   ["^GSPC", flag(US)],
   ["^IXIC", flag(US)],
+  ["^NDX", flag(US)],
   ["^DJI", flag(US)],
   ["^RUT", flag(US)],
+  ["^SOX", flag(US)],
   ["^VIX", shape(pulse, "#7c3aed")],
   ["^KS11", flag(KR)],
   ["^KQ11", flag(KR)],
   ["^N225", flag(JP)],
   ["^HSI", flag(HK)],
+  ["000001.SS", flag(CN)],
+  ["^STOXX50E", flag(EU)],
   ["KRW=X", badge("₩", "#0f766e")],
+  ["JPYKRW=X", badge("¥", "#be185d")],
+  ["EURKRW=X", badge("€", "#3b5bdb")],
+  ["JPY=X", badge("¥", "#7c3aed")],
+  ["EURUSD=X", badge("€", "#475569")],
   ["DX-Y.NYB", badge("$", "#15803d")],
   ["US2Y", maturity("2Y")],
   ["^TNX", maturity("10Y")],
   ["US20Y", maturity("20Y")],
   ["^TYX", maturity("30Y")],
   ["US10Y-US2Y", badge("Δ", "#475569")],
+  ["US10Y-US3M", badge("Δ", "#475569")],
   ["CL=F", shape(droplet, "#475569")],
   ["BZ=F", shape(droplet, "#0f766e")],
   ["NG=F", shape(flame, "#2563eb")],

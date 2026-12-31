@@ -1487,11 +1487,24 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "처음 보는 사람을 위한 설명",
+            "title": "Note"
           }
         },
         "required": [
           "name",
-          "items"
+          "items",
+          "note"
         ],
         "title": "OverviewGroup",
         "type": "object"

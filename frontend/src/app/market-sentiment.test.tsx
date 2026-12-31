@@ -47,6 +47,9 @@ it("점수와 다섯 값, 참고값이라는 안내를 보인다", async () => {
   ]);
   expect(screen.getByRole<HTMLMeterElement>("meter", { name: "추세" }).value).toBe(1.9);
   expect(screen.getByText(/매매 신호가 아닙니다/)).toBeTruthy();
+  const intro = screen.getByText(/직접 계산한 0~10 점/).textContent;
+  expect(intro).toMatch(/0 에 가까울수록.*공포.*10 에 가까울수록.*탐욕/);
+  expect(intro).toMatch(/CNN.*BofA 지표가 아닙니다/);
 });
 
 it.each([

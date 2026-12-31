@@ -14,7 +14,7 @@ URL = (
     "https://home.treasury.gov/resource-center/data-chart-center/interest-rates"
     "/daily-treasury-rates.csv/{year}/all"
 )
-COLUMNS = {2: "2 Yr", 10: "10 Yr", 20: "20 Yr"}
+COLUMNS = {0.25: "3 Mo", 2: "2 Yr", 10: "10 Yr", 20: "20 Yr"}
 
 
 def _rate(text: str | None) -> float | None:
