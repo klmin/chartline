@@ -4,6 +4,36 @@
 set -euo pipefail
 
 name=chartline-$2
+db=chartline-db # 네트워크, 볼륨, 컨테이너의 이름
+
+# DB 를 켜고 DATABASE_URL 을 정한다. 배포할 때 다시 만들지 않는다. 포트를 열지 않아 같은 네트워크의 앱만 닿는다(ADR 0038)
+start_db() {
+  local password
+  # 비밀번호는 처음 켤 때 서버에서 만들고 밖으로 보내지 않는다
+  if [ ! -s "${DB_ENV:=/opt/chartline/db.env}" ]; then
+    password=$(openssl rand -hex 32)
+    (umask 077 && echo "POSTGRES_PASSWORD=$password" >"$DB_ENV")
+  fi
+  . "$DB_ENV"
+  export DATABASE_URL="postgresql+psycopg://chartline:$POSTGRES_PASSWORD@$db/chartline"
+  docker network inspect "$db" >/dev/null 2>&1 || docker network create "$db" >/dev/null
+  if docker container inspect "$db" >/dev/null 2>&1; then
+    docker start "$db" >/dev/null
+  else
+    docker run --detach --name "$db" --network "$db" --volume "$db:/var/lib/postgresql/data" \
+      --env-file "$DB_ENV" --env POSTGRES_USER=chartline \
+      --memory 256m --security-opt no-new-privileges:true \
+      --restart unless-stopped --log-opt max-size=10m --log-opt max-file=3 postgres:17-alpine >/dev/null
+  fi
+  for _ in $(seq "${WAIT_SECONDS:-60}"); do
+    # 처음 준비하는 동안에는 소켓으로만 답한다
+    if docker exec "$db" pg_isready --quiet --host 127.0.0.1 --username chartline; then return; fi
+    sleep 1
+  done
+  # DB 의 로그에는 저장한 값이 남을 수 있다. Actions 의 로그는 누구나 보므로 찍지 않는다
+  echo "DB 가 켜지지 않는다. 서버에서 docker logs $db 를 본다" >&2
+  return 1
+}
 
 case $1 in
   start)
@@ -13,9 +43,15 @@ case $1 in
     if [ -f "${ENV_FILE:=/opt/chartline/deploy/.env}" ]; then . "$ENV_FILE"; fi
     set +a
     docker pull --quiet "$image" >/dev/null
+    start_db
+    # 옛 앱이 아직 돌고 있다. 실패하면 여기서 멈춰 옛 앱을 그대로 둔다
+    # DB 를 넣기 전의 이미지로 되돌릴 때는 alembic 이 없다
+    docker run --rm --network "$db" --env DATABASE_URL "$image" \
+      sh -c 'if command -v alembic >/dev/null; then alembic upgrade head; fi'
     docker rm --force "$name" >/dev/null 2>&1 || true
     # 제한은 ../compose.yml 과 같다
-    docker run --detach --name "$name" --publish "$port:8000" --env DATA_GO_KR_SERVICE_KEY \
+    docker run --detach --name "$name" --network "$db" --publish "$port:8000" \
+      --env DATA_GO_KR_SERVICE_KEY --env DATABASE_URL \
       --memory 1g --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges:true \
       --restart unless-stopped --log-opt max-size=10m --log-opt max-file=3 "$image" >/dev/null
     for _ in $(seq "${WAIT_SECONDS:-60}"); do

@@ -1,0 +1,65 @@
+"""로그인한 사람과 그가 적어 둔 것(ADR 0038). 스키마를 바꾸면 app/migrations 에 마이그레이션을 더한다."""
+
+from datetime import datetime
+from typing import Any, ClassVar
+from uuid import UUID, uuid4
+
+from sqlalchemy import DateTime, ForeignKey, MetaData, UniqueConstraint, func
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+
+
+class Base(DeclarativeBase):
+    # 제약의 이름을 정해 두어야 나중에 마이그레이션에서 가리킬 수 있다
+    metadata = MetaData(
+        naming_convention={
+            "pk": "pk_%(table_name)s",
+            "fk": "fk_%(table_name)s_%(column_0_name)s",
+            "uq": "uq_%(table_name)s_%(column_0_N_name)s",
+            "ix": "ix_%(table_name)s_%(column_0_N_name)s",
+        }
+    )
+    type_annotation_map: ClassVar[dict[Any, Any]] = {
+        datetime: DateTime(timezone=True),
+        dict[str, Any] | list[Any]: JSONB,
+    }
+
+
+class User(Base):
+    """로그인은 인증 서버가 맡는다. 비밀번호와 이메일을 두지 않는다."""
+
+    __tablename__ = "users"
+    __table_args__ = (UniqueConstraint("issuer", "subject"),)
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    issuer: Mapped[str]
+    subject: Mapped[str]
+    nickname: Mapped[str]
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class Session(Base):
+    __tablename__ = "sessions"
+
+    token_hash: Mapped[bytes] = mapped_column(
+        primary_key=True
+    )  # 쿠키 값의 SHA-256. 원문은 두지 않는다
+    user_id: Mapped[UUID] = mapped_column(ForeignKey(User.id, ondelete="CASCADE"), index=True)
+    sid: Mapped[str | None] = mapped_column(
+        index=True
+    )  # 인증 서버의 세션. 로그아웃 알림이 가리킨다
+    id_token: Mapped[str]  # 로그아웃할 때 인증 서버에 보낸다
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    expires_at: Mapped[datetime] = mapped_column(index=True)
+
+
+class UserData(Base):
+    """종류(관심종목, 보유 종목 등)마다 JSON 한 건. 모양은 저장하기 전에 검사한다."""
+
+    __tablename__ = "user_data"
+
+    user_id: Mapped[UUID] = mapped_column(ForeignKey(User.id, ondelete="CASCADE"), primary_key=True)
+    kind: Mapped[str] = mapped_column(primary_key=True)
+    value: Mapped[dict[str, Any] | list[Any]]
+    version: Mapped[int]  # 다른 기기가 먼저 바꿨는지 본다
+    updated_at: Mapped[datetime] = mapped_column(server_default=func.now(), onupdate=func.now())

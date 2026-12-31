@@ -7,12 +7,14 @@ cd "$(dirname "$0")"
 tmp=$(mktemp --directory)
 image=localhost:5001/chartline
 cleanup() {
-  docker rm --force chartline-blue chartline-green chartline-registry-gcp >/dev/null 2>&1 || true
-  docker image rm --force "$image:good" "$image:bad" >/dev/null 2>&1 || true
+  docker rm --force chartline-blue chartline-green chartline-db chartline-registry-gcp >/dev/null 2>&1 || true
+  docker volume rm chartline-db >/dev/null 2>&1 || true
+  docker network rm chartline-db >/dev/null 2>&1 || true
+  docker image rm --force "$image:good" "$image:bad" "$image:stuck" "$image:old" >/dev/null 2>&1 || true
   rm -rf "$tmp"
 }
-if [ -n "$(docker ps --all --quiet --filter name='^chartline-(blue|green)$')" ]; then
-  echo "chartline-blue 나 green 이 이미 있다. 서버라면 돌리지 않는다" >&2
+if [ -n "$(docker ps --all --quiet --filter name='^chartline-(blue|green|db)$')$(docker volume ls --quiet --filter name='^chartline-db$')" ]; then
+  echo "chartline-blue, green, db 가운데 이미 있는 것이 있다. 서버라면 돌리지 않는다" >&2
   exit 1
 fi
 trap cleanup EXIT
@@ -46,7 +48,7 @@ case "$1 $2 $3" in
 esac
 FAKE
 chmod +x "$tmp/bin/gcloud"
-export PATH="$tmp/bin:$PATH" STATE="$tmp/state" ENV_FILE="$tmp/none"
+export PATH="$tmp/bin:$PATH" STATE="$tmp/state" ENV_FILE="$tmp/none" DB_ENV="$tmp/db.env"
 export DRAIN_SECONDS=0 SETTLE_SECONDS=0 POLL_SECONDS=1 HEALTH_TRIES=3 WAIT_SECONDS=30
 
 docker run --detach --name chartline-registry-gcp --publish 127.0.0.1:5001:5000 registry:2 >/dev/null
@@ -54,6 +56,10 @@ until curl --silent --noproxy '*' --output /dev/null localhost:5001/v2/; do slee
 docker tag chartline:test "$image:good" && docker push --quiet "$image:good" >/dev/null
 printf 'FROM chartline:test\nCMD ["false"]\n' | docker build --quiet --tag "$image:bad" - >/dev/null
 docker push --quiet "$image:bad" >/dev/null
+printf 'FROM chartline:test\nUSER root\nRUN echo "raise SystemExit(1)" >app/migrations/env.py\nUSER nobody\n' | docker build --quiet --tag "$image:stuck" - >/dev/null
+docker push --quiet "$image:stuck" >/dev/null
+printf 'FROM chartline:test\nUSER root\nRUN rm "$(command -v alembic)"\nUSER nobody\n' | docker build --quiet --tag "$image:old" - >/dev/null
+docker push --quiet "$image:old" >/dev/null
 
 # 붙은 쪽과 돌고 있는 컨테이너가 모두 $1 하나인지
 only() {
@@ -61,16 +67,23 @@ only() {
   on=$(ls "$STATE") running=$(docker ps --format '{{.Names}}' --filter name='^chartline-(blue|green)$')
   [ "$on" = "$1" ] && [ "$running" = "chartline-$1" ] || { echo "$1 만 있어야 한다: 붙음=$on 실행=$running" >&2; exit 1; }
 }
+sql() { docker exec chartline-db psql --username chartline --quiet --tuples-only --no-align --command "$1"; }
 fails() { if ./release.sh "$1"; then echo "실패해야 한다" >&2; exit 1; fi; }
 
 echo "== 처음"
 ./release.sh "$image:good"
 only blue
+[ "$(stat --format %a "$DB_ENV")" = 600 ]
+[ -z "$(docker port chartline-db)" ]
+sql "insert into users (id, issuer, subject, nickname) values (gen_random_uuid(), 'i', 's', 'n')"
 echo "== 바꾸기"
 ./release.sh "$image:good"
 only green
 echo "== 켜지지 않는 이미지"
 WAIT_SECONDS=3 fails "$image:bad"
+only green
+echo "== 마이그레이션이 실패하는 이미지"
+fails "$image:stuck"
 only green
 # 실패하는 상황을 만드는 파일: sick 비정상, full 붙이기 실패, broken 붙은 쪽 조회 실패
 for trouble in sick full broken; do
@@ -91,4 +104,13 @@ done
 echo "== 둘 다 붙음: 죽은 blue 를 바꾼다"
 ./release.sh "$image:good"
 only blue
+echo "== 되돌리기: DB 를 넣기 전의 이미지"
+./release.sh "$image:old"
+only green
+echo "== 되돌리기: DB 가 이미지보다 새것"
+sql "update alembic_version set version_num = 'later'"
+./release.sh "$image:good"
+only blue
+echo "== 여러 번 바꿔도 DB 는 그대로다"
+[ "$(sql 'select count(*) from users')" = 1 ]
 echo "통과"
