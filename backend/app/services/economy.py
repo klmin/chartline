@@ -19,6 +19,7 @@ from app.analysis.economy import (
 from app.core.cache import TtlCache
 from app.market import bls_schedule
 from app.market.fomc import MEETINGS, Meeting
+from app.market.http import ProviderError
 from app.market.port import PolicyRateHistorySource, ReleaseDateSource, SeriesSource
 from app.market.schemas import PolicyRate
 from app.services.latest import Latest
@@ -220,22 +221,27 @@ class EconomyService:
         def part[T](
             name: str,
             load: Callable[[], Awaitable[T]],
-            dates: Callable[[], Mapping[str, list[datetime]]] = dict,
+            dates: Callable[[], Mapping[str, list[datetime]] | None] = dict,
         ) -> Latest[T]:
+            def ttl() -> float:
+                if (known := dates()) is None:
+                    return RETRY_SECONDS  # 발표가 지났는지 알 수 없다. 발표일을 받을 때까지 자주 묻는다
+                return refresh_after(now(), (at for days in known.values() for at in days))
+
             return Latest(
                 name,
                 load,
                 fresh,
-                lambda: refresh_after(now(), (at for days in dates().values() for at in days)),
+                ttl,
                 retry_seconds=RETRY_SECONDS,
                 timeout_seconds=TIMEOUT_SECONDS,
             )
 
         self._bea_dates = part(releases.name, releases.dates)
         self._decision = part(rates.name, self._load_decision)
-        dates: dict[Agency, Callable[[], Mapping[str, list[datetime]]]] = {
+        dates: dict[Agency, Callable[[], Mapping[str, list[datetime]] | None]] = {
             "bls": lambda: bls_schedule.RELEASES,
-            "bea": lambda: self._bea_dates.value or {},
+            "bea": lambda: self._bea_dates.value,
         }
         self._groups = {
             group: part(source.name, self._loader(group, source), dates[GROUPS[group].agency])
@@ -266,8 +272,19 @@ class EconomyService:
 
         async def load() -> _Received:
             now = self._now()
-            # 1월에는 지난해 11월이 최근이다. 그 앞 달의 1년 전까지 있어야 한다
-            return _Received(now, await source.series(codes, now.year - 2, now.year))
+            first = (
+                now.year - 2
+            )  # 1월에는 지난해 11월이 최근이다. 그 앞 달의 1년 전까지 있어야 한다
+            # 값이 없는 해를 함께 물으면 BLS 가 나머지 해도 주는지 문서로 알 수 없다. 1월에는 올해를 묻지 않고,
+            # 1월 값이 나오는 2월에는 올해까지 물어 실패하면 지난해까지만 다시 묻는다
+            last = months_before(now.date().replace(day=1), 1)
+            try:
+                series = await source.series(codes, first, last.year)
+            except ProviderError:
+                if last.month > 1:
+                    raise
+                series = await source.series(codes, first, last.year - 1)
+            return _Received(now, series)
 
         return load
 
