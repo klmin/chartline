@@ -8,7 +8,7 @@ import pytest
 
 from app.market.http import ProviderError
 from app.market.yahoo_session import YahooResponseError
-from app.market.yahoo_stocks import SIZE, YahooStocks, query, to_stock, to_stocks
+from app.market.yahoo_stocks import SIZE, YahooStocks, query, short_name, to_stock, to_stocks
 
 from .fakes import NO_WAIT
 
@@ -47,7 +47,7 @@ def quote_body(*rows: Any) -> dict[str, Any]:
 def test_reads_row() -> None:
     stock = to_stock(row())
     assert stock is not None
-    assert (stock.code, stock.name, stock.price) == ("NVDA", "NVIDIA Corporation", 134.5072)
+    assert (stock.code, stock.name, stock.price) == ("NVDA", "NVIDIA", 134.5072)
     assert stock.change_rate == pytest.approx(-0.0158)
     assert stock.turnover == pytest.approx((134.5072 + 137 + 134) / 3 * 61690410)
     assert (stock.market_cap, stock.shares) == (3228172800000, 24000000000)
@@ -195,3 +195,19 @@ async def test_live_stocks() -> None:
         assert apple.shares
     finally:
         source.close()
+
+
+@pytest.mark.parametrize(
+    ("company", "name"),
+    [
+        ("Anthropic, PBC Class A Common Stock", "Anthropic"),
+        ("Marvell Technology, Inc.", "Marvell Technology"),
+        ("Nebius Group N.V.", "Nebius Group"),
+        ("Seagate Technology Holdings plc", "Seagate Technology Holdings"),
+        ("Freeport-McMoRan Inc.", "Freeport-McMoRan"),
+        ("Costco", "Costco"),  # 낱말 끝의 co 는 떼지 않는다
+        ("Inc.", "Inc."),
+    ],
+)
+def test_short_name(company: str, name: str) -> None:
+    assert short_name(company) == name

@@ -9,6 +9,7 @@ import {
   type RateDecision,
   type Reading,
 } from "@/lib/api/economy";
+import { daysLeftText, koreaDaysLeft } from "@/lib/earnings";
 import { periodText, rangeText, valueText } from "@/lib/economy";
 import { changeText, koreaTimeText } from "@/lib/fed-rates";
 
@@ -71,11 +72,16 @@ function Events({
 }
 
 function EventList({ events }: Pick<Calendar, "events">) {
+  const now = new Date();
   return (
     <ul>
       {events.map(({ name, at }) => (
         <li key={name + at}>
-          {name} <time dateTime={at}>{koreaTimeText(at)}</time>
+          {name}{" "}
+          <span>
+            <small>{daysLeftText(koreaDaysLeft(at, now))}</small>{" "}
+            <time dateTime={at}>{koreaTimeText(at)}</time>
+          </span>
         </li>
       ))}
     </ul>

@@ -4778,6 +4778,7 @@
               "enum": [
                 "index",
                 "sector",
+                "industry",
                 "theme",
                 "dividend",
                 "bond",

@@ -195,60 +195,63 @@ function SymbolChart({ code }: { code: string }) {
                 </button>
               ))}
             </div>
-            <button
-              type="button"
-              aria-pressed={log}
-              className="toggle"
-              onClick={() => setSettings((s) => ({ ...s, log: !s.log }))}
-            >
-              로그 눈금
-            </button>
-            {data?.turnover && (
+            {/* 좁은 화면에서는 한 줄로 두고 옆으로 민다 */}
+            <div className="options">
               <button
                 type="button"
-                aria-pressed={turnover}
+                aria-pressed={log}
                 className="toggle"
-                onClick={() => setSettings((s) => ({ ...s, turnover: !s.turnover }))}
+                onClick={() => setSettings((s) => ({ ...s, log: !s.log }))}
               >
-                거래대금 막대
+                로그 눈금
               </button>
-            )}
-            {!!data?.dividends.length && (
-              <button
-                type="button"
-                aria-pressed={dividends}
-                className="toggle"
-                onClick={() => setSettings((s) => ({ ...s, dividends: !s.dividends }))}
-              >
-                배당락일
-              </button>
-            )}
-            {hasEarnings && (
-              <button
-                type="button"
-                aria-pressed={settings.earnings}
-                className="toggle"
-                onClick={() => setSettings((s) => ({ ...s, earnings: !s.earnings }))}
-              >
-                실적 발표일
-              </button>
-            )}
-            {paid !== undefined && (
-              <button
-                type="button"
-                aria-pressed={cost}
-                className="toggle"
-                onClick={() => setSettings((s) => ({ ...s, cost: !s.cost }))}
-              >
-                산 가격 선
-              </button>
-            )}
-            {data && data.candles.length > 0 && (
-              <button type="button" onClick={() => priceChart.current?.save()}>
-                이미지 저장
-              </button>
-            )}
-            <FullscreenButton target={layout} />
+              {data?.turnover && (
+                <button
+                  type="button"
+                  aria-pressed={turnover}
+                  className="toggle"
+                  onClick={() => setSettings((s) => ({ ...s, turnover: !s.turnover }))}
+                >
+                  거래대금 막대
+                </button>
+              )}
+              {!!data?.dividends.length && (
+                <button
+                  type="button"
+                  aria-pressed={dividends}
+                  className="toggle"
+                  onClick={() => setSettings((s) => ({ ...s, dividends: !s.dividends }))}
+                >
+                  배당락일
+                </button>
+              )}
+              {hasEarnings && (
+                <button
+                  type="button"
+                  aria-pressed={settings.earnings}
+                  className="toggle"
+                  onClick={() => setSettings((s) => ({ ...s, earnings: !s.earnings }))}
+                >
+                  실적 발표일
+                </button>
+              )}
+              {paid !== undefined && (
+                <button
+                  type="button"
+                  aria-pressed={cost}
+                  className="toggle"
+                  onClick={() => setSettings((s) => ({ ...s, cost: !s.cost }))}
+                >
+                  산 가격 선
+                </button>
+              )}
+              {data && data.candles.length > 0 && (
+                <button type="button" onClick={() => priceChart.current?.save()}>
+                  이미지 저장
+                </button>
+              )}
+              <FullscreenButton target={layout} />
+            </div>
             <ButtonHelp turnover={!!data?.turnover} />
             {/* 자리를 차지하면 단추 줄이 바뀌어 차트가 밀린다. 눈에는 카드 위쪽의 줄로 보인다(globals.css) */}
             <span aria-live="polite" className="visually-hidden">

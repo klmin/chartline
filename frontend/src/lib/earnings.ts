@@ -58,6 +58,12 @@ const DAY = new Intl.DateTimeFormat("ko-KR", {
 /** "1월 28일 (목)" */
 export const dayText = (date: string) => DAY.format(new Date(date));
 
+const KOREA_DAY = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Seoul" });
+
+/** 한국 날짜로 며칠 뒤인지 */
+export const koreaDaysLeft = (at: string, now: Date) =>
+  (Date.parse(KOREA_DAY.format(new Date(at))) - Date.parse(KOREA_DAY.format(now))) / 86_400_000;
+
 /** "오늘", "내일", "30일 뒤" */
 export const daysLeftText = (days: number) =>
   days <= 0 ? "오늘" : days === 1 ? "내일" : `${days}일 뒤`;

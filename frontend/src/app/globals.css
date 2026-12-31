@@ -1368,6 +1368,68 @@ a.quote:hover {
   font-size: 0.875rem;
 }
 
+.chart-layout .options {
+  display: contents;
+}
+
+@media (max-width: 600px) {
+  /* 단추가 네 줄이 되면 차트가 첫 화면 밖으로 밀린다 */
+  .chart-layout .options {
+    display: flex;
+    flex: 0 0 100%;
+    gap: 8px;
+    order: 1; /* 단추 설명은 봉 단추 옆에 둔다 */
+    overflow-x: auto;
+    margin-inline: -16px;
+    padding: 3px 16px; /* 초점 테두리가 잘리지 않게 */
+    flex-basis: calc(100% + 32px);
+    scrollbar-width: none;
+  }
+
+  .chart-layout .options > * {
+    flex: none;
+  }
+
+  .year-range {
+    display: grid;
+    grid-template-columns: auto minmax(24px, 1fr) auto;
+    gap: 2px 12px;
+  }
+
+  .year-range small {
+    display: grid;
+  }
+
+  .year-range > small {
+    grid-column: 1 / -1;
+  }
+
+  .year-range .end:last-of-type {
+    text-align: right;
+  }
+
+  .year-range .track {
+    width: auto;
+  }
+
+  .day-info dl {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px;
+  }
+
+  .day-info .move {
+    font-size: 11px;
+    letter-spacing: -0.03em;
+  }
+}
+
+/* 손가락으로 누르기에는 글자 높이가 낮다 */
+@media (pointer: coarse) {
+  summary {
+    padding-block: 8px;
+  }
+}
+
 main:not(.home) > .symbol-search {
   max-width: 480px;
   margin-bottom: 0.75rem;
@@ -1673,6 +1735,11 @@ main:not(.home) > .symbol-search {
   flex-wrap: wrap;
   justify-content: space-between;
   gap: 0 8px;
+}
+
+.events small {
+  margin-right: 6px;
+  color: var(--accent);
 }
 
 .events time {
