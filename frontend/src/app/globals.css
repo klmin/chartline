@@ -1762,6 +1762,41 @@ main:not(.home) > .symbol-search {
   font-size: 13px;
 }
 
+.fed-rates .dates li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 8px;
+}
+
+/* 출처와 기관이 정한 문구. 값과 섞여 읽히지 않게 떼어 둔다 */
+.sources {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.sources h3 {
+  margin: 0;
+  font-size: 12px;
+}
+
+:is(.results, .fed-rates) .sources ul {
+  display: grid;
+  gap: 2px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sources .notice {
+  margin: 8px 0 0;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
 .results .decision {
   margin: 8px 0 12px;
   padding: 10px 12px;
@@ -1774,7 +1809,16 @@ main:not(.home) > .symbol-search {
 }
 
 .results .decision strong {
-  font-size: 18px;
+  display: block;
+  font-size: 20px;
+}
+
+.results .decision small {
+  margin-top: 4px;
+}
+
+.results .decision small + small {
+  margin-top: 0;
 }
 
 .results th span {
