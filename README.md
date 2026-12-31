@@ -27,7 +27,7 @@
 | 백테스트 | 고른 매매 방식을 과거 시세로 계산해 단순 보유와 비교. 분할매수가 아니면 아무 날이나 샀을 때와도 비교 |
 | 살 수량 | 잃어도 되는 금액과 손절가로 몇 주를 살지 계산 |
 | 배당·실적 발표일 | 연도별 배당과 배당수익률, 지난 실적 발표일과 다음 발표일 |
-| 시황판 | 주요 지수·환율·금리·원자재·코인의 등락, 미국 시장 심리 점수, 미국 기준금리와 다음 회의의 어림 확률 |
+| 시황판 | 주요 지수·환율·금리·원자재·코인의 등락, 미국 시장 심리 점수, 미국 기준금리와 다음 회의의 어림 확률, 미국 업종지수의 등락, 업종·테마·채권·국내 등 대표 ETF 의 흐름, 배수별 레버리지·인버스 ETF, S&P 500 가운데 오르는 종목의 비율 |
 | 관심종목 | 국내·미국·코인으로 나눠 보기, 종목 메모, 실적 발표 일정 |
 | 내 가격선 | 산 가격·목표가를 직접 적어 차트에 긋고, 그 가격에 닿으면 알린다 |
 | 보유 종목 | 평가금액과 손익, 원화로 합친 금액과 비중, 1년 배당, 해마다의 판 기록과 손익 |
@@ -95,5 +95,6 @@ deploy/     공개 서버에 올리는 설정
 
 - 시세는 [yfinance](https://github.com/ranaroussi/yfinance) 로 Yahoo Finance 에서 받습니다. 비공식 경로라 값이 늦거나 빠질 수 있고, 받은 시세를 다시 배포할 권리는 없습니다. 개인 용도로만 쓰세요.
 - 국내 종목 목록은 금융위원회 KRX상장종목정보(공공데이터포털)를 씁니다.
+- S&P 500 종목 목록은 위키백과의 [List of S&P 500 companies](https://en.wikipedia.org/wiki/List_of_S%26P_500_companies)를 옮긴 [datasets/s-and-p-500-companies](https://github.com/datasets/s-and-p-500-companies)(CC BY-SA 4.0)를 계산할 때만 받아 씁니다.
 - 미국 기준금리는 뉴욕 연준, 회의 일정과 보도자료는 연준(federalreserve.gov), GDP·PCE 발표일은 미국 경제분석국(BEA)에서 받습니다. 다음 회의의 확률은 야후의 선물 시세로 직접 계산한 어림값이며 CME FedWatch 가 아닙니다. `FED_OUTLOOK_ENABLED=false` 로 확률만 끌 수 있습니다. The Effective Federal Funds Rate data is subject to the [Terms of Use](https://www.newyorkfed.org/privacy/termsofuse) posted at newyorkfed.org. The New York Fed is not responsible for publication of the Effective Federal Funds Rate data by chartline, does not sanction or endorse any particular republication, and has no liability for your use.
 - 차트는 [TradingView Lightweight Charts™](https://github.com/tradingview/lightweight-charts) 로 그립니다. Copyright (c) TradingView, Inc. https://www.tradingview.com/

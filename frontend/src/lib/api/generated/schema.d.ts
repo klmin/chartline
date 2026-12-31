@@ -159,6 +159,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/market/breadth": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Breadth
+         * @description S&P 500 의 시장 폭(ADR 0039). 기다리지 않고 지금 있는 값을 준다
+         */
+        get: operations["get_breadth_api_market_breadth_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/market/dividends": {
         parameters: {
             query?: never;
@@ -191,6 +211,46 @@ export interface paths {
          * @description 고른 종목들의 다음 실적 발표일. 받지 못한 종목은 failed 다. 응답은 요청한 순서다
          */
         get: operations["get_earnings_schedule_api_market_earnings_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/market/etfs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Etfs
+         * @description 대표 ETF 한 묶음(ADR 0039). 일봉은 기다리지 않는다. 받지 못한 값은 null 이다
+         */
+        get: operations["get_etfs_api_market_etfs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/market/leverage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Leverage
+         * @description 업종·지수마다 배수별 ETF 와 오늘 등락(ADR 0039)
+         */
+        get: operations["get_leverage_api_market_leverage_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -251,6 +311,26 @@ export interface paths {
          * @description 미국 기준금리와 연준 일정(ADR 0040). 확률은 선물 가격으로 직접 계산한 참고값이고 매매 신호가 아니다
          */
         get: operations["get_rates_api_market_rates_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/market/sectors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Sectors
+         * @description S&P 500 업종지수 11개의 오늘 등락(ADR 0039)
+         */
+        get: operations["get_sectors_api_market_sectors_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -542,6 +622,50 @@ export interface components {
             upper: (number | null)[];
         };
         /**
+         * Breadth
+         * @description 매매 신호가 아닌 참고값이다. 분할만 반영하고 배당은 반영하지 않은 종가로 계산한다
+         */
+        Breadth: {
+            above_20: components["schemas"]["Share"];
+            above_200: components["schemas"]["Share"];
+            above_50: components["schemas"]["Share"];
+            /** Advancing */
+            advancing: number;
+            /**
+             * As Of
+             * Format: date
+             * @description 계산에 쓴 마지막 거래일(확정된 봉만 쓴다)
+             */
+            as_of: string;
+            /** Counted */
+            counted: number;
+            /** Declining */
+            declining: number;
+            /**
+             * Missing
+             * @description 시세를 받지 못해 뺀 종목 수
+             */
+            missing: number;
+            /** @description 종가가 앞선 52주의 어느 종가보다 높은 종목 */
+            new_high: components["schemas"]["Share"];
+            new_low: components["schemas"]["Share"];
+            /** @description RSI(14) 70 이상 */
+            overbought: components["schemas"]["Share"];
+            /** @description RSI(14) 30 이하 */
+            oversold: components["schemas"]["Share"];
+            /** Source */
+            source: string;
+        };
+        /**
+         * BreadthReport
+         * @description breadth 가 null 이면 아직 계산하지 못했다. failed 면 마지막 시도가 실패했고 breadth 는 전에 계산한 값이다
+         */
+        BreadthReport: {
+            breadth: components["schemas"]["Breadth"] | null;
+            /** Failed */
+            failed: boolean;
+        };
+        /**
          * BuyStepOut
          * @description 분할매수 한 차수(ADR 0011). 비중은 금액 기준이고 모든 차수의 합이 1 이다.
          *
@@ -743,6 +867,76 @@ export interface components {
             period: number;
         };
         /**
+         * Etf
+         * @description 비율은 0.01 = 1%. change_rate 말고는 as_of 까지의 수정주가(분할·배당 반영) 종가로 계산한다.
+         *     아직 받지 못했거나 봉이 모자라면 null
+         */
+        Etf: {
+            /**
+             * As Of
+             * @description 묶음의 as_of 와 다르면 이 ETF 만 늦은 것이다
+             */
+            as_of: string | null;
+            /**
+             * Change Rate
+             * @description 지금 값의 전 거래일 종가 대비
+             */
+            change_rate: number | null;
+            /** Code */
+            code: string;
+            /**
+             * From Average
+             * @description 50일 이동평균에서 떨어진 비율
+             */
+            from_average: number | null;
+            /** Name */
+            name: string;
+            /**
+             * Return 20
+             * @description 20거래일 수익률. base 가 있으면 그 수익률을 뺀 것
+             */
+            return_20: number | null;
+            /** Return 60 */
+            return_60: number | null;
+            /**
+             * Rsi
+             * @description RSI(14)
+             */
+            rsi: number | null;
+        };
+        /**
+         * EtfGroup
+         * @description 매매 신호가 아닌 참고값이다. return_20 이 높은 순
+         */
+        EtfGroup: {
+            /**
+             * As Of
+             * @description 가장 많은 ETF 의 as_of
+             */
+            as_of: string | null;
+            /**
+             * Base
+             * @description 수익률을 견준 ETF
+             */
+            base: string | null;
+            /** Base Change Rate */
+            base_change_rate: number | null;
+            /** Items */
+            items: components["schemas"]["Etf"][];
+            /**
+             * Pending
+             * @description 뒤에서 일봉을 받는 중이다. 곧 다시 물으면 채워진다
+             */
+            pending: boolean;
+            /**
+             * Quoted At
+             * @description change_rate 가운데 가장 최근 시각
+             */
+            quoted_at: string | null;
+            /** Source */
+            source: string;
+        };
+        /**
          * ExtendedQuote
          * @description 프리마켓이나 애프터마켓의 마지막 가격. change_rate 는 바로 앞 정규장 종가 대비 비율, at 은 그 5분봉의 시각(UTC)
          */
@@ -933,6 +1127,34 @@ export interface components {
             volume_ma: {
                 [key: string]: (number | null)[];
             };
+        };
+        /** Leverage */
+        Leverage: {
+            /** Quoted At */
+            quoted_at: string | null;
+            /** Rows */
+            rows: components["schemas"]["LeverageRow"][];
+            /** Source */
+            source: string;
+        };
+        /** LeverageEtf */
+        LeverageEtf: {
+            /** Change Rate */
+            change_rate: number | null;
+            /** Code */
+            code: string;
+        };
+        /**
+         * LeverageRow
+         * @description etfs 는 1배, 2배, 3배, 인버스, 인버스 2배, 인버스 3배 순서다. 상품이 없으면 null
+         */
+        LeverageRow: {
+            /** Etfs */
+            etfs: (components["schemas"]["LeverageEtf"] | null)[];
+            /** Name */
+            name: string;
+            /** Note */
+            note: string | null;
         };
         /** LoggedOut */
         LoggedOut: {
@@ -1368,6 +1590,31 @@ export interface components {
             /** @description 발표일이 없거나 받지 못했으면 null */
             next: components["schemas"]["NextEarnings"] | null;
         };
+        /** SectorIndex */
+        SectorIndex: {
+            /**
+             * Change Rate
+             * @description 전 거래일 종가 대비(0.01 = 1%). 모르면 null
+             */
+            change_rate: number | null;
+            /** Name */
+            name: string;
+        };
+        /**
+         * SectorIndexes
+         * @description S&P 500 의 11개 업종지수. 많이 오른 순
+         */
+        SectorIndexes: {
+            /** Items */
+            items: components["schemas"]["SectorIndex"][];
+            /**
+             * Quoted At
+             * @description change_rate 가운데 가장 최근 시각
+             */
+            quoted_at: string | null;
+            /** Source */
+            source: string;
+        };
         /** SentimentFactor */
         SentimentFactor: {
             /**
@@ -1387,6 +1634,16 @@ export interface components {
              * @description 비율(0.01 = 1%)
              */
             value: number;
+        };
+        /**
+         * Share
+         * @description total 은 계산할 수 있던 종목 수. 상장한 지 얼마 안 된 종목은 빠진다
+         */
+        Share: {
+            /** Count */
+            count: number;
+            /** Total */
+            total: number;
         };
         /**
          * StochasticLines
@@ -1878,6 +2135,26 @@ export interface operations {
             };
         };
     };
+    get_breadth_api_market_breadth_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BreadthReport"];
+                };
+            };
+        };
+    };
     get_trailing_dividends_api_market_dividends_get: {
         parameters: {
             query: {
@@ -1939,6 +2216,64 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+        };
+    };
+    get_etfs_api_market_etfs_get: {
+        parameters: {
+            query: {
+                group: "index" | "sector" | "theme" | "dividend" | "bond" | "commodity" | "country" | "domestic";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EtfGroup"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_leverage_api_market_leverage_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Leverage"];
+                };
+            };
+            /** @description 시세 제공처 장애 */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -2025,6 +2360,33 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["FedRates"];
                 };
+            };
+        };
+    };
+    get_sectors_api_market_sectors_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SectorIndexes"];
+                };
+            };
+            /** @description 시세 제공처 장애 */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

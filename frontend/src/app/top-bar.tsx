@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
+import { isMarketPath } from "./market-tabs";
 import { SymbolSearch } from "./symbol-search";
 import { ThemeButton } from "./theme-button";
 
@@ -34,15 +35,22 @@ export function TopBar() {
             key={href}
             href={href}
             aria-current={
-              (href === "/" ? path === "/" : path.startsWith(href)) ? "page" : undefined
+              (href === "/" ? isMarketPath(path) : path.startsWith(href)) ? "page" : undefined
             }
           >
             {label}
           </Link>
         ))}
       </nav>
-      {/* 이 바는 화면을 옮겨도 남는다. 화면마다 새 검색 칸을 두어 친 글자와 열린 목록을 넘기지 않는다 */}
-      {!comparing && <SymbolSearch key={path} autoFocus={path === "/"} onPick={leaveInput} />}
+      {/* 이 바는 화면을 옮겨도 남는다. 화면마다 새 검색 칸을 두어 친 글자와 열린 목록을 넘기지 않는다.
+          시황판의 탭끼리는 같은 칸을 둔다. 새로 두면 누른 탭에서 초점을 뺏는다 */}
+      {!comparing && (
+        <SymbolSearch
+          key={isMarketPath(path) ? "/" : path}
+          autoFocus={path === "/"}
+          onPick={leaveInput}
+        />
+      )}
       <ThemeButton />
     </div>
   );
