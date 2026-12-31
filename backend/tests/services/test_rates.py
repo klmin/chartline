@@ -4,7 +4,6 @@ from datetime import UTC, date, datetime, timedelta
 
 import pytest
 
-from app.core.cache import TtlCache
 from app.market.fomc import MEETINGS, Meeting
 from app.market.http import ProviderError
 from app.market.schemas import PolicyRate, PressRelease, Quote
@@ -220,7 +219,7 @@ def service(
         dates,
         news,
         provider if futures else None,
-        TtlCache(ttl_seconds=3600, clock=lambda: seconds[0]),
+        clock=lambda: seconds[0],
         now=lambda: NOW,
     )
 

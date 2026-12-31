@@ -1833,3 +1833,110 @@ main:not(.home) > .symbol-search {
 .reminder > span {
   flex: 1 1 260px;
 }
+
+.ranking table {
+  width: 100%;
+  margin-bottom: 8px;
+  border-collapse: collapse;
+}
+
+.ranking th,
+.ranking td {
+  padding: 6px 0 6px 8px;
+  border-top: 1px solid var(--border);
+  text-align: right;
+}
+
+.ranking td {
+  white-space: nowrap;
+}
+
+.ranking thead th {
+  white-space: nowrap;
+  border-top: 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.ranking tr > :first-child {
+  width: 2em;
+  padding-left: 0;
+}
+
+.ranking tr > :nth-child(2) {
+  text-align: left;
+}
+
+.ranking thead small {
+  display: block;
+}
+
+.ranking tbody a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.ranking tbody a:hover b {
+  color: var(--accent);
+}
+
+@media (max-width: 600px) {
+  .ranking > .card {
+    padding-inline: 10px;
+  }
+
+  .ranking table {
+    font-size: 12px;
+    letter-spacing: -0.02em;
+  }
+
+  .ranking th,
+  .ranking td {
+    padding-left: 3px;
+  }
+
+  .ranking .symbol-name {
+    --icon: 18px;
+
+    gap: 5px;
+  }
+}
+
+.symbol-info dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 28px;
+  margin: 0;
+}
+
+.symbol-info dt {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.symbol-info dd {
+  margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.symbol-info dd small {
+  margin-left: 6px;
+  font-weight: 400;
+}
+
+.symbol-info > p {
+  margin: 6px 0 0;
+}
+
+.symbol-info details {
+  margin-top: 4px;
+}
+
+.symbol-info details dl {
+  margin-top: 8px;
+}
+
+.symbol-info details a {
+  margin-right: 16px;
+}

@@ -4,7 +4,6 @@ from datetime import UTC, date, datetime, timedelta
 
 import pytest
 
-from app.core.cache import TtlCache
 from app.market.http import ProviderError
 from app.market.schemas import PolicyRate
 from app.services import economy
@@ -80,7 +79,7 @@ class Fake:
             {group: FakeSeries(self, group) for group in groups},
             FakeDates(self),
             FakeRates(self),
-            TtlCache(ttl_seconds=1, clock=lambda: self.seconds),
+            clock=lambda: self.seconds,
             now=lambda: self.now,
         )
 

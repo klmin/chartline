@@ -5,6 +5,7 @@ from collections import Counter
 from collections.abc import Callable, Mapping
 
 from starlette.responses import JSONResponse
+from starlette.routing import compile_path
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 API = "/api/"
@@ -24,7 +25,10 @@ class RateLimit:
     ) -> None:
         self.app = app
         self._limit = limit
-        self._path_limits = path_limits or {}  # 한 번에 시세를 많이 부르는 경로는 따로 더 적게
+        # 시세를 많이 부르는 경로는 따로 더 적게. "/api/symbols/{code}/profile" 처럼 적으면 종목을 바꿔도 함께 센다
+        self._path_limits = [
+            (path, compile_path(path)[0], limit) for path, limit in (path_limits or {}).items()
+        ]
         self._window = window_seconds
         self._clock = clock
         self._counts: Counter[tuple[str, str]] = Counter()
@@ -48,9 +52,9 @@ class RateLimit:
             self._resets_at = now + self._window
         client = scope["client"]
         ip = client[0] if client else ""
-        path = scope["path"]
-        return self._count(ip, API) > self._limit or (
-            path in self._path_limits and self._count(ip, path) > self._path_limits[path]
+        return self._count(ip, API) > self._limit or any(
+            pattern.match(scope["path"]) and self._count(ip, path) > limit
+            for path, pattern, limit in self._path_limits
         )
 
     def _count(self, ip: str, path: str) -> int:

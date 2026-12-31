@@ -1,6 +1,7 @@
 """시황판의 미국 기준금리: 지금 금리, 회의 일정, 다음 회의의 어림 확률, 지표 일정, 연준 보도자료(ADR 0040)."""
 
 import asyncio
+import time
 from calendar import monthrange
 from collections.abc import Awaitable, Callable, Sequence
 from datetime import UTC, date, datetime, timedelta
@@ -9,7 +10,6 @@ from pydantic import BaseModel, Field
 
 from app.analysis import fed_outlook
 from app.analysis.fed_outlook import Move
-from app.core.cache import TtlCache
 from app.market import bls_schedule
 from app.market.fomc import CHECKED_ON, MEETINGS, Meeting
 from app.market.port import PolicyRateSource, PressSource, QuoteSource, ReleaseDateSource
@@ -178,9 +178,9 @@ class FedRatesService:
         releases: ReleaseDateSource,
         press: PressSource,
         futures: QuoteSource | None,
-        fresh: TtlCache[str, bool],
         *,
         now: Callable[[], datetime] = lambda: datetime.now(UTC),
+        clock: Callable[[], float] = time.monotonic,
     ) -> None:
         self._now = now
         self._futures = futures
@@ -189,10 +189,10 @@ class FedRatesService:
             return Latest(
                 name,
                 load,
-                fresh,
-                lambda: ttl,
+                ttl_seconds=ttl,
                 retry_seconds=RETRY_SECONDS,
-                timeout_seconds=TIMEOUT_SECONDS,
+                wait_seconds=TIMEOUT_SECONDS,
+                clock=clock,
             )
 
         self._rate = part(rate.name, rate.latest, HOUR)
@@ -202,7 +202,10 @@ class FedRatesService:
 
     async def current(self) -> FedRates:
         rate, dates, news, quotes = await asyncio.gather(
-            self._rate.get(), self._releases.get(), self._news.get(), self._quotes.get()
+            self._rate.get_or_none(),
+            self._releases.get_or_none(),
+            self._news.get_or_none(),
+            self._quotes.get_or_none(),
         )
         now = self._now()
         found, missing = None, None

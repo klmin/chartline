@@ -1,6 +1,7 @@
 """경제 일정 탭: 다가오는 미국 지표 발표와 금리 결정, 지표의 최근 값(ADR 0043)."""
 
 import asyncio
+import time
 from collections.abc import Awaitable, Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
@@ -16,7 +17,6 @@ from app.analysis.economy import (
     months_before,
     percent_change,
 )
-from app.core.cache import TtlCache
 from app.market import bls_schedule
 from app.market.fomc import MEETINGS, Meeting
 from app.market.http import ProviderError
@@ -211,9 +211,9 @@ class EconomyService:
         sources: Mapping[Group, SeriesSource],
         releases: ReleaseDateSource,
         rates: PolicyRateHistorySource,
-        fresh: TtlCache[str, bool],
         *,
         now: Callable[[], datetime] = lambda: datetime.now(UTC),
+        clock: Callable[[], float] = time.monotonic,
     ) -> None:
         self._now = now
         self._rates_source = rates
@@ -231,10 +231,10 @@ class EconomyService:
             return Latest(
                 name,
                 load,
-                fresh,
-                ttl,
+                ttl_seconds=ttl,
                 retry_seconds=RETRY_SECONDS,
-                timeout_seconds=TIMEOUT_SECONDS,
+                wait_seconds=TIMEOUT_SECONDS,
+                clock=clock,
             )
 
         self._bea_dates = part(releases.name, releases.dates)
@@ -249,9 +249,9 @@ class EconomyService:
         }
 
     async def current(self) -> EconomicCalendar:
-        bea_dates = await self._bea_dates.get()  # BEA 의 값을 언제 다시 받을지 여기서 안다
+        bea_dates = await self._bea_dates.get_or_none()  # BEA 의 값을 언제 다시 받을지 여기서 안다
         decision, *_ = await asyncio.gather(
-            self._decision.get(), *(part.get() for part in self._groups.values())
+            self._decision.get_or_none(), *(part.get_or_none() for part in self._groups.values())
         )
         now = self._now()
         return EconomicCalendar(
@@ -331,5 +331,5 @@ def _indicator(definition: Definition, group: GroupInfo, part: Latest[_Received]
         latest=latest,
         previous=previous,
         received_at=part.value and part.value.at,
-        failed=part.failed,
+        failed=part.stale,
     )

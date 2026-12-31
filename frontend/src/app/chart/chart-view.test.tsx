@@ -24,6 +24,12 @@ vi.mock("./monthly-returns", () => ({
   MonthlyReturns: ({ code }: { code: string }) => <p>월별 {code}</p>,
 }));
 vi.mock("./dividends", () => ({ Dividends: ({ code }: { code: string }) => <p>배당 {code}</p> }));
+// 다음 발표일을 넘겨받는지만 본다(symbol-info.test.tsx)
+vi.mock("./symbol-info", () => ({
+  SymbolInfo: ({ next, earningsFailed }: { next?: { date: string }; earningsFailed: boolean }) => (
+    <p>종목 정보 {earningsFailed ? "실패" : next?.date}</p>
+  ),
+}));
 vi.mock("./session-price", () => ({
   SessionPrice: ({ code }: { code: string }) => <p>장 구분 {code}</p>,
 }));
@@ -1900,7 +1906,7 @@ describe("ChartView", () => {
     const next = { date: "2027-01-28", estimated: true };
     earnings = { earnings: { source: "fake", days: ["2026-12-11"], next }, failed: false };
     renderView();
-    expect(await screen.findByText("다음 실적 발표 2027-01-28(예상)")).toBeTruthy();
+    expect(await screen.findByText("종목 정보 2027-01-28")).toBeTruthy();
     expect(useEarnings).toHaveBeenLastCalledWith("005930.KS", true);
     const info = () => screen.getByRole("group", { name: "고른 날의 시세" }).textContent;
     fireEvent.click(screen.getByRole("button", { name: "배당락일" }));
@@ -1914,7 +1920,7 @@ describe("ChartView", () => {
 
     earnings = { failed: true };
     renderView();
-    expect(await screen.findByText("실적 발표일을 받지 못했습니다.")).toBeTruthy();
+    expect(await screen.findByText("종목 정보 실패")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "실적 발표일" })).toBeNull();
     earnings = { failed: false };
   });
