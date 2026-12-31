@@ -220,6 +220,24 @@ async def test_month_closes_skips_blank_days_and_broken_rows() -> None:
     assert periods == ["1mo"]
 
 
+async def test_yen_is_priced_per_hundred_in_quotes_and_closes() -> None:
+    """등락률은 단위와 상관없다. 다른 환율은 그대로다"""
+
+    def fetch(codes: tuple[str, ...], timeout: float, period: str) -> Any:
+        if period == "1mo":
+            return body(closes("JPYKRW=X", 8.176, 8.141), closes("JPY=X", 162.8))
+        price = {"regularMarketPrice": 8.141, "regularMarketChangePercent": -0.6833}
+        return body(row("JPYKRW=X", **price), row("JPY=X", **price))
+
+    source = YahooQuotes(timeout_seconds=1, retry=NO_WAIT, fetch=fetch)
+    codes = ["JPYKRW=X", "JPY=X"]
+    quotes = await source.quotes(codes)
+
+    assert [quotes[code].price for code in codes] == [814.1, 8.141]
+    assert quotes["JPYKRW=X"].change_rate == pytest.approx(-0.006833)
+    assert await source.month_closes(codes) == {"JPYKRW=X": [817.6, 814.1], "JPY=X": [162.8]}
+
+
 @pytest.mark.live
 async def test_live_month_closes() -> None:
     result = await YahooQuotes(timeout_seconds=10).month_closes(CODES[-MAX_CODES:])

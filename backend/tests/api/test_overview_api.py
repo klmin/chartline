@@ -31,7 +31,7 @@ def test_overview() -> None:
     assert body["source"] == "fake"
     assert [g["name"] for g in body["groups"]] == [
         "미국",
-        "아시아",
+        "아시아·유럽",
         "환율",
         "미 국채 금리",
         "원자재",

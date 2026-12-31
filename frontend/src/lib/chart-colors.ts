@@ -10,7 +10,9 @@ export type ChartColors = {
   /** 국내 관례: 오르면 빨강, 내리면 파랑 */
   up: string;
   down: string;
-  /** 이동평균선. 차례로 쓴다 */
+  /** 오른 날의 종가 이름표. 흰 글자가 읽히게 up 보다 어둡거나 같다 */
+  upLabel: string;
+  /** 이동평균선. 차례로 쓴다. 캔들(빨강·파랑)과 볼린저밴드(회색)의 계열은 넣지 않는다 */
   lines: readonly string[];
   band: string;
   volumeAverage: string;
@@ -39,11 +41,12 @@ export const CHART_COLORS: Record<Theme, ChartColors> = {
     background: "#ffffff",
     text: "#5c6675",
     grid: "#f0f2f5",
-    separator: "#e3e6ea",
+    separator: "#adb5bd",
     crosshairLabel: "#343a40",
     up: "#e03131",
     down: "#1c7ed6",
-    lines: ["#f08c00", "#2f9e44", "#7048e8", "#495057", "#e64980", "#1098ad"],
+    upLabel: "#e03131",
+    lines: ["#f08c00", "#2f9e44", "#7048e8", "#1098ad", "#8d5524", "#9c36b5"],
     band: "#868e96",
     volumeAverage: "#fab005",
     ichimoku: {
@@ -67,11 +70,12 @@ export const CHART_COLORS: Record<Theme, ChartColors> = {
     background: "#1b1f26",
     text: "#98a2b1",
     grid: "#242a33",
-    separator: "#2c323c",
+    separator: "#4f5866",
     crosshairLabel: "#495057",
-    up: "#f88bb1",
+    up: "#fa5252",
     down: "#4dabf7",
-    lines: ["#ffa94d", "#51cf66", "#b197fc", "#ced4da", "#faa2c1", "#3bc9db"],
+    upLabel: "#e03131",
+    lines: ["#ffa94d", "#51cf66", "#b197fc", "#3bc9db", "#c9a27a", "#c0eb75"],
     band: "#adb5bd",
     volumeAverage: "#ffd43b",
     ichimoku: {

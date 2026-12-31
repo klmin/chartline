@@ -16,7 +16,7 @@ from tests.analysis import reference as ref
 from tests.market.fakes import FakeSource, stock
 
 TODAY = date(2026, 12, 15)
-INTERVALS: tuple[Interval, Interval] = ("1d", "1mo")
+INTERVALS: tuple[Interval, ...] = ("1d", "1mo", "1y")
 NOW = datetime(2026, 12, 15, 3, tzinfo=UTC)  # 서울 12-15 12:00, 뉴욕 12-14 22:00
 CANDLE = Candle(t=date(2026, 12, 14), o=1, h=2, l=0.5, c=1.5, v=10)
 
@@ -449,6 +449,19 @@ async def test_week_and_month_indicators_do_not_depend_on_range(
     assert bare.candles == short.candles  # 지표가 없어 앞을 더 받지 않아도 첫 봉은 온전하다
 
 
+async def test_year_bars_do_not_depend_on_range() -> None:
+    request = IndicatorRequest(ma=(3,), rsi=2)
+    short, full = [
+        await service(WalkCandles()).daily("A", start, TODAY, request, interval="1y")
+        for start in (date(2020, 6, 15), WalkCandles.FIRST)
+    ]
+    # 해의 가운데부터 달라고 해도 첫 봉은 그해 전체다
+    assert [c.t.year for c in short.candles] == list(range(2020, 2027))
+    assert short.candles == full.candles[-7:]
+    assert None not in short.indicators.ma["3"]
+    assert short.indicators.ma["3"] == pytest.approx(full.indicators.ma["3"][-7:])
+
+
 async def test_full_history_is_fetched_once_for_every_interval_and_indicator() -> None:
     candles = WalkCandles()
     charts = service(candles)
@@ -472,20 +485,22 @@ async def test_week_turnover_is_cut_with_candles() -> None:
 
 async def test_lines_are_from_daily_bars_whatever_the_interval() -> None:
     line = LineRequest(formulas.get("pivot_week"), {})
-    daily, monthly = [
+    daily, *longer = [
         await service(WalkCandles()).daily(
             "A", date(2026, 1, 1), TODAY, lines=[line], interval=interval
         )
         for interval in INTERVALS
     ]
     assert daily.lines
-    assert monthly.lines == daily.lines
+    assert [chart.lines for chart in longer] == [daily.lines] * len(longer)
     assert {x.close for x in daily.lines} == {daily.candles[-2].c}  # 장중인 오늘 봉은 뺀다
 
 
 def test_warmup_of_long_bars_stays_in_date_range() -> None:
     longest = IndicatorRequest(rsi=250)
     assert warmup_start(date(1970, 1, 2), longest, "1mo") == date(1900, 1, 1)
+    assert warmup_start(date(2026, 12, 16), longest, "1y") == date(1900, 1, 1)
+    assert warmup_start(date(2026, 12, 16), IndicatorRequest(), "1y") == date(2026, 1, 1)
     assert warmup_start(date(2026, 12, 16), IndicatorRequest(), "1w") == date(2026, 12, 14)
 
 
@@ -532,9 +547,9 @@ async def test_year_range_uses_bars_fetched_for_warmup() -> None:
 
 
 async def test_year_range_does_not_depend_on_interval() -> None:
-    daily, monthly = [
+    daily, *longer = [
         await service(WalkCandles()).daily("A", date(1970, 1, 1), TODAY, interval=interval)
         for interval in INTERVALS
     ]
     assert daily.year_range
-    assert monthly.year_range == daily.year_range
+    assert [chart.year_range for chart in longer] == [daily.year_range] * len(longer)

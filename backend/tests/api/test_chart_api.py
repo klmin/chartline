@@ -74,6 +74,7 @@ def test_interval(client: TestClient) -> None:
     assert interval() == "1d"
     assert interval(interval="1w") == "1w"
     assert interval(interval="1mo") == "1mo"
+    assert interval(interval="1y") == "1y"
     assert client.get("/api/symbols/A/chart", params={"interval": "1m"}).status_code == 422
 
 

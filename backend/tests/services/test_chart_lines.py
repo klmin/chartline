@@ -413,6 +413,8 @@ def test_missing_volume_becomes_nan_not_error() -> None:
         ("CL=F", "America/New_York"),
         ("BRK-B", "America/New_York"),
         ("^HSI", "Asia/Hong_Kong"),
+        ("000001.SS", "Asia/Shanghai"),
+        ("^STOXX50E", "Europe/Zurich"),
         ("BTC-USD", "UTC"),
         ("btc-krw", "UTC"),
         ("AAA-WTA", "America/New_York"),

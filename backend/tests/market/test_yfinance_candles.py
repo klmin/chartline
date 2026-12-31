@@ -361,3 +361,20 @@ async def test_crypto_volume_becomes_coins_and_weekend_gaps_are_reported() -> No
     assert coin.amounts == [1000.0, 1000.0]
     assert coin.missing == [date(2026, 12, 26)]  # 토요일
     assert ([c.v for c in stock.candles], stock.missing) == ([1000.0, 1000.0], [])
+
+
+async def test_yen_candles_are_per_hundred_like_the_quote() -> None:
+    source = YFinanceCandles(timeout_seconds=1, retry=NO_WAIT, fetch=lambda *_: frame())
+
+    yen = await source.daily("JPYKRW=X", date(2026, 12, 11), date(2026, 12, 14))
+    dollar = await source.daily("KRW=X", date(2026, 12, 11), date(2026, 12, 14))
+
+    first = yen.candles[0]
+    assert (first.o, first.h, first.l, first.c, first.v) == (10_000, 11_000, 9_000, 10_500, 1000)
+    assert dollar.candles[0].c == 105
+    assert yen.missing == dollar.missing
+
+
+async def test_yen_without_bars_is_empty() -> None:
+    source = YFinanceCandles(timeout_seconds=1, retry=NO_WAIT, fetch=lambda *_: pd.DataFrame())
+    assert await source.daily("JPYKRW=X", date(2026, 12, 12), date(2026, 12, 13)) == DailyCandles()

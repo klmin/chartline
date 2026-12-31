@@ -24,7 +24,11 @@ FIXED_ENTRIES: tuple[FixedEntry, ...] = (
     _entry("BZ=F", "브렌트유", "NYMEX", "future", "brent", "브렌트 원유", "북해산"),
     _entry("NG=F", "천연가스", "NYMEX", "future", "natural gas", "가스"),
     _entry("^GSPC", "S&P 500", "미국", "index", "SP500", "에스앤피"),
-    _entry("^IXIC", "나스닥", "미국", "index", "nasdaq"),
+    _entry("^IXIC", "나스닥 종합", "미국", "index", "나스닥", "nasdaq"),
+    _entry("^NDX", "나스닥 100", "미국", "index", "NDX", "nasdaq 100"),
+    _entry(
+        "^SOX", "필라델피아 반도체", "미국", "index", "SOX", "미국 반도체 지수", "semiconductor"
+    ),
     _entry("^DJI", "다우", "미국", "index", "다우존스", "dow jones", "DJIA"),
     _entry("^RUT", "러셀 2000", "미국", "index", "russell 2000", "중소형주"),
     _entry("^VIX", "VIX", "미국", "index", "변동성 지수"),
@@ -32,7 +36,25 @@ FIXED_ENTRIES: tuple[FixedEntry, ...] = (
     _entry("^KQ11", "코스닥", "KRX", "index", "KOSDAQ"),
     _entry("^N225", "닛케이 225", "일본", "index", "nikkei", "니케이", "일본 지수"),
     _entry("^HSI", "항셍", "홍콩", "index", "hang seng", "홍콩 지수"),
+    _entry("000001.SS", "상하이 종합", "중국", "index", "shanghai", "상해 종합", "중국 지수"),
+    _entry("^STOXX50E", "유로스톡스 50", "유럽", "index", "euro stoxx 50", "유럽 지수"),
     _entry("KRW=X", "원/달러", "외환", "currency", "환율", "원달러", "달러 환율", "USD/KRW"),
+    _entry(
+        "JPYKRW=X", "원/엔 (100엔)", "외환", "currency", "엔화", "엔화 환율", "엔/원", "JPY/KRW"
+    ),
+    _entry(
+        "EURKRW=X",
+        "원/유로",
+        "외환",
+        "currency",
+        "유로",
+        "유로화",
+        "유로 환율",
+        "유로/원",
+        "EUR/KRW",
+    ),
+    _entry("JPY=X", "엔/달러", "외환", "currency", "달러/엔", "엔달러", "USD/JPY"),
+    _entry("EURUSD=X", "달러/유로", "외환", "currency", "유로/달러", "EUR/USD"),
     _entry("DX-Y.NYB", "달러인덱스", "ICE", "index", "DXY", "dollar index"),
     _entry("^TNX", "미 국채 10년", "미국", "index", "미국채 10년", "미국 국채", "10년물 금리"),
     _entry("^TYX", "미 국채 30년", "미국", "index", "미국채 30년", "30년물 금리"),
@@ -42,6 +64,8 @@ FIXED_ENTRIES: tuple[FixedEntry, ...] = (
     _entry("XRP-USD", "리플", "코인", "crypto", "ripple", "XRP", "엑스알피"),
 )
 FIXED_SYMBOLS = {entry.symbol.code: entry.symbol for entry in FIXED_ENTRIES}
+# 이름에 적은 단위로 바꾸려고 제공처의 가격에 곱하는 수. 야후 어댑터가 현재값과 일봉에 똑같이 곱해, 나머지 코드는 몰라도 된다
+PRICE_SCALE = {"JPYKRW=X": 100}
 
 
 class FixedSymbolSource:

@@ -18,7 +18,7 @@ export const bandOf = (score: number) => BANDS.find(([below]) => score < below)?
 /** 반원 눈금. 값은 아래 글로도 적으므로 읽어 주지 않는다 */
 function Dial({ score }: { score: number }) {
   return (
-    <svg className="dial" viewBox="0 0 200 112" aria-hidden="true">
+    <svg className="dial" viewBox="0 0 200 130" aria-hidden="true">
       <defs>
         <linearGradient id="fear-greed">
           <stop offset="0" stopColor="#1c7ed6" />
@@ -31,6 +31,12 @@ function Dial({ score }: { score: number }) {
         <path d="M100 100V34" />
         <circle cx="100" cy="100" r="7" />
       </g>
+      <text x="16" y="126">
+        0 공포
+      </text>
+      <text x="184" y="126" textAnchor="end">
+        10 탐욕
+      </text>
     </svg>
   );
 }
@@ -41,7 +47,14 @@ export function MarketSentiment() {
   const failed = error !== null || (!data && errorUpdateCount > 0);
   return (
     <section aria-label="시장 심리" className="card sentiment">
-      <h2>미국 시장 심리</h2>
+      <h2>미국 시장 심리 (공포~탐욕)</h2>
+      <p>
+        <small>
+          미국 증시의 분위기를 이 사이트가 직접 계산한 0~10 점입니다. 0 에 가까울수록 불안해서 파는
+          사람이 많은 공포, 10 에 가까울수록 더 오를 것으로 보고 사는 사람이 많은 탐욕입니다. CNN
+          공포·탐욕 지수나 BofA 지표가 아닙니다.
+        </small>
+      </p>
       {failed && (
         <p role="alert">
           시장 심리를 {data ? "새로 " : ""}계산하지 못했습니다. 10분마다 다시 시도합니다.
@@ -59,7 +72,7 @@ export function MarketSentiment() {
             </small>
           </p>
           <details open>
-            <summary>다섯 값과 계산</summary>
+            <summary>점수를 이루는 다섯 값</summary>
             <table>
               <thead>
                 <tr>
@@ -88,8 +101,8 @@ export function MarketSentiment() {
             </table>
             <p>
               <small>
-                점수는 최근 252거래일 중 그 값의 순위이고, 전체는 다섯 점수의 평균입니다. 출처{" "}
-                {data.source}
+                값마다 최근 1년(252거래일) 중 몇 번째인지를 0~10 점으로 바꾸고, 다섯 점수를
+                평균합니다. 출처 {data.source}
               </small>
             </p>
           </details>
@@ -98,7 +111,7 @@ export function MarketSentiment() {
       <p>
         <small>
           공개 시세로 직접 계산한 참고값이며 매매 신호가 아닙니다. 과거 시험에서 공포에 사고 탐욕에
-          파는 규칙은 맞지 않았습니다. BofA 나 CNN 의 지표와 다릅니다.
+          파는 규칙은 맞지 않았습니다.
         </small>
       </p>
     </section>
