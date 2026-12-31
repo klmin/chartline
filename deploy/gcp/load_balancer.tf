@@ -25,7 +25,7 @@ resource "google_compute_backend_bucket" "web" {
   bucket_name             = google_storage_bucket.web.name
   custom_response_headers = local.security_headers
 
-  # 구글 엣지의 캐시(Cloud CDN). upload-web.sh 가 붙인 Cache-Control 을 따른다: 이름에 해시가 있는 파일만 오래 두고,
+  # 구글 엣지의 캐시(Cloud CDN, ADR 0044). upload-web.sh 가 붙인 Cache-Control 을 따른다: 이름에 해시가 있는 파일만 오래 두고,
   # HTML 은 늘 버킷에 물어 배포 뒤에 캐시를 비우지 않아도 된다
   enable_cdn = true
   cdn_policy {
