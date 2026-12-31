@@ -1,0 +1,9 @@
+{$SITE_ADDRESS} {
+	encode zstd gzip
+	header X-Content-Type-Options nosniff
+	header X-Frame-Options DENY
+	# 앱을 바꾸는 몇 초 동안은 오류 대신 기다린다
+	reverse_proxy app:8000 {
+		lb_try_duration 15s
+	}
+}

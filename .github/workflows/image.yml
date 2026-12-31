@@ -1,0 +1,58 @@
+# 공개 서버 이미지(ADR 0035). ARM 러너에서 만들고 배포 설정째로 켜 본 뒤, main 이면 GHCR 에 올린다.
+# 서버가 몇 분마다 가져가므로 여기서 서버에 접속하지 않는다(deploy/README.md). 필수 체크(ci-passed)에는 넣지 않는다
+name: Image
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: &paths
+      - backend/app/**
+      - backend/pyproject.toml
+      - backend/uv.lock
+      - frontend/**
+      - deploy/**
+      - Dockerfile
+      - .dockerignore
+      - .github/workflows/image.yml
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths: *paths
+
+permissions:
+  contents: read
+
+# main 은 차례로 올린다. 나중 커밋의 이미지가 latest 로 남아야 한다
+concurrency:
+  group: image-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  image:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    env:
+      REPOSITORY: ghcr.io/${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Build
+        run: docker build --tag chartline:test --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" --label "org.opencontainers.image.revision=$GITHUB_SHA" .
+      - name: Test deploy
+        run: deploy/test-update.sh
+      - name: Push
+        if: github.ref == 'refs/heads/main'
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<<"$TOKEN"
+          for tag in "$GITHUB_SHA" latest; do
+            docker tag chartline:test "$REPOSITORY:$tag"
+            docker push --quiet "$REPOSITORY:$tag"
+          done

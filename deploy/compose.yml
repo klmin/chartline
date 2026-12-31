@@ -1,0 +1,39 @@
+# 공개 서버(ADR 0035). 앱 이미지는 update.sh 가 받아 chartline:current 로 붙인다(chartline:good 은 마지막으로 켜진 이미지)
+name: chartline-public
+
+services:
+  app:
+    image: chartline:current
+    pull_policy: never
+    environment:
+      DATA_GO_KR_SERVICE_KEY: ${DATA_GO_KR_SERVICE_KEY:-}
+    mem_limit: 1g
+    read_only: true
+    tmpfs: /tmp
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    logging: &logging
+      driver: json-file
+      options: { max-size: 10m, max-file: "3" }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as r; r.urlopen('http://localhost:8000/health', timeout=5)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+      start_interval: 2s
+
+  caddy:
+    image: caddy:2-alpine
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-chart.klmin.dev}
+    ports: ["80:80", "443:443"]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data # 인증서. 지우면 다시 발급받는다
+    restart: unless-stopped
+    logging: *logging
+
+volumes:
+  caddy-data:

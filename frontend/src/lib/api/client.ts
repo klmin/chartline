@@ -14,7 +14,7 @@ type Query = Record<string, string | number | undefined>;
 
 /** 백엔드 GET. 실패하면 ApiError(네트워크 오류는 status 0). */
 export async function apiGet<T>(path: string, query: Query = {}, signal?: AbortSignal): Promise<T> {
-  const url = new URL(apiBaseUrl() + path);
+  const url = new URL(apiBaseUrl() + path, globalThis.location?.href);
   for (const [key, value] of Object.entries(query)) {
     if (value !== undefined) url.searchParams.set(key, String(value));
   }
