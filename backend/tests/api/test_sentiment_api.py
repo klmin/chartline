@@ -20,6 +20,13 @@ def test_sentiment() -> None:
     assert all(0 <= factor["score"] <= 10 for factor in body["factors"])
 
 
+def test_market() -> None:
+    api = client(Market())
+    korea = api.get("/api/market/sentiment", params={"market": "kr"}).json()
+    assert korea["factors"][0]["name"] == "코스피 추세"
+    assert api.get("/api/market/sentiment", params={"market": "jp"}).status_code == 422
+
+
 def test_provider_failure_is_502() -> None:
     market = Market()
     market.error = ProviderError("secret")

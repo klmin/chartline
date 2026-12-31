@@ -5,7 +5,7 @@ from datetime import UTC, date, datetime, timedelta
 import numpy as np
 import pytest
 
-from app.analysis.sentiment import MIN_BARS, SYMBOLS, factors, total_score
+from app.analysis.sentiment import KOREA_SYMBOLS, MIN_BARS, SYMBOLS, factors, total_score
 from app.core.cache import TtlCache
 from app.market.fixed import FixedSymbolSource
 from app.market.http import ProviderError
@@ -32,7 +32,9 @@ class Clock:
 
 
 def close_of(code: str, day: date) -> float:
-    return 100 + 10 * math.sin(day.toordinal() * (0.05 + 0.03 * SYMBOLS.index(code)))
+    return 100 + 10 * math.sin(
+        day.toordinal() * (0.05 + 0.03 * (*SYMBOLS, *KOREA_SYMBOLS).index(code))
+    )
 
 
 class Market:
@@ -162,3 +164,30 @@ async def test_first_failure_is_shared_and_retried_after_a_minute() -> None:
     market.error = None
     clock.now = FIRST_RETRY_SECONDS + 1
     assert await sentiment.current()
+
+
+async def test_korea_uses_its_own_symbols_and_each_exchange_date() -> None:
+    market = Market()
+    before = datetime(2026, 12, 14, 23, tzinfo=UTC)  # 서울 15일 08시, 런던은 14일 23시
+    result = await service(market, now=before).current("kr")
+    # 서울의 14일 봉은 끝났지만 환율의 14일 봉이 끝나지 않아 13일까지 쓴다
+    assert result.as_of == TODAY - timedelta(days=2)
+    assert [f.name for f in result.factors] == [
+        "코스피 추세",
+        "코스닥 추세",
+        "변동성 (코스피)",
+        "원/달러 환율",
+        "주식과 국채 비교",
+    ]
+    after = datetime(2026, 12, 15, 1, tzinfo=UTC)  # 서울 10시, 런던 15일 01시
+    assert (await service(market, now=after).current("kr")).as_of == TODAY - timedelta(days=1)
+
+
+async def test_markets_do_not_share_values_or_failures() -> None:
+    market = Market()
+    sentiment = service(market)
+    us = await sentiment.current("us")
+    market.error = ProviderError("down")
+    with pytest.raises(ProviderError):
+        await sentiment.current("kr")
+    assert await sentiment.current("us") == us

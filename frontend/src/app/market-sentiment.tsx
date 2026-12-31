@@ -1,8 +1,9 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 
-import { overviewQueries } from "@/lib/api/overview";
+import { overviewQueries, type SentimentMarket } from "@/lib/api/overview";
 import { returnText } from "@/lib/compare";
 
 import { InfoTitle } from "./info";
@@ -14,6 +15,9 @@ const BANDS = [
   [8, "탐욕"],
   [Infinity, "극단적 탐욕"],
 ] as const;
+
+const MARKETS: Record<SentimentMarket, string> = { us: "미국", kr: "한국" };
+const KEYS = Object.keys(MARKETS) as SentimentMarket[];
 
 export const bandOf = (score: number) => BANDS.find(([below]) => score < below)?.[1];
 
@@ -43,20 +47,34 @@ function Dial({ score }: { score: number }) {
   );
 }
 
-/** 미국 시장 심리 게이지(ADR 0029). 평균에 가려지지 않게 다섯 값을 함께 보인다 */
+/** 시장 심리 게이지(ADR 0029, 0047). 평균에 가려지지 않게 다섯 값을 함께 보인다 */
 export function MarketSentiment() {
-  const { data, error, errorUpdateCount } = useQuery(overviewQueries.sentiment());
+  const [market, setMarket] = useState<SentimentMarket>("us");
+  const { data, error, errorUpdateCount } = useQuery(overviewQueries.sentiment(market));
   const failed = error !== null || (!data && errorUpdateCount > 0);
   return (
     <section aria-label="시장 심리" className="card sentiment">
-      <InfoTitle title="미국 시장 심리 (공포~탐욕)">
+      <InfoTitle title="시장 심리 (공포~탐욕)">
         <p>
-          미국 증시의 분위기를 이 사이트가 직접 계산한 0~10 점입니다. 0 에 가까울수록 불안해서 파는
-          사람이 많은 공포, 10 에 가까울수록 더 오를 것으로 보고 사는 사람이 많은 탐욕입니다.
+          고른 나라 증시의 분위기를 이 사이트가 직접 계산한 0~10 점입니다. 0 에 가까울수록 불안해서
+          파는 사람이 많은 공포, 10 에 가까울수록 더 오를 것으로 보고 사는 사람이 많은 탐욕입니다.
         </p>
         <p>다섯 값마다 최근 1년(252거래일) 중 몇 번째인지를 0~10 점으로 바꾸고 평균합니다.</p>
+        <p>두 나라는 재료가 달라 점수의 크기를 서로 견주지 않습니다.</p>
         {data && <p>출처 {data.source}</p>}
       </InfoTitle>
+      <div role="group" aria-label="나라" className="segments">
+        {KEYS.map((key) => (
+          <button
+            key={key}
+            type="button"
+            aria-pressed={key === market}
+            onClick={() => setMarket(key)}
+          >
+            {MARKETS[key]}
+          </button>
+        ))}
+      </div>
       {failed && (
         <p role="alert">
           시장 심리를 {data ? "새로 " : ""}계산하지 못했습니다. 10분마다 다시 시도합니다.
@@ -110,6 +128,13 @@ export function MarketSentiment() {
           맞지 않았습니다. CNN 공포·탐욕 지수나 BofA 지표와도 다릅니다.
         </small>
       </p>
+      {market === "us" && (
+        <p>
+          <a href="https://edition.cnn.com/markets/fear-and-greed" target="_blank" rel="noreferrer">
+            CNN 공포·탐욕 지수 보기
+          </a>
+        </p>
+      )}
     </section>
   );
 }
