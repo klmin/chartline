@@ -1518,7 +1518,7 @@ export interface components {
          * @description 세는 화면. 화면을 더하고 여기에 빠뜨리면 frontend/src/app/admin/names.test.ts 가 실패한다
          * @enum {string}
          */
-        Page: "/" | "/chart" | "/compare" | "/sectors" | "/ranking" | "/calendar" | "/risk" | "/about" | "기타";
+        Page: "/" | "/chart" | "/compare" | "/sectors" | "/ranking" | "/calendar" | "/risk" | "/news" | "/about" | "기타";
         /** PairCorrelation */
         PairCorrelation: {
             /** A */

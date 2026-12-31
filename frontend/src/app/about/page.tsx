@@ -35,8 +35,10 @@ export default function AboutPage() {
             시간, 최근 발표 값
           </li>
           <li>
-            <Link href="/risk">위험·뉴스</Link>: 하이일드 스프레드, VIX, 미국 장단기 금리차와 영어
-            뉴스
+            <Link href="/risk">위험 지표</Link>: 하이일드 스프레드, VIX, 미국 장단기 금리차
+          </li>
+          <li>
+            <Link href="/news">뉴스</Link>: 미국 주식, 지수, 환율, 코인의 영어 뉴스
           </li>
           <li>
             종목 차트: 국내(코스피, 코스닥)와 미국 주식의 상장 뒤 전체 기간. 이동평균, 볼린저밴드,

@@ -8,7 +8,8 @@ const PAGES: Record<components["schemas"]["Page"], string> = {
   "/sectors": "업종",
   "/ranking": "순위",
   "/calendar": "경제 일정",
-  "/risk": "위험·뉴스",
+  "/risk": "위험 지표",
+  "/news": "뉴스",
   "/about": "소개",
   기타: "기타",
 };

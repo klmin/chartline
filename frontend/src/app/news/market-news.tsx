@@ -18,7 +18,7 @@ const KEYS = Object.keys(MARKETS) as NewsMarket[];
 export function MarketNews() {
   const [market, setMarket] = useState<NewsMarket>("stock");
   return (
-    <section aria-label="뉴스" className="card">
+    <section aria-label="뉴스" className="card market-news">
       <InfoTitle title="뉴스 (영어)">
         TradingView 가 고른 기사입니다. 한국어 기사는 제공하지 않습니다. 국내 뉴스는 아래의 네이버
         금융 뉴스에서 봅니다. 종목마다의 뉴스는 미국 종목의 차트 화면에 있습니다.

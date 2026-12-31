@@ -1779,7 +1779,7 @@ main:not(.home) > .symbol-search {
   margin: 0;
 }
 
-.risk .segments {
+.market-news .segments {
   width: fit-content;
   margin: 8px 0;
 }
