@@ -167,7 +167,7 @@ gcloud compute disks create chartline-restore --zone=asia-northeast3-a --source-
 ```
 
 ```bash
-gcloud compute instances attach-disk chartline --zone=asia-northeast3-a --disk=chartline-restore --device-name=restore --mode=ro
+gcloud compute instances attach-disk chartline --zone=asia-northeast3-a --disk=chartline-restore --device-name=restore
 ```
 
 서버에 들어가(`gcloud compute ssh chartline --zone=asia-northeast3-a --tunnel-through-iap`) 앱과 DB 를 멈추고 바꾼다. 지금 폴더는 지우지 않고 옆에 둔다.
@@ -176,8 +176,8 @@ gcloud compute instances attach-disk chartline --zone=asia-northeast3-a --disk=c
 sudo bash -euo pipefail <<'EOF'
 data=/var/lib/docker/volumes/chartline-db/_data
 mkdir -p /mnt/restore
-# 켜진 채 뜬 디스크라 저널을 다시 읽지 않게 하고 붙인다
-mount -o ro,noload /dev/disk/by-id/google-restore-part1 /mnt/restore
+# 켜진 채 뜬 디스크라 저널을 읽어야 한다. noload 로 붙이면 오류 없이 저장한 것이 빠진다
+mount /dev/disk/by-id/google-restore-part1 /mnt/restore
 test -f "/mnt/restore$data/PG_VERSION"
 docker stop $(docker ps --quiet --filter name='^chartline-(blue|green|db)$')
 mv "$data" "$data.before"
@@ -186,9 +186,17 @@ docker start chartline-db
 EOF
 ```
 
-`docker logs chartline-db` 에 `ready to accept connections` 가 보이면 멈춘 앱을 `docker start` 로 켜고, 회원 수를 본다. DB 비밀번호는 스냅샷의 것으로 돌아간다. 비밀번호를 바꾼 적이 있으면 `/mnt/restore/opt/chartline/db.env` 도 옮긴다. 확인이 끝나면 `$data.before` 와 `chartline-restore` 디스크를 지운다.
+`docker logs chartline-db` 에 `ready to accept connections` 가 보이고 회원 수와 마지막으로 고친 때(`select count(*), max(updated_at) from user_data`)가 스냅샷을 뜬 때와 맞는지 본다. DB 비밀번호도 스냅샷의 것으로 돌아가므로, 바꾼 적이 있으면 `/mnt/restore/opt/chartline/db.env` 를 `/opt/chartline/db.env` 로 옮긴다.
 
-- **해 본 것(2027-01-01, 개발 환경의 같은 `postgres:17-alpine`):** 초마다 수천 건을 쓰는 도중에 DB 를 강제로 끊고 폴더를 새 볼륨에 복사해 켰다. 2초 만에 저절로 복구됐고, 끊기 전에 저장된 10만 명이 모두 있었으며 `pg_amcheck` 도 이상이 없었다
+앱은 `docker start` 로 켜지 않는다. 그러면 스냅샷 뒤에 바뀐 표와 비밀번호를 모른 채 켜진다. 저장소의 `deploy/gcp` 에서 지금 쓰던 이미지로 다시 배포한다.
+
+```bash
+./release.sh ghcr.io/klmin/chartline:<커밋>
+```
+
+확인이 끝나면 `$data.before` 와 `chartline-restore` 디스크를 지운다.
+
+- **해 본 것(2027-01-01, 개발 환경의 같은 `postgres:17-alpine`):** 초마다 수천 건을 쓰는 도중에 DB 를 강제로 끊고 폴더를 새 볼륨에 복사해 켰다. 2초 만에 저절로 복구됐고, 끊기 전에 저장된 10만 명이 모두 있었으며 `pg_amcheck` 도 이상이 없었다. ext4 디스크 이미지로도 해 봤고, 저널을 읽으면 12만 행이 모두, `noload` 로 붙이면 3만 4천 행만 남았다
 - **아직 해 보지 않은 것:** 실제 스냅샷으로 디스크를 만들어 붙이는 위의 `gcloud`, `mount` 명령. 처음 할 때는 새 서버를 하나 만들어 거기에 붙여 본다
 
 **다른 서버로 옮기기.** 옮기는 동안 저장이 갈라지지 않게 앱을 먼저 내린다. `pg_dump` 로 받아 새 서버의 DB 에 넣는다.
