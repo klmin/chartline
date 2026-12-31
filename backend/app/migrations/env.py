@@ -5,6 +5,7 @@ from alembic.runtime.migration import MigrationContext
 from alembic.util import CommandError
 from sqlalchemy import Connection, create_engine
 
+import app.visit.tables  # noqa: F401  Base 에 표를 등록한다
 from app.core.config import get_settings
 from app.user.tables import Base
 

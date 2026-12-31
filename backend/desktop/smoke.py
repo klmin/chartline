@@ -26,9 +26,9 @@ from app.core.config import Settings
 from app.desktop.site import ORIGIN
 from app.main import create_app
 from app.market.search import SymbolSearch
-from app.services.chart import ChartService
+from app.services.chart.chart import ChartService
 from tests.market.fakes import FakeSource, stock
-from tests.services.test_chart_lines import WaveCandles
+from tests.services.chart.test_chart_lines import WaveCandles
 
 DEBUG_PORT = 9222  # desktop.yml 이 이 포트로 창을 조작할 수 있게 켜 둔다
 CODE = "005930.KS"

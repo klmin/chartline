@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 
 import { bandOf, MarketSentiment } from "./market-sentiment";
@@ -46,10 +46,9 @@ it("점수와 다섯 값, 참고값이라는 안내를 보인다", async () => {
     "변동성VIX10.0-20.0%",
   ]);
   expect(screen.getByRole<HTMLMeterElement>("meter", { name: "추세" }).value).toBe(1.9);
-  expect(screen.getByText(/매매 신호가 아닙니다/)).toBeTruthy();
+  expect(screen.getByText(/매매 신호가 아닙니다.*CNN.*BofA 지표와도 다릅니다/)).toBeTruthy();
   const intro = screen.getByText(/직접 계산한 0~10 점/).textContent;
   expect(intro).toMatch(/0 에 가까울수록.*공포.*10 에 가까울수록.*탐욕/);
-  expect(intro).toMatch(/CNN.*BofA 지표가 아닙니다/);
 });
 
 it.each([
@@ -65,6 +64,17 @@ it.each([
 it("받지 못하면 알린다", async () => {
   renderCard(() => Response.json({ detail: "장애" }, { status: 502 }));
   expect((await screen.findByRole("alert")).textContent).toContain("계산하지 못했습니다");
+});
+
+it("한국을 고르면 한국의 값을 받고, CNN 링크는 미국에만 둔다", async () => {
+  renderCard(() => Response.json(SENTIMENT));
+  await screen.findByText("6.3");
+  expect(screen.getByRole("link", { name: /CNN/ })).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "한국" }));
+  await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+  const asked = vi.mocked(fetch).mock.calls.map(([url]) => new URL(String(url)).searchParams);
+  expect(asked.map((query) => query.get("market"))).toEqual(["us", "kr"]);
+  expect(screen.queryByRole("link", { name: /CNN/ })).toBeNull();
 });
 
 it("구간 이름", () => {

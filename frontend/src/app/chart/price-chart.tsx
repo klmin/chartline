@@ -47,6 +47,7 @@ import { earningsByBar } from "@/lib/earnings";
 import { useTheme } from "@/lib/hooks/use-theme";
 import { type MyPrice, myPriceNotes, myPriceTitle, NO_PRICES } from "@/lib/my-prices";
 import { overlays, toLineData } from "@/lib/indicators";
+import type { LiveChart } from "@/lib/live-chart";
 import type { DrawnLine } from "@/lib/line-labels";
 import {
   basisNotes,
@@ -57,12 +58,15 @@ import {
   priceRangeWith,
   type PriceLine,
 } from "@/lib/price-lines";
+import { codeText } from "@/lib/symbol-name";
 import type { Theme } from "@/lib/theme";
 import { volumeBars } from "@/lib/volume-bars";
 
 import { DayInfo } from "./day-info";
 import { CloudPrimitive } from "./cloud-primitive";
+import { ExtremesPrimitive } from "./extremes-primitive";
 import { LineLabelsPrimitive } from "./line-labels-primitive";
+import { pinchZoom } from "./pinch";
 import { VolumeBarsPrimitive } from "./volume-bars-primitive";
 
 const MIN_BAR_SPACING = 0.01; // 라이브러리 기본값(0.5)은 1,600봉쯤까지만 한 화면에 담는다
@@ -75,10 +79,10 @@ export type PriceChartHandle = {
 /** 만들어 둔 차트. 봉이 그대로면 다시 만들지 않고 값만 바꾼다 */
 type Drawing = {
   api: IChartApi;
-  chart: Chart;
-  update: (chart: Chart) => void;
+  chart: LiveChart;
+  update: (chart: LiveChart) => void;
   /** 거래량 창에 적을 이름과 값 */
-  nameVolume: (text: string) => void;
+  namePanes: (index: number) => void;
 };
 
 /** 배당락일이 든 봉의 날짜 → 배당금 */
@@ -87,9 +91,9 @@ type BarDividends = ReadonlyMap<string, number>;
 type BarEarnings = ReadonlyMap<string, string>;
 
 /**
- * 메인 창: 캔들 + 금액선(수평선, 매물대는 가로 막대도) + 이동평균·볼린저밴드·일목균형표.
+ * 메인 창: 캔들 + 보이는 구간의 최고·최저 + 금액선(수평선, 매물대는 가로 막대도) + 이동평균·볼린저밴드·일목균형표.
  * 거래량(과 거래량 이평)은 바로 아래 창에 두고, 그 자리에 이름과 고른 날의 값을 적는다.
- * 이 두 창 지표의 이름은 왼쪽 위 범례에 둔다 — 가격축에는 금액선 이름표만 남긴다.
+ * 이 두 창 지표의 이름은 차트 위 범례에 둔다 — 가격축에는 금액선 이름표만 남긴다.
  * RSI·MACD·스토캐스틱·ATR 은 그 아래 창(pane)으로 — 같은 차트라 시간축이 함께 움직인다.
  * 봉이 늘거나 지표 조합, 화면 색이 바뀌면 차트를 다시 만든다(창 구성도 바뀐다). 보던 구간과 손으로 맞춘 가격축은 그대로 둔다(로그 눈금의 가격축은 새로 맞춘다).
  * 1분마다 받는 새 시세처럼 값만 바뀌면 그 자리에서 바꾼다. 십자선이 남고, 끄는 도중에도 끊기지 않는다.
@@ -106,7 +110,7 @@ export function PriceChart({
   precision = 2,
   ref,
 }: {
-  chart: Chart;
+  chart: LiveChart;
   /** 이 날부터 마지막 봉까지 보이게 맞춘다. 객체가 바뀔 때만 맞추고, 그 사이에 끌거나 확대한 것은 둔다 */
   view: { from: string };
   /** 가격축을 로그 눈금으로 */
@@ -156,7 +160,6 @@ export function PriceChart({
   const find = (day?: string) => (day === undefined ? undefined : indexOf.get(day));
   const pinnedIndex = find(pinned);
   const index = find(hovered) ?? pinnedIndex ?? candles.length - 1;
-  const volumeName = volumeText(chart, index, turnover);
 
   // 값만 바뀐 것은 아래의 refresh 가 맡으므로 chart 가 아니라 shape 를 보고 다시 만든다
   const build = useEffectEvent(() => {
@@ -175,6 +178,7 @@ export function PriceChart({
       // 기본값(Magnet)은 가로선을 종가에 붙인다. 마우스가 놓인 가격을 그대로 읽게 한다
       crosshair: { mode: CrosshairMode.Normal, vertLine: crosshair, horzLine: crosshair },
       autoSize: true,
+      handleScale: { pinch: false }, // pinchZoom 이 맡는다
       localization: { locale: "ko-KR", dateFormat: "yyyy-MM-dd" },
       timeScale: { borderVisible: false, minBarSpacing: MIN_BAR_SPACING },
       rightPriceScale: { borderVisible: false, entireTextOnly: true }, // 창 끝에서 숫자가 잘리지 않게
@@ -189,11 +193,13 @@ export function PriceChart({
     const scale = api.priceScale("right");
     if (log) scale.applyOptions({ mode: PriceScaleMode.Logarithmic });
     else if (held.current) scale.setVisibleRange(held.current);
-    drawing.nameVolume(volumeName);
+    drawing.namePanes(index);
     drawn.current = { api, chart, ...drawing };
     api.subscribeCrosshairMove((event) => setHovered(dayOf(event)));
+    const pinch = pinchZoom(container.current, api.timeScale());
     // 같은 날을 다시 누르면 푼다
     api.subscribeClick((event) => {
+      if (pinch.pinched()) return;
       const day = dayOf(event);
       if (day) setPinned((current) => (current === day ? undefined : day));
     });
@@ -202,6 +208,7 @@ export function PriceChart({
       seen.current = range && { range, axis: { bars: candles.length, ahead } };
       held.current = log || scale.options().autoScale ? null : scale.getVisibleRange();
       drawn.current = null;
+      pinch.detach();
       api.remove();
       setHovered(undefined); // 새 차트에는 십자선이 없어 벗어났다는 알림이 오지 않는다
     };
@@ -211,13 +218,13 @@ export function PriceChart({
     [shape, log, turnover, dividends, chart.dividends, earnings, lines, mine, precision, theme],
   );
 
-  const refresh = useEffectEvent((next: Chart) => {
+  const refresh = useEffectEvent((next: LiveChart) => {
     if (!drawn.current || drawn.current.chart === next) return; // 방금 만들었다
     drawn.current.chart = next;
     drawn.current.update(next);
   });
   useEffect(() => refresh(chart), [chart]);
-  useEffect(() => drawn.current?.nameVolume(volumeName), [volumeName]);
+  useEffect(() => drawn.current?.namePanes(index), [chart, index]); // 위의 refresh 뒤에 돈다
 
   // 위에서 만든 차트를 맞춘다(효과는 적은 순서대로 돈다). 봉이 바뀔 때는 보던 구간을 둔다
   const fit = useEffectEvent(({ from }: { from: string }) => {
@@ -236,7 +243,10 @@ export function PriceChart({
       if (!drawn.current || !container.current) return;
       const { symbol, source } = chart;
       const day = candles.at(-1)?.t ?? "";
-      const name = symbol.name === symbol.code ? symbol.code : `${symbol.name} ${symbol.code}`;
+      const name =
+        symbol.name === symbol.code
+          ? symbol.code
+          : [symbol.name, codeText(symbol.code)].filter(Boolean).join(" ");
       const title = [
         name,
         intervalOf(chart.interval).bar,
@@ -246,7 +256,9 @@ export function PriceChart({
       ]
         .filter(Boolean)
         .join(" · ");
+      drawn.current.namePanes(candles.length - 1); // 고른 봉이 아니라 제목에 적는 날의 값
       const picture = drawn.current.api.takeScreenshot(true); // 금액선 이름표와 매물대까지
+      drawn.current.namePanes(index);
       const image = annotate(
         picture,
         { title, legend, notes: [...myPriceNotes(mine, symbol.code), ...basisNotes(lines)] },
@@ -328,10 +340,10 @@ function dayOf({ time }: MouseEventParams): string | undefined {
   return typeof time === "string" ? time : undefined;
 }
 
-/** 차트를 그리고, 구성이 같은 새 시세로 값만 바꾸는 함수와 거래량 창의 글자를 바꾸는 함수를 준다 */
+/** 차트를 그리고, 구성이 같은 새 시세로 값만 바꾸는 함수와 아래 창들의 이름에 고른 봉의 값을 적는 함수를 준다 */
 function draw(
   api: IChartApi,
-  chart: Chart,
+  chart: LiveChart,
   lines: readonly PriceLine[],
   mine: readonly MyPrice[],
   precision: number,
@@ -339,12 +351,12 @@ function draw(
   paid: BarDividends,
   announced: BarEarnings,
   turnover: boolean,
-): Pick<Drawing, "update" | "nameVolume"> {
+): Pick<Drawing, "update" | "namePanes"> {
   const colors = CHART_COLORS[theme];
   const { candles, indicators } = chart;
-  const fills: ((chart: Chart) => void)[] = [];
+  const fills: ((chart: LiveChart) => void)[] = [];
   /** 지금 채우고, 새 시세가 오면 다시 채운다 */
-  const bind = (fill: (chart: Chart) => void) => {
+  const bind = (fill: (chart: LiveChart) => void) => {
     fill(chart);
     fills.push(fill);
   };
@@ -352,12 +364,11 @@ function draw(
     pane: number,
     values: (chart: Chart) => readonly (number | null)[] | undefined,
     color: string,
-    title: string,
     options?: { priceFormat?: PriceFormatCustom },
   ) => {
     const s: ISeriesApi<SeriesType> = api.addSeries(
       LineSeries,
-      { color, lineWidth: 1, title, priceLineVisible: false, lastValueVisible: false, ...options },
+      { color, lineWidth: 1, priceLineVisible: false, lastValueVisible: false, ...options },
       pane,
     );
     bind((c) => s.setData(toLineData(c.candles, values(c) ?? [])));
@@ -374,11 +385,15 @@ function draw(
     autoscaleInfoProvider: (original: () => AutoscaleInfo | null) => {
       const base = original();
       return base?.priceRange
-        ? { ...base, priceRange: priceRangeWith(base.priceRange, [...lines, ...mine]) }
+        ? {
+            ...base,
+            priceRange: priceRangeWith(base.priceRange, [...lines, ...mine]),
+          }
         : base;
     },
   });
-  price.priceScale().applyOptions({ scaleMargins: { top: 0.05, bottom: 0.05 } });
+  // 최고·최저 글자의 자리. 자동 맞춤의 margins 로 주면 손으로 맞춘 가격축을 되살릴 때 빠져 축이 튄다
+  price.priceScale().applyOptions({ scaleMargins: { top: 0.1, bottom: 0.1 } });
   if (indicators.ichimoku) {
     const { up, down, ichimoku } = colors;
     const cloud = new CloudPrimitive({ up, down, ...ichimoku });
@@ -390,6 +405,12 @@ function draw(
     const last = c.candles.at(-1);
     price.applyOptions({ priceLineColor: last && last.c >= last.o ? colors.upLabel : "" });
   });
+  const extremes = new ExtremesPrimitive(colors, precision, {
+    high: new Set(announced.keys()),
+    low: new Set(paid.keys()),
+  });
+  bind((c) => extremes.setData(c.candles, c.current));
+  price.attachPrimitive(extremes);
   const drawLine = (at: number, title: string, color: string, lineStyle: LineStyle) =>
     price.createPriceLine({
       price: at,
@@ -438,14 +459,31 @@ function draw(
     volumePane,
   );
   volume.priceScale().applyOptions({ scaleMargins: { top: 0.3, bottom: 0 } }); // 위쪽은 이름 자리
-  const name = createTextWatermark(volume.getPane(), { horzAlign: "left", vertAlign: "top" });
-  const nameVolume = (text: string) =>
-    name.applyOptions({
-      lines: [
-        { text: "", fontSize: 1, lineHeight: 4 }, // 경계선에서 띄운다
-        { text, color: colors.text, fontSize: 12, fontFamily: CHART_FONT },
-      ],
-    });
+  const names: ((index: number) => void)[] = [];
+  /** 창의 왼쪽 위에 이름과 고른 봉의 값을 적는다. 라이브러리의 선 이름표는 오른쪽 끝의 최근 값을 가린다 */
+  const namePane = (
+    series: ISeriesApi<SeriesType>,
+    rows: { color: string; text: (chart: Chart, index: number) => string }[],
+  ) => {
+    const name = createTextWatermark(series.getPane(), { horzAlign: "left", vertAlign: "top" });
+    let latest = chart;
+    bind((c) => (latest = c));
+    names.push((index) =>
+      name.applyOptions({
+        lines: [
+          { text: "", fontSize: 1, lineHeight: 4 }, // 경계선에서 띄운다
+          ...rows.map(({ color, text }) => ({
+            text: text(latest, index),
+            color,
+            fontSize: 12,
+            lineHeight: 14,
+            fontFamily: CHART_FONT,
+          })),
+        ],
+      }),
+    );
+  };
+  namePane(volume, [{ color: colors.text, text: (c, i) => volumeText(c, i, turnover) }]);
   bind((c) =>
     volume.setData(toVolumeData(c.candles, colors, turnover ? c.turnover?.values : undefined)),
   );
@@ -454,24 +492,27 @@ function draw(
       scale ? volumePane : 0,
       (c) => shownOverlays(c, colors, turnover)[i]?.values,
       color,
-      "",
       scale && { priceFormat },
     ),
   );
 
   if (indicators.rsi) {
-    const pane = newPane();
-    const rsi = line(
-      pane,
-      (c) => c.indicators.rsi?.values,
-      colors.rsi,
-      `RSI${indicators.rsi.period}`,
-    );
+    const { period } = indicators.rsi;
+    const rsi = line(newPane(), (c) => c.indicators.rsi?.values, colors.rsi);
+    namePane(rsi, [
+      {
+        color: colors.rsi,
+        text: (c, i) => `RSI${period} ${valueText(c.indicators.rsi?.values[i])}`,
+      },
+    ]);
     drawGuides(rsi, 70, 30, colors);
   }
   if (indicators.macd) {
     const m = indicators.macd;
-    const macdFormat = axisFormat(2); // 가격보다 훨씬 작아 국내 주식도 소수점까지
+    // 가격보다 훨씬 작아 국내 주식도 소수 둘째 자리까지. 환율·싼 코인은 0.00 이 되지 않게 더 늘린다
+    const highest = highestOf(m.macd);
+    const digits = highest < 1 ? significantDigits(highest) : 2;
+    const macdFormat = axisFormat(digits);
     const pane = newPane();
     const hist = api.addSeries(
       HistogramSeries,
@@ -488,34 +529,63 @@ function draw(
         }),
       ),
     );
-    line(pane, (c) => c.indicators.macd?.macd, colors.fast, `MACD ${m.fast},${m.slow}`, {
-      priceFormat: macdFormat,
-    });
-    line(pane, (c) => c.indicators.macd?.signal_line, colors.slow, `시그널 ${m.signal}`, {
-      priceFormat: macdFormat,
-    });
+    namePane(hist, [
+      {
+        color: colors.fast,
+        text: (c, i) => `MACD ${m.fast},${m.slow} ${valueText(c.indicators.macd?.macd[i], digits)}`,
+      },
+      {
+        color: colors.slow,
+        text: (c, i) =>
+          `시그널 ${m.signal} ${valueText(c.indicators.macd?.signal_line[i], digits)}`,
+      },
+    ]);
+    line(pane, (c) => c.indicators.macd?.macd, colors.fast, { priceFormat: macdFormat });
+    line(pane, (c) => c.indicators.macd?.signal_line, colors.slow, { priceFormat: macdFormat });
   }
   if (indicators.stoch) {
     const s = indicators.stoch;
     const pane = newPane();
-    drawGuides(
-      line(pane, (c) => c.indicators.stoch?.k, colors.fast, `%K ${s.period},${s.smooth}`),
-      80,
-      20,
-      colors,
-    );
-    line(pane, (c) => c.indicators.stoch?.d, colors.slow, `%D ${s.signal}`);
+    const k = line(pane, (c) => c.indicators.stoch?.k, colors.fast);
+    namePane(k, [
+      {
+        color: colors.fast,
+        text: (c, i) => `%K ${s.period},${s.smooth} ${valueText(c.indicators.stoch?.k[i])}`,
+      },
+      {
+        color: colors.slow,
+        text: (c, i) => `%D ${s.signal} ${valueText(c.indicators.stoch?.d[i])}`,
+      },
+    ]);
+    drawGuides(k, 80, 20, colors);
+    line(pane, (c) => c.indicators.stoch?.d, colors.slow);
   }
   if (indicators.atr) {
     const { period, values } = indicators.atr;
     // 마지막 값으로 정하면 거래정지로 0 에 가까워졌을 때 축이 1,000.000000 처럼 길어진다
-    const highest = values.reduce<number>((max, v) => Math.max(max, v ?? 0), 0);
-    const priceFormat = axisFormat(significantDigits(highest));
-    line(newPane(), (c) => c.indicators.atr?.values, colors.atr, `ATR${period}`, { priceFormat });
+    const digits = significantDigits(highestOf(values));
+    const atr = line(newPane(), (c) => c.indicators.atr?.values, colors.atr, {
+      priceFormat: axisFormat(digits),
+    });
+    namePane(atr, [
+      {
+        color: colors.atr,
+        text: (c, i) => `ATR${period} ${valueText(c.indicators.atr?.values[i], digits)}`,
+      },
+    ]);
   }
   api.panes().forEach((p, i) => i > 0 && p.setStretchFactor(0.35));
-  return { update: (next) => fills.forEach((fill) => fill(next)), nameVolume };
+  return {
+    update: (next) => fills.forEach((fill) => fill(next)),
+    namePanes: (index) => names.forEach((name) => name(index)),
+  };
 }
+
+const highestOf = (values: readonly (number | null)[]) =>
+  values.reduce<number>((max, value) => Math.max(max, Math.abs(value ?? 0)), 0);
+
+const valueText = (value: number | null | undefined, digits = 2) =>
+  value == null ? "–" : formatPrice(value, digits);
 
 /** 소수 둘째 자리까지. 환율·싼 코인처럼 1 보다 훨씬 작으면 유효숫자 네 자리가 보이게 늘린다 */
 function significantDigits(value: number): number {

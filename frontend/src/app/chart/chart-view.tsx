@@ -19,13 +19,15 @@ import {
   type ViewRangeKey,
 } from "@/lib/chart-data";
 import { compareHref } from "@/lib/compare";
-import { nextEarningsText } from "@/lib/earnings";
+import { codeText } from "@/lib/symbol-name";
 import { useChartSettings } from "@/lib/hooks/use-chart-settings";
 import { useEarnings } from "@/lib/hooks/use-earnings";
+import { useQuote } from "@/lib/hooks/use-quote";
 import { useVisit } from "@/lib/hooks/use-recent-symbols";
 import { useStoredValue } from "@/lib/hooks/use-stored-value";
 import { basisText, INDICATORS, indicatorQuery } from "@/lib/indicators";
 import { holdings } from "@/lib/holdings";
+import { withQuote } from "@/lib/live-chart";
 import { myPrices, NO_PRICES } from "@/lib/my-prices";
 import {
   LINE_GROUPS,
@@ -52,6 +54,7 @@ import { MyPricesPanel } from "./my-prices";
 import { MonthlyReturns } from "./monthly-returns";
 import { NotePanel } from "./note-panel";
 import { PriceChart, type PriceChartHandle } from "./price-chart";
+import { SymbolInfo } from "./symbol-info";
 import { WatchButton } from "./watch-button";
 import { YearRange } from "./year-range";
 
@@ -76,7 +79,13 @@ function SymbolChart({ code }: { code: string }) {
   const layout = useRef<HTMLDivElement>(null);
   const priceChart = useRef<PriceChartHandle>(null);
   const lineSets = LINE_SETS.filter((s) => lineToggles[s.key]);
-  const { data, error, isPending, isFetching, isPlaceholderData } = useQuery({
+  const {
+    data: received,
+    error,
+    isPending,
+    isFetching,
+    isPlaceholderData,
+  } = useQuery({
     ...chartQueries.daily(code, FIRST_DAY, {
       ...(interval !== "1d" && { interval }),
       ...indicatorQuery(toggles, indicatorParams),
@@ -84,6 +93,9 @@ function SymbolChart({ code }: { code: string }) {
     }),
     placeholderData: (previous) => previous, // 지표를 바꾸는 동안 이전 차트를 그대로 둔다
   });
+  const symbolCode = code.toUpperCase();
+  const { item, receivedAt } = useQuote(symbolCode, !!received);
+  const data = useMemo(() => (received ? withQuote(received, item) : undefined), [received, item]);
 
   // 같은 기간을 다시 눌러도 새 객체라 끌어서 옮긴 화면이 그 기간으로 돌아온다.
   // 봉이 바뀌면 봉 번호의 뜻도 바뀌므로, 새 봉을 받았을 때 고른 기간으로 다시 맞춘다
@@ -100,7 +112,6 @@ function SymbolChart({ code }: { code: string }) {
   useVisit(data?.symbol);
 
   const { value: allPrices, saved } = useStoredValue(myPrices);
-  const symbolCode = code.toUpperCase();
   const mine = allPrices?.[symbolCode] ?? NO_PRICES;
   const { value: owned } = useStoredValue(holdings);
   const paid = owned?.find((item) => item.code === symbolCode)?.price;
@@ -109,14 +120,13 @@ function SymbolChart({ code }: { code: string }) {
     () => (cost && paid !== undefined ? [...mine, { price: paid, memo: "산 평균 가격" }] : mine),
     [mine, cost, paid],
   );
-  const close = data?.candles.at(-1)?.c;
+  const close = data?.current ?? data?.candles.at(-1)?.c; // 현재가. 모르면 마지막 종가
   const holdable = !!data && HOLDABLE.has(data.symbol.kind);
   const { earnings, failed: earningsFailed } = useEarnings(
     symbolCode,
     close !== undefined && data?.symbol.kind === "stock",
   );
   const hasEarnings = !!earnings?.days.length;
-  const nextEarnings = earnings && nextEarningsText(earnings);
   const precision = pricePrecision(code, close);
   const missing = data?.missing.filter((day) => day >= view.from) ?? []; // 고른 기간의 것만 알린다
   const hasLines = lineSets.length > 0;
@@ -129,16 +139,32 @@ function SymbolChart({ code }: { code: string }) {
         <h1 className="symbol-title">
           <MarketIcon code={symbolCode} name={data?.symbol.name ?? code} />
           <span>
-            {data?.symbol.name ?? code} {data && data.symbol.name !== code && <small>{code}</small>}
+            {data?.symbol.name ?? code}{" "}
+            {data && data.symbol.name !== code && <small>{codeText(code)}</small>}
           </span>
         </h1>
-        {data && <LastPrice candles={data.candles} precision={precision} />}
+        {data && (
+          <LastPrice
+            candles={data.candles}
+            precision={precision}
+            item={item}
+            receivedAt={receivedAt}
+          />
+        )}
         <WatchButton code={code} symbol={data?.symbol} />
         <Link href={compareHref([code])} className="button">
           다른 종목과 비교
         </Link>
         {data && <p className="muted">{sourceText(data)}</p>}
       </header>
+      {close !== undefined && data?.symbol.kind === "stock" && (
+        <SymbolInfo
+          code={symbolCode}
+          to={isoDate(today)}
+          next={earnings?.next}
+          earningsFailed={earningsFailed}
+        />
+      )}
       {/* 전체 화면에서도 금액선의 근거(옆 칸)를 함께 보인다 */}
       <div ref={layout} className="chart-layout">
         <section aria-label="차트" className="card" data-loading={loading}>
@@ -170,60 +196,63 @@ function SymbolChart({ code }: { code: string }) {
                 </button>
               ))}
             </div>
-            <button
-              type="button"
-              aria-pressed={log}
-              className="toggle"
-              onClick={() => setSettings((s) => ({ ...s, log: !s.log }))}
-            >
-              로그 눈금
-            </button>
-            {data?.turnover && (
+            {/* 좁은 화면에서는 한 줄로 두고 옆으로 민다 */}
+            <div className="options">
               <button
                 type="button"
-                aria-pressed={turnover}
+                aria-pressed={log}
                 className="toggle"
-                onClick={() => setSettings((s) => ({ ...s, turnover: !s.turnover }))}
+                onClick={() => setSettings((s) => ({ ...s, log: !s.log }))}
               >
-                거래대금 막대
+                로그 눈금
               </button>
-            )}
-            {!!data?.dividends.length && (
-              <button
-                type="button"
-                aria-pressed={dividends}
-                className="toggle"
-                onClick={() => setSettings((s) => ({ ...s, dividends: !s.dividends }))}
-              >
-                배당락일
-              </button>
-            )}
-            {hasEarnings && (
-              <button
-                type="button"
-                aria-pressed={settings.earnings}
-                className="toggle"
-                onClick={() => setSettings((s) => ({ ...s, earnings: !s.earnings }))}
-              >
-                실적 발표일
-              </button>
-            )}
-            {paid !== undefined && (
-              <button
-                type="button"
-                aria-pressed={cost}
-                className="toggle"
-                onClick={() => setSettings((s) => ({ ...s, cost: !s.cost }))}
-              >
-                산 가격 선
-              </button>
-            )}
-            {data && data.candles.length > 0 && (
-              <button type="button" onClick={() => priceChart.current?.save()}>
-                이미지 저장
-              </button>
-            )}
-            <FullscreenButton target={layout} />
+              {data?.turnover && (
+                <button
+                  type="button"
+                  aria-pressed={turnover}
+                  className="toggle"
+                  onClick={() => setSettings((s) => ({ ...s, turnover: !s.turnover }))}
+                >
+                  거래대금 막대
+                </button>
+              )}
+              {!!data?.dividends.length && (
+                <button
+                  type="button"
+                  aria-pressed={dividends}
+                  className="toggle"
+                  onClick={() => setSettings((s) => ({ ...s, dividends: !s.dividends }))}
+                >
+                  배당락일
+                </button>
+              )}
+              {hasEarnings && (
+                <button
+                  type="button"
+                  aria-pressed={settings.earnings}
+                  className="toggle"
+                  onClick={() => setSettings((s) => ({ ...s, earnings: !s.earnings }))}
+                >
+                  실적 발표일
+                </button>
+              )}
+              {paid !== undefined && (
+                <button
+                  type="button"
+                  aria-pressed={cost}
+                  className="toggle"
+                  onClick={() => setSettings((s) => ({ ...s, cost: !s.cost }))}
+                >
+                  산 가격 선
+                </button>
+              )}
+              {data && data.candles.length > 0 && (
+                <button type="button" onClick={() => priceChart.current?.save()}>
+                  이미지 저장
+                </button>
+              )}
+              <FullscreenButton target={layout} />
+            </div>
             <ButtonHelp turnover={!!data?.turnover} />
             {/* 자리를 차지하면 단추 줄이 바뀌어 차트가 밀린다. 눈에는 카드 위쪽의 줄로 보인다(globals.css) */}
             <span aria-live="polite" className="visually-hidden">
@@ -236,7 +265,7 @@ function SymbolChart({ code }: { code: string }) {
           )}
           {error && !data ? (
             <p role="alert">{errorMessage(error, "차트를 불러오지 못했습니다")}</p>
-          ) : isPending ? (
+          ) : !data ? (
             <p>불러오는 중…</p>
           ) : data.candles.length === 0 ? (
             <p>시세가 없습니다</p>
@@ -245,8 +274,6 @@ function SymbolChart({ code }: { code: string }) {
               {data.year_range && (
                 <YearRange range={data.year_range} close={close} precision={precision} />
               )}
-              {nextEarnings && <p className="muted">{nextEarnings}</p>}
-              {earningsFailed && <p className="muted">실적 발표일을 받지 못했습니다.</p>}
               <PriceChart
                 ref={priceChart}
                 chart={data}

@@ -1,23 +1,22 @@
-import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/site";
 
 import styles from "./privacy.module.css";
 
-export const metadata: Metadata = {
-  title: "개인정보 처리방침",
-  description: "chartline 이 무엇을 왜 보관하고 언제 지우는지",
-};
+export const metadata = pageMetadata("/privacy");
 
-/** 실제로 하는 일만 적는다. 보관하는 것, 쿠키, 로그, 백업 기간을 바꾸면 여기도 고친다(ADR 0038) */
+/** 실제로 하는 일만 적는다. 보관하는 것, 쿠키, 로그, 백업 기간, 외부에서 받는 그림과 차트를 바꾸면 여기도 고친다(ADR 0038) */
 export default function PrivacyPage() {
   return (
     <main className={styles.page}>
       <h1>개인정보 처리방침</h1>
+      <p className="muted">시행일: 2027년 1월 1일</p>
 
       <section className="card">
         <h2>로그인하지 않을 때</h2>
         <p>
           관심종목, 내 가격, 보유 종목, 메모, 판 기록은 이 브라우저에만 저장합니다. 서버에는 시세를
-          받을 종목 코드와 검색어처럼 화면을 그리는 데 필요한 것만 보냅니다.
+          받을 종목 코드와 검색어처럼 화면을 그리는 데 필요한 것과, 아래의 방문 기록에 쓰는 것만
+          보냅니다.
         </p>
       </section>
 
@@ -102,7 +101,10 @@ export default function PrivacyPage() {
 
       <section className="card">
         <h2>쿠키</h2>
-        <p>로그인에만 쓰고, 광고나 방문 분석에는 쓰지 않습니다.</p>
+        <p>
+          로그인에만 쓰고 광고에는 쓰지 않습니다. 방문을 세려고 쿠키를 만들지 않습니다. 관리자의
+          방문을 통계에서 뺄 때만 로그인 쿠키를 봅니다.
+        </p>
         <ul>
           <li>
             <code>__Host-login</code>: 로그인을 시작한 브라우저가 맞는지 확인합니다. 로그인이 끝나면
@@ -115,6 +117,30 @@ export default function PrivacyPage() {
         <p>
           브라우저에서 쿠키를 막으면 로그인할 수 없지만, 로그인하지 않고 쓰는 데는 문제없습니다.
         </p>
+      </section>
+
+      <section className="card">
+        <h2>방문 기록과 통계</h2>
+        <p>
+          운영자가 방문 통계를 켠 동안에만 모읍니다. 부정한 접속을 확인하고 서비스를 고치는 데 쓰고,
+          운영자만 보며 다른 곳에 주지 않습니다.
+        </p>
+        <ul>
+          <li>
+            화면을 열거나 옮기면 시각, IP 주소, 화면 이름, 들어온 사이트의 주소(호스트)나 링크에
+            적힌 유입 이름, IP 로 어림한 나라, 기기와 브라우저의 종류를 기록합니다. 30일 뒤 지우고,
+            백업 사본에는 그 뒤 7일까지 남습니다.
+          </li>
+          <li>
+            이 기록에는 회원 정보와 본 종목을 넣지 않습니다. 종목은 IP 주소 없이 몇 번 열렸는지만
+            따로 셉니다. 다만 방문이 아주 적을 때는 두 기록의 시간을 견주어 짐작할 수 있습니다.
+          </li>
+          <li>
+            하루 방문자 수를 세려고 IP 주소와 브라우저 정보를 되돌리기 어렵게 바꾼 값을 하루 동안
+            둡니다. 하루가 지나면 지우고, 백업 사본에는 7일까지 남습니다.
+          </li>
+          <li>날짜별 방문자 수와 많이 본 화면·종목 같은 통계에는 IP 주소가 없습니다.</li>
+        </ul>
       </section>
 
       <section className="card">
@@ -139,6 +165,23 @@ export default function PrivacyPage() {
           시세와 종목 검색은 chartline 서버가 Yahoo Finance 같은 제공처에 대신 요청합니다. 종목
           코드와 검색어만 보내고, IP 주소나 닉네임처럼 누구인지 알 수 있는 것은 보내지 않습니다.
         </p>
+        <p>
+          아래 두 가지는 브라우저가 미국 회사의 서버에서 바로 받습니다. 그래서 IP 주소와 브라우저
+          정보가 그 회사에 전달됩니다. 닉네임, 수량, 가격, 메모는 보내지 않습니다.
+        </p>
+        <ul>
+          <li>
+            <strong>종목 로고(Logo.dev).</strong> 관심종목과 보유 종목처럼 로고가 보이는 목록을 열면
+            그 종목의 코드와 요청한 시각도 전달됩니다. Logo.dev 는 요청 기록을 최대 120일, IP 주소가
+            든 보안 기록을 최대 400일 둔다고 밝힙니다(
+            <a href="https://www.logo.dev/privacy">Logo.dev 의 방침</a>).
+          </li>
+          <li>
+            <strong>위험 지표의 차트(TradingView).</strong> 위험 지표 화면을 열 때만 받고, 이
+            사이트의 주소와 지표의 이름도 전달됩니다(
+            <a href="https://www.tradingview.com/privacy-policy/">TradingView 의 방침</a>).
+          </li>
+        </ul>
       </section>
 
       <section className="card">

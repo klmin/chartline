@@ -31,6 +31,7 @@ const RATES: Rates = {
   },
   outlook_missing: null,
   releases: [{ name: "GDP(국내총생산)", at: "2027-01-28T13:30:00Z" }],
+  bea_dates_missing: false,
   news: [
     {
       title: "FOMC statement",
@@ -72,6 +73,9 @@ it("금리, 결정 시각, 확률, 일정, 출처 고지를 보인다", async ()
   ]);
   expect(screen.getByText(/CME FedWatch 가 아닙니다.*매매 신호가 아닙니다/)).toBeTruthy();
   expect(screen.getByText("1월 28일 (목) 22:30")).toBeTruthy();
+  expect(screen.getByRole<HTMLAnchorElement>("link", { name: /공식 확률 보기/ }).hostname).toBe(
+    "www.cmegroup.com",
+  );
   expect(screen.getByRole<HTMLAnchorElement>("link", { name: "FOMC statement" }).href).toBe(
     "https://www.federalreserve.gov/a",
   );
@@ -88,7 +92,9 @@ it("받지 못한 칸만 비우고, 확률이 없는 까닭을 적는다", async
     outlook: null,
     outlook_missing: "선물 시세를 받지 못했습니다",
     news: null,
+    bea_dates_missing: true,
   });
+  expect(screen.getByText("GDP와 PCE 발표일을 받지 못했습니다.")).toBeTruthy();
   expect(screen.getByText("지금 금리를 받지 못했습니다.")).toBeTruthy();
   expect(screen.getByText(/선물 시세를 받지 못했습니다\./)).toBeTruthy();
   expect(screen.getByText("보도자료를 받지 못했습니다.")).toBeTruthy();

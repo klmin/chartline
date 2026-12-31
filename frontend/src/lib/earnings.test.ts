@@ -6,7 +6,8 @@ import {
   dayText,
   daysLeftText,
   earningsByBar,
-  nextEarningsText,
+  koreaDay,
+  koreaDaysLeft,
   upcomingEarnings,
 } from "./earnings";
 
@@ -53,16 +54,6 @@ describe("earningsByBar", () => {
   });
 });
 
-describe("nextEarningsText", () => {
-  it("확정하지 않은 날은 예상이라고 적는다", () => {
-    const text = (next: { date: string; estimated: boolean } | null) =>
-      nextEarningsText({ source: "x", days: [], next: next && { ...next, days_left: 1 } });
-    expect(text({ date: "2027-01-28", estimated: true })).toBe("다음 실적 발표 2027-01-28(예상)");
-    expect(text({ date: "2027-01-14", estimated: false })).toBe("다음 실적 발표 2027-01-14");
-    expect(text(null)).toBeUndefined();
-  });
-});
-
 describe("upcomingEarnings", () => {
   it("가까운 순이고, 발표일이 없거나 관심종목에서 뺀 종목은 뺀다", () => {
     const next = (date: string) => ({ date, days_left: 1, estimated: true });
@@ -91,4 +82,11 @@ describe("upcomingEarnings", () => {
     expect(dayText("2027-01-28")).toBe("1월 28일 (목)");
     expect([0, 1, 30].map(daysLeftText)).toEqual(["오늘", "내일", "30일 뒤"]);
   });
+});
+
+it("남은 날은 한국 날짜로 센다", () => {
+  const at = "2027-01-27T19:00:00Z"; // 한국은 28일 04시
+  const left = (now: string) => koreaDaysLeft(at, koreaDay(new Date(now)));
+  expect(left("2027-01-27T14:00:00Z")).toBe(1); // 한국 27일 23시
+  expect(left("2027-01-27T15:00:00Z")).toBe(0); // 한국 28일 0시
 });

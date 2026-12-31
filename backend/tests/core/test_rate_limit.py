@@ -55,6 +55,17 @@ def test_path_limit_is_separate() -> None:
     assert [client.get("/api/x").status_code for _ in range(4)] == [404, 404, 404, 429]
 
 
+def test_path_limit_counts_every_symbol_together() -> None:
+    app = FastAPI()
+    limits = {"/api/symbols/{code}/profile": 2}
+    app.add_middleware(RateLimit, limit=9, path_limits=limits, clock=Clock())
+    client = TestClient(app)
+
+    paths = ["AAPL/profile", "BRK-B/profile", "AAPL/daily", "005930.KS/profile", "AAPL/daily"]
+    codes = [client.get(f"/api/symbols/{path}").status_code for path in paths]
+    assert codes == [404, 404, 404, 429, 404]
+
+
 def test_pages_are_not_limited() -> None:
     client = TestClient(make_app(Clock()))
 

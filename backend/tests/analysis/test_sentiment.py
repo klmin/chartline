@@ -1,3 +1,7 @@
+import math
+import statistics
+from itertools import pairwise
+
 import numpy as np
 import pytest
 
@@ -19,9 +23,13 @@ def test_distance_and_excess_return() -> None:
     assert excess[2] == pytest.approx(0.5 - 0.2)
 
 
-def closes(bars: int = sentiment.MIN_BARS, seed: int = 1) -> dict[str, np.ndarray]:
+def closes(
+    bars: int = sentiment.MIN_BARS,
+    seed: int = 1,
+    symbols: tuple[str, ...] = sentiment.SYMBOLS,
+) -> dict[str, np.ndarray]:
     rng = np.random.default_rng(seed)
-    return {code: 100 * np.exp(np.cumsum(rng.normal(0, 0.01, bars))) for code in sentiment.SYMBOLS}
+    return {code: 100 * np.exp(np.cumsum(rng.normal(0, 0.01, bars))) for code in symbols}
 
 
 def test_total_matches_naive_calculation() -> None:
@@ -54,9 +62,38 @@ def test_total_matches_naive_calculation() -> None:
     assert np.isnan(total[-2])  # MIN_BARS 가 꼭 맞는 하한이다
 
 
-def test_later_bars_do_not_change_earlier_scores() -> None:
-    longer = closes(sentiment.MIN_BARS + 30)
+def test_korea_matches_naive_calculation() -> None:
+    c = closes(symbols=sentiment.KOREA_SYMBOLS)
+
+    def rank(value: list[float]) -> float:
+        last, year = value[-1], value[-252:]
+        return (sum(v < last for v in year) + (sum(v == last for v in year) + 1) / 2) / 252 * 10
+
+    def gap(x: list[float], n: int) -> list[float]:
+        return [x[i] / (sum(x[i - n + 1 : i + 1]) / n) - 1 for i in range(n - 1, len(x))]
+
+    def of(code: str) -> list[float]:
+        return [float(v) for v in c[code]]
+
+    kospi, etf, bond = of("^KS11"), of("069500.KS"), of("114260.KS")
+    moves = [math.log(b / a) for a, b in pairwise(kospi)]
+    swings = [statistics.stdev(moves[i - 19 : i + 1]) for i in range(19, len(moves))]
+    expected = [
+        rank(gap(kospi, 125)),
+        rank(gap(of("^KQ11"), 125)),
+        rank([-v for v in gap(swings, 50)]),
+        rank([-v for v in gap(of("KRW=X"), 50)]),
+        rank([etf[i] / etf[i - 20] - bond[i] / bond[i - 20] for i in range(20, len(etf))]),
+    ]
+    parts = sentiment.korea_factors(c)
+    assert [part.score[-1] for part in parts] == pytest.approx(expected)
+    assert np.isnan(sentiment.total_score(parts)[-2])
+
+
+@pytest.mark.parametrize("gauge", [sentiment.US, sentiment.KOREA])
+def test_later_bars_do_not_change_earlier_scores(gauge: sentiment.Gauge) -> None:
+    longer = closes(sentiment.MIN_BARS + 30, symbols=gauge.symbols)
     shorter = {code: values[:-20] for code, values in longer.items()}
-    before = sentiment.total_score(sentiment.factors(shorter))
-    after = sentiment.total_score(sentiment.factors(longer))[:-20]
+    before = sentiment.total_score(gauge.factors(shorter))
+    after = sentiment.total_score(gauge.factors(longer))[:-20]
     np.testing.assert_allclose(before, after)

@@ -21,6 +21,8 @@ SESSION_LIFETIME = timedelta(days=7)
 @dataclass(frozen=True)
 class SignedInUser:
     id: UUID
+    issuer: str
+    subject: str
     nickname: str
 
 
@@ -66,13 +68,13 @@ class SessionStore:
 
     async def find(self, token: str) -> SignedInUser | None:
         query = (
-            select(User.id, User.nickname)
+            select(User.id, User.issuer, User.subject, User.nickname)
             .join(Session, Session.user_id == User.id)
             .where(Session.token_hash == _hash(token), Session.expires_at > self._clock())
         )
         async with transaction(self._engine) as connection:
             row = (await connection.execute(query)).one_or_none()
-        return SignedInUser(row.id, row.nickname) if row else None
+        return SignedInUser(row.id, row.issuer, row.subject, row.nickname) if row else None
 
     async def sign_out(self, token: str) -> str | None:
         """인증 서버에서도 로그아웃할 때 쓸 ID 토큰을 준다"""

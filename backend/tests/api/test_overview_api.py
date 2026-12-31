@@ -7,9 +7,9 @@ from app.main import create_app
 from app.market.http import ProviderError, RetryPolicy
 from app.market.port import QuoteSource, YieldSource
 from app.market.search import SymbolSearch
-from app.services.overview import MarketOverview, OverviewService
+from app.services.market.overview import MarketOverview, OverviewService
 from tests.market.fakes import FakeYields
-from tests.services.test_overview import FakeQuotes, quote
+from tests.services.market.test_overview import FakeQuotes, quote
 
 
 def get(source: FakeQuotes) -> tuple[int, object]:
@@ -48,6 +48,8 @@ def test_overview() -> None:
                 "change": 10.0,
                 "change_rate": 0.1,
                 "at": "2026-12-23T11:05:40Z",
+                "session": None,
+                "extended": None,
             },
         },
         {"code": "^KQ11", "name": "코스닥", "unit": "price", "has_chart": True, "quote": None},
@@ -57,7 +59,14 @@ def test_overview() -> None:
         "name": "미 국채 2년",
         "unit": "percent",
         "has_chart": False,
-        "quote": {"price": 4.85, "change": -0.01, "change_rate": None, "at": "2026-12-24"},
+        "quote": {
+            "price": 4.85,
+            "change": -0.01,
+            "change_rate": None,
+            "at": "2026-12-24",
+            "session": None,
+            "extended": None,
+        },
     }
 
 
@@ -96,9 +105,10 @@ def test_app_wires_and_closes_yahoo_quotes(monkeypatch: pytest.MonkeyPatch) -> N
             super().__init__(source, cache, yields, yield_cache)
             ttls.extend((cache._ttl, yield_cache._ttl))
 
-    monkeypatch.setattr("app.main.YahooQuotes", Source)
-    monkeypatch.setattr("app.main.TreasuryYields", lambda http: FakeYields())
-    monkeypatch.setattr("app.main.OverviewService", Service)
+    for feature in ("market", "economy"):
+        monkeypatch.setattr(f"app.services.{feature}.assembly.YahooQuotes", Source)
+    monkeypatch.setattr("app.services.market.assembly.TreasuryYields", lambda http: FakeYields())
+    monkeypatch.setattr("app.services.market.assembly.OverviewService", Service)
     app = create_app()
     app.state.symbol_search = SymbolSearch([])
     app.state.chart_service = None

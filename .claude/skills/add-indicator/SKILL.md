@@ -29,16 +29,16 @@ description: 차트에 표준 지표(CCI, 윌리엄스 %R 등)를 추가하거�
 ## 3. API
 | 파일(`backend/app/`) | 할 일 |
 |---|---|
-| `services/schemas.py` | `IndicatorRequest` 에 필드. **`lookback` 과 `warmup_bars` 에 반드시 더한다** — 빠지면 앞부분이 비거나 기준 도구와 값이 어긋난다. 재귀 평활은 `SEED_DECAY / 평활계수` 만큼 받는다. 창을 이어 쓰는 지표(%K → 평활 → %D)는 창 길이를 더한다 |
-| `services/schemas.py` | `Indicators` 에 응답 필드(파라미터 + 값 배열) |
-| `services/indicator_params.py` | `parse_indicators` 에 파싱과 범위 검사. 재귀 평활은 `RECURSIVE_MAX` 로 더 낮게 묶는다 |
-| `market/router.py` | `get_chart` 에 쿼리와 설명을 더하고 `parse_indicators` 로 넘긴다 |
-| `services/chart.py` | `compute_indicators` 에서 계산하고 `cut` 으로 자른다(NaN → null) |
+| `services/chart/schemas.py` | `IndicatorRequest` 에 필드. **`lookback` 과 `warmup_bars` 에 반드시 더한다** — 빠지면 앞부분이 비거나 기준 도구와 값이 어긋난다. 재귀 평활은 `SEED_DECAY / 평활계수` 만큼 받는다. 창을 이어 쓰는 지표(%K → 평활 → %D)는 창 길이를 더한다 |
+| `services/chart/schemas.py` | `Indicators` 에 응답 필드(파라미터 + 값 배열) |
+| `services/chart/indicator_params.py` | `parse_indicators` 에 파싱과 범위 검사. 재귀 평활은 `RECURSIVE_MAX` 로 더 낮게 묶는다 |
+| `services/chart/chart_router.py` | `get_chart` 에 쿼리와 설명을 더하고 `parse_indicators` 로 넘긴다 |
+| `services/chart/chart.py` | `compute_indicators` 에서 계산하고 `cut` 으로 자른다(NaN → null) |
 
 이어서 `cd frontend && pnpm api:generate`. 하지 않으면 백엔드 `test_committed_openapi_matches_app` 이 실패한다.
 
 테스트
-- `tests/services/test_chart.py`
+- `tests/services/chart/test_chart.py`
   - `test_lookback_and_warmup_start`: 새 지표만 켠 요청의 `lookback` 과 `warmup_bars` 를 숫자로 단언한다. 워밍업 누락은 여기서 잡힌다.
   - `test_warmup_gives_same_values_as_full_history`: 새 지표만 켜고 250봉 넘게 필요한 기간으로 따로 비교한다. `LONG` 에만 더하면 RSI 100 이 이미 1400봉을 받아 누락을 가린다.
   - `test_empty_candles_with_all_indicators` 에도 더한다(빠뜨려도 실패하지 않는다).

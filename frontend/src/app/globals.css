@@ -60,7 +60,7 @@ main.home > .aside {
 
 /* 넓은 창에서는 시장 심리와 기준금리를 오른쪽에 둔다 */
 @media (min-width: 1100px) {
-  main.home {
+  main.home:has(> .aside) {
     grid-template-columns: minmax(0, 1fr) 380px;
     align-items: start;
   }
@@ -74,6 +74,26 @@ main.home > .aside {
     grid-row: 1 / span 5;
     grid-column: 2;
   }
+}
+
+.about {
+  max-width: 760px;
+  margin: 0 auto;
+  line-height: 1.7;
+}
+
+.about h2 {
+  margin-top: 28px;
+}
+
+.about dt {
+  margin-top: 8px;
+  font-weight: 600;
+}
+
+.about dd {
+  margin: 0;
+  color: var(--muted);
 }
 
 .site-note {
@@ -212,6 +232,17 @@ main.home > .aside {
 @media (max-width: 700px) {
   .top-bar {
     position: static;
+    gap: 8px;
+  }
+
+  .top-bar nav {
+    order: 1;
+    flex-basis: 100%;
+  }
+
+  .top-bar nav a {
+    padding: 8px;
+    white-space: nowrap;
   }
 
   .top-bar .symbol-search {
@@ -299,6 +330,10 @@ h3 {
   margin-bottom: 0;
 }
 
+.nowrap {
+  white-space: nowrap;
+}
+
 .muted {
   color: var(--muted);
   font-size: 12px;
@@ -306,6 +341,83 @@ h3 {
 
 summary {
   cursor: pointer;
+}
+
+.info-title {
+  display: flex;
+  gap: 2px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.info-title > :is(h2, h3) {
+  margin-bottom: 0;
+}
+
+.info-title:has(> h3) {
+  margin: 12px 0 6px;
+}
+
+.info-title > h3 {
+  margin-top: 0;
+}
+
+.info {
+  display: inline-flex;
+  vertical-align: middle;
+}
+
+/* 그림은 작아도 누르는 자리는 24px 이다 */
+.info > button {
+  display: grid;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--muted);
+  place-items: center;
+}
+
+.info > button:hover,
+.info > button[aria-expanded="true"] {
+  color: var(--accent);
+}
+
+.info > button svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-linecap: round;
+  stroke-width: 1.5;
+}
+
+.info > [popover] {
+  position: fixed;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 10px 14px;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--card);
+  box-shadow: 0 4px 16px light-dark(rgb(16 24 40 / 16%), rgb(0 0 0 / 50%));
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.6;
+  text-align: left;
+  white-space: normal;
+}
+
+.info > [popover] p {
+  margin: 0;
+}
+
+.info > [popover] p + p {
+  margin-top: 8px;
 }
 
 .scroll {
@@ -531,7 +643,7 @@ button:disabled {
 /* 칸 폭을 고정한다 — 날마다 숫자 길이가 달라도 줄이 바뀌지 않아 차트가 밀리지 않는다 */
 .day-info dl {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
   gap: 4px 8px;
   margin: 0;
 }
@@ -543,6 +655,10 @@ button:disabled {
 
 .day-info dd {
   margin: 0;
+}
+
+.day-info .move {
+  font-size: 12px;
 }
 
 /* "날짜" 이름 옆 */
@@ -559,29 +675,29 @@ button:disabled {
 }
 
 .price-chart {
-  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
   height: clamp(520px, calc(100vh - 300px), 900px);
 }
 
 .price-chart > div {
-  height: 100%;
+  flex: 1;
+  min-height: 0;
+  touch-action: pan-y; /* 두 손가락은 화면이 아니라 차트를 확대한다(pinch.ts) */
 }
 
+/* 차트 안에 겹치면 좁은 화면에서 최고가 글자를 가린다 */
 .price-chart ul {
-  position: absolute;
-  top: 4px;
-  left: 8px;
-  z-index: 3; /* 차트 캔버스 위 */
   display: flex;
   flex-wrap: wrap;
   gap: 2px 12px;
-  max-width: 70%;
+  order: -1;
   margin: 0;
-  padding: 0;
+  padding: 0 8px;
   color: var(--muted);
   font-size: 12px;
   list-style: none;
-  pointer-events: none;
 }
 
 .price-chart i {
@@ -891,7 +1007,7 @@ td {
 .overview ul {
   display: grid;
   /* 휴대폰에서도 두 칸은 나온다 */
-  grid-template-columns: repeat(auto-fill, minmax(min(148px, calc(50% - 4px)), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(124px, calc(50% - 4px)), 1fr));
   gap: 8px;
   margin: 0;
   padding: 0;
@@ -970,6 +1086,28 @@ td {
 
 .quote > .symbol-name {
   margin-bottom: 4px;
+}
+
+/* 정규장 값과 나눠 보인다. 좁은 카드에서는 시각이 아래 줄로 간다 */
+.quote > .extended {
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px dashed var(--border);
+  font-size: 13px;
+}
+
+.extended b {
+  font-weight: 600;
+}
+
+.session small {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+/* 날짜와 시각 사이에서 줄을 바꾸지 않는다 */
+.quote time {
+  white-space: nowrap;
 }
 
 .quote strong {
@@ -1100,6 +1238,15 @@ td {
   box-shadow: 0 0 0 1.5px var(--card);
 }
 
+.market-icon > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px var(--border);
+}
+
 a.quote {
   transition:
     border-color 0.15s,
@@ -1225,6 +1372,68 @@ a.quote:hover {
   font-size: 0.875rem;
 }
 
+.chart-layout .options {
+  display: contents;
+}
+
+@media (max-width: 600px) {
+  /* 단추가 네 줄이 되면 차트가 첫 화면 밖으로 밀린다 */
+  .chart-layout .options {
+    display: flex;
+    flex: 0 0 100%;
+    gap: 8px;
+    order: 1; /* 단추 설명은 봉 단추 옆에 둔다 */
+    overflow-x: auto;
+    margin-inline: -16px;
+    padding: 3px 16px; /* 초점 테두리가 잘리지 않게 */
+    flex-basis: calc(100% + 32px);
+    scrollbar-width: none;
+  }
+
+  .chart-layout .options > * {
+    flex: none;
+  }
+
+  .year-range {
+    display: grid;
+    grid-template-columns: auto minmax(24px, 1fr) auto;
+    gap: 2px 12px;
+  }
+
+  .year-range small {
+    display: grid;
+  }
+
+  .year-range > small {
+    grid-column: 1 / -1;
+  }
+
+  .year-range .end:last-of-type {
+    text-align: right;
+  }
+
+  .year-range .track {
+    width: auto;
+  }
+
+  .day-info dl {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px;
+  }
+
+  /* 비싼 종목과 코인은 한 줄로 적으면 옆 칸을 덮는다 */
+  .day-info .move span {
+    display: block;
+  }
+}
+
+/* 손가락으로 누르기에는 글자 높이가 낮다 */
+@media (pointer: coarse) {
+  summary {
+    padding-block: 8px;
+  }
+}
+
 main:not(.home) > .symbol-search {
   max-width: 480px;
   margin-bottom: 0.75rem;
@@ -1293,6 +1502,11 @@ main:not(.home) > .symbol-search {
   height: 3px;
   margin-right: 0.4rem;
   vertical-align: middle;
+}
+
+.sentiment .segments {
+  width: fit-content;
+  margin: 8px 0;
 }
 
 .sentiment .dial {
@@ -1399,6 +1613,80 @@ main:not(.home) > .symbol-search {
   overflow-wrap: anywhere;
 }
 
+.us-market .tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 6px;
+  margin: 8px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.us-market .tiles li {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.us-market .groups {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.us-market .groups button {
+  padding: 4px 12px;
+  border-radius: 999px;
+}
+
+.us-market .groups button[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.us-market summary h2 {
+  display: inline;
+}
+
+.us-market .warning {
+  margin: 10px 0;
+  padding: 10px 10px 10px 28px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+}
+
+.us-market table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.us-market .scroll {
+  overflow-x: auto;
+}
+
+.us-market th,
+.us-market td {
+  padding: 5px 4px;
+  border-top: 1px solid var(--border);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.us-market thead th {
+  border-top: 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
 .fed-rates .rate strong {
   font-size: 24px;
 }
@@ -1429,6 +1717,219 @@ main:not(.home) > .symbol-search {
   display: block;
   color: var(--muted);
   font-size: 12px;
+}
+
+/* 넓은 창에서는 일정을 왼쪽에, 결과를 오른쪽에 둔다 */
+@media (min-width: 900px) {
+  main.calendar {
+    grid-template-columns: 340px minmax(0, 1fr);
+    align-items: start;
+  }
+
+  main.calendar > .outside-links {
+    grid-column: 1 / -1;
+  }
+}
+
+:is(.events, .outside-links) ul {
+  display: grid;
+  gap: 8px;
+  margin: 8px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.events li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 8px;
+}
+
+.events small {
+  margin-right: 6px;
+  color: var(--accent);
+}
+
+.events time {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.outside-links ul {
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+}
+
+:is(.outside-links, .results) small {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.results h3 {
+  margin: 0;
+  font-size: 13px;
+}
+
+.fed-rates .dates li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 8px;
+}
+
+/* 출처와 기관이 정한 문구. 값과 섞여 읽히지 않게 떼어 둔다 */
+.sources {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.sources h3 {
+  margin: 0;
+  font-size: 12px;
+}
+
+:is(.results, .fed-rates) .sources ul {
+  display: grid;
+  gap: 2px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sources .notice {
+  margin: 8px 0 0;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.results .decision {
+  margin: 8px 0 12px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--accent-soft);
+}
+
+.results .decision p {
+  margin: 4px 0 0;
+}
+
+.results .decision strong {
+  display: block;
+  font-size: 20px;
+}
+
+.results .decision small {
+  margin-top: 4px;
+}
+
+.results .decision small + small {
+  margin-top: 0;
+}
+
+.results th span {
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.results td {
+  font-variant-numeric: tabular-nums;
+}
+
+/* 칸 사이가 너무 벌어지면 줄을 따라 읽기 어렵다 */
+.sectors .us-market table {
+  max-width: 900px;
+}
+
+@media (max-width: 600px) {
+  .us-market .scroll table {
+    font-size: 12px;
+    letter-spacing: -0.02em;
+  }
+
+  .us-market .scroll :is(th, td) {
+    padding-inline: 1px;
+  }
+
+  .us-market .scroll :is(th, td) + td {
+    padding-left: 4px;
+  }
+
+  /* 두 자리 수라 칸이 좁아 앞 칸에 붙어 보인다 */
+  .us-market .scroll :is(th, td).rsi {
+    padding-left: 11px;
+  }
+
+  .us-market .scroll tbody th {
+    overflow-wrap: anywhere;
+  }
+}
+
+/* 좁은 화면에서는 낱말 사이에서만 줄을 바꾼다 */
+.us-market thead th,
+.us-market tr > :first-child {
+  white-space: normal;
+  word-break: keep-all;
+}
+
+.us-market tr > :first-child {
+  font-weight: inherit;
+  text-align: left;
+}
+
+.leverage tr > :first-child small {
+  display: block;
+  color: var(--muted);
+}
+
+.leverage td > * {
+  display: block;
+}
+
+/* 좁은 화면에서는 이름 아래에 배수 셋씩 두 줄로 둔다. 윗줄이 1·2·3배, 아랫줄이 인버스다 */
+@media (max-width: 700px) {
+  .leverage :is(tbody, th) {
+    display: block;
+  }
+
+  .leverage thead {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+
+  .leverage tbody tr {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    padding: 8px 0;
+    border-top: 1px solid var(--border);
+  }
+
+  .leverage tbody :is(th, td) {
+    padding: 3px 0;
+    border: 0;
+    text-align: left;
+  }
+
+  .leverage tbody th {
+    grid-column: 1 / -1;
+  }
+
+  .leverage td > * {
+    display: inline;
+    margin-right: 4px;
+    font-size: 12px;
+  }
+
+  .leverage td::before {
+    display: block;
+    content: attr(data-label);
+    color: var(--muted);
+    font-size: 11px;
+  }
 }
 
 .trade {
@@ -1590,4 +2091,111 @@ main:not(.home) > .symbol-search {
   background: var(--accent-soft);
   color: var(--accent);
   font-weight: 600;
+}
+
+.ranking table {
+  width: 100%;
+  margin-bottom: 8px;
+  border-collapse: collapse;
+}
+
+.ranking th,
+.ranking td {
+  padding: 6px 0 6px 8px;
+  border-top: 1px solid var(--border);
+  text-align: right;
+}
+
+.ranking td {
+  white-space: nowrap;
+}
+
+.ranking thead th {
+  white-space: nowrap;
+  border-top: 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.ranking tr > :first-child {
+  width: 2em;
+  padding-left: 0;
+}
+
+.ranking tr > :nth-child(2) {
+  text-align: left;
+}
+
+.ranking thead small {
+  display: block;
+}
+
+.ranking tbody a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.ranking tbody a:hover b {
+  color: var(--accent);
+}
+
+@media (max-width: 600px) {
+  .ranking > .card {
+    padding-inline: 10px;
+  }
+
+  .ranking table {
+    font-size: 12px;
+    letter-spacing: -0.02em;
+  }
+
+  .ranking th,
+  .ranking td {
+    padding-left: 3px;
+  }
+
+  .ranking .symbol-name {
+    --icon: 18px;
+
+    gap: 5px;
+  }
+}
+
+.symbol-info dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 28px;
+  margin: 0;
+}
+
+.symbol-info dt {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.symbol-info dd {
+  margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.symbol-info dd small {
+  margin-left: 6px;
+  font-weight: 400;
+}
+
+.symbol-info > p {
+  margin: 6px 0 0;
+}
+
+.symbol-info details {
+  margin-top: 4px;
+}
+
+.symbol-info details dl {
+  margin-top: 8px;
+}
+
+.symbol-info details a {
+  margin-right: 16px;
 }

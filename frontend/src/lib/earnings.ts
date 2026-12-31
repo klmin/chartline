@@ -2,7 +2,7 @@ import type { Chart } from "@/lib/api/chart";
 import type { Earnings, EarningsSchedule } from "@/lib/api/earnings";
 import type { Watchlist } from "@/lib/watchlist";
 
-/** 그 날이 든 봉의 첫 날짜. 서버(services/bars.py)와 같다. 주는 월요일부터다 */
+/** 그 날이 든 봉의 첫 날짜. 서버(services/chart/bars.py)와 같다. 주는 월요일부터다 */
 function periodStart(day: string, interval: Chart["interval"]): string {
   if (interval === "1d") return day;
   if (interval === "1mo") return `${day.slice(0, 7)}-01`;
@@ -35,11 +35,6 @@ export function earningsByBar(
   return found;
 }
 
-/** "다음 실적 발표 2027-01-28(예상)" */
-export function nextEarningsText({ next }: Earnings): string | undefined {
-  return next ? `다음 실적 발표 ${next.date}${next.estimated ? "(예상)" : ""}` : undefined;
-}
-
 export type Upcoming = { code: string; name: string; next: NonNullable<Earnings["next"]> };
 
 /** 관심종목의 다음 발표일을 가까운 순으로. 같은 날이면 관심종목 순서다 */
@@ -62,6 +57,15 @@ const DAY = new Intl.DateTimeFormat("ko-KR", {
 
 /** "1월 28일 (목)" */
 export const dayText = (date: string) => DAY.format(new Date(date));
+
+const KOREA_DAY = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Seoul" });
+
+/** 한국 날짜(yyyy-mm-dd) */
+export const koreaDay = (at: Date) => KOREA_DAY.format(at);
+
+/** 한국 날짜로 며칠 뒤인지. today 는 yyyy-mm-dd */
+export const koreaDaysLeft = (at: string, today: string) =>
+  (Date.parse(koreaDay(new Date(at))) - Date.parse(today)) / 86_400_000;
 
 /** "오늘", "내일", "30일 뒤" */
 export const daysLeftText = (days: number) =>

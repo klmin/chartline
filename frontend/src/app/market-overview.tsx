@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { overviewQueries } from "@/lib/api/overview";
 import { useTrends } from "@/lib/hooks/use-trends";
 
+import { InfoTitle } from "./info";
 import { QuoteCard } from "./quote-card";
 
 export function MarketOverview() {
@@ -15,7 +16,13 @@ export function MarketOverview() {
   const failed = error !== null || (!data && errorUpdateCount > 0);
   return (
     <section aria-label="글로벌 시황" className="card overview">
-      <h2>글로벌 시황</h2>
+      <InfoTitle title="글로벌 시황">
+        <p>
+          야후의 비공식 시세라 늦거나 틀릴 수 있습니다. 선물은 더 늦게 올 수 있습니다. 등락은 전
+          거래일 종가 대비이고, 시각은 그 값이 나온 때입니다. 작은 선은 최근 한 달의 종가입니다.
+        </p>
+        <p>미 국채 2년·20년과 장단기 금리차는 미 재무부가 하루 한 번 내는 값입니다.</p>
+      </InfoTitle>
       {failed && (
         <p role="alert">
           시황을 {data ? "새로 " : ""}받지 못했습니다. 1분마다 다시 시도합니다.
@@ -25,7 +32,13 @@ export function MarketOverview() {
       {!data && !failed && <p>불러오는 중…</p>}
       {data?.groups.map((group) => (
         <div key={group.name}>
-          <h3>{group.name}</h3>
+          {group.note ? (
+            <InfoTitle title={group.name} level="h3">
+              {group.note}
+            </InfoTitle>
+          ) : (
+            <h3>{group.name}</h3>
+          )}
           <ul aria-label={group.name}>
             {group.items.map((item) => (
               <li key={item.code}>
@@ -33,20 +46,9 @@ export function MarketOverview() {
               </li>
             ))}
           </ul>
-          {group.note && (
-            <p>
-              <small>{group.note}</small>
-            </p>
-          )}
+          {group.note && <p className="muted">참고값이며 매매 신호가 아닙니다.</p>}
         </div>
       ))}
-      <p>
-        <small>
-          야후의 비공식 시세라 늦거나 틀릴 수 있습니다. 작은 선은 최근 한 달의 종가입니다. 등락은 전
-          거래일 종가 대비이고, 시각은 그 값이 나온 때입니다. 미 국채 2년·20년과 장단기 금리차는 미
-          재무부가 하루 한 번 내는 값입니다.
-        </small>
-      </p>
     </section>
   );
 }

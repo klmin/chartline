@@ -1,9 +1,13 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
+import Link from "next/link";
 
 import { type FedRates as Rates, ratesQueries } from "@/lib/api/rates";
 import { changeText, koreaTimeText, meetingDaysText, probabilityText } from "@/lib/fed-rates";
+
+import { InfoTitle } from "./info";
+import { NewYorkFedNotice } from "./new-york-fed-notice";
 
 /** 미국 기준금리와 연준 일정(ADR 0040). 제공처마다 따로 받아, 못 받은 칸만 비운다 */
 export function FedRates() {
@@ -11,7 +15,10 @@ export function FedRates() {
   const failed = error !== null || (!data && errorUpdateCount > 0);
   return (
     <section aria-label="미국 기준금리" className="card fed-rates">
-      <h2>미국 기준금리</h2>
+      <InfoTitle title="미국 기준금리">
+        은행끼리 하루 빌릴 때의 금리로, 미국 중앙은행(연준)이 목표 범위를 정합니다. 대출과 예금,
+        채권 금리의 바탕이 됩니다.
+      </InfoTitle>
       {failed && (
         <p role="alert">
           기준금리를 {data ? "새로 " : ""}받지 못했습니다. 10분마다 다시 시도합니다.
@@ -22,7 +29,7 @@ export function FedRates() {
         <>
           <Rate rate={data.rate} />
           <Meetings {...data} />
-          <Releases releases={data.releases} />
+          <Releases {...data} />
           <News news={data.news} />
         </>
       )}
@@ -41,10 +48,6 @@ function Rate({ rate }: Pick<Rates, "rate">) {
         <small>
           실제로 거래된 금리(실효금리) {rate.effective.toFixed(2)}% · {rate.day}
         </small>
-      </p>
-      <p className="muted">
-        은행끼리 하루 빌릴 때의 금리로, 미국 중앙은행(연준)이 목표 범위를 정합니다. 대출과 예금,
-        채권 금리의 바탕이 됩니다.
       </p>
     </>
   );
@@ -112,6 +115,15 @@ function Outlook({ outlook }: { outlook: NonNullable<Rates["outlook"]> }) {
           ))}
         </tbody>
       </table>
+      <p>
+        <a
+          href="https://www.cmegroup.com/markets/interest-rates/cme-fedwatch-tool.html"
+          target="_blank"
+          rel="noreferrer"
+        >
+          CME FedWatch 에서 공식 확률 보기
+        </a>
+      </p>
       <p className="muted">
         선물 가격으로 직접 계산한 어림값이며 CME FedWatch 가 아닙니다. 참고값이고 매매 신호가
         아닙니다.
@@ -130,22 +142,21 @@ function Outlook({ outlook }: { outlook: NonNullable<Rates["outlook"]> }) {
   );
 }
 
-function Releases({ releases }: Pick<Rates, "releases">) {
+function Releases({ releases, bea_dates_missing }: Pick<Rates, "releases" | "bea_dates_missing">) {
   return (
     <>
       <h3>지표 발표(한국 시간)</h3>
-      {releases ? (
-        <ul>
-          {releases.map(({ name, at }) => (
-            <li key={name}>
-              {name} <span>{koreaTimeText(at)}</span>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p>발표 일정을 받지 못했습니다.</p>
-      )}
-      <p className="muted">소비자물가(CPI)와 고용 발표일은 들어 있지 않습니다.</p>
+      <ul className="dates">
+        {releases.map(({ name, at }) => (
+          <li key={name}>
+            {name} <span>{koreaTimeText(at)}</span>
+          </li>
+        ))}
+      </ul>
+      {bea_dates_missing && <p>GDP와 PCE 발표일을 받지 못했습니다.</p>}
+      <p className="muted">
+        지난 값과 그 뒤의 일정은 <Link href="/calendar">경제 일정</Link>에 있습니다.
+      </p>
     </>
   );
 }
@@ -168,19 +179,16 @@ function News({ news }: Pick<Rates, "news">) {
       ) : (
         <p>보도자료를 받지 못했습니다.</p>
       )}
-      <p className="muted">
-        출처: 뉴욕 연준(금리), 연준(회의, 보도자료), 미국 경제분석국 BEA(지표 발표일).{" "}
-        {/* 뉴욕 연준이 정한 문구다. 옮기거나 줄이지 않는다 */}
-        <span lang="en">
-          The Effective Federal Funds Rate data is subject to the{" "}
-          <a href="https://www.newyorkfed.org/privacy/termsofuse" target="_blank" rel="noreferrer">
-            Terms of Use
-          </a>{" "}
-          posted at newyorkfed.org. The New York Fed is not responsible for publication of the
-          Effective Federal Funds Rate data by chartline, does not sanction or endorse any
-          particular republication, and has no liability for your use.
-        </span>
-      </p>
+      <div className="sources">
+        <h3>출처</h3>
+        <ul>
+          <li>금리: 뉴욕 연준</li>
+          <li>회의, 보도자료: 연준</li>
+          <li>GDP, PCE 발표일: 미국 경제분석국 BEA</li>
+          <li>CPI, PPI, 고용 발표일: 미국 예산관리국 OMB</li>
+        </ul>
+        <NewYorkFedNotice />
+      </div>
     </>
   );
 }

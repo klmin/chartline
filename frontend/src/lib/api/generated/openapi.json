@@ -20,6 +20,13 @@
         "title": "Account",
         "type": "object"
       },
+      "Agency": {
+        "enum": [
+          "bls",
+          "bea"
+        ],
+        "type": "string"
+      },
       "AnyDayOut": {
         "description": "매수 규칙 없이 보유하지 않은 날마다 시가에 사고 같은 폭의 손절·목표에 팔았을 때(ADR 0024 5항)",
         "properties": {
@@ -335,6 +342,104 @@
           "lower"
         ],
         "title": "BollingerBands",
+        "type": "object"
+      },
+      "Breadth": {
+        "description": "매매 신호가 아닌 참고값이다. 분할만 반영하고 배당은 반영하지 않은 종가로 계산한다",
+        "properties": {
+          "above_20": {
+            "$ref": "#/components/schemas/Share"
+          },
+          "above_200": {
+            "$ref": "#/components/schemas/Share"
+          },
+          "above_50": {
+            "$ref": "#/components/schemas/Share"
+          },
+          "advancing": {
+            "title": "Advancing",
+            "type": "integer"
+          },
+          "as_of": {
+            "description": "계산에 쓴 마지막 거래일(확정된 봉만 쓴다)",
+            "format": "date",
+            "title": "As Of",
+            "type": "string"
+          },
+          "counted": {
+            "title": "Counted",
+            "type": "integer"
+          },
+          "declining": {
+            "title": "Declining",
+            "type": "integer"
+          },
+          "missing": {
+            "description": "시세를 받지 못해 뺀 종목 수",
+            "title": "Missing",
+            "type": "integer"
+          },
+          "new_high": {
+            "$ref": "#/components/schemas/Share",
+            "description": "종가가 앞선 52주의 어느 종가보다 높은 종목"
+          },
+          "new_low": {
+            "$ref": "#/components/schemas/Share"
+          },
+          "overbought": {
+            "$ref": "#/components/schemas/Share",
+            "description": "RSI(14) 70 이상"
+          },
+          "oversold": {
+            "$ref": "#/components/schemas/Share",
+            "description": "RSI(14) 30 이하"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "as_of",
+          "counted",
+          "missing",
+          "advancing",
+          "declining",
+          "above_20",
+          "above_50",
+          "above_200",
+          "new_high",
+          "new_low",
+          "overbought",
+          "oversold"
+        ],
+        "title": "Breadth",
+        "type": "object"
+      },
+      "BreadthReport": {
+        "description": "breadth 가 null 이면 아직 계산하지 못했다. failed 면 마지막 시도가 실패했고 breadth 는 전에 계산한 값이다",
+        "properties": {
+          "breadth": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Breadth"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "failed": {
+            "title": "Failed",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "breadth",
+          "failed"
+        ],
+        "title": "BreadthReport",
         "type": "object"
       },
       "BuyStepOut": {
@@ -787,6 +892,55 @@
         "title": "EarningsSchedule",
         "type": "object"
       },
+      "EconomicCalendar": {
+        "properties": {
+          "bea_dates_missing": {
+            "description": "GDP·PCE 발표일을 받지 못해 events 에 없다",
+            "title": "Bea Dates Missing",
+            "type": "boolean"
+          },
+          "bls_dates_checked_on": {
+            "format": "date",
+            "title": "Bls Dates Checked On",
+            "type": "string"
+          },
+          "decision": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RateDecision"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "events": {
+            "description": "앞으로 75일, 가까운 순",
+            "items": {
+              "$ref": "#/components/schemas/ReleaseDate"
+            },
+            "title": "Events",
+            "type": "array"
+          },
+          "indicators": {
+            "description": "API 키가 없는 기관의 지표는 들어 있지 않다",
+            "items": {
+              "$ref": "#/components/schemas/Indicator"
+            },
+            "title": "Indicators",
+            "type": "array"
+          }
+        },
+        "required": [
+          "events",
+          "bea_dates_missing",
+          "bls_dates_checked_on",
+          "indicators",
+          "decision"
+        ],
+        "title": "EconomicCalendar",
+        "type": "object"
+      },
       "EntryOut": {
         "description": "매매 방식 계산식의 매수가 근거(ADR 0021~0023). basis 가 ma 면 period 봉 이동평균, high 면 최근 period 봉의 최고가,\nrsi 면 RSI(period)가 과매도 기준(formula.params 의 level)을 다시 넘는 가격이다",
         "properties": {
@@ -948,6 +1102,209 @@
         "title": "Entry[Watchlist]",
         "type": "object"
       },
+      "Etf": {
+        "description": "비율은 0.01 = 1%. change_rate 말고는 as_of 까지의 수정주가(분할·배당 반영) 종가로 계산한다.\n아직 받지 못했거나 봉이 모자라면 null",
+        "properties": {
+          "as_of": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "묶음의 as_of 와 다르면 이 ETF 만 늦은 것이다",
+            "title": "As Of"
+          },
+          "change_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "지금 값의 전 거래일 종가 대비",
+            "title": "Change Rate"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "from_average": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "50일 이동평균에서 떨어진 비율",
+            "title": "From Average"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "return_20": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "20거래일 수익률. base 가 있으면 그 수익률을 뺀 것",
+            "title": "Return 20"
+          },
+          "return_60": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Return 60"
+          },
+          "rsi": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "RSI(14)",
+            "title": "Rsi"
+          }
+        },
+        "required": [
+          "code",
+          "name",
+          "change_rate",
+          "as_of",
+          "return_20",
+          "return_60",
+          "rsi",
+          "from_average"
+        ],
+        "title": "Etf",
+        "type": "object"
+      },
+      "EtfGroup": {
+        "description": "매매 신호가 아닌 참고값이다. return_20 이 높은 순",
+        "properties": {
+          "as_of": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "가장 많은 ETF 의 as_of",
+            "title": "As Of"
+          },
+          "base": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "수익률을 견준 ETF",
+            "title": "Base"
+          },
+          "base_change_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base Change Rate"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Etf"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "pending": {
+            "description": "뒤에서 일봉을 받는 중이다. 곧 다시 물으면 채워진다",
+            "title": "Pending",
+            "type": "boolean"
+          },
+          "quoted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "change_rate 가운데 가장 최근 시각",
+            "title": "Quoted At"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "base",
+          "base_change_rate",
+          "as_of",
+          "quoted_at",
+          "pending",
+          "items"
+        ],
+        "title": "EtfGroup",
+        "type": "object"
+      },
+      "ExtendedQuote": {
+        "description": "프리마켓이나 애프터마켓의 마지막 가격. change_rate 는 바로 앞 정규장 종가 대비 비율, at 은 그 5분봉의 시각(UTC)",
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "change_rate": {
+            "title": "Change Rate",
+            "type": "number"
+          },
+          "price": {
+            "title": "Price",
+            "type": "number"
+          }
+        },
+        "required": [
+          "price",
+          "change_rate",
+          "at"
+        ],
+        "title": "ExtendedQuote",
+        "type": "object"
+      },
       "FedMeeting": {
         "properties": {
           "decides": {
@@ -985,6 +1342,11 @@
       "FedRates": {
         "description": "제공처마다 따로 받는다. 받지 못한 것은 null 이다",
         "properties": {
+          "bea_dates_missing": {
+            "description": "GDP·PCE 발표일을 받지 못해 releases 에 없다",
+            "title": "Bea Dates Missing",
+            "type": "boolean"
+          },
           "meetings": {
             "description": "끝나지 않은 회의, 가까운 순",
             "items": {
@@ -1040,19 +1402,12 @@
             ]
           },
           "releases": {
-            "anyOf": [
-              {
-                "items": {
-                  "$ref": "#/components/schemas/ReleaseDate"
-                },
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
             "description": "지표마다 다음 발표 하나, 가까운 순",
-            "title": "Releases"
+            "items": {
+              "$ref": "#/components/schemas/ReleaseDate"
+            },
+            "title": "Releases",
+            "type": "array"
           },
           "schedule_changed_on": {
             "anyOf": [
@@ -1075,6 +1430,7 @@
           "outlook",
           "outlook_missing",
           "releases",
+          "bea_dates_missing",
           "news"
         ],
         "title": "FedRates",
@@ -1399,6 +1755,89 @@
         "title": "IchimokuLines",
         "type": "object"
       },
+      "Indicator": {
+        "description": "제공처에서 한 번도 받지 못했으면 latest, previous, received_at 이 모두 null 이다",
+        "properties": {
+          "agency": {
+            "$ref": "#/components/schemas/Agency"
+          },
+          "basis": {
+            "title": "Basis",
+            "type": "string"
+          },
+          "failed": {
+            "description": "마지막 시도가 실패했다. 값은 전에 받은 것이다",
+            "title": "Failed",
+            "type": "boolean"
+          },
+          "latest": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Reading"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "meaning": {
+            "title": "Meaning",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "period": {
+            "$ref": "#/components/schemas/Period"
+          },
+          "previous": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Reading"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "바로 앞 달이나 분기. 뒤에 고친 값이다"
+          },
+          "received_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Received At"
+          },
+          "unit": {
+            "enum": [
+              "percent",
+              "thousand"
+            ],
+            "title": "Unit",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "basis",
+          "meaning",
+          "unit",
+          "period",
+          "agency",
+          "latest",
+          "previous",
+          "received_at",
+          "failed"
+        ],
+        "title": "Indicator",
+        "type": "object"
+      },
       "Indicators": {
         "description": "키는 기간(문자열): ma[\"20\"] 은 20일 이동평균. 끈 지표는 빈 객체·null",
         "properties": {
@@ -1528,7 +1967,7 @@
         "title": "Indicators",
         "type": "object"
       },
-      "Kind": {
+      "Kind-Input": {
         "enum": [
           "watchlist",
           "my_prices",
@@ -1538,6 +1977,120 @@
         ],
         "title": "Kind",
         "type": "string"
+      },
+      "Kind-Output": {
+        "enum": [
+          "source",
+          "path",
+          "symbol",
+          "country",
+          "device",
+          "browser"
+        ],
+        "title": "Kind",
+        "type": "string"
+      },
+      "Leverage": {
+        "properties": {
+          "quoted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quoted At"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/LeverageRow"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "quoted_at",
+          "rows"
+        ],
+        "title": "Leverage",
+        "type": "object"
+      },
+      "LeverageEtf": {
+        "properties": {
+          "change_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Change Rate"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "change_rate"
+        ],
+        "title": "LeverageEtf",
+        "type": "object"
+      },
+      "LeverageRow": {
+        "description": "etfs 는 1배, 2배, 3배, 인버스, 인버스 2배, 인버스 3배 순서다. 상품이 없으면 null",
+        "properties": {
+          "etfs": {
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/LeverageEtf"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "maxItems": 6,
+            "minItems": 6,
+            "title": "Etfs",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "required": [
+          "name",
+          "note",
+          "etfs"
+        ],
+        "title": "LeverageRow",
+        "type": "object"
       },
       "LoggedOut": {
         "properties": {
@@ -1861,6 +2414,44 @@
         },
         "type": "object"
       },
+      "NewVisit": {
+        "additionalProperties": false,
+        "description": "화면(frontend/src/lib/visits.ts)이 보낸다. 유입은 호스트나 utm_source 만 받는다",
+        "properties": {
+          "path": {
+            "$ref": "#/components/schemas/Page"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "pattern": "^[a-z0-9._-]{1,100}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          },
+          "symbol": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Za-z0-9.\\-=^]{1,20}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Symbol"
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "title": "NewVisit",
+        "type": "object"
+      },
       "NextEarnings": {
         "properties": {
           "date": {
@@ -1977,7 +2568,7 @@
         "type": "object"
       },
       "OverviewQuote": {
-        "description": "change 는 전 거래일 종가 대비 등락폭(등락률에서 계산), change_rate 는 비율(0.01 = 1%). 등락을 모르면 둘 다 null.\n금리는 등락률이 뜻이 없어 change 만 있을 수 있다. at 이 날짜뿐이면 하루 한 번 나오는 값이다",
+        "description": "change 는 전 거래일 종가 대비 등락폭(등락률에서 계산), change_rate 는 비율(0.01 = 1%). 등락을 모르면 둘 다 null.\n금리는 등락률이 뜻이 없어 change 만 있을 수 있다. at 이 날짜뿐이면 하루 한 번 나오는 값이다.\nsession 과 extended 의 뜻은 Quote 와 같다",
         "properties": {
           "at": {
             "anyOf": [
@@ -2014,9 +2605,36 @@
             ],
             "title": "Change Rate"
           },
+          "extended": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExtendedQuote"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "price": {
             "title": "Price",
             "type": "number"
+          },
+          "session": {
+            "anyOf": [
+              {
+                "enum": [
+                  "pre",
+                  "regular",
+                  "post",
+                  "closed"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Session"
           }
         },
         "required": [
@@ -2027,6 +2645,22 @@
         ],
         "title": "OverviewQuote",
         "type": "object"
+      },
+      "Page": {
+        "description": "세는 화면. 화면을 더하고 여기에 빠뜨리면 frontend/src/app/admin/names.test.ts 가 실패한다",
+        "enum": [
+          "/",
+          "/chart",
+          "/compare",
+          "/sectors",
+          "/ranking",
+          "/calendar",
+          "/about",
+          "/privacy",
+          "기타"
+        ],
+        "title": "Page",
+        "type": "string"
       },
       "PairCorrelation": {
         "properties": {
@@ -2083,6 +2717,13 @@
         ],
         "title": "PerformanceOut",
         "type": "object"
+      },
+      "Period": {
+        "enum": [
+          "month",
+          "quarter"
+        ],
+        "type": "string"
       },
       "PeriodReturns": {
         "description": "마지막 봉에서 거슬러 잰 수익률. 그만큼의 시세가 없으면 값이 모두 null",
@@ -2460,6 +3101,174 @@
         "title": "PriceLineOut",
         "type": "object"
       },
+      "RankedStock": {
+        "properties": {
+          "change_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "전 거래일 종가 대비. 0.01 = 1%",
+            "title": "Change Rate"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "others": {
+            "description": "시가총액 순위에서 한 줄로 합친 같은 회사의 다른 종목",
+            "items": {
+              "type": "string"
+            },
+            "title": "Others",
+            "type": "array"
+          },
+          "price": {
+            "title": "Price",
+            "type": "number"
+          },
+          "rank": {
+            "title": "Rank",
+            "type": "integer"
+          },
+          "value": {
+            "description": "순위를 매긴 값: 주, 또는 그 시장의 통화로 된 금액",
+            "title": "Value",
+            "type": "number"
+          }
+        },
+        "required": [
+          "rank",
+          "code",
+          "name",
+          "price",
+          "change_rate",
+          "value",
+          "others"
+        ],
+        "title": "RankedStock",
+        "type": "object"
+      },
+      "Ranking": {
+        "properties": {
+          "at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "format": "date",
+                "type": "string"
+              }
+            ],
+            "description": "가장 최근 시세의 시각. 날짜뿐이면 하루 한 번 나오는 값",
+            "title": "At"
+          },
+          "by": {
+            "enum": [
+              "volume",
+              "turnover",
+              "market_cap"
+            ],
+            "title": "By",
+            "type": "string"
+          },
+          "currency": {
+            "enum": [
+              "USD",
+              "KRW"
+            ],
+            "title": "Currency",
+            "type": "string"
+          },
+          "items": {
+            "description": "100위까지",
+            "items": {
+              "$ref": "#/components/schemas/RankedStock"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "market": {
+            "enum": [
+              "us",
+              "kr"
+            ],
+            "title": "Market",
+            "type": "string"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "stale": {
+            "description": "새로 받지 못해 마지막으로 받은 값을 준다",
+            "title": "Stale",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "market",
+          "by",
+          "source",
+          "currency",
+          "at",
+          "stale",
+          "items"
+        ],
+        "title": "Ranking",
+        "type": "object"
+      },
+      "RateDecision": {
+        "description": "목표 범위(low~high)와 change_bp 는 결정이 실효금리 자료에 나온 뒤에 안다. 0 은 동결, 양수는 인상",
+        "properties": {
+          "change_bp": {
+            "title": "Change Bp",
+            "type": "integer"
+          },
+          "decided_on": {
+            "description": "미국 동부 날짜",
+            "format": "date",
+            "title": "Decided On",
+            "type": "string"
+          },
+          "high": {
+            "title": "High",
+            "type": "number"
+          },
+          "low": {
+            "title": "Low",
+            "type": "number"
+          },
+          "previous_high": {
+            "title": "Previous High",
+            "type": "number"
+          },
+          "previous_low": {
+            "title": "Previous Low",
+            "type": "number"
+          }
+        },
+        "required": [
+          "decided_on",
+          "low",
+          "high",
+          "previous_low",
+          "previous_high",
+          "change_bp"
+        ],
+        "title": "RateDecision",
+        "type": "object"
+      },
       "RateOutcome": {
         "properties": {
           "change_bp": {
@@ -2522,6 +3331,34 @@
           "outcomes"
         ],
         "title": "RateOutlook",
+        "type": "object"
+      },
+      "Reading": {
+        "properties": {
+          "period": {
+            "description": "기준 달이나 분기의 첫날",
+            "format": "date",
+            "title": "Period",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "견줄 기간의 값이 없으면 null",
+            "title": "Value"
+          }
+        },
+        "required": [
+          "period",
+          "value"
+        ],
+        "title": "Reading",
         "type": "object"
       },
       "ReleaseDate": {
@@ -2716,6 +3553,68 @@
         "title": "ScheduledEarnings",
         "type": "object"
       },
+      "SectorIndex": {
+        "properties": {
+          "change_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "전 거래일 종가 대비(0.01 = 1%). 모르면 null",
+            "title": "Change Rate"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "change_rate"
+        ],
+        "title": "SectorIndex",
+        "type": "object"
+      },
+      "SectorIndexes": {
+        "description": "S&P 500 의 11개 업종지수. 많이 오른 순",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SectorIndex"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "quoted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "change_rate 가운데 가장 최근 시각",
+            "title": "Quoted At"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "quoted_at",
+          "items"
+        ],
+        "title": "SectorIndexes",
+        "type": "object"
+      },
       "SentimentFactor": {
         "properties": {
           "basis": {
@@ -2745,6 +3644,25 @@
           "score"
         ],
         "title": "SentimentFactor",
+        "type": "object"
+      },
+      "Share": {
+        "description": "total 은 계산할 수 있던 종목 수. 상장한 지 얼마 안 된 종목은 빠진다",
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "count",
+          "total"
+        ],
+        "title": "Share",
         "type": "object"
       },
       "StochasticLines": {
@@ -2879,12 +3797,148 @@
         "title": "Symbol",
         "type": "object"
       },
+      "SymbolProfile": {
+        "description": "모르는 값은 null 이다",
+        "properties": {
+          "at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "format": "date",
+                "type": "string"
+              }
+            ],
+            "title": "At"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "currency": {
+            "enum": [
+              "USD",
+              "KRW"
+            ],
+            "title": "Currency",
+            "type": "string"
+          },
+          "market_cap": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Market Cap"
+          },
+          "market_cap_rank": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "미국은 회사, 국내는 종목마다 센다",
+            "title": "Market Cap Rank"
+          },
+          "outside": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "이 순위 밖이다. 순위를 모르면 둘 다 null",
+            "title": "Outside"
+          },
+          "pbr": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pbr"
+          },
+          "per": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "최근 12개월 이익 기준. 적자면 null",
+            "title": "Per"
+          },
+          "shares": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "그 종목의 상장주식수",
+            "title": "Shares"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "stale": {
+            "title": "Stale",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "code",
+          "source",
+          "currency",
+          "at",
+          "stale",
+          "market_cap",
+          "market_cap_rank",
+          "outside",
+          "per",
+          "pbr",
+          "shares"
+        ],
+        "title": "SymbolProfile",
+        "type": "object"
+      },
       "SymbolQuote": {
         "description": "quote 가 null 이면 없는 종목이거나 이번에 받지 못했다",
         "properties": {
           "code": {
             "title": "Code",
             "type": "string"
+          },
+          "day": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "그 값의 거래소 현지 날짜. 일봉의 날짜와 견준다",
+            "title": "Day"
           },
           "quote": {
             "anyOf": [
@@ -2909,7 +3963,8 @@
         "required": [
           "code",
           "unit",
-          "quote"
+          "quote",
+          "day"
         ],
         "title": "SymbolQuote",
         "type": "object"
@@ -3181,6 +4236,178 @@
         "title": "ValidationError",
         "type": "object"
       },
+      "VisitCount": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "count"
+        ],
+        "title": "VisitCount",
+        "type": "object"
+      },
+      "VisitDayCount": {
+        "properties": {
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "views": {
+            "title": "Views",
+            "type": "integer"
+          },
+          "visitors": {
+            "title": "Visitors",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "day",
+          "visitors",
+          "views"
+        ],
+        "title": "VisitDayCount",
+        "type": "object"
+      },
+      "VisitLogEntry": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "browser": {
+            "title": "Browser",
+            "type": "string"
+          },
+          "country": {
+            "title": "Country",
+            "type": "string"
+          },
+          "device": {
+            "title": "Device",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "ip": {
+            "format": "ipvanyaddress",
+            "title": "Ip",
+            "type": "string"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          }
+        },
+        "required": [
+          "id",
+          "at",
+          "ip",
+          "path",
+          "source",
+          "country",
+          "device",
+          "browser"
+        ],
+        "title": "VisitLogEntry",
+        "type": "object"
+      },
+      "VisitLogPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/VisitLogEntry"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_before": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Before"
+          }
+        },
+        "required": [
+          "items",
+          "next_before"
+        ],
+        "title": "VisitLogPage",
+        "type": "object"
+      },
+      "VisitStats": {
+        "properties": {
+          "daily_limit": {
+            "title": "Daily Limit",
+            "type": "integer"
+          },
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/VisitDayCount"
+            },
+            "title": "Days",
+            "type": "array"
+          },
+          "top": {
+            "additionalProperties": {
+              "items": {
+                "$ref": "#/components/schemas/VisitCount"
+              },
+              "type": "array"
+            },
+            "propertyNames": {
+              "$ref": "#/components/schemas/Kind-Output"
+            },
+            "title": "Top",
+            "type": "object"
+          },
+          "views": {
+            "title": "Views",
+            "type": "integer"
+          },
+          "visitors": {
+            "title": "Visitors",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "visitors",
+          "views",
+          "daily_limit",
+          "days",
+          "top"
+        ],
+        "title": "VisitStats",
+        "type": "object"
+      },
       "VolumeProfileOut": {
         "description": "매물대(ADR 0017). start_date 부터 as_of 까지의 하루 거래량을 그날의 저가~고가에 고르게 나눠 어림한 값이다.\n\nPOC 는 거래가 가장 많았던 가격, VAH·VAL 은 거래의 70% 가 모인 구간의 위·아래 끝,\nvalue_area_share 는 그 구간에 실제로 든 비율이다.\nshares 는 구간의 최저가 low 부터 최고가 high 까지를 같은 폭으로 나눈 칸마다의 거래량 비율이다(낮은 가격부터, ADR 0019).\n계산이 같은 선 3개에는 level 말고 모두 같은 값이 온다",
         "properties": {
@@ -3385,6 +4612,104 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/admin/visit-logs": {
+      "get": {
+        "description": "접속 기록을 최근 것부터",
+        "operationId": "get_visit_logs_api_admin_visit_logs_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "before",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "exclusiveMaximum": 9223372036854775808,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Before"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VisitLogPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Visit Logs",
+        "tags": [
+          "visits"
+        ]
+      }
+    },
+    "/api/admin/visits": {
+      "get": {
+        "description": "오늘까지 days 일의 방문. 하루는 한국 시간으로 나눈다",
+        "operationId": "get_visit_stats_api_admin_visits_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "default": 7,
+              "maximum": 90,
+              "minimum": 1,
+              "title": "Days",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VisitStats"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Visit Stats",
+        "tags": [
+          "visits"
+        ]
+      }
+    },
     "/api/auth/backchannel-logout": {
       "post": {
         "description": "인증 서버가 다른 곳에서 끝난 로그인을 알린다. 쿠키가 아니라 서명으로 확인한다",
@@ -3710,6 +5035,50 @@
         ]
       }
     },
+    "/api/market/breadth": {
+      "get": {
+        "description": "S&P 500 의 시장 폭(ADR 0039). 기다리지 않고 지금 있는 값을 준다",
+        "operationId": "get_breadth_api_market_breadth_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BreadthReport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Breadth",
+        "tags": [
+          "market"
+        ]
+      }
+    },
+    "/api/market/calendar": {
+      "get": {
+        "description": "미국 경제 지표의 발표 일정과 최근 값(ADR 0043). 시장 예상치는 없다",
+        "operationId": "get_calendar_api_market_calendar_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EconomicCalendar"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Calendar",
+        "tags": [
+          "market"
+        ]
+      }
+    },
     "/api/market/dividends": {
       "get": {
         "description": "고른 종목들이 최근 1년에 준 한 주 배당금. 받지 못한 종목은 null 이다. 응답은 요청한 순서다",
@@ -3802,6 +5171,85 @@
         ]
       }
     },
+    "/api/market/etfs": {
+      "get": {
+        "description": "대표 ETF 한 묶음(ADR 0039). 일봉은 기다리지 않는다. 받지 못한 값은 null 이다",
+        "operationId": "get_etfs_api_market_etfs_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "group",
+            "required": true,
+            "schema": {
+              "enum": [
+                "index",
+                "sector",
+                "industry",
+                "theme",
+                "dividend",
+                "bond",
+                "commodity",
+                "country",
+                "domestic"
+              ],
+              "title": "Group",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EtfGroup"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Etfs",
+        "tags": [
+          "market"
+        ]
+      }
+    },
+    "/api/market/leverage": {
+      "get": {
+        "description": "업종·지수마다 배수별 ETF 와 오늘 등락(ADR 0039)",
+        "operationId": "get_leverage_api_market_leverage_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Leverage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "502": {
+            "description": "시세 제공처 장애"
+          }
+        },
+        "summary": "Get Leverage",
+        "tags": [
+          "market"
+        ]
+      }
+    },
     "/api/market/overview": {
       "get": {
         "description": "글로벌 시황판. 등락은 제공처가 준 전 거래일 대비 등락률이다(ADR 0012)",
@@ -3876,6 +5324,73 @@
         ]
       }
     },
+    "/api/market/ranking": {
+      "get": {
+        "description": "거래량·거래대금·시가총액 상위 100개(ADR 0042). 미국은 지연 시세이고 거래대금은 어림이다",
+        "operationId": "get_ranking_api_market_ranking_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "market",
+            "required": true,
+            "schema": {
+              "enum": [
+                "us",
+                "kr"
+              ],
+              "title": "Market",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "by",
+            "required": true,
+            "schema": {
+              "enum": [
+                "volume",
+                "turnover",
+                "market_cap"
+              ],
+              "title": "By",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ranking"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "502": {
+            "description": "시세 제공처 장애"
+          },
+          "503": {
+            "description": "국내 자료를 받을 인증키가 없다"
+          }
+        },
+        "summary": "Get Ranking",
+        "tags": [
+          "market"
+        ]
+      }
+    },
     "/api/market/rates": {
       "get": {
         "description": "미국 기준금리와 연준 일정(ADR 0040). 확률은 선물 가격으로 직접 계산한 참고값이고 매매 신호가 아니다",
@@ -3898,10 +5413,51 @@
         ]
       }
     },
+    "/api/market/sectors": {
+      "get": {
+        "description": "S&P 500 업종지수 11개의 오늘 등락(ADR 0039)",
+        "operationId": "get_sectors_api_market_sectors_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SectorIndexes"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "502": {
+            "description": "시세 제공처 장애"
+          }
+        },
+        "summary": "Get Sectors",
+        "tags": [
+          "market"
+        ]
+      }
+    },
     "/api/market/sentiment": {
       "get": {
-        "description": "미국 시장 심리 게이지(ADR 0029). 직접 만든 참고값이고 매매 신호가 아니다",
+        "description": "미국(us)과 한국(kr)의 시장 심리 게이지(ADR 0029, 0047). 직접 만든 참고값이고 매매 신호가 아니다",
         "operationId": "get_sentiment_api_market_sentiment_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "market",
+            "required": false,
+            "schema": {
+              "default": "us",
+              "enum": [
+                "us",
+                "kr"
+              ],
+              "title": "Market",
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -3912,6 +5468,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           },
           "502": {
             "description": "시세 제공처 장애"
@@ -4079,7 +5645,7 @@
             "name": "kind",
             "required": true,
             "schema": {
-              "$ref": "#/components/schemas/Kind"
+              "$ref": "#/components/schemas/Kind-Input"
             }
           },
           {
@@ -5094,6 +6660,120 @@
         "summary": "Get Monthly Returns",
         "tags": [
           "market"
+        ]
+      }
+    },
+    "/api/symbols/{code}/profile": {
+      "get": {
+        "description": "시가총액과 순위, PER, PBR, 상장주식수(ADR 0042). 국내는 PER 과 PBR 이 없다",
+        "operationId": "get_profile_api_symbols__code__profile_get",
+        "parameters": [
+          {
+            "description": "시세 코드(005930.KS, AAPL)",
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "description": "시세 코드(005930.KS, AAPL)",
+              "pattern": "^[A-Za-z0-9.\\-=^]{1,20}$",
+              "title": "Code",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SymbolProfile"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "국내와 미국의 주식이 아니거나 없는 종목"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "502": {
+            "description": "시세 제공처 장애"
+          },
+          "503": {
+            "description": "국내 자료를 받을 인증키가 없다"
+          }
+        },
+        "summary": "Get Profile",
+        "tags": [
+          "market"
+        ]
+      }
+    },
+    "/api/visits": {
+      "post": {
+        "description": "화면을 열었다. 봇과 관리자는 세지 않는다",
+        "operationId": "post_visit_api_visits_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "origin",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Origin"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewVisit"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "다른 사이트에서 보낸 요청"
+          },
+          "413": {
+            "description": "너무 큼"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Post Visit",
+        "tags": [
+          "visits"
         ]
       }
     },

@@ -3,38 +3,44 @@ import { TREND_COLORS } from "@/lib/market-overview";
 import { formatPercent, formatPrice } from "@/lib/price-lines";
 import { cssColor } from "@/lib/theme";
 
-/** 52주 최고·최저와, 마지막 종가가 거기서 얼마나 떨어져 있는지 */
+/** 52주 최저와 최고 사이에서 현재가가 어디쯤인지 */
 export function YearRange({
-  range: { high, high_date, from_high, low, low_date, from_low },
+  range: { high, high_date, low, low_date },
   close,
   precision,
 }: {
   range: NonNullable<Chart["year_range"]>;
-  /** 막대에 찍을 마지막 종가 */
+  /** 현재가 */
   close: number | undefined;
   precision: number;
 }) {
-  const ends = [
-    ["52주 최고", high, high_date, from_high, TREND_COLORS.up],
-    ["52주 최저", low, low_date, from_low, TREND_COLORS.down],
-  ] as const;
+  const end = (name: string, price: number, day: string, color = TREND_COLORS.up) => (
+    <span className="end">
+      {name} <b style={{ color: color && cssColor(color) }}>{formatPrice(price, precision)}</b>{" "}
+      <small>
+        {day}
+        {close !== undefined && price > 0 && (
+          <>
+            {" "}
+            <span className="nowrap">현재가는 {distanceText(close / price - 1)}</span>
+          </>
+        )}
+      </small>
+    </span>
+  );
+  const at = close === undefined || high <= low ? undefined : (close - low) / (high - low);
   return (
     <p className="year-range">
-      {close !== undefined && high > low && (
+      {end("52주 최저", low, low_date, TREND_COLORS.down)}
+      {at !== undefined && (
         <span className="track" aria-hidden="true">
-          <i style={{ left: `${((close - low) / (high - low)) * 100}%` }} />
+          <i style={{ left: `${at * 100}%` }} />
         </span>
       )}
-      {ends.map(([name, price, day, distance, color]) => (
-        <span key={name}>
-          {name} <b style={{ color: color && cssColor(color) }}>{formatPrice(price, precision)}</b>{" "}
-          <small>
-            {day}
-            {distance != null && ` · 종가는 ${distanceText(distance)}`}
-          </small>
-        </span>
-      ))}
-      <small className="muted">일봉의 고가·저가(수정주가) 기준</small>
+      {end("52주 최고", high, high_date)}
+      <small className="muted">
+        {at !== undefined && "막대의 세로선이 현재가 · "}일봉의 고가·저가(수정주가) 기준
+      </small>
     </p>
   );
 }

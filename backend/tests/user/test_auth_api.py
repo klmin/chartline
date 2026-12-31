@@ -37,7 +37,11 @@ class MemorySessions:
     async def find(self, token: str) -> SignedInUser | None:
         self.check()
         identity = self.saved.get(token)
-        return SignedInUser(USER_ID, identity.nickname) if identity else None
+        return (
+            SignedInUser(USER_ID, identity.issuer, identity.subject, identity.nickname)
+            if identity
+            else None
+        )
 
     async def sign_out(self, token: str) -> str | None:
         self.check()

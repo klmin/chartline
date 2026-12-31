@@ -4,8 +4,8 @@ from httpx2 import Response
 
 from app.core.cache import TtlCache
 from app.main import create_app
-from app.services.quotes import QuoteService
-from tests.services.test_quotes import Source, names
+from app.services.market.quotes import QuoteService
+from tests.services.market.test_quotes import Source, names
 
 
 def get(codes: str | None, source: Source | None = None) -> Response:
@@ -28,7 +28,10 @@ def test_quotes() -> None:
             "change": 10.0,
             "change_rate": 0.1,
             "at": "2026-12-23T11:05:40Z",
+            "session": None,
+            "extended": None,
         },
+        "day": "2026-12-23",
     }
     assert [(i["code"], i["quote"] is None) for i in body["items"][1:]] == [
         ("AAPL", False),

@@ -3,8 +3,8 @@ from httpx2 import Response
 
 from app.main import create_app
 from app.market.http import ProviderError
-from app.services.compare import CompareService
-from tests.services.test_chart import FakeCandles, service
+from app.services.chart.compare import CompareService
+from tests.services.chart.test_chart import FakeCandles, service
 
 
 def get(error: Exception | None = None, **params: str) -> Response:
