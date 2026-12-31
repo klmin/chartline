@@ -34,7 +34,7 @@ export function createSync({
   userId: string;
   values: readonly SyncedValue[];
   api: AccountApi;
-  /** 지금 쿠키로 로그인한 사람. 다른 탭에서 바뀌었을 수 있어 주고받기 전에 확인한다 */
+  /** 지금 쿠키로 로그인한 사람. 다른 탭에서 바뀌었을 수 있어 주고받을 때 확인한다. 저장할 때는 서버도 확인한다 */
   whoami: () => Promise<string | null>;
   status: ReturnType<typeof createAccountStatus>;
 }) {
@@ -103,7 +103,7 @@ export function createSync({
     for (let i = 0; value.unsent() && !value.refused(); i++) {
       if (i === TRIES) throw new ApiError(409, "다른 기기와 계속 부딪힌다");
       try {
-        tellAll(await value.send(api.put));
+        tellAll(await value.send((...args) => api.put(userId, ...args)));
       } catch (error) {
         if (!value.refused()) throw error;
       }
@@ -113,10 +113,11 @@ export function createSync({
 
   const work = async () => {
     if (stopped) return;
+    // 보내기 전에도 묻는다. 끊긴 것을 여기서 알면 보낸 것이 서버에 들어갔는지 모르는 일이 줄어든다
     await check();
     if (stale || !isMine()) {
       const data = await api.data();
-      if (stopped) return;
+      await check();
       if (isMine()) values.forEach((value) => tellAll(value.receive(data[value.kind]!)));
       else if (!takeOver(data)) return status.set({ asking: true });
       stale = false;
@@ -142,10 +143,11 @@ export function createSync({
       failures = 0;
     } catch (error) {
       if (error instanceof NotMine || stopped) return;
+      // 로그인이 끝났거나 바뀌었으면 다시 보내지 않는다. 물어보면 화면도 바로 안다
+      const ended = error instanceof ApiError && error.status === 401;
+      if (ended && (await whoami().catch(() => userId)) !== userId) return;
       failures += 1;
       plan(Math.min(RETRY_MS.first * 2 ** (failures - 1), RETRY_MS.max));
-      // 화면이 로그인이 끝난 것을 바로 알게 한다
-      if (error instanceof ApiError && error.status === 401) await whoami().catch(() => {});
     }
     if (!stopped) status.set({ stuck: describe() });
   };

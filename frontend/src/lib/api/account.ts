@@ -19,14 +19,14 @@ export const meQuery = {
 
 export type AccountApi = {
   data: () => Promise<Readonly<Record<string, Remote>>>;
-  put: Put;
+  put: (userId: string, ...args: Parameters<Put>) => ReturnType<Put>;
 };
 
 export const accountApi: AccountApi = {
   data: () => apiGet("/api/me/data", {}, AbortSignal.timeout(20_000)),
-  put: async (kind, value, version) => {
+  put: async (userId, kind, value, version) => {
     const { status, data } = await apiSend<Remote>("PUT", `/api/me/data/${kind}`, {
-      body: { value, version },
+      body: { user_id: userId, value, version },
       accept: 409,
     });
     return { ...data, conflict: status === 409 };

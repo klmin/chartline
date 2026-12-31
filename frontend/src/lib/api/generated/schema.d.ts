@@ -629,6 +629,11 @@ export interface components {
         };
         /** Change */
         Change: {
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
             /** Value */
             value: unknown;
             /** Version */

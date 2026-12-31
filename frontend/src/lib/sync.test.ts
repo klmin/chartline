@@ -57,11 +57,12 @@ async function openTab(user = server.user!) {
         refuse();
         return structuredClone(server.of(server.user!));
       },
-      put: async (kind, value, version) => {
+      put: async (userId, kind, value, version) => {
         server.puts.push(kind);
         const sent = structuredClone(value);
         await server.hold;
         refuse();
+        if (server.user !== userId) throw new ApiError(401, "다른 사람이다");
         const entry = server.of(server.user!)[kind]!;
         if (entry.version !== version) return { ...structuredClone(entry), conflict: true };
         server.of(server.user!)[kind] = { value: sent, version: version + 1 };

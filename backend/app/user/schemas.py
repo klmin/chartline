@@ -4,6 +4,7 @@ from collections.abc import Mapping
 from datetime import date
 from enum import StrEnum
 from typing import Annotated, Any, Literal
+from uuid import UUID
 
 from pydantic import (
     AfterValidator,
@@ -125,6 +126,9 @@ class Entry[T](BaseModel):
 class Change(BaseModel):
     model_config = ConfigDict(strict=True, extra="forbid")
 
+    user_id: UUID = Field(
+        strict=False
+    )  # 화면이 아는 사람. 다른 탭에서 다른 계정으로 바꿨으면 그 계정에 섞이지 않게
     value: Any  # 종류마다 다른 모양은 clean 이 본다
     version: int = Field(ge=0, le=VERSION_MAX)  # 읽었던 것. 처음이면 0
 

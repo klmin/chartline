@@ -3,6 +3,7 @@
 import logging
 from collections.abc import AsyncIterator
 from dataclasses import replace
+from uuid import uuid4
 
 import pytest
 from fastapi import FastAPI
@@ -56,8 +57,14 @@ async def me(app: FastAPI, guest: AsyncClient) -> AsyncClient:
     return guest
 
 
+async def put(client: AsyncClient, kind: str, value: object, version: int = 0) -> Response:
+    user = (await client.get("/api/auth/me")).json()["user"] or {"id": str(uuid4())}
+    body = {"user_id": user["id"], "value": value, "version": version}
+    return await client.put(f"{DATA}/{kind}", json=body)
+
+
 async def save(client: AsyncClient, value: object, version: int = 0) -> Response:
-    return await client.put(f"{DATA}/notes", json={"value": value, "version": version})
+    return await put(client, "notes", value, version)
 
 
 async def test_save_and_read(me: AsyncClient) -> None:
@@ -82,7 +89,7 @@ async def test_sending_again_is_a_conflict(me: AsyncClient) -> None:
 async def test_stored_fields_keep_their_names(me: AsyncClient) -> None:
     prices = {"AAPL": [{"price": 200, "memo": "목표", "from": 180}, {"price": 150, "memo": ""}]}
 
-    await me.put(f"{DATA}/my_prices", json={"value": prices, "version": 0})
+    await put(me, "my_prices", prices)
 
     assert (await me.get(DATA)).json()["my_prices"]["value"] == prices
 
@@ -135,20 +142,21 @@ async def test_needs_login_and_our_origin(guest: AsyncClient, app: FastAPI) -> N
 @pytest.mark.parametrize(
     "body",
     [
-        '{"value": {"AAPL": 1, "SECRET": 1}, "version": 0}',
-        '{"value": {"AAPL": "SECRET"}, "version": -1}',
-        '{"value": {"AAPL": "SECRET"}, "version": 2147483648}',
-        '{"value": {"AAPL": "SECRET"}, "version": true}',
-        '{"value": {"AAPL": "SECRET"}}',
-        '{"value": {"AAPL": "SECRET"}, "version": 0, "SECRET": 1}',
-        '{"value": {"\\ud83d SECRET": ""}, "version": 0}',
-        '{"value": NaN, "version": 0, "SECRET": 1}',
+        '{"user_id": "ID", "value": {"AAPL": 1, "SECRET": 1}, "version": 0}',
+        '{"user_id": "ID", "value": {"AAPL": "SECRET"}, "version": -1}',
+        '{"user_id": "ID", "value": {"AAPL": "SECRET"}, "version": 2147483648}',
+        '{"user_id": "ID", "value": {"AAPL": "SECRET"}, "version": true}',
+        '{"user_id": "ID", "value": {"AAPL": "SECRET"}}',
+        '{"user_id": "ID", "value": {"AAPL": "SECRET"}, "version": 0, "SECRET": 1}',
+        '{"user_id": "ID", "value": {"\\ud83d SECRET": ""}, "version": 0}',
+        '{"user_id": "ID", "value": NaN, "version": 0, "SECRET": 1}',
         '{"value": "SECRET',
     ],
 )
 async def test_wrong_body_is_not_echoed(
     me: AsyncClient, body: str, caplog: pytest.LogCaptureFixture
 ) -> None:
+    body = body.replace("ID", (await me.get("/api/auth/me")).json()["user"]["id"])
     with caplog.at_level(logging.DEBUG):
         response = await me.put(
             f"{DATA}/notes", content=body, headers={"content-type": "application/json"}
@@ -159,8 +167,15 @@ async def test_wrong_body_is_not_echoed(
     assert response.headers["cache-control"] == "no-store"
 
 
+async def test_account_changed_in_another_tab(me: AsyncClient) -> None:
+    body = {"user_id": str(uuid4()), "value": NOTES, "version": 0}
+
+    assert (await me.put(f"{DATA}/notes", json=body)).status_code == 401
+    assert (await me.get(DATA)).json() == EMPTY
+
+
 async def test_unknown_kind(me: AsyncClient) -> None:
-    response = await me.put(f"{DATA}/other", json={"value": [], "version": 0})
+    response = await put(me, "other", [])
     assert response.status_code == 422
 
 

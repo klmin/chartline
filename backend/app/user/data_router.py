@@ -64,6 +64,8 @@ async def put_data(
     kind: Kind, change: Change, user: RequiredUser, auth: RequiredAuth
 ) -> JSONResponse:
     """읽었던 version 이 그대로일 때만 바꾼다"""
+    if change.user_id != user.id:
+        raise HTTPException(401, "다른 사람으로 로그인했다")
     try:
         value = clean(kind, change.value)
     except ValidationError:

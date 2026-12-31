@@ -420,6 +420,11 @@
       "Change": {
         "additionalProperties": false,
         "properties": {
+          "user_id": {
+            "format": "uuid",
+            "title": "User Id",
+            "type": "string"
+          },
           "value": {
             "title": "Value"
           },
@@ -431,6 +436,7 @@
           }
         },
         "required": [
+          "user_id",
           "value",
           "version"
         ],
