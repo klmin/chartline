@@ -56,7 +56,7 @@ export function ChartView() {
 
 /** 왼쪽에 차트, 오른쪽에 지표·금액선 선택과 금액선 표를 둔다. 창이 좁으면 오른쪽 칸이 차트 아래로 간다 */
 function SymbolChart({ code }: { code: string }) {
-  // 오늘은 이 화면을 열거나 여기서 기간을 고른 순간으로 고정한다(렌더마다 다시 계산하면 자정에 쿼리 키가 바뀐다)
+  // 보이는 기간의 끝. 이 화면을 열거나 여기서 기간을 고른 순간으로 고정한다(자정에 보던 자리를 옮기지 않는다)
   const [today, setToday] = useState(() => new Date());
   const [settings, setSettings] = useChartSettings();
   const { range, interval, log, turnover, cost, dividends, toggles, lineToggles, lineParams } =
@@ -65,15 +65,11 @@ function SymbolChart({ code }: { code: string }) {
   const priceChart = useRef<PriceChartHandle>(null);
   const lineSets = LINE_SETS.filter((s) => lineToggles[s.key]);
   const { data, error, isPending, isFetching, isPlaceholderData } = useQuery({
-    ...chartQueries.daily(
-      code,
-      { from: FIRST_DAY, to: isoDate(today) },
-      {
-        ...(interval !== "1d" && { interval }),
-        ...indicatorQuery(toggles),
-        ...lineQuery(lineToggles, lineParams),
-      },
-    ),
+    ...chartQueries.daily(code, FIRST_DAY, {
+      ...(interval !== "1d" && { interval }),
+      ...indicatorQuery(toggles),
+      ...lineQuery(lineToggles, lineParams),
+    }),
     placeholderData: (previous) => previous, // 지표를 바꾸는 동안 이전 차트를 그대로 둔다
   });
 
@@ -113,7 +109,7 @@ function SymbolChart({ code }: { code: string }) {
   const missing = data?.missing.filter((day) => day >= view.from) ?? []; // 고른 기간의 것만 알린다
   const hasLines = lineSets.length > 0;
   // 이전 응답을 잠시 보여 주는 동안은 선을 그리지 않는다 — 근거(패널)와 같은 응답의 선만 보인다
-  const lines = hasLines && data && !error && !isPlaceholderData ? data.lines : NO_LINES;
+  const lines = hasLines && data && !isPlaceholderData ? data.lines : NO_LINES;
   return (
     <>
       <header>
@@ -207,16 +203,22 @@ function SymbolChart({ code }: { code: string }) {
                 산 가격 선
               </button>
             )}
-            {!error && data && data.candles.length > 0 && (
+            {data && data.candles.length > 0 && (
               <button type="button" onClick={() => priceChart.current?.save()}>
                 이미지 저장
               </button>
             )}
             <FullscreenButton target={layout} />
-            {isFetching && <span aria-live="polite">불러오는 중…</span>}
+            {/* 1분마다 새로 받는 것은 알리지 않는다 */}
+            {isFetching && (isPending || isPlaceholderData) && (
+              <span aria-live="polite">불러오는 중…</span>
+            )}
           </div>
           {missing.length > 0 && <p role="status">{missingText(missing)}</p>}
-          {error ? (
+          {error && data && (
+            <p role="status">새 시세를 받지 못해 마지막으로 받은 차트를 보입니다.</p>
+          )}
+          {error && !data ? (
             <p role="alert">{errorMessage(error, "차트를 불러오지 못했습니다")}</p>
           ) : isPending ? (
             <p>불러오는 중…</p>
@@ -296,7 +298,7 @@ function SymbolChart({ code }: { code: string }) {
           {hasLines && isPlaceholderData && !error && <p>금액선을 계산하는 중…</p>}
           {lineSets.map(({ key, label, formula }) => (
             <div key={key} className="card">
-              {!error && !isPlaceholderData && data && data.candles.length > 0 && (
+              {!isPlaceholderData && data && data.candles.length > 0 && (
                 <LinesPanel
                   set={key}
                   formula={formula}
@@ -319,7 +321,7 @@ function SymbolChart({ code }: { code: string }) {
           ))}
         </aside>
         {/* 차트를 다시 받다 실패해도 백테스트 결과는 남긴다. 없는 종목에서만 숨긴다 */}
-        {!isNotFound(error) && (
+        {(data || !isNotFound(error)) && (
           <BacktestPanel
             key={code}
             code={code}

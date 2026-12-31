@@ -21,20 +21,21 @@ type Colors = { up: string; down: string; spanA: string; spanB: string };
  */
 export class CloudPrimitive implements ISeriesPrimitive<Time> {
   private host: SeriesAttachedParameter<Time> | null = null;
-  private readonly a: readonly (number | null)[];
-  private readonly b: readonly (number | null)[];
-  private readonly last: number;
+  private a: readonly (number | null)[] = [];
+  private b: readonly (number | null)[] = [];
+  private last = 0;
   private readonly views: readonly IPrimitivePaneView[];
 
-  constructor(
-    { span_a, span_b, ahead_a, ahead_b }: Ichimoku,
-    private readonly colors: Colors,
-  ) {
+  constructor(private readonly colors: Colors) {
+    const renderer: IPrimitivePaneRenderer = { draw: (target) => this.draw(target) };
+    this.views = [{ zOrder: () => "bottom", renderer: () => renderer }];
+  }
+
+  /** 시리즈의 데이터를 넣기 전에 부른다. 다시 그리는 것은 시리즈가 한다 */
+  setData({ span_a, span_b, ahead_a, ahead_b }: Ichimoku) {
     this.a = [...span_a, ...ahead_a];
     this.b = [...span_b, ...ahead_b];
     this.last = span_a.length - 1;
-    const renderer: IPrimitivePaneRenderer = { draw: (target) => this.draw(target) };
-    this.views = [{ zOrder: () => "bottom", renderer: () => renderer }];
   }
 
   attached(host: SeriesAttachedParameter<Time>) {
