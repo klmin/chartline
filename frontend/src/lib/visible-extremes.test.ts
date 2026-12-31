@@ -26,6 +26,12 @@ describe("visibleExtremes", () => {
     ]);
   });
 
+  it("현재가를 따로 주면 그것과 견준다", () => {
+    expect(visibleExtremes(CANDLES, { from: 1, to: 1 }, 0, 100)[0]?.text).toBe(
+      "최고 200 (현재 -50.0%)",
+    );
+  });
+
   it("봉이 없는 자리만 보이면 적지 않는다", () => {
     expect(texts(10, 20)).toEqual([]);
     expect(texts(-20, -10)).toEqual([]);

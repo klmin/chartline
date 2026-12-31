@@ -47,6 +47,7 @@ import { earningsByBar } from "@/lib/earnings";
 import { useTheme } from "@/lib/hooks/use-theme";
 import { type MyPrice, myPriceNotes, myPriceTitle, NO_PRICES } from "@/lib/my-prices";
 import { overlays, toLineData } from "@/lib/indicators";
+import type { LiveChart } from "@/lib/live-chart";
 import type { DrawnLine } from "@/lib/line-labels";
 import {
   basisNotes,
@@ -57,13 +58,15 @@ import {
   priceRangeWith,
   type PriceLine,
 } from "@/lib/price-lines";
+import { codeText } from "@/lib/symbol-name";
 import type { Theme } from "@/lib/theme";
 import { volumeBars } from "@/lib/volume-bars";
 
 import { DayInfo } from "./day-info";
 import { CloudPrimitive } from "./cloud-primitive";
-import { EXTREME_ROOM, ExtremesPrimitive } from "./extremes-primitive";
+import { ExtremesPrimitive } from "./extremes-primitive";
 import { LineLabelsPrimitive } from "./line-labels-primitive";
+import { pinchZoom } from "./pinch";
 import { VolumeBarsPrimitive } from "./volume-bars-primitive";
 
 const MIN_BAR_SPACING = 0.01; // 라이브러리 기본값(0.5)은 1,600봉쯤까지만 한 화면에 담는다
@@ -76,8 +79,8 @@ export type PriceChartHandle = {
 /** 만들어 둔 차트. 봉이 그대로면 다시 만들지 않고 값만 바꾼다 */
 type Drawing = {
   api: IChartApi;
-  chart: Chart;
-  update: (chart: Chart) => void;
+  chart: LiveChart;
+  update: (chart: LiveChart) => void;
   /** 거래량 창에 적을 이름과 값 */
   nameVolume: (text: string) => void;
 };
@@ -107,7 +110,7 @@ export function PriceChart({
   precision = 2,
   ref,
 }: {
-  chart: Chart;
+  chart: LiveChart;
   /** 이 날부터 마지막 봉까지 보이게 맞춘다. 객체가 바뀔 때만 맞추고, 그 사이에 끌거나 확대한 것은 둔다 */
   view: { from: string };
   /** 가격축을 로그 눈금으로 */
@@ -176,6 +179,7 @@ export function PriceChart({
       // 기본값(Magnet)은 가로선을 종가에 붙인다. 마우스가 놓인 가격을 그대로 읽게 한다
       crosshair: { mode: CrosshairMode.Normal, vertLine: crosshair, horzLine: crosshair },
       autoSize: true,
+      handleScale: { pinch: false }, // pinchZoom 이 맡는다
       localization: { locale: "ko-KR", dateFormat: "yyyy-MM-dd" },
       timeScale: { borderVisible: false, minBarSpacing: MIN_BAR_SPACING },
       rightPriceScale: { borderVisible: false, entireTextOnly: true }, // 창 끝에서 숫자가 잘리지 않게
@@ -193,8 +197,10 @@ export function PriceChart({
     drawing.nameVolume(volumeName);
     drawn.current = { api, chart, ...drawing };
     api.subscribeCrosshairMove((event) => setHovered(dayOf(event)));
+    const pinch = pinchZoom(container.current, api.timeScale());
     // 같은 날을 다시 누르면 푼다
     api.subscribeClick((event) => {
+      if (pinch.pinched()) return;
       const day = dayOf(event);
       if (day) setPinned((current) => (current === day ? undefined : day));
     });
@@ -203,6 +209,7 @@ export function PriceChart({
       seen.current = range && { range, axis: { bars: candles.length, ahead } };
       held.current = log || scale.options().autoScale ? null : scale.getVisibleRange();
       drawn.current = null;
+      pinch.detach();
       api.remove();
       setHovered(undefined); // 새 차트에는 십자선이 없어 벗어났다는 알림이 오지 않는다
     };
@@ -212,7 +219,7 @@ export function PriceChart({
     [shape, log, turnover, dividends, chart.dividends, earnings, lines, mine, precision, theme],
   );
 
-  const refresh = useEffectEvent((next: Chart) => {
+  const refresh = useEffectEvent((next: LiveChart) => {
     if (!drawn.current || drawn.current.chart === next) return; // 방금 만들었다
     drawn.current.chart = next;
     drawn.current.update(next);
@@ -237,7 +244,10 @@ export function PriceChart({
       if (!drawn.current || !container.current) return;
       const { symbol, source } = chart;
       const day = candles.at(-1)?.t ?? "";
-      const name = symbol.name === symbol.code ? symbol.code : `${symbol.name} ${symbol.code}`;
+      const name =
+        symbol.name === symbol.code
+          ? symbol.code
+          : [symbol.name, codeText(symbol.code)].filter(Boolean).join(" ");
       const title = [
         name,
         intervalOf(chart.interval).bar,
@@ -332,7 +342,7 @@ function dayOf({ time }: MouseEventParams): string | undefined {
 /** 차트를 그리고, 구성이 같은 새 시세로 값만 바꾸는 함수와 거래량 창의 글자를 바꾸는 함수를 준다 */
 function draw(
   api: IChartApi,
-  chart: Chart,
+  chart: LiveChart,
   lines: readonly PriceLine[],
   mine: readonly MyPrice[],
   precision: number,
@@ -343,9 +353,9 @@ function draw(
 ): Pick<Drawing, "update" | "nameVolume"> {
   const colors = CHART_COLORS[theme];
   const { candles, indicators } = chart;
-  const fills: ((chart: Chart) => void)[] = [];
+  const fills: ((chart: LiveChart) => void)[] = [];
   /** 지금 채우고, 새 시세가 오면 다시 채운다 */
-  const bind = (fill: (chart: Chart) => void) => {
+  const bind = (fill: (chart: LiveChart) => void) => {
     fill(chart);
     fills.push(fill);
   };
@@ -376,16 +386,14 @@ function draw(
       const base = original();
       return base?.priceRange
         ? {
+            ...base,
             priceRange: priceRangeWith(base.priceRange, [...lines, ...mine]),
-            margins: {
-              above: (base.margins?.above ?? 0) + EXTREME_ROOM,
-              below: (base.margins?.below ?? 0) + EXTREME_ROOM,
-            },
           }
         : base;
     },
   });
-  price.priceScale().applyOptions({ scaleMargins: { top: 0.05, bottom: 0.05 } });
+  // 최고·최저 글자의 자리. 자동 맞춤의 margins 로 주면 손으로 맞춘 가격축을 되살릴 때 빠져 축이 튄다
+  price.priceScale().applyOptions({ scaleMargins: { top: 0.1, bottom: 0.1 } });
   if (indicators.ichimoku) {
     const { up, down, ichimoku } = colors;
     const cloud = new CloudPrimitive({ up, down, ...ichimoku });
@@ -397,8 +405,11 @@ function draw(
     const last = c.candles.at(-1);
     price.applyOptions({ priceLineColor: last && last.c >= last.o ? colors.upLabel : "" });
   });
-  const extremes = new ExtremesPrimitive(colors, precision);
-  bind((c) => extremes.setData(c.candles));
+  const extremes = new ExtremesPrimitive(colors, precision, {
+    high: new Set(announced.keys()),
+    low: new Set(paid.keys()),
+  });
+  bind((c) => extremes.setData(c.candles, c.current));
   price.attachPrimitive(extremes);
   const drawLine = (at: number, title: string, color: string, lineStyle: LineStyle) =>
     price.createPriceLine({

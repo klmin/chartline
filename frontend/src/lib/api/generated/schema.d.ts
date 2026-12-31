@@ -2055,6 +2055,11 @@ export interface components {
         SymbolQuote: {
             /** Code */
             code: string;
+            /**
+             * Day
+             * @description 그 값의 거래소 현지 날짜. 일봉의 날짜와 견준다
+             */
+            day: string | null;
             quote: components["schemas"]["OverviewQuote"] | null;
             /**
              * Unit

@@ -22,7 +22,10 @@ function draw(primitive: ExtremesPrimitive) {
 }
 
 it("최고가는 위에 빨강, 최저가는 아래에 파랑으로, 창을 벗어나지 않게 적는다", () => {
-  const primitive = new ExtremesPrimitive({ up: "red", down: "blue", background: "white" }, 0);
+  const primitive = new ExtremesPrimitive({ up: "red", down: "blue", background: "white" }, 0, {
+    high: new Set(),
+    low: new Set(["2026-12-15"]),
+  });
   expect(draw(primitive)).toEqual([]); // 붙기 전
 
   let range: { from: number; to: number } | null = { from: 0, to: 2 };
@@ -30,6 +33,7 @@ it("최고가는 위에 빨강, 최저가는 아래에 파랑으로, 창을 벗�
     series: { priceToCoordinate: (price: number) => 200 - price },
     chart: {
       timeScale: () => ({
+        options: () => ({ barSpacing: 20 }),
         getVisibleLogicalRange: () => range,
         logicalToCoordinate: (index: number) => index * 150,
       }),
@@ -42,6 +46,10 @@ it("최고가는 위에 빨강, 최저가는 아래에 파랑으로, 창을 벗�
     ["red", "bottom", "최고 195 (현재 -48.7%)", 54, 16], // 왼쪽과 위쪽 끝에서 안으로 당긴다
     ["blue", "top", "최저 40 (현재 +150.0%)", 150, 164],
   ]);
+
+  // 배당락일 점이 찍힌 봉이면 점만큼 더 내려 적고, 현재가를 따로 주면 그것과 견준다
+  primitive.setData([{ ...candle(195, 90), t: "2026-12-15" }], 180);
+  expect(draw(primitive)[1]).toEqual(["blue", "top", "최저 90 (현재 +100.0%)", 54, 134]);
 
   range = null;
   expect(draw(primitive)).toEqual([]);

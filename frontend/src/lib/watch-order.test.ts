@@ -4,7 +4,10 @@ import { afterEach, describe, expect, it } from "vitest";
 import { sortByChange, watchOrder } from "./watch-order";
 
 const item = (code: string, change_rate: number | null, unit: "price" | "percent" = "price") =>
-  [code, { code, unit, quote: { price: 1, change: null, change_rate, at: "" } }] as const;
+  [
+    code,
+    { code, unit, day: null, quote: { price: 1, change: null, change_rate, at: "" } },
+  ] as const;
 const found = new Map([
   item("A", 0.01),
   item("B", null),

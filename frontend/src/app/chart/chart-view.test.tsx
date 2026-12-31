@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { chartSettings } from "@/lib/chart-settings";
 import { CHART_COLORS } from "@/lib/chart-colors";
 import { annotate, download } from "@/lib/chart-image";
+import { timeText } from "@/lib/market-overview";
 import { notes } from "@/lib/notes";
 import { recentSymbols } from "@/lib/recent-symbols";
 
@@ -30,9 +31,9 @@ vi.mock("./symbol-info", () => ({
     <p>종목 정보 {earningsFailed ? "실패" : next?.date}</p>
   ),
 }));
-vi.mock("./session-price", () => ({
-  SessionPrice: ({ code }: { code: string }) => <p>장 구분 {code}</p>,
-}));
+/** 따로 요청하는 현재값. 여기서 정한다 */
+let live: { item?: object; receivedAt: number } = { receivedAt: 0 };
+vi.mock("@/lib/hooks/use-quote", () => ({ useQuote: () => live }));
 /** 따로 요청하는 값이라 여기서 정한다 */
 let earnings: { earnings?: object; failed: boolean } = { failed: false };
 const useEarnings = vi.fn<(code: string, enabled: boolean) => typeof earnings>(() => earnings);
@@ -192,6 +193,7 @@ vi.mock("lightweight-charts", () => {
           applyOptions: ({ mode }: { mode: number }) => scaleModes.set(0, mode),
         }),
         timeScale: () => ({
+          width: () => 100,
           getVisibleLogicalRange: () => (hidden ? { from: -100, to: 0 } : visible),
           setVisibleLogicalRange: (range: { from: number; to: number }) => (visible = range),
         }),
@@ -531,6 +533,7 @@ const buyTitles = () => drawn.filter((o) => /매수|손절/.test(o.title)).map((
 
 afterEach(() => {
   cleanup();
+  live = { receivedAt: 0 };
   vi.useRealTimers();
   vi.unstubAllGlobals();
   setData.mockClear();
@@ -648,22 +651,52 @@ describe("ChartView", () => {
     expect(change.parentElement?.textContent).toContain("2026-12-24 기준, 12-22 대비");
   });
 
-  it.each([
-    ["005930.KS", "stock", true],
-    ["SPY", "etf", true],
-    ["7203.T", "stock", false],
-    ["NQ=F", "future", false],
-    ["BTC-USD", "crypto", false],
-  ])("%s(%s)의 장 구분을 보이는지: %s", async (code, kind, shown) => {
-    params.code = code;
-    const symbol = { ...CHART.symbol, code, kind };
-    vi.stubGlobal(
-      "fetch",
-      vi.fn().mockImplementation(async () => Response.json({ ...CHART, symbol })),
-    );
+  it("지수는 뜻 없는 코드(^IXIC)를 제목에 적지 않는다", async () => {
+    params.code = "^IXIC";
+    const symbol = { code: "^IXIC", name: "나스닥 종합", market: "미국", kind: "index" };
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ ...CHART, symbol })));
     renderView();
-    await screen.findByText("2026-12-14 기준");
-    expect(screen.queryByText(`장 구분 ${code}`) !== null).toBe(shown);
+    const title = await screen.findByRole("heading", { name: /나스닥 종합/ });
+    expect(title.textContent).not.toContain("^");
+  });
+
+  describe("현재가를 받으면", () => {
+    const AT = "2026-12-15T05:00:00Z";
+    const receive = async (day: string, quote: object = {}, receivedAt = Date.parse(AT)) => {
+      const value = { price: 71000, change: 8500, change_rate: 0.136, at: AT, session: null };
+      live = { item: { code: "X", unit: "price", day, quote: { ...value, ...quote } }, receivedAt };
+      vi.stubGlobal("fetch", serve());
+      renderView();
+      const price = await screen.findByText("71,000", { selector: "strong" });
+      return price.parentElement!.textContent;
+    };
+
+    it("같은 날의 봉을 맞추고, 그 값의 시각을 적는다", async () => {
+      expect(await receive("2026-12-15")).toBe(`71,000 +13.60% ${timeText(AT)} 기준`);
+      const bars = setData.mock.calls.map(([data]) => data as { close?: number }[]);
+      expect(bars.some((data) => data.at(-1)?.close === 71000)).toBe(true);
+    });
+
+    it("그날의 봉이 아직 없으면 봉은 두고 어느 날까지인지 알린다", async () => {
+      expect(await receive("2026-12-16")).toContain("차트의 마지막 봉은 12-15");
+      const bars = setData.mock.calls.map(([data]) => data as { close?: number }[]);
+      expect(bars.some((data) => data.at(-1)?.close === 71000)).toBe(false);
+    });
+
+    it("장중인데 늦은 값이면 얼마나 늦었는지 적는다", async () => {
+      const late = Date.parse(AT) + 20 * 60_000;
+      expect(await receive("2026-12-15", { session: "regular" }, late)).toContain(
+        "정규장 · 약 20분 지연",
+      );
+    });
+
+    it("시간외 가격은 정규장 종가와 따로 보인다", async () => {
+      const extended = { price: 72000, change_rate: 0.0141, at: AT };
+      expect(await receive("2026-12-15", { session: "post", extended })).toContain("정규장 종가");
+      expect(screen.getByText("애프터마켓").closest("p")?.textContent).toBe(
+        `애프터마켓 72,000.00 +1.41% ${timeText(AT)} 정규장 종가 대비`,
+      );
+    });
   });
 
   it("봉이 하나면 등락률 없이 종가만 보여 준다", async () => {
@@ -831,15 +864,15 @@ describe("ChartView", () => {
       const info = await show();
       expect(crosshairMode).toBe(0); // 가로선을 종가에 붙이지 않는다
       expect(info.textContent).toBe(
-        "날짜2026-12-14시가120고가125저가100종가108등락-10.00%거래량–거래대금(어림)–",
+        "날짜2026-12-14시가1200 (0.00%)고가125+5 (+4.17%)저가100-20 (-16.67%)종가108-12 (-10.00%)거래량–거래대금(어림)–가격 아래는 앞 봉 종가 대비 등락입니다.",
       );
 
       moveTo("2026-12-11");
       expect(info.textContent).toBe(
-        "날짜2026-12-11시가100고가130저가95종가120등락+20.00%거래량2,000,000거래대금(어림)2.3억원",
+        "날짜2026-12-11시가1000 (0.00%)고가130+30 (+30.00%)저가95-5 (-5.00%)종가120+20 (+20.00%)거래량2,000,000거래대금(어림)2.3억원가격 아래는 앞 봉 종가 대비 등락입니다.",
       );
       moveTo("2026-12-10"); // 앞 봉이 없으면 등락을 적지 않는다
-      expect(info.textContent).toMatch(/종가100등락–거래량1,000거래대금/);
+      expect(info.textContent).toMatch(/종가100거래량1,000거래대금/);
       moveTo(undefined);
       expect(info.textContent).toContain("2026-12-14");
     });
@@ -901,13 +934,13 @@ describe("ChartView", () => {
       moveTo("2026-12-11");
       for (const text of ["100.00", "130.00", "95.00", "120.00"])
         expect(within(info).getByText(text)).toBeTruthy();
-      expect(within(info).getByText("+20.00%").style.color).toContain("rgb(224, 49, 49)");
+      expect(within(info).getByText("+20.00 (+20.00%)").style.color).toContain("rgb(224, 49, 49)");
     });
 
     it("서버가 거래대금을 주지 않으면 칸을 두지 않는다", async () => {
       const info = await show(null);
       moveTo("2026-12-11");
-      expect(info.textContent).toMatch(/거래량2,000,000$/);
+      expect(info.textContent).not.toContain("거래대금");
     });
 
     it("아래쪽 막대를 거래대금으로 바꾸고, 단위가 다른 거래량 이평은 뺀다", async () => {
@@ -2099,21 +2132,28 @@ describe("ChartView", () => {
     expect(recentSymbols.current().value).toHaveLength(1);
   });
 
-  it("52주 최고·최저와 종가까지의 거리를 보인다. 모르면 두지 않는다", async () => {
+  it("52주 최고·최저와 현재가까지의 거리를 보인다. 모르면 두지 않는다", async () => {
     const year_range = {
-      high: 368500,
+      high: 100000,
       high_date: "2026-06-25",
       from_high: -0.5015,
-      low: 115000,
+      low: 60000,
       low_date: "2026-01-02",
       from_low: 0.5974,
     };
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ ...CHART, year_range })));
-    renderView();
-    const high = (await screen.findByText(/52주 최고/)).parentElement!;
-    expect(high.textContent).toBe(
-      "52주 최고 368,500 2026-06-25 · 종가는 50.1% 아래52주 최저 115,000 2026-01-02 · 종가는 59.7% 위일봉의 고가·저가(수정주가) 기준",
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn()
+        .mockResolvedValue(
+          Response.json({ ...CHART, candles: [{ ...CHART.candles[0], c: 70000 }], year_range }),
+        ),
     );
+    renderView();
+    const text = (await screen.findByText(/52주 최고/)).parentElement!.textContent;
+    expect(text).toContain("52주 최저 60,000 2026-01-02 · 현재가는 16.7% 위");
+    expect(text).toContain("52주 최고 100,000 2026-06-25 · 현재가는 30.0% 아래");
+    expect(text).toContain("최고 100%로 보면 25%");
     cleanup();
 
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json(CHART)));

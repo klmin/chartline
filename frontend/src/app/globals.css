@@ -639,7 +639,7 @@ button:disabled {
 /* 칸 폭을 고정한다 — 날마다 숫자 길이가 달라도 줄이 바뀌지 않아 차트가 밀리지 않는다 */
 .day-info dl {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
   gap: 4px 8px;
   margin: 0;
 }
@@ -651,6 +651,10 @@ button:disabled {
 
 .day-info dd {
   margin: 0;
+}
+
+.day-info .move {
+  font-size: 12px;
 }
 
 /* "날짜" 이름 옆 */
@@ -676,6 +680,7 @@ button:disabled {
 .price-chart > div {
   flex: 1;
   min-height: 0;
+  touch-action: pan-y; /* 두 손가락은 화면이 아니라 차트를 확대한다(pinch.ts) */
 }
 
 /* 차트 안에 겹치면 좁은 화면에서 최고가 글자를 가린다 */

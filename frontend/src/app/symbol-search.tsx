@@ -9,6 +9,7 @@ import { SYMBOL_QUERY_MAX, symbolQueries, type MarketSymbol } from "@/lib/api/sy
 import { useDebouncedValue } from "@/lib/hooks/use-debounced-value";
 import { useRecentSymbols } from "@/lib/hooks/use-recent-symbols";
 import { recentSymbols } from "@/lib/recent-symbols";
+import { codeText } from "@/lib/symbol-name";
 
 import { SymbolName } from "./symbol-name";
 
@@ -195,7 +196,7 @@ export function SymbolSearch({
                 <SymbolName
                   code={code}
                   name={name}
-                  note={[code, note].filter(Boolean).join(" · ")}
+                  note={[codeText(code), note].filter(Boolean).join(" · ")}
                 />
               </Link>
             ))}

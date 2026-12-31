@@ -62,6 +62,16 @@ export const SESSIONS: Record<NonNullable<OverviewQuote["session"]>, string> = {
 export const sessionText = ({ session, extended }: OverviewQuote) =>
   extended ? "정규장 종가" : session ? SESSIONS[session] : undefined;
 
+const LATE_MS = 5 * 60_000; // 캐시와 갱신 간격(1분씩)보다 넉넉하다
+
+/** 장이 열려 있는데 늦게 온 값이면 얼마나 늦었는지: "약 20분 지연" */
+export function delayText({ session, at }: OverviewQuote, receivedAt: number): string | undefined {
+  const late = receivedAt - Date.parse(at);
+  return session === "regular" && late >= LATE_MS
+    ? `약 ${Math.round(late / 60_000)}분 지연`
+    : undefined;
+}
+
 /** 부호를 붙인 등락. 방향은 반올림한 값으로 정한다(0.00% 는 보합). 등락을 모르면 null */
 export function changeText(
   unit: OverviewItem["unit"],

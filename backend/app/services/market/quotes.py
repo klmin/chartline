@@ -2,13 +2,16 @@
 
 import asyncio
 from collections.abc import Sequence
+from datetime import date
 from itertools import batched
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app.core.cache import TtlCache
+from app.market.calendar import exchange_today
 from app.market.http import ProviderError
 from app.market.port import QuoteSource
+from app.market.schemas import Quote
 from app.services.market.overview import UNITS, OverviewQuote, Unit, to_overview_quote
 
 MAX_CODES = 40  # 관심종목 최대 개수
@@ -20,6 +23,7 @@ class SymbolQuote(BaseModel):
     code: str
     unit: Unit
     quote: OverviewQuote | None
+    day: date | None = Field(description="그 값의 거래소 현지 날짜. 일봉의 날짜와 견준다")
 
 
 class SymbolQuotes(BaseModel):
@@ -75,12 +79,16 @@ class QuoteService:
                     self._failures.set(code, (refresh, error))
                 return
             for code in batch:
-                quote = to_overview_quote(quotes[code]) if code in quotes else None
-                self._cache.set(code, to_item(code, quote))
+                self._cache.set(code, to_item(code, quotes.get(code)))
 
         await asyncio.gather(*map(load, batched(codes, self._source.max_codes, strict=False)))
         self._refreshes = refresh
 
 
-def to_item(code: str, quote: OverviewQuote | None) -> SymbolQuote:
-    return SymbolQuote(code=code, unit=UNITS.get(code, "price"), quote=quote)
+def to_item(code: str, quote: Quote | None) -> SymbolQuote:
+    return SymbolQuote(
+        code=code,
+        unit=UNITS.get(code, "price"),
+        quote=quote and to_overview_quote(quote),
+        day=quote and exchange_today(code, quote.at),
+    )
