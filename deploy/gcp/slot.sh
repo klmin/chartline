@@ -35,6 +35,15 @@ start_db() {
   return 1
 }
 
+# 인증 서버에 chartline 임을 보이는 키. 처음 한 번 서버에서 만든다. 공개키는 앱이 /api/auth/jwks 로 준다
+load_auth_key() {
+  if [ ! -s "${AUTH_KEY:=/opt/chartline/auth.pem}" ]; then
+    (umask 077 && openssl genpkey -quiet -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out "$AUTH_KEY")
+  fi
+  AUTH_PRIVATE_KEY=$(cat "$AUTH_KEY")
+  export AUTH_PRIVATE_KEY
+}
+
 case $1 in
   start)
     port=$3 image=$4
@@ -44,6 +53,7 @@ case $1 in
     set +a
     docker pull --quiet "$image" >/dev/null
     start_db
+    load_auth_key
     # 옛 앱이 아직 돌고 있다. 실패하면 여기서 멈춰 옛 앱을 그대로 둔다
     # DB 를 넣기 전의 이미지로 되돌릴 때는 alembic 이 없다
     docker run --rm --network "$db" --env DATABASE_URL "$image" \
@@ -51,7 +61,7 @@ case $1 in
     docker rm --force "$name" >/dev/null 2>&1 || true
     # 제한은 ../compose.yml 과 같다
     docker run --detach --name "$name" --network "$db" --publish "$port:8000" \
-      --env DATA_GO_KR_SERVICE_KEY --env DATABASE_URL \
+      --env DATA_GO_KR_SERVICE_KEY --env DATABASE_URL --env AUTH_PRIVATE_KEY \
       --memory 1g --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges:true \
       --restart unless-stopped --log-opt max-size=10m --log-opt max-file=3 "$image" >/dev/null
     for _ in $(seq "${WAIT_SECONDS:-60}"); do
