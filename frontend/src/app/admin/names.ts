@@ -6,6 +6,8 @@ const PAGES: Record<components["schemas"]["Page"], string> = {
   "/chart": "차트",
   "/compare": "종목 비교",
   "/sectors": "업종",
+  "/ranking": "순위",
+  "/calendar": "경제 일정",
   기타: "기타",
 };
 

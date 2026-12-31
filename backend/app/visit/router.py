@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, R
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, IPvAnyAddress
 
 from app.core.db import DbError
-from app.market.router import CODE_PATTERN
+from app.services.params import CODE_PATTERN
 from app.user.auth_router import current_user, same_origin, unavailable
 from app.user.sessions import SignedInUser
 from app.visit.store import DAILY_LIMIT, OTHER, Kind, Visit
@@ -30,6 +30,8 @@ class Page(StrEnum):
     CHART = "/chart"
     COMPARE = "/compare"
     SECTORS = "/sectors"
+    RANKING = "/ranking"
+    CALENDAR = "/calendar"
     OTHER = OTHER
 
 

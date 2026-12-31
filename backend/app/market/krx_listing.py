@@ -10,9 +10,10 @@ import contextlib
 import logging
 import time
 from collections.abc import Callable, Iterable, Mapping
-from datetime import date, timedelta
+from datetime import date
 from typing import Any
 
+from app.market.data_go_kr import SUFFIX, latest_day, to_code
 from app.market.http import ProviderError, ResilientHttp
 from app.market.matching import normalize, score
 from app.market.schemas import Symbol
@@ -20,28 +21,6 @@ from app.market.schemas import Symbol
 log = logging.getLogger(__name__)
 
 URL = "https://apis.data.go.kr/1160100/GetKrxListedInfoService_V3/getItemInfo_V3"
-SUFFIX = {
-    "KOSPI": ".KS",
-    "KOSDAQ": ".KQ",
-}  # yfinance 코드 접미사. KONEX 는 yfinance 가 다루지 않아 뺀다
-PAGE_SIZE = 5000
-MAX_PAGES = 5  # 하루치는 KOSPI·KOSDAQ·KONEX 합쳐 3천 건 남짓
-LOOKBACK_DAYS = 10  # 연휴가 길어도 최근 영업일을 찾도록
-
-
-def parse_items(payload: Any) -> tuple[int, list[Mapping[str, Any]]]:
-    """응답에서 (전체 건수, 항목 목록). 형식이 다르면 ValueError"""
-    try:
-        body = payload["response"]["body"]
-        code = payload["response"]["header"]["resultCode"]
-    except (KeyError, TypeError) as error:
-        raise ValueError("KRX 응답 형식이 아니다") from error
-    if code != "00":
-        raise ValueError(f"KRX 응답 오류 코드 {code}")
-    items = (body.get("items") or {}).get("item") or []
-    if isinstance(items, Mapping):  # 한 건이면 목록이 아니라 객체로 온다
-        items = [items]
-    return int(body.get("totalCount") or 0), list(items)
 
 
 def to_symbols(items: Iterable[Mapping[str, Any]]) -> list[Symbol]:
@@ -54,8 +33,7 @@ def to_symbols(items: Iterable[Mapping[str, Any]]) -> list[Symbol]:
     for i in rows:
         if str(i.get("basDt", "")) != latest:
             continue
-        short = str(i["srtnCd"]).strip().removeprefix("A")
-        code = short + SUFFIX[str(i["mrktCtg"])]
+        code = to_code(i)
         symbols[code] = Symbol(
             code=code, name=str(i["itmsNm"]).strip(), market=str(i["mrktCtg"]), kind="stock"
         )
@@ -127,36 +105,8 @@ class KrxListingSource:
             )
 
     async def _fetch(self) -> list[Symbol]:
-        """오늘부터 하루씩 거슬러 기준일(basDt)에 자료가 있는 첫 날 하나만 받는다"""
-        for back in range(LOOKBACK_DAYS + 1):
-            day = (self._today() - timedelta(days=back)).strftime("%Y%m%d")
-            items = await self._fetch_day(day)
-            if items:
-                symbols = to_symbols(items)
-                if not symbols:
-                    raise ValueError("KRX 응답에 KOSPI·KOSDAQ 종목이 없다")
-                return symbols
-        raise ValueError(f"최근 {LOOKBACK_DAYS}일 KRX 상장종목 자료가 없다")
-
-    async def _fetch_day(self, day: str) -> list[Mapping[str, Any]]:
         assert self._key
-        items: list[Mapping[str, Any]] = []
-        total = 0
-        for page in range(1, MAX_PAGES + 1):
-            payload = await self._http.get_json(
-                URL,
-                params={
-                    "serviceKey": self._key,
-                    "resultType": "json",
-                    "numOfRows": PAGE_SIZE,
-                    "pageNo": page,
-                    "basDt": day,
-                },
-            )
-            total, page_items = parse_items(payload)
-            items.extend(page_items)
-            if not page_items or len(items) >= total:
-                break
-        if len(items) < total:  # 일부만 받은 목록으로 12시간을 버티지 않는다
-            raise ValueError(f"KRX 목록을 다 받지 못했다({len(items)}/{total})")
-        return items
+        symbols = to_symbols(await latest_day(self._http, URL, self._key, self._today))
+        if not symbols:
+            raise ValueError("KRX 응답에 KOSPI·KOSDAQ 종목이 없다")
+        return symbols

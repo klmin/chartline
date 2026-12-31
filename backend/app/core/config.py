@@ -34,6 +34,9 @@ class Settings(BaseSettings):
     kis_app_secret: SecretStr | None = None
     # 연방기금 선물로 계산한 금리 결정 확률(ADR 0040). 끄면 선물 시세를 받지 않고 확률만 뺀다
     fed_outlook_enabled: bool = True
+    # 미국 경제 지표의 값(ADR 0043). 없으면 그 기관의 지표만 뺀다. 로그·예외·응답에 넣지 않는다
+    bls_api_key: SecretStr | None = None
+    bea_api_key: SecretStr | None = None
     http_timeout_seconds: float = 10.0
 
     @field_validator("admin_subjects", mode="before")

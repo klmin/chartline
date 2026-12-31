@@ -24,6 +24,7 @@ import { useStoredValue } from "@/lib/hooks/use-stored-value";
 import { timeText } from "@/lib/market-overview";
 
 import { Gain } from "./gain";
+import { InfoTitle } from "./info";
 import { SymbolName } from "./symbol-name";
 
 /** 가진 종목의 평가금액과 손익. 적은 것이 없으면 칸을 두지 않는다. 적고 고치는 것은 종목 차트에서 한다 */
@@ -64,7 +65,13 @@ function Table({ items }: { items: Items }) {
   const noDividends = items.filter(({ code }) => trailing?.get(code) === null && quotes.has(code));
   return (
     <section aria-label="보유 종목" className="card holdings">
-      <h2>보유 종목</h2>
+      <InfoTitle title="보유 종목">
+        수량과 가격은 종목 차트의 &quot;보유&quot;에서 고칩니다. 손익은 통화마다 따로 내고 환율로
+        생긴 손익은 넣지 않습니다. 전 거래일 대비는 오늘 산 것도 어제부터 가진 것으로 셉니다. 손익에
+        수수료·세금·배당은 넣지 않습니다.
+        {paying &&
+          " 1년 배당은 최근 1년의 한 주 배당금에 지금 수량을 곱한 세전 금액입니다. 앞으로도 같은 금액을 준다는 뜻이 아닙니다."}
+      </InfoTitle>
       {failed && (
         <p role="alert">
           시세를 {data ? "새로 " : ""}받지 못했습니다. 1분마다 다시 시도합니다.
@@ -201,13 +208,6 @@ function Table({ items }: { items: Items }) {
       {noDividends.length > 0 && (
         <p>1년 배당을 알 수 없는 종목: {noDividends.map(({ name }) => name).join(", ")}</p>
       )}
-      <p className="muted">
-        수량과 가격은 종목 차트의 &quot;보유&quot;에서 고칩니다. 손익은 통화마다 따로 내고 환율로
-        생긴 손익은 넣지 않습니다. 전 거래일 대비는 오늘 산 것도 어제부터 가진 것으로 셉니다. 손익에
-        수수료·세금·배당은 넣지 않습니다.
-        {paying &&
-          " 1년 배당은 최근 1년의 한 주 배당금에 지금 수량을 곱한 세전 금액입니다. 앞으로도 같은 금액을 준다는 뜻이 아닙니다."}
-      </p>
     </section>
   );
 }

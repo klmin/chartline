@@ -23,12 +23,16 @@ chartline/
 ├── frontend/          # Next.js: 화면, 차트에 선 그리기. 비즈니스 로직 없음
 └── backend/           # FastAPI: 시세 수집, 계산, API
     └── app/
-        ├── market/    # 시세 제공처 어댑터(외부 호출은 여기서만)
+        ├── core/      # 설정, 캐시, DB 연결처럼 기능을 모르는 것
         ├── analysis/  # 지표, 금액선 계산식(순수 함수)
+        ├── market/    # 시세 제공처 어댑터(외부 호출은 여기서만)
+        ├── services/  # 시세와 계산을 묶어 API 로 준다: chart, company(배당·실적), market(시황·순위), economy(금리·지표)
         ├── visit/     # 방문 통계와 접속 기록(ADR 0045). 관리자만 본다
         └── user/      # 로그인한 사람과 그가 적어 둔 것(ADR 0038). 로그인하지 않으면 브라우저에만 둔다
 ```
 
+- 부르는 방향은 한쪽이다: `analysis` 와 `core` 는 다른 폴더를 모르고, `market` 은 `core` 만, `services` 는 셋을 부른다. `services` 안에서는 `chart` ← `company` ← `market` 이고 `economy` 는 따로다. `user` 는 `core` 만 부른다. `backend/tests/test_architecture.py` 가 확인하니 폴더를 더하면 그 표에 한 줄을 넣는다
+- 서비스는 기능마다 `services/*/assembly.py` 에서 만들고, 닫을 것은 `app.closing(...)` 으로 감싼다. 켜고 끄는 순서는 `app/assembly.py` 에 있다
 - 처음부터 서비스를 나누지 않는다. FastAPI 하나에서 폴더 경계만 나눈다(ADR 0002)
 - 비즈니스 로직은 FastAPI 에 둔다. Next.js 서버 기능(API Routes, Server Actions)에 의존하지 않는다 — Electron 으로 감쌀 때 제약이 된다
 - 계산식은 하나씩 독립된 함수로, 같은 형태(OHLCV → 금액선)로 맞춘다(ADR 0005)

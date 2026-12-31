@@ -25,7 +25,7 @@ ADR(`docs/adr/README.md` 목록에도 추가)에 아래를 정하고 **사용자
 - 이동평균끼리나 종가와 견줄 때는 여유를 둔다. 거래정지로 값이 멈추면 TA-Lib 의 부동소수 오차가 추세로 보인다(ADR 0021 1항).
 - 값을 낼 수 없으면(봉 부족, ATR 0, 0 이하 가격) 예외 대신 빈 목록이거나 그 선만 뺀다.
 - 평균처럼 계산한 값을 원래 가격과 비교할 때는 같은 값이 부동소수 오차로 갈리지 않는지 본다.
-- 새 종류의 선이면 `contract.py` 의 `Kind` 를 더한다. 새 종류이거나 `touches`·`valid_from` 의 뜻이 기존과 다르면 `PriceLine` 주석과 `services/schemas.py` 의 `PriceLineOut` 설명도 고친다.
+- 새 종류의 선이면 `contract.py` 의 `Kind` 를 더한다. 새 종류이거나 `touches`·`valid_from` 의 뜻이 기존과 다르면 `PriceLine` 주석과 `services/chart/schemas.py` 의 `PriceLineOut` 설명도 고친다.
 - 이미 있는 계산식의 결과가 바뀌면 `version` 을 올린다. 캐시 키에 들어간다. 피벗·묶기처럼 함께 쓰는 코드를 바꾸면 그것을 쓰는 계산식(`support_resistance`, `split_buy`)을 모두 올린다.
 
 ## 2. 테스트 — `backend/tests/analysis/test_<이름>.py`
@@ -36,10 +36,10 @@ ADR(`docs/adr/README.md` 목록에도 추가)에 아래를 정하고 **사용자
 - 빠진 봉이 있을 때의 봉 번호, 빈 입력과 전부 빠진 입력, 값을 내지 않는 조건, 레지스트리 등록과 버전(`test_support_resistance.py` 의 `test_registry_lists_support_resistance` 가 전체 목록을 고정한다)
 
 ## 3. API
-- `backend/app/market/router.py` `get_chart`: `<키>` 와 `<키>_params` 쿼리를 더하고, `sr`·`buy`·`fib` 등이 든 튜플에 한 줄 넣고 docstring 을 고친다(OpenAPI 설명에 나간다). 파싱·캐시·날짜 변환은 이미 공통이다.
+- `backend/app/services/chart/chart_router.py` `get_chart`: `<키>` 와 `<키>_params` 쿼리를 더하고, `sr`·`buy`·`fib` 등이 든 튜플에 한 줄 넣고 docstring 을 고친다(OpenAPI 설명에 나간다). 파싱·캐시·날짜 변환은 이미 공통이다.
 - 이어서 `cd frontend && pnpm api:generate`. 하지 않으면 백엔드 `test_committed_openapi_matches_app` 이 실패한다.
 - `tests/api/test_chart_api.py`: 켰을 때 응답, 다른 계산식과 함께 켰을 때, 틀린 파라미터 422, `test_list_formulas`.
-- `tests/services/test_chart_lines.py`: `test_formulas_together_equal_each_alone` 에 더한다.
+- `tests/services/chart/test_chart_lines.py`: `test_formulas_together_equal_each_alone` 에 더한다.
 
 ## 4. 화면
 1. `src/lib/price-lines.ts`: `LineSetKey`, `LINE_SETS`(`key` 는 API 쿼리 이름, `formula` 는 등록 이름, `group` 은 가격대·매매 방식), `DEFAULT_LINE_TOGGLES`(꺼 둔다). 새 종류면 `LINE_KINDS` 의 이름과 색(밝은 화면, 어두운 화면). 색은 종류로 정해지므로 같은 종류를 내는 계산식이 이미 있으면 제목으로 구분되게 한다. **`touches` 가 null 이면 `buy`·`swing`·`pivot`·`profile` 정보가 있는 선과 손절선 말고는 새 종류도 `lineTitle` 에서 "null회"로 나온다**(`SupportResistanceTable` 도 같다. 타입 검사가 잡지 못한다). 매매 방식이면 `TRADE_TITLES` 에 이름을 더한다.
