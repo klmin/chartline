@@ -4,7 +4,7 @@
 
 ```
 브라우저 → 로드 밸런서 ┬ /api/* → 서버의 blue(8001) 또는 green(8002) → Cloud NAT → 야후
-                       └ 그 외   → Cloud Storage(화면)
+                       └ 그 외   → Cloud CDN → Cloud Storage(화면)
 ```
 
 | 파일 | 하는 일 |
