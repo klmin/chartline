@@ -15,6 +15,16 @@ export const PAGES = {
     description:
       "S&P 500 업종별 등락과 업종, 테마, 배당, 채권, 원자재 대표 ETF 의 수익률, RSI, 50일선과의 거리를 봅니다. 레버리지·인버스 ETF 와 시장 폭도 함께 봅니다.",
   },
+  "/ranking": {
+    title: "미국·국내 주식 거래대금, 거래량, 시가총액 순위",
+    description:
+      "미국과 국내 주식의 거래대금, 거래량, 시가총액 상위 100개를 현재가, 등락률과 함께 봅니다. 종목을 누르면 차트로 이어집니다.",
+  },
+  "/calendar": {
+    title: "미국 경제 일정 - CPI, 고용, GDP, FOMC 발표일",
+    description:
+      "미국 CPI, PPI, 고용, GDP, PCE 발표와 FOMC 금리 결정을 한국 시간으로 봅니다. 최근 발표 값과 그 전 값도 함께 봅니다.",
+  },
   "/about": {
     title: "소개",
     description:
