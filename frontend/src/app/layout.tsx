@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import "pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css";
 import "./globals.css";
 
+import { SITE_NAME, SITE_URL } from "@/lib/site";
 import { THEME_SCRIPT } from "@/lib/theme";
 
 import { MarketTabs } from "./market-tabs";
@@ -10,11 +12,9 @@ import { Providers } from "./providers";
 import { TopBar } from "./top-bar";
 
 export const metadata: Metadata = {
-  title: {
-    default: "chartline - 지지선, 저항선, 분할매수 가격을 보는 주식 차트",
-    template: "%s | chartline",
-  },
-  description: "차트 기반 금액선(지지·저항·분할매수) 분석",
+  metadataBase: new URL(SITE_URL),
+  title: { default: SITE_NAME, template: `%s | ${SITE_NAME}` },
+  description: "지지선, 저항선, 분할매수 가격을 그려 주는 주식 차트",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
@@ -32,7 +32,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
           {children}
           <footer className="site-note">
             시세는 Yahoo Finance 에서 받으며 늦거나 빠질 수 있습니다. 규칙으로 계산한 참고값이며
-            투자 권유가 아닙니다.
+            투자 권유가 아닙니다. <Link href="/about">chartline 소개</Link>
             {/* 라이선스가 요구하는 NOTICE 원문과 링크. 차트 안의 로고를 끈 대신 늘 보인다 */}
             <br />
             TradingView Lightweight Charts™ Copyright (c) 2025 TradingView, Inc.{" "}

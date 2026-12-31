@@ -101,6 +101,26 @@ main.home > .aside {
   }
 }
 
+.about {
+  max-width: 760px;
+  margin: 0 auto;
+  line-height: 1.7;
+}
+
+.about h2 {
+  margin-top: 28px;
+}
+
+.about dt {
+  margin-top: 8px;
+  font-weight: 600;
+}
+
+.about dd {
+  margin: 0;
+  color: var(--muted);
+}
+
 .site-note {
   padding: 0 20px 24px;
   color: var(--muted);
