@@ -49,6 +49,8 @@ const ICONS = new Map<string, ReactElement>([
   ["^RUT", flag(US)],
   ["^SOX", flag(US)],
   ["^VIX", shape(pulse, "#7c3aed")],
+  ["NQ=F", flag(US)],
+  ["ES=F", flag(US)],
   ["^KS11", flag(KR)],
   ["^KQ11", flag(KR)],
   ["^N225", flag(JP)],
