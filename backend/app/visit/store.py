@@ -76,6 +76,22 @@ class VisitStore:
             self._ips.clear()
         if self._ips[visit.ip] >= DAILY_LIMIT_PER_IP:
             return
+        self._ips[visit.ip] += 1  # 기다리기 전에 센다. 함께 온 요청이 상한을 넘겨 쓰지 못한다
+        counted = False
+        try:
+            counted = await self._write(visit, now, day)
+        finally:
+            if not counted and day == self._ips_day:
+                self._ips[visit.ip] -= 1
+                if not self._ips[visit.ip]:
+                    del self._ips[visit.ip]
+        if counted and visit.symbol is not None:
+            # 접속 기록과 함께 쓰면 트랜잭션 번호(xmin)로 IP 와 이어진다. 모았다가 flush 가 따로 쓴다.
+            # 센 방문만 모으므로 하루 DAILY_LIMIT 개를 넘지 않는다. 그날 이미 쓴 종목인지는 flush 가 안다
+            self._symbols[day, visit.symbol] += 1
+
+    async def _write(self, visit: Visit, now: datetime, day: date) -> bool:
+        """상한에 닿았거나 자정을 넘겨 세지 않았으면 False"""
         # 그날의 행을 잠그므로 함께 온 방문도 하나씩 센다
         count_view = (
             insert(VisitDay)
@@ -91,7 +107,7 @@ class VisitStore:
         async with transaction(self._engine) as connection:
             today = (await connection.execute(count_view)).one_or_none()
             if today is None:
-                return
+                return False
             if today.views == DAILY_LIMIT:
                 logger.warning("오늘 방문이 상한(%d)에 닿아 더 세지 않는다", DAILY_LIMIT)
             visitor = hmac.digest(today.salt, f"{visit.ip}\n{visit.user_agent}".encode(), "sha256")
@@ -125,14 +141,7 @@ class VisitStore:
                     browser=visit.browser,
                 )
             )
-        self._ips[visit.ip] += 1
-        if visit.symbol is not None:
-            self._remember(day, visit.symbol)
-
-    def _remember(self, day: date, symbol: str) -> None:
-        """종목을 접속 기록과 함께 쓰면 트랜잭션 번호(xmin)로 IP 와 이어진다. 모았다가 flush 가 따로 쓴다"""
-        full = len(self._symbols) >= DAILY_KEYS and (day, symbol) not in self._symbols
-        self._symbols[day, OTHER if full else symbol] += 1
+        return True
 
     async def flush(self) -> None:
         """모아 둔 종목을 쓴다. 실패하면 그대로 두고 다음에 쓴다"""
