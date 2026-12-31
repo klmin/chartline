@@ -742,6 +742,21 @@ export interface components {
             /** Period */
             period: number;
         };
+        /**
+         * ExtendedQuote
+         * @description 프리마켓이나 애프터마켓의 마지막 가격. change_rate 는 바로 앞 정규장 종가 대비 비율, at 은 그 5분봉의 시각(UTC)
+         */
+        ExtendedQuote: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Change Rate */
+            change_rate: number;
+            /** Price */
+            price: number;
+        };
         /** FedMeeting */
         FedMeeting: {
             /**
@@ -1064,7 +1079,8 @@ export interface components {
         /**
          * OverviewQuote
          * @description change 는 전 거래일 종가 대비 등락폭(등락률에서 계산), change_rate 는 비율(0.01 = 1%). 등락을 모르면 둘 다 null.
-         *     금리는 등락률이 뜻이 없어 change 만 있을 수 있다. at 이 날짜뿐이면 하루 한 번 나오는 값이다
+         *     금리는 등락률이 뜻이 없어 change 만 있을 수 있다. at 이 날짜뿐이면 하루 한 번 나오는 값이다.
+         *     session 과 extended 의 뜻은 Quote 와 같다
          */
         OverviewQuote: {
             /** At */
@@ -1073,8 +1089,11 @@ export interface components {
             change: number | null;
             /** Change Rate */
             change_rate: number | null;
+            extended?: components["schemas"]["ExtendedQuote"] | null;
             /** Price */
             price: number;
+            /** Session */
+            session?: ("pre" | "regular" | "post" | "closed") | null;
         };
         /** PairCorrelation */
         PairCorrelation: {

@@ -14,7 +14,7 @@ from app.core.cache import TtlCache
 from app.market.fixed import FIXED_SYMBOLS
 from app.market.http import ProviderError
 from app.market.port import QuoteSource, YieldSource
-from app.market.schemas import Quote, YieldCurve
+from app.market.schemas import ExtendedQuote, Quote, Session, YieldCurve
 
 log = logging.getLogger(__name__)
 
@@ -73,6 +73,8 @@ GROUPS: tuple[tuple[str, tuple[Entry | YieldEntry, ...]], ...] = (
             Entry("^RUT"),
             Entry("^SOX"),
             Entry("^VIX"),
+            Entry("NQ=F"),
+            Entry("ES=F"),
         ),
     ),
     (
@@ -128,12 +130,15 @@ CODES = tuple(e.code for _, entries in GROUPS for e in entries if isinstance(e, 
 
 class OverviewQuote(BaseModel):
     """change 는 전 거래일 종가 대비 등락폭(등락률에서 계산), change_rate 는 비율(0.01 = 1%). 등락을 모르면 둘 다 null.
-    금리는 등락률이 뜻이 없어 change 만 있을 수 있다. at 이 날짜뿐이면 하루 한 번 나오는 값이다"""
+    금리는 등락률이 뜻이 없어 change 만 있을 수 있다. at 이 날짜뿐이면 하루 한 번 나오는 값이다.
+    session 과 extended 의 뜻은 Quote 와 같다"""
 
     price: float
     change: float | None
     change_rate: float | None
     at: datetime | date
+    session: Session | None = None
+    extended: ExtendedQuote | None = None
 
 
 class OverviewItem(BaseModel):
@@ -181,6 +186,8 @@ def to_overview_quote(quote: Quote) -> OverviewQuote:
         change=None if change is None else round_change(quote.code, quote.price, change),
         change_rate=None if rate is None else round(rate, 6),
         at=quote.at,
+        session=quote.session,
+        extended=quote.extended,
     )
 
 

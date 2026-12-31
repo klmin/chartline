@@ -87,6 +87,33 @@ describe("Watchlist", () => {
     expect(screen.getByText(/지금 쓰는 브라우저나 앱에만 저장됩니다/)).toBeTruthy();
   });
 
+  it.each([
+    ["pre", "정규장 종가", "프리마켓"],
+    ["post", "정규장 종가", "애프터마켓"],
+    ["regular", "정규장", null],
+    ["closed", "장 마감", null],
+  ])("%s: 현재값과 시간외 가격을 나눠 보인다", async (session, label, extra) => {
+    store(["NVDA", "엔비디아"]);
+    myPrices.update(() => ({ NVDA: [{ price: 90, memo: "" }] }));
+    const extended = extra && { price: 90, change_rate: -0.1, at: "2026-12-23T12:00:00Z" };
+    const nvidia = { ...quote(100, 0.01), session, extended };
+    renderList(
+      vi.fn(async () =>
+        Response.json({ source: "x", items: [{ code: "NVDA", unit: "price", quote: nvidia }] }),
+      ),
+    );
+    await settle();
+
+    const [, price, change, time, ...rest] = cards()[0]!;
+    expect([price, change, time]).toEqual(["100.00", "+1.00%", `${label} · ${timeText(AT)}`]);
+    if (extra) {
+      expect(rest.shift()).toBe(`${extra} 90.00 -10.00% ${timeText("2026-12-23T12:00:00Z")}`);
+    }
+    // 시간외 가격이 닿아도 내 가격까지의 거리는 정규장 값으로 잰다
+    expect(rest).toHaveLength(1);
+    expect(rest[0]).toContain("10.0");
+  });
+
   it("직접 적은 가격 중 가장 가까운 것까지 얼마나 남았는지 적는다", async () => {
     store(["005930.KS", "삼성전자"], ["AAPL", "Apple"]);
     const prices = [

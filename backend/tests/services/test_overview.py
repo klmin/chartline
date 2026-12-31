@@ -245,7 +245,7 @@ async def test_slow_treasury_does_not_hold_the_overview(monkeypatch: pytest.Monk
 def test_codes_match_plan() -> None:
     """phase6-market-overview.md "항목\""""
     assert CODES == (
-        "^GSPC", "^IXIC", "^NDX", "^DJI", "^RUT", "^SOX", "^VIX",
+        "^GSPC", "^IXIC", "^NDX", "^DJI", "^RUT", "^SOX", "^VIX", "NQ=F", "ES=F",
         "^KS11", "^KQ11", "^N225", "^HSI", "000001.SS", "^STOXX50E",
         "KRW=X", "JPYKRW=X", "EURKRW=X", "JPY=X", "EURUSD=X", "DX-Y.NYB",
         "^TNX", "^TYX", "CL=F", "BZ=F", "NG=F", "GC=F", "SI=F", "HG=F",
