@@ -6,6 +6,7 @@ from contextlib import AbstractAsyncContextManager, AsyncExitStack, asynccontext
 import httpx2
 from fastapi import FastAPI
 
+from app.community.community import open_community
 from app.core.assembly import Assembly
 from app.core.config import Settings
 from app.services.chart.assembly import assemble_chart
@@ -29,6 +30,7 @@ def create_lifespan(settings: Settings) -> Callable[[FastAPI], AbstractAsyncCont
             )
             app.state.auth = await stack.enter_async_context(open_auth(settings))
             app.state.visits = await stack.enter_async_context(open_visits(settings))
+            app.state.community = await stack.enter_async_context(open_community(settings))
             assembly = Assembly(settings, client, app.state, stack)
             chart = assemble_chart(assembly)
             assemble_company(assembly, chart)

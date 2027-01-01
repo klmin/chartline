@@ -6,6 +6,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
 from app.assembly import create_lifespan
+from app.community.admin_router import router as community_admin_router
+from app.community.router import router as community_router
 from app.core.config import Settings, get_settings
 from app.services.chart.backtest_router import router as backtest_router
 from app.services.chart.chart_router import router as chart_router
@@ -59,6 +61,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(auth_router)
     app.include_router(user_data_router)
     app.include_router(visit_router)
+    app.include_router(community_router)
+    app.include_router(community_admin_router)
 
     @app.get("/health", response_model=Health)
     def health() -> Health:

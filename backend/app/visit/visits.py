@@ -8,7 +8,7 @@ from dataclasses import dataclass
 
 from app.core.config import Settings
 from app.core.db import DbError, create_db_engine
-from app.user.sessions import SignedInUser
+from app.user.admins import Admins
 from app.visit.store import VisitStore
 
 logger = logging.getLogger(__name__)
@@ -19,13 +19,7 @@ TIDY_SECONDS = 300  # 모아 둔 종목을 쓰고 기한이 지난 것을 지우
 @dataclass(frozen=True)
 class Visits:
     store: VisitStore
-    issuer: str
-    admin_subjects: frozenset[str]
-
-    def is_admin(self, user: SignedInUser | None) -> bool:
-        return (
-            user is not None and user.issuer == self.issuer and user.subject in self.admin_subjects
-        )
+    admins: Admins
 
 
 @asynccontextmanager
@@ -39,11 +33,7 @@ async def open_visits(settings: Settings) -> AsyncIterator[Visits | None]:
     # 모으기를 꺼도 전에 모은 것은 기한에 지운다
     tidying = asyncio.create_task(_tidy_regularly(store))
     try:
-        yield (
-            Visits(store, settings.auth_issuer, settings.admin_subjects)
-            if settings.admin_subjects
-            else None
-        )
+        yield Visits(store, Admins.of(settings)) if settings.admin_subjects else None
     finally:
         tidying.cancel()
         await asyncio.gather(tidying, return_exceptions=True)
