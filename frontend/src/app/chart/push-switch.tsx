@@ -16,13 +16,15 @@ export function PushSwitch() {
 /** 로그인이 기간이 지나 끝나도 알림은 이어진다. 누구든 이 브라우저에서 끌 수 있어야 한다 */
 function SignedOut() {
   const { value: owner } = useStoredValue(pushOwner);
+  const [failed, setFailed] = useState(false);
   if (!owner) return <p className="muted">로그인하면 앱을 꺼도 오는 알림을 켤 수 있습니다.</p>;
   return (
     <>
       <p className="muted">로그인은 끝났지만, 앱을 꺼도 오는 알림은 이 브라우저에 켜져 있습니다.</p>
-      <button type="button" onClick={() => void stopPush()}>
+      <button type="button" onClick={() => void stopPush().catch(() => setFailed(true))}>
         이 브라우저의 알림 끄기
       </button>
+      {failed && <p role="alert">알림을 끄지 못했습니다. 잠시 뒤 다시 시도하세요.</p>}
     </>
   );
 }
@@ -51,7 +53,7 @@ function Switch({ userId }: { userId: string }) {
       else if (!(await startPush(userId)))
         setProblem("알림을 허락하지 않아 켜지 못했습니다. 브라우저 설정에서 허락해 주세요.");
     } catch {
-      setProblem("알림을 켜지 못했습니다. 잠시 뒤 다시 시도하세요.");
+      setProblem(`알림을 ${on ? "끄지" : "켜지"} 못했습니다. 잠시 뒤 다시 시도하세요.`);
     } finally {
       setBusy(false);
     }

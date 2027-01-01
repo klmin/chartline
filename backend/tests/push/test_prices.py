@@ -1,3 +1,4 @@
+import json
 from uuid import uuid4
 
 import pytest
@@ -83,3 +84,12 @@ def test_message_names_the_stock_and_gathers_many() -> None:
     many = message(person, [target, ("AAPL", item(300))])
     assert many["title"] == "내 가격 2개 도달"
     assert many["body"].splitlines()[1] == "AAPL 내 가격 300.00 도달"
+
+
+def test_message_fits_in_one_push() -> None:
+    names = [{"code": f"{n}.KS", "name": "가" * 200} for n in range(40)]
+    person = Person(uuid4(), watchlist=names)
+    hits = [(name["code"], item(100) | {"memo": "나" * 20}) for name in names]
+    sent = message(person, hits)
+    assert len(json.dumps(sent, ensure_ascii=False).encode()) < 3000
+    assert sent["body"].endswith("\n외 38개")

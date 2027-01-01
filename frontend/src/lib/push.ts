@@ -55,16 +55,13 @@ async function register(userId: string): Promise<void> {
 const oneAtATime = <T>(work: () => Promise<T>): Promise<T> =>
   navigator.locks ? (navigator.locks.request("chartline.push", work) as Promise<T>) : work();
 
-/** 서버에 알리지 못해도 이 브라우저에서는 끊는다. 서버는 다음에 보낼 때 알고 지운다 */
+/** 서버와 브라우저 가운데 한쪽만 지워도 오지 않는다. 둘 다 못 지우면 켜진 것으로 두고 던진다 */
 async function unregister(): Promise<void> {
-  try {
-    const subscription = await current();
-    if (subscription) {
-      await deletePush(subscription.endpoint).catch(() => {});
-      await subscription.unsubscribe();
-    }
-  } catch {
-    // 브라우저가 이미 지웠다
+  const subscription = await current();
+  if (subscription) {
+    const ends = [deletePush(subscription.endpoint), subscription.unsubscribe()];
+    const done = await Promise.allSettled(ends);
+    if (done.every(({ status }) => status === "rejected")) throw new Error("알림을 끄지 못했다");
   }
   pushOwner.update(() => null);
 }
@@ -77,7 +74,8 @@ export async function startPush(userId: string): Promise<boolean> {
       await register(userId);
       pushOwner.update(() => userId);
     } catch (error) {
-      await unregister(); // 서버는 적었는데 답만 잃었을 수 있다
+      pushOwner.update(() => userId); // 서버는 적었는데 답만 잃었을 수 있다
+      await unregister();
       throw error;
     }
   });

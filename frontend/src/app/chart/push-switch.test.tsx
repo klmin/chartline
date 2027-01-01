@@ -144,6 +144,21 @@ it("로그인이 끝나도 이 브라우저에서 끌 수 있다", async () => {
   expect(subscription).toBeNull();
 });
 
+it("서버와 브라우저 모두에서 지우지 못하면 켜진 것으로 두고 알린다", async () => {
+  Object.assign(server, { user: false, down: true });
+  pushOwner.update(() => "me");
+  subscription = subscribed(KEY);
+  subscription.unsubscribe.mockRejectedValueOnce(new Error("잠깐 안 됨"));
+  show();
+  const off = await screen.findByRole("button", { name: "이 브라우저의 알림 끄기" });
+  fireEvent.click(off);
+  await screen.findByText(/끄지 못했습니다/);
+  expect(pushOwner.current().value).toBe("me");
+
+  fireEvent.click(off); // 브라우저에서만 지워져도 오지 않는다
+  await screen.findByText(/로그인하면/);
+});
+
 it("이어 가는 중에 끄면 끈 것으로 끝난다", async () => {
   let last: Promise<unknown> = Promise.resolve();
   const request = (_: string, work: () => Promise<unknown>) => (last = last.then(work));

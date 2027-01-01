@@ -2,11 +2,13 @@
 
 from collections.abc import Iterable, Mapping, Set
 from decimal import Decimal
+from itertools import accumulate
 from typing import Any
 
 from app.push.store import Person
 
 CODES_MAX = 40  # 화면도 여기까지 본다
+BODY_BYTES = 2000  # 푸시 하나는 4KB 까지다. 제목과 암호화에 쓸 자리를 남긴다
 
 type Item = dict[str, Any]
 
@@ -67,6 +69,14 @@ def price_text(code: str, price: float) -> str:
     return f"{whole}.{decimals}" if decimals else whole
 
 
+def _shorten(lines: list[str]) -> str:
+    """앞에서부터 들어가는 데까지"""
+    sizes = accumulate(len(line.encode()) + 1 for line in lines)
+    shown = lines[: sum(size <= BODY_BYTES for size in sizes)]
+    rest = len(lines) - len(shown)
+    return "\n".join([*shown, f"외 {rest}개"] if rest else shown)
+
+
 def message(person: Person, hits: Iterable[tuple[str, Item]]) -> dict[str, str]:
     """ "삼성전자 목표 80,000 도달". 한꺼번에 닿은 것은 하나로 모은다"""
     names = {item["code"]: item["name"] for item in [*person.holdings, *person.watchlist]}
@@ -79,6 +89,6 @@ def message(person: Person, hits: Iterable[tuple[str, Item]]) -> dict[str, str]:
         return {"title": lines[0], "body": "", "code": found[0][0]}
     return {
         "title": f"내 가격 {len(lines)}개 도달",
-        "body": "\n".join(lines[:10]),
+        "body": _shorten(lines),
         "code": found[0][0],
     }
