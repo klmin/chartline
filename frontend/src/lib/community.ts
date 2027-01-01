@@ -41,7 +41,7 @@ export const REASONS: Record<ReportReason, string> = {
 };
 
 // 주소에 바로 붙여 쓴 한글("a.com입니다")이 다른 주소로 이어지지 않게 아스키만 받는다
-const LINK = /https:\/\/[a-z\d.-]+(:\d+)?([/?#][!#-&(-;=?-~]*)?/gi;
+const LINK = /https:\/\/[a-z\d.-]+(:\d+)?([/?#][\w!#$%&()*+,./:;=?@[\]^`{|}~-]*)?/gi;
 
 const count = (text: string, char: string) => text.split(char).length - 1;
 

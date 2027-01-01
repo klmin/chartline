@@ -40,7 +40,7 @@ chartline/
 
 ## 명령어
 - PC 앱(윈도우, ADR 0020): `cd frontend && pnpm build:desktop`(결과는 `out-desktop/`) 뒤에 `cd backend && uv run --group desktop python -m app.desktop`. 실행 파일은 Actions 의 Desktop 워크플로가 만든다(`docs/plan/phase9-desktop.md`)
-- 공개 서버(지금 구성과 운영은 `docs/deploy.md`): `docker build -t chartline:test . && deploy/test-update.sh` 로 배포 설정까지 켜 본다. `main` 에 머지하면 Actions 의 Image 워크플로가 바뀐 쪽(화면, API)만 GCP 에 배포한다(ADR 0037). 블루그린은 `deploy/gcp/test-release.sh` 로 돌려 본다
+- 공개 서버(지금 구성과 운영은 `docs/deploy.md`): `docker build -t chartline:test . && deploy/test-update.sh` 로 배포 설정까지 켜 본다. `main` 에 머지하면 Actions 의 Image 워크플로가 바뀐 쪽(화면, API)만 GCP 에 배포한다(ADR 0037). 블루그린은 `deploy/gcp/test-release.sh`, 화면 올리기는 `deploy/gcp/test-upload-web.sh` 로 돌려 본다
 - 백엔드(`backend/`, Python 3.13 + uv)
   - 설치: `cd backend && uv sync`
   - 실행: `uv run uvicorn --factory app.main:create_app --reload` (http://localhost:8000/health, `/docs`)

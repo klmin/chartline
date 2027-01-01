@@ -2,7 +2,7 @@ import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useRef, useState } from "react";
 
 import type { User } from "@/lib/api/account";
-import { communityApi, communityQueries } from "@/lib/api/community";
+import { type CommentItem, communityApi, communityQueries } from "@/lib/api/community";
 import { COMMENT_MAX, lengthOf, writeError } from "@/lib/community";
 
 import styles from "./community.module.css";
@@ -29,6 +29,18 @@ export function Comments({ id, postId, open }: { id: string; postId: number; ope
   const comments = withoutRepeats(data?.pages);
   // 글의 키가 댓글 키의 앞부분이라 댓글 수와 댓글을 함께 다시 받는다
   const refresh = () => client.invalidateQueries({ queryKey: communityQueries.post(id).queryKey });
+  const actions = (comment: CommentItem) => (
+    <ItemActions
+      target="comment"
+      id={comment.id}
+      mine={comment.mine}
+      canDelete={comment.can_delete}
+      onRemoved={() => {
+        heading.current?.focus(); // 누른 단추가 사라진다
+        void refresh();
+      }}
+    />
+  );
   return (
     <section aria-label="댓글" className="card">
       <h2 ref={heading} tabIndex={-1}>
@@ -49,21 +61,15 @@ export function Comments({ id, postId, open }: { id: string; postId: number; ope
                   <div className={styles.meta}>
                     <AuthorName author={comment.author} />
                     <Ago at={comment.created_at} />
-                    <ItemActions
-                      target="comment"
-                      id={comment.id}
-                      mine={comment.mine}
-                      canDelete={comment.can_delete}
-                      onRemoved={() => {
-                        heading.current?.focus(); // 누른 단추가 사라진다
-                        void refresh();
-                      }}
-                    />
+                    {actions(comment)}
                   </div>
                   <PlainText text={comment.body} />
                 </>
               ) : (
-                <p className="muted">신고로 가린 댓글입니다.</p>
+                <div className={styles.meta}>
+                  <span>신고로 가린 댓글입니다.</span>
+                  {comment.can_delete && actions(comment)}
+                </div>
               )}
             </li>
           ))}

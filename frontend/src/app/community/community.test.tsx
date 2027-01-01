@@ -329,3 +329,13 @@ it("글을 적는 중에는 붙인 종목이 화면을 떠나는 링크가 아�
   await screen.findByRole("textbox", { name: "제목" });
   expect(screen.queryByRole("link", { name: /AAPL/ })).toBeNull();
 });
+
+it("신고로 가려진 내 댓글도 지울 수 있다", async () => {
+  const hidden = { ...COMMENT, author: null, body: null, mine: true, can_delete: true };
+  answers["GET /api/community/posts/7/comments"] = { body: { items: [hidden], next_after: null } };
+  show(<PostView />);
+
+  const comments = within(await screen.findByRole("region", { name: "댓글" }));
+  await comments.findByText("신고로 가린 댓글입니다.");
+  expect(await comments.findByRole("button", { name: "지우기" })).toBeDefined();
+});
