@@ -2,7 +2,7 @@
 
 import math
 from collections.abc import Callable
-from typing import Any
+from datetime import UTC, datetime
 
 import pandas as pd
 import yfinance as yf
@@ -30,13 +30,13 @@ def to_bars(frame: pd.DataFrame, *, scale: int = 1, volumes: bool = True) -> lis
     같은 시각이 겹치면(장중 마지막 봉을 한 번 더 붙이는 경우) 마지막 것만 남긴다"""
     if frame.empty:
         return []
-    bars: dict[Any, MinuteBar] = {}
+    bars: dict[datetime, MinuteBar] = {}  # 서머타임이 끝날 때 현지 시각은 겹친다
     columns = (frame[name] for name in ("Open", "High", "Low", "Close", "Volume"))
     for at, *values in zip(pd.DatetimeIndex(frame.index).to_pydatetime(), *columns, strict=True):
         o, h, l, c, v = (float(x) if math.isfinite(float(x)) else None for x in values)  # noqa: E741
         if o and h and l and c:
             o, h, l, c = (price * scale for price in (o, h, l, c))  # noqa: E741
-            bars[at] = MinuteBar(t=at, o=o, h=h, l=l, c=c, v=v if volumes else None)
+            bars[at.astimezone(UTC)] = MinuteBar(t=at, o=o, h=h, l=l, c=c, v=v if volumes else None)
     return [bars[at] for at in sorted(bars)]
 
 

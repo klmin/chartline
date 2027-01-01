@@ -1,3 +1,4 @@
+import asyncio
 from datetime import UTC, datetime
 from unittest.mock import AsyncMock
 
@@ -36,6 +37,11 @@ async def test_each_span_has_its_own_bar(service: MinuteService, source: AsyncMo
         ("AAPL", "5d", 15),
         ("AAPL", "1mo", 60),
     ]
+
+
+async def test_same_requests_share_one_fetch(service: MinuteService, source: AsyncMock) -> None:
+    await asyncio.gather(*(service.chart("AAPL", Span.DAY) for _ in range(5)))
+    source.bars.assert_awaited_once()
 
 
 async def test_empty_answer_is_asked_again(service: MinuteService, source: AsyncMock) -> None:

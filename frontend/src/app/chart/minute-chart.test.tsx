@@ -3,11 +3,14 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 
+import { themeChoice } from "@/lib/theme";
+
 import { MinuteView } from "./minute-chart";
 
 const chart = vi.hoisted(() => ({
   made: 0,
   fitted: 0,
+  restored: undefined as object | undefined,
   hover: (() => {}) as (event: { logical?: number }) => void,
 }));
 vi.mock("lightweight-charts", () => ({
@@ -19,7 +22,11 @@ vi.mock("lightweight-charts", () => ({
     return {
       addSeries: () => ({ setData: () => {} }),
       panes: () => [],
-      timeScale: () => ({ fitContent: () => chart.fitted++ }),
+      timeScale: () => ({
+        fitContent: () => chart.fitted++,
+        getVisibleLogicalRange: () => ({ from: 3, to: 7 }),
+        setVisibleLogicalRange: (range: object) => (chart.restored = range),
+      }),
       subscribeCrosshairMove: (listener: typeof chart.hover) => (chart.hover = listener),
       remove: () => {},
     };
@@ -84,6 +91,15 @@ it("새 시세가 오면 보던 자리를 두고 값만 바꾼다. 기간을 바
   await screen.findByText(/09:35/);
   expect([chart.made, chart.fitted]).toEqual([before.made, before.fitted]);
 
+  server.body = answer(); // 장애가 빈 시세로 왔다
+  await act(() => client.refetchQueries());
+  await screen.findByRole("status");
+  screen.getByText(/09:35/);
+
+  act(() => themeChoice.update(() => "dark"));
+  expect([chart.made, chart.restored]).toEqual([before.made + 1, { from: 3, to: 7 }]);
+
+  server.body = answer(bar("30", 11));
   fireEvent.click(screen.getByRole("button", { name: "5일" }));
   await vi.waitFor(() => expect(chart.fitted).toBe(before.fitted + 1));
   expect(asked.at(-1)).toBe("?span=5d");
@@ -94,5 +110,5 @@ it("받지 못했거나 거래가 없으면 알린다", async () => {
   await screen.findByRole("alert");
   cleanup();
   show(answer());
-  await screen.findByText(/거래가 없습니다/);
+  await screen.findByText(/거래를 받지 못했습니다/);
 });

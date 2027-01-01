@@ -160,7 +160,7 @@ function SymbolChart({ code }: { code: string }) {
         <Link href={compareHref([code])} className="button">
           다른 종목과 비교
         </Link>
-        {data && <p className="muted">{sourceText(data)}</p>}
+        {data && <p className="muted">{sourceText(data, minutes)}</p>}
       </header>
       {close !== undefined && data?.symbol.kind === "stock" && (
         <SymbolInfo
@@ -425,11 +425,11 @@ function SymbolChart({ code }: { code: string }) {
 }
 
 /** "KOSPI · 일봉 · 수정주가 · 출처 yfinance" */
-function sourceText({ symbol, interval, adjusted, source }: Chart): string {
+function sourceText({ symbol, interval, adjusted, source }: Chart, minutes: boolean): string {
   return [
     symbol.market,
-    intervalOf(interval).bar,
-    adjusted ? "수정주가" : "원주가",
+    minutes ? "분봉" : intervalOf(interval).bar,
+    adjusted && !minutes ? "수정주가" : "원주가",
     `출처 ${source}`,
   ]
     .filter(Boolean)

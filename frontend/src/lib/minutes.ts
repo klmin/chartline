@@ -6,6 +6,17 @@ import type { MinuteBar } from "@/lib/api/minutes";
 export const wallClock = ({ t }: Pick<MinuteBar, "t">) =>
   (Date.parse(`${t.slice(0, 19)}Z`) / 1000) as UTCTimestamp;
 
+/** 차트는 시각이 늘어나기만 해야 그린다. 서머타임이 끝나 거래소의 시계가 되돌아간 봉은 뺀다 */
+export function ascending(bars: readonly MinuteBar[]): MinuteBar[] {
+  let last = -Infinity;
+  return bars.filter((bar) => {
+    const at = wallClock(bar);
+    if (at <= last) return false;
+    last = at;
+    return true;
+  });
+}
+
 /** 2026-12-31T09:30:00-05:00 → 12. 31. 09:30 */
 export const clockText = (t: string) =>
   `${Number(t.slice(5, 7))}. ${Number(t.slice(8, 10))}. ${t.slice(11, 16)}`;

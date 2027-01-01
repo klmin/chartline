@@ -48,6 +48,16 @@ def test_drops_empty_bars_and_keeps_the_last_of_the_same_time() -> None:
     assert [(bar.t.minute, bar.c, bar.v) for bar in bars] == [(30, 10, None), (35, 12, 7)]
 
 
+def test_keeps_both_hours_when_daylight_saving_ends() -> None:
+    hours = pd.date_range("2026-11-01 04:00", periods=3, freq="h", tz="UTC")
+    answer = frame(*[("2026-11-01", 10, 5)] * 3).set_axis(hours.tz_convert("America/New_York"))
+    assert [bar.t.isoformat()[11:] for bar in to_bars(answer)] == [
+        "00:00:00-04:00",
+        "01:00:00-04:00",
+        "01:00:00-05:00",
+    ]
+
+
 async def test_units_match_the_daily_chart() -> None:
     answer = frame(("2026-12-31 09:30", 9, 5), zone="UTC")
     asked: list[Any] = []

@@ -6,6 +6,7 @@ import {
   HistogramSeries,
   type IChartApi,
   type ISeriesApi,
+  type LogicalRange,
 } from "lightweight-charts";
 import { useEffect, useRef, useState } from "react";
 
@@ -18,6 +19,7 @@ import { barText, wallClock } from "@/lib/minutes";
 import { formatPrice } from "@/lib/price-lines";
 
 import { pinchZoom } from "./pinch";
+import { MIN_BAR_SPACING } from "./price-chart";
 
 const SPANS: { key: Span; label: string }[] = [
   { key: "1d", label: "1일" },
@@ -46,13 +48,14 @@ export function MinuteView({ code, precision }: { code: string; precision: numbe
           <p>불러오는 중…</p>
         )
       ) : data.bars.length === 0 ? (
-        <p>이 기간에는 거래가 없습니다. 더 긴 기간을 골라 보세요.</p>
+        <p>이 기간의 거래를 받지 못했습니다. 쉬는 날이면 더 긴 기간을 골라 보세요.</p>
       ) : (
         <>
           <MinuteChart key={span} bars={data.bars} precision={precision} />
           <p className="muted">
             {data.minutes === 60 ? "1시간" : `${data.minutes}분`}봉 · 거래소 현지 시각 · 정규장만 ·
-            1분마다 새로 받는 지연 시세 · 출처 {data.source}. 지표와 금액선은 일봉부터 그립니다.
+            배당 미반영 · 1분마다 새로 받는 지연 시세 · 출처 {data.source}. 지표와 금액선은 일봉부터
+            그립니다.
           </p>
         </>
       )}
@@ -65,6 +68,8 @@ type Drawn = { api: IChartApi; price: ISeriesApi<"Candlestick">; volume?: ISerie
 function MinuteChart({ bars, precision }: { bars: MinuteBar[]; precision: number }) {
   const container = useRef<HTMLDivElement>(null);
   const drawn = useRef<Drawn>(null);
+  const fitted = useRef<Drawn>(null);
+  const seen = useRef<LogicalRange>(null); // 테마를 바꾸면 새로 그리므로 보던 자리를 되살린다
   const colors = CHART_COLORS[useTheme()];
   const [hovered, setHovered] = useState<number>();
   const hasVolume = bars.some(({ v }) => v);
@@ -84,7 +89,12 @@ function MinuteChart({ bars, precision }: { bars: MinuteBar[]; precision: number
       autoSize: true,
       handleScale: { pinch: false }, // pinchZoom 이 맡는다
       localization: { locale: "ko-KR", dateFormat: "yyyy-MM-dd" },
-      timeScale: { borderVisible: false, timeVisible: true, secondsVisible: false },
+      timeScale: {
+        borderVisible: false,
+        timeVisible: true,
+        secondsVisible: false,
+        minBarSpacing: MIN_BAR_SPACING,
+      },
       rightPriceScale: { borderVisible: false, entireTextOnly: true },
     });
     drawn.current = {
@@ -121,13 +131,13 @@ function MinuteChart({ bars, precision }: { bars: MinuteBar[]; precision: number
     const pinch = pinchZoom(element, api.timeScale());
     return () => {
       pinch.detach();
+      if (fitted.current === drawn.current) seen.current = api.timeScale().getVisibleLogicalRange();
       drawn.current = null;
       api.remove();
     };
   }, [colors, hasVolume, precision]);
 
   // 1분마다 값만 바뀐다. 처음 그릴 때만 화면에 맞추고 그 뒤로는 보던 자리를 둔다
-  const fitted = useRef<Drawn>(null);
   useEffect(() => {
     const now = drawn.current!;
     now.price.setData(
@@ -140,7 +150,11 @@ function MinuteChart({ bars, precision }: { bars: MinuteBar[]; precision: number
       })),
     );
     now.volume?.setData(toVolumes(bars, colors));
-    if (fitted.current !== now) now.api.timeScale().fitContent();
+    if (fitted.current !== now) {
+      const scale = now.api.timeScale();
+      if (seen.current) scale.setVisibleLogicalRange(seen.current);
+      else scale.fitContent();
+    }
     fitted.current = now;
   }, [bars, colors, hasVolume, precision]);
 
