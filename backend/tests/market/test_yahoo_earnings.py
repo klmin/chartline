@@ -1,3 +1,4 @@
+import time
 from datetime import UTC, date, datetime
 from types import SimpleNamespace
 from typing import Any
@@ -5,7 +6,7 @@ from typing import Any
 import pytest
 
 from app.market import yahoo_earnings
-from app.market.http import ProviderError
+from app.market.http import ProviderError, RetryPolicy
 from app.market.schemas import NextEvents
 from app.market.yahoo_earnings import YahooEarnings, fetch_page, to_days, to_next_events
 from app.market.yahoo_session import YahooResponseError
@@ -86,16 +87,36 @@ def test_one_odd_part_does_not_hide_the_other() -> None:
         to_next_events({"quoteSummary": {"result": None}})
 
 
-async def test_next_events_are_asked_once_and_briefly() -> None:
+async def test_next_events_survive_rejected_crumb() -> None:
+    """막 켠 서버에서는 첫 요청 몇 번이 401 이다"""
     asked: list[float] = []
 
     def ask(_: str, timeout: float) -> Any:
         asked.append(timeout)
-        raise ProviderError("HTTP 401", status=401)
+        if len(asked) < 3:
+            raise YahooResponseError("HTTP 401")
+        return summary(False, JAN_14)
 
-    with pytest.raises(ProviderError):
-        await source(None, ask).next_events("JPM")
-    assert asked == [2]
+    earnings = YahooEarnings(
+        timeout_seconds=8,
+        retry=RetryPolicy(attempts=2, base_delay=0),  # 운영의 설정. 발표일은 두 번만 부른다
+        summary=ask,
+    )
+    assert (await earnings.next_events("JPM")).confirmed
+    assert asked == [2, 2, 2]
+
+
+async def test_slow_next_events_are_given_up_early() -> None:
+    def ask(*_: Any) -> Any:
+        time.sleep(0.4)
+
+    earnings = YahooEarnings(
+        timeout_seconds=0.4, retry=RetryPolicy(attempts=2, base_delay=0), summary=ask
+    )
+    started = time.monotonic()
+    with pytest.raises(ProviderError, match="timeout"):
+        await earnings.next_events("JPM")
+    assert time.monotonic() - started < 1.0  # 0.2초씩 세 번
 
 
 async def test_delisted_company_has_no_next_events() -> None:

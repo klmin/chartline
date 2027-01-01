@@ -5,6 +5,7 @@ yfinance 의 get_earnings_dates 는 쓰지 않는다. HTTP 상태를 보지 않�
 
 import re
 from collections.abc import Callable
+from dataclasses import replace
 from datetime import UTC, date, datetime
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -104,12 +105,12 @@ class YahooEarnings:
             retry=retry,
             retryable=retryable,
         )
-        # 없어도 되는 정보라 한 번만, 오래 기다리지 않고 묻는다
+        # 막 켠 서버의 첫 요청은 인증값을 받지 못하곤 해 다시 묻고, 없어도 되는 정보라 한 번의 시한은 짧게 둔다
         self._summaries = ThreadedCaller(
             name=f"{self.name}-next",
-            timeout_seconds=timeout_seconds,
+            timeout_seconds=timeout_seconds / 2,
             max_concurrency=max_concurrency,
-            retry=RetryPolicy(attempts=1),
+            retry=replace(retry, attempts=3),
             retryable=retryable,
         )
         self._page = page

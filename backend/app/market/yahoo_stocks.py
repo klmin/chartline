@@ -1,6 +1,6 @@
 """야후의 종목 고르기(screener)와 현재값(quote)으로 받는 미국 주식의 순위 재료와 회사 값(ADR 0042).
 
-두 주소 모두 인증값(crumb)이 필요하다. 회사 정보 주소(quoteSummary)는 401 로 막는다."""
+두 주소 모두 인증값(crumb)이 필요하다."""
 
 import asyncio
 import re

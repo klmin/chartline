@@ -104,7 +104,7 @@ function Month({ releases, holidays, bea_dates_missing, today }: Schedule & { to
         <p role="status">일부 종목의 실적 발표일을 받지 못했습니다. 5분 뒤 다시 시도합니다.</p>
       )}
       {dividendFailed && (
-        <p role="status">일부 종목의 배당락일을 받지 못했습니다. 1시간쯤 뒤 다시 시도합니다.</p>
+        <p role="status">일부 종목의 배당락일을 받지 못했습니다. 10분쯤 뒤 다시 시도합니다.</p>
       )}
       {empty && (
         <p className="muted">
