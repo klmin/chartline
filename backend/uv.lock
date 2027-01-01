@@ -359,6 +359,7 @@ version = "0.1.0"
 source = { virtual = "." }
 dependencies = [
     { name = "alembic" },
+    { name = "cryptography" },
     { name = "fastapi" },
     { name = "httpx2" },
     { name = "joserfc" },
@@ -393,6 +394,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "alembic", specifier = ">=1.16" },
+    { name = "cryptography", specifier = ">=51.0.1" },
     { name = "fastapi", specifier = ">=0.168.1" },
     { name = "httpx2", specifier = ">=2.18.1" },
     { name = "joserfc", specifier = ">=1.8" },

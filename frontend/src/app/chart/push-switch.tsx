@@ -1,0 +1,70 @@
+import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
+
+import { meQuery } from "@/lib/api/account";
+import { pushQuery } from "@/lib/api/push";
+import { useStoredValue } from "@/lib/hooks/use-stored-value";
+import { pushOwner, pushSupport, startPush, stopPush } from "@/lib/push";
+
+/** 앱을 꺼도 오는 알림을 이 기기에서 켜고 끈다(ADR 0053). 로그인을 쓰지 않는 서버에서는 보이지 않는다 */
+export function PushSwitch() {
+  const { data: me } = useQuery({ ...meQuery, staleTime: Infinity });
+  if (!me?.login_enabled) return null;
+  return me.user ? (
+    <Switch userId={me.user.id} />
+  ) : (
+    <p className="muted">로그인하면 앱을 꺼도 오는 알림을 켤 수 있습니다.</p>
+  );
+}
+
+function Switch({ userId }: { userId: string }) {
+  const { data: info } = useQuery(pushQuery(userId));
+  const { value: owner } = useStoredValue(pushOwner);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string>();
+  const on = owner === userId;
+  const support = pushSupport();
+  if (!info || support === "no") return null;
+  if (support === "install")
+    return (
+      <p className="muted">
+        앱을 꺼도 오는 알림은 이 사이트를 홈 화면에 추가하고 거기서 열면 켤 수 있습니다. 사파리의
+        공유 단추에서 &ldquo;홈 화면에 추가&rdquo;를 누르세요.
+      </p>
+    );
+
+  const toggle = async () => {
+    setBusy(true);
+    setProblem(undefined);
+    try {
+      if (on) await stopPush();
+      else if (!(await startPush(userId)))
+        setProblem("알림을 허락하지 않아 켜지 못했습니다. 브라우저 설정에서 허락해 주세요.");
+    } catch {
+      setProblem("알림을 켜지 못했습니다. 잠시 뒤 다시 시도하세요.");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <>
+      <button
+        type="button"
+        className="toggle"
+        aria-pressed={on}
+        disabled={busy}
+        onClick={() => void toggle()}
+      >
+        꺼 놔도 알리기
+      </button>
+      {on && (
+        <p className="muted">
+          앱을 닫아도 이 기기로 알립니다. 서버가 1분마다, 장이 끝난 동안에는 5분마다 확인하며 시세가
+          늦은 만큼 알림도 늦습니다. 잠깐 닿았다 돌아온 것은 놓칠 수 있습니다. 로그아웃하면
+          꺼집니다.
+        </p>
+      )}
+      {problem && <p role="alert">{problem}</p>}
+    </>
+  );
+}

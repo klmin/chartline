@@ -5,6 +5,7 @@ description = "chartline backend: 시세 수집, 지표·금액선 계산, API"
 requires-python = ">=3.13"
 dependencies = [
     "alembic>=1.16",
+    "cryptography>=51.0.1",
     "fastapi>=0.168.1",
     "httpx2>=2.18.1",
     "joserfc>=1.8",

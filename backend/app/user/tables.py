@@ -22,6 +22,7 @@ class Base(DeclarativeBase):
     type_annotation_map: ClassVar[dict[Any, Any]] = {
         datetime: DateTime(timezone=True),
         dict[str, Any] | list[Any]: JSONB,
+        list[Any]: JSONB,
     }
 
 

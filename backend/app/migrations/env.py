@@ -6,6 +6,7 @@ from alembic.util import CommandError
 from sqlalchemy import Connection, create_engine
 
 import app.community.tables
+import app.push.tables
 import app.visit.tables  # noqa: F401
 from app.core.config import get_settings
 from app.user.tables import Base

@@ -9,6 +9,7 @@ from fastapi import FastAPI
 from app.community.community import open_community
 from app.core.assembly import Assembly
 from app.core.config import Settings
+from app.push.push import open_push
 from app.services.chart.assembly import assemble_chart
 from app.services.company.assembly import assemble_company
 from app.services.economy.assembly import assemble_economy
@@ -36,6 +37,9 @@ def create_lifespan(settings: Settings) -> Callable[[FastAPI], AbstractAsyncCont
             assemble_company(assembly, chart)
             assemble_market(assembly, chart)
             assemble_economy(assembly)
+            app.state.push = await stack.enter_async_context(
+                open_push(settings, app.state.quote_service)
+            )
             yield
 
     return lifespan

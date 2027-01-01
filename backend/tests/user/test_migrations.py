@@ -8,6 +8,7 @@ TABLES = (
     {"users", "sessions", "user_data"}
     | {"visit_days", "visit_counts", "visitor_hashes", "visit_logs"}
     | {"posts", "comments", "post_votes", "reports", "write_bans"}
+    | {"push_subscriptions"}
 )
 
 
@@ -40,5 +41,5 @@ def test_leaves_a_newer_database_alone(alembic: Config, database_url: str) -> No
     assert tables(database_url) == TABLES
     with engine.begin() as connection:
         assert connection.scalar(text("select version_num from alembic_version")) == "later"
-        connection.execute(text("update alembic_version set version_num = '0003'"))
+        connection.execute(text("update alembic_version set version_num = '0004'"))
     engine.dispose()
