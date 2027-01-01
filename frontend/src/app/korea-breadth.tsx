@@ -32,7 +32,7 @@ const ROWS: [name: string, meaning: string, value: (moves: Moves) => React.React
       </>
     ),
   ],
-  ["오른 종목의 비율", "절반보다 낮으면 내린 종목이 더 많거나 비슷합니다", shareText],
+  ["오른 종목의 비율", "제자리인 종목까지 넣은 전체에서", shareText],
   ["29% 이상 오른 종목", "상한가이거나 그 가까이", ({ surged }) => `${surged}개`],
   ["29% 이상 내린 종목", "하한가이거나 그 가까이", ({ plunged }) => `${plunged}개`],
   ["거래대금", "하루 동안 거래된 금액", ({ turnover }) => `${compactText(turnover)}원`],
@@ -51,7 +51,8 @@ export function KoreaBreadth() {
         </p>
         <p>
           금융위원회가 하루 한 번, 다음 영업일 오후에 내는 시세로 셉니다. 우선주도 한 종목으로 세고,
-          거래가 없던 종목은 뺍니다.
+          거래가 없던 종목은 뺍니다. 상장 첫날인 종목은 공모가와 견주며, 가격 제한이 없는 첫날과
+          정리매매 종목도 29% 넘게 움직였으면 함께 셉니다.
         </p>
       </InfoTitle>
       {error && !data && <p role="alert">국내 시장 폭을 불러오지 못했습니다.</p>}
@@ -61,7 +62,9 @@ export function KoreaBreadth() {
           <table>
             <thead>
               <tr>
-                <td />
+                <th scope="col">
+                  <span className="visually-hidden">항목</span>
+                </th>
                 {data.markets.map(({ market }) => (
                   <th key={market} scope="col">
                     {NAMES[market]}

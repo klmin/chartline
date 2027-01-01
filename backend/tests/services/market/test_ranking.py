@@ -136,6 +136,10 @@ async def test_korea_breadth_counts_traded_stocks_by_market() -> None:
     assert kospi.turnover == sum(s.turnover for s in stocks[:4])
     assert (kosdaq.advancing, kosdaq.declining, kosdaq.plunged) == (0, 1, 1)
 
+    source.all.return_value = stocks[-1:]  # 셀 것이 없으면 0 이라고 하지 않는다
+    with pytest.raises(ProviderError):
+        await RankingService({"kr": kr_market(source)}).korea_breadth()
+
 
 async def test_profile_and_rank() -> None:
     us = Us()

@@ -22,7 +22,7 @@ export const rankingQueries = {
     queryFn: ({ signal }: { signal: AbortSignal }) =>
       apiGet<KoreaBreadth>("/api/market/korea-breadth", {}, signal),
     networkMode: "always" as const,
-    refetchInterval: 600_000, // 하루 한 번 바뀐다
+    refetchInterval: REFRESH_MS,
   }),
   profile: (code: string) => ({
     queryKey: ["profile", code] as const,

@@ -1953,7 +1953,7 @@ export interface components {
             plunged: number;
             /**
              * Surged
-             * @description 29% 이상 오른 종목. 상한가가 여기에 든다
+             * @description 29% 이상 오른 종목. 상한가와, 제한이 없는 상장 첫날·정리매매가 여기에 든다
              */
             surged: number;
             /**

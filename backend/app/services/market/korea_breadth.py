@@ -17,7 +17,9 @@ class MarketMoves(BaseModel):
     advancing: int
     declining: int
     unchanged: int
-    surged: int = Field(description="29% 이상 오른 종목. 상한가가 여기에 든다")
+    surged: int = Field(
+        description="29% 이상 오른 종목. 상한가와, 제한이 없는 상장 첫날·정리매매가 여기에 든다"
+    )
     plunged: int = Field(description="29% 이상 내린 종목")
     turnover: float = Field(description="거래대금(원)")
 

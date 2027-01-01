@@ -209,11 +209,12 @@ class RankingService:
         """제공처 장애면 ProviderError"""
         market = self._market("kr")
         stocks, stale = await market.busiest.get()
+        markets = count_moves(stocks)
+        if not any(m.advancing + m.declining + m.unchanged for m in markets):
+            raise ProviderError(f"{market.source}: 등락률을 아는 종목이 없다")
         latest = max(stock.at for stock in stocks)
         day = latest.date() if isinstance(latest, datetime) else latest
-        return KoreaBreadth(
-            source=market.source, as_of=day, stale=stale, markets=count_moves(stocks)
-        )
+        return KoreaBreadth(source=market.source, as_of=day, stale=stale, markets=markets)
 
     async def profile(self, code: str) -> SymbolProfile | None:
         """국내와 미국의 주식이 아니거나 없는 종목이면 None. 제공처 장애면 ProviderError"""
