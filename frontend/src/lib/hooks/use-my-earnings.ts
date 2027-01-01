@@ -1,0 +1,40 @@
+import { useQuery } from "@tanstack/react-query";
+
+import { earningsQueries } from "@/lib/api/earnings";
+import { upcomingEarnings } from "@/lib/earnings";
+import { holdings } from "@/lib/holdings";
+import { countryOf } from "@/lib/symbol-name";
+import type { Watchlist } from "@/lib/watchlist";
+
+import { useStoredValue } from "./use-stored-value";
+import { useWatchlist } from "./use-watchlist";
+
+function useEarningsOf(items: Watchlist) {
+  const { data, isError, isLoading, isPlaceholderData } = useQuery({
+    ...earningsQueries.schedule(items.map(({ code }) => code).toSorted()),
+    enabled: items.length > 0,
+    placeholderData: (previous) => previous, // 종목을 넣고 빼는 동안 나머지를 그대로 둔다
+  });
+  return {
+    earnings: data ? upcomingEarnings(items, data) : [],
+    loading: isLoading || (items.length > 0 && isPlaceholderData),
+    failed: isError || (!isPlaceholderData && !!data?.items.some(({ failed }) => failed)),
+  };
+}
+
+/** 관심종목과 보유 종목의 다음 실적 발표일. 한 번에 40개까지라 둘을 따로 묻는다(관심종목은 시황 화면과 같은 요청이다) */
+export function useMyEarnings() {
+  const { items } = useWatchlist();
+  const { value: held } = useStoredValue(holdings);
+  const listed = ({ code }: { code: string }) => countryOf(code) !== undefined;
+  const watched = items?.filter(listed) ?? [];
+  const codes = new Set(watched.map(({ code }) => code));
+  const owned = held?.filter((item) => listed(item) && !codes.has(item.code)) ?? [];
+  const parts = [useEarningsOf(watched), useEarningsOf(owned)];
+  return {
+    earnings: parts.flatMap(({ earnings }) => earnings),
+    loading: parts.some(({ loading }) => loading),
+    failed: parts.some(({ failed }) => failed),
+    empty: items !== null && held !== null && watched.length + owned.length === 0,
+  };
+}

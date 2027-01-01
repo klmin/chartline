@@ -1453,6 +1453,8 @@ export interface components {
             /** Unavailable */
             unavailable: string[];
         };
+        /** @enum {string} */
+        Country: "KR" | "US";
         /** Created */
         Created: {
             /** Id */
@@ -1550,10 +1552,20 @@ export interface components {
              */
             events: components["schemas"]["ReleaseDate"][];
             /**
+             * Holidays
+             * @description 한국과 미국 주식시장이 쉬는 평일. 범위는 releases 와 같다
+             */
+            holidays: components["schemas"]["MarketHoliday"][];
+            /**
              * Indicators
              * @description API 키가 없는 기관의 지표는 들어 있지 않다
              */
             indicators: components["schemas"]["Indicator"][];
+            /**
+             * Releases
+             * @description 한국 날짜로 이번 달 1일부터 휴장일 표의 마지막 달까지. 지난 것도 있다
+             */
+            releases: components["schemas"]["ReleaseDate"][];
         };
         /**
          * EntryOut
@@ -2093,6 +2105,23 @@ export interface components {
             signal_line: (number | null)[];
             /** Slow */
             slow: number;
+        };
+        /** MarketHoliday */
+        MarketHoliday: {
+            country: components["schemas"]["Country"];
+            /**
+             * Day
+             * Format: date
+             * @description 현지 날짜
+             */
+            day: string;
+            /**
+             * Early Close
+             * @description 쉬지 않고 일찍 닫는다
+             */
+            early_close: boolean;
+            /** Name */
+            name: string;
         };
         /** MarketMoves */
         MarketMoves: {

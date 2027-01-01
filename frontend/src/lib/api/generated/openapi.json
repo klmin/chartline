@@ -881,6 +881,13 @@
         "title": "Comparison",
         "type": "object"
       },
+      "Country": {
+        "enum": [
+          "KR",
+          "US"
+        ],
+        "type": "string"
+      },
       "Created": {
         "properties": {
           "id": {
@@ -1086,6 +1093,14 @@
             "title": "Events",
             "type": "array"
           },
+          "holidays": {
+            "description": "한국과 미국 주식시장이 쉬는 평일. 범위는 releases 와 같다",
+            "items": {
+              "$ref": "#/components/schemas/MarketHoliday"
+            },
+            "title": "Holidays",
+            "type": "array"
+          },
           "indicators": {
             "description": "API 키가 없는 기관의 지표는 들어 있지 않다",
             "items": {
@@ -1093,10 +1108,20 @@
             },
             "title": "Indicators",
             "type": "array"
+          },
+          "releases": {
+            "description": "한국 날짜로 이번 달 1일부터 휴장일 표의 마지막 달까지. 지난 것도 있다",
+            "items": {
+              "$ref": "#/components/schemas/ReleaseDate"
+            },
+            "title": "Releases",
+            "type": "array"
           }
         },
         "required": [
           "events",
+          "releases",
+          "holidays",
           "bea_dates_missing",
           "bls_dates_checked_on",
           "indicators",
@@ -2593,6 +2618,36 @@
           "histogram"
         ],
         "title": "MacdLines",
+        "type": "object"
+      },
+      "MarketHoliday": {
+        "properties": {
+          "country": {
+            "$ref": "#/components/schemas/Country"
+          },
+          "day": {
+            "description": "현지 날짜",
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "early_close": {
+            "description": "쉬지 않고 일찍 닫는다",
+            "title": "Early Close",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "day",
+          "country",
+          "name",
+          "early_close"
+        ],
+        "title": "MarketHoliday",
         "type": "object"
       },
       "MarketMoves": {

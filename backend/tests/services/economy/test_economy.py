@@ -179,6 +179,27 @@ async def test_events_are_sorted_and_only_ahead() -> None:
     assert all(NOW < event.at <= NOW + economy.AHEAD for event in result.events)
 
 
+async def test_month_calendar_starts_on_the_first_in_korea() -> None:
+    fake = Fake()  # 한국은 이미 1월 1일이다
+    result = await fake.service().current()
+    assert {item.country for item in result.holidays if item.day == date(2027, 1, 1)} == {
+        "KR",
+        "US",
+    }
+    assert result.releases[-1].at.year == 2027
+    assert result.releases[-1].at > NOW + economy.AHEAD
+
+    fake.now = datetime(2027, 1, 20, tzinfo=UTC)
+    result = await fake.service().current()
+    assert result.releases[0].name == "고용"  # 지난 1월 8일
+    assert result.events[0].name == "FOMC(연준 금리 결정)"
+
+    fake.now = datetime(2027, 1, 31, 15, tzinfo=UTC)  # 한국 2월 1일 0시
+    result = await fake.service().current()
+    assert result.releases[0].at.month == 2
+    assert result.holidays[0].day == date(2027, 2, 8)
+
+
 async def test_agency_without_key_is_left_out() -> None:
     fake = Fake()
     result = await fake.service("gdp").current()
