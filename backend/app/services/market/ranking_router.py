@@ -3,6 +3,7 @@ from typing import Annotated
 from fastapi import APIRouter, HTTPException, Path, Request
 
 from app.market.http import ProviderError
+from app.services.market.korea_breadth import KoreaBreadth
 from app.services.market.ranking import (
     MarketKey,
     MarketUnavailableError,
@@ -37,6 +38,15 @@ async def get_ranking(request: Request, market: MarketKey, by: RankBy) -> Rankin
     """거래량·거래대금·시가총액 상위 100개(ADR 0042). 미국은 지연 시세이고 거래대금은 어림이다"""
     try:
         return await _service(request).ranking(market, by)
+    except (ProviderError, MarketUnavailableError) as error:
+        raise _failure(error) from None
+
+
+@router.get("/market/korea-breadth", response_model=KoreaBreadth, responses=_FAILED)
+async def get_korea_breadth(request: Request) -> KoreaBreadth:
+    """국내에서 하루에 오른 종목과 내린 종목의 수. 하루 한 번, 다음 영업일 오후에 바뀐다"""
+    try:
+        return await _service(request).korea_breadth()
     except (ProviderError, MarketUnavailableError) as error:
         raise _failure(error) from None
 

@@ -1,6 +1,7 @@
 import asyncio
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
+from unittest.mock import AsyncMock
 
 import pytest
 
@@ -119,6 +120,23 @@ async def test_domestic_uses_one_response_and_counts_each_stock() -> None:
     assert (caps.at, kr.calls) == (date(2026, 12, 30), 1)
 
 
+async def test_korea_breadth_counts_traded_stocks_by_market() -> None:
+    day = date(2026, 12, 30)
+    moves = {"1.KS": 0.3, "2.KS": 0.01, "3.KS": -0.02, "4.KS": 0.0, "5.KQ": -0.2998, "6.KQ": None}
+    stocks = [stock(code, 1, at=day, change_rate=rate) for code, rate in moves.items()]
+    stocks.append(stock("7.KS", 1, at=day, change_rate=0.0, volume=0, turnover=0))  # 거래정지
+    source = AsyncMock()
+    source.name, source.all.return_value = "fake", stocks
+    result = await RankingService({"kr": kr_market(source)}).korea_breadth()
+
+    assert (result.as_of, result.stale) == (day, False)
+    kospi, kosdaq = result.markets
+    assert (kospi.advancing, kospi.declining, kospi.unchanged) == (2, 1, 1)
+    assert (kospi.surged, kospi.plunged) == (1, 0)
+    assert kospi.turnover == sum(s.turnover for s in stocks[:4])
+    assert (kosdaq.advancing, kosdaq.declining, kosdaq.plunged) == (0, 1, 1)
+
+
 async def test_profile_and_rank() -> None:
     us = Us()
     service = RankingService({"us": us_market(us)})
@@ -203,6 +221,8 @@ async def test_unknown_or_unavailable() -> None:
     assert await service.profile("BTC-USD") is None
     with pytest.raises(MarketUnavailableError):
         await service.ranking("kr", "volume")
+    with pytest.raises(MarketUnavailableError):
+        await service.korea_breadth()
 
 
 @pytest.mark.parametrize(

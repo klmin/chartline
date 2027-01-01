@@ -2,6 +2,7 @@ import { Suspense } from "react";
 
 import { pageMetadata } from "@/lib/site";
 
+import { KoreaBreadth } from "../korea-breadth";
 import { Leverage } from "../leverage";
 import { MarketBreadth } from "../market-breadth";
 import { MarketEtfs } from "../market-etfs";
@@ -19,6 +20,7 @@ export default function SectorsPage() {
       </Suspense>
       <Leverage />
       <MarketBreadth />
+      <KoreaBreadth />
     </main>
   );
 }

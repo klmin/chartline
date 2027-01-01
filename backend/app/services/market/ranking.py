@@ -18,6 +18,7 @@ from app.market.popular import POPULAR_ENTRIES
 from app.market.port import StockListSource, StockScreenSource
 from app.market.schemas import Stock
 from app.services.latest import Latest, Pause
+from app.services.market.korea_breadth import KoreaBreadth, count_moves
 
 MarketKey = Literal["us", "kr"]
 RankBy = Literal["volume", "turnover", "market_cap"]
@@ -202,6 +203,16 @@ class RankingService:
                 )
                 for rank, row in enumerate(ranked(stocks, by), start=1)
             ],
+        )
+
+    async def korea_breadth(self) -> KoreaBreadth:
+        """제공처 장애면 ProviderError"""
+        market = self._market("kr")
+        stocks, stale = await market.busiest.get()
+        latest = max(stock.at for stock in stocks)
+        day = latest.date() if isinstance(latest, datetime) else latest
+        return KoreaBreadth(
+            source=market.source, as_of=day, stale=stale, markets=count_moves(stocks)
         )
 
     async def profile(self, code: str) -> SymbolProfile | None:
