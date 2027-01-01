@@ -101,15 +101,17 @@ NET = row("IS", "ifrs-full_ProfitLoss", "당기순이익", "1,000")
 
 
 @pytest.mark.parametrize(
-    "name",
+    ("name", "expected"),
     [
-        "지배기업 소유주지분에 대한 기본주당순이익",
-        "지배기업의 소유주에게 귀속되는 주당순이익(손실)",
-        "지배기업의 소유주에게 귀속되는 총포괄이익",
+        ("지배기업 소유주지분에 대한 기본주당순이익", 1000),
+        ("지배기업의 소유주에게 귀속되는 주당순이익(손실)", 1000),
+        ("지배기업의 소유주에게 귀속되는 총포괄이익", None),  # 나눴다는 것만 안다
     ],
 )
-def test_per_share_and_comprehensive_income_are_not_the_net_income(name: str) -> None:
-    assert net_of(NET, row("IS", CUSTOM, name, "7")) in (1000, None)
+def test_per_share_and_comprehensive_income_are_not_the_net_income(
+    name: str, expected: float | None
+) -> None:
+    assert net_of(NET, row("IS", CUSTOM, name, "7")) == expected
     assert net_of(*INCOME, row("IS", CUSTOM, name, "7")) == 2
 
 
@@ -149,6 +151,9 @@ def test_every_period_comes_from_one_row() -> None:
         (CUSTOM, "영업손익", -5),
         (CUSTOM, "I. 영업이익 (손실)", -5),
         (CUSTOM, "2) 영업이익", -5),
+        (CUSTOM, "(2) 영업이익", -5),
+        (CUSTOM, "\u216a.영업이익", -5),
+        (CUSTOM, "\u2160 영업이익", -5),
         ("ifrs-full_ProfitLossFromOperatingActivities", "영업활동", -5),
         (CUSTOM, "영업손실", None),  # 부호를 알 수 없다
         (CUSTOM, "영업외이익", None),
@@ -205,12 +210,16 @@ async def test_no_report() -> None:
 async def test_who_reports_by_the_year() -> None:
     server = Server({})
     server.codes = archive(
-        ("00126380", "005930"), ("00000002", "330590", "롯데위탁관리부동산투자회사")
+        ("00126380", "005930"),
+        ("00000002", "330590", "롯데위탁관리부동산투자회사"),
+        ("00000003", "395400", "SK리츠"),
+        ("00000004", "138040", "메리츠금융지주"),
     )
     reporters = [
-        await server.source.reporter(code) for code in ("005930", "005935", "069500", "330590")
+        await server.source.reporter(code)
+        for code in ("005930", "005935", "138040", "069500", "330590", "395400")
     ]
-    assert reporters == ["00126380", "00126380", None, None]
+    assert reporters == ["00126380", "00126380", "00000004", None, None, None]
     assert server.asked == []
 
 
@@ -219,3 +228,24 @@ async def test_provider_failure_does_not_show_the_key() -> None:
     with pytest.raises(ProviderError) as caught:
         await server.source.statement("00126380", 2026, "q3")
     assert KEY not in str(caught.value)
+
+
+def test_part_of_the_revenue_is_not_the_revenue() -> None:
+    part = row(
+        "IS", "ifrs-full_RevenueFromContractsWithCustomers", "고객과의 계약에서 생기는 수익", "600"
+    )
+    for name, expected in (("매출액", 1000), ("매출 및 지분법손익", None)):
+        rows = [row("IS", CUSTOM, name, "1,000"), part]
+        assert to_statement({"list": rows}, 2025, "year", True).results.revenue == expected
+
+
+def test_others_share_is_known_by_its_standard_id() -> None:
+    others = "ifrs-full_ProfitLossAttributableToNoncontrollingInterests"
+    assert net_of(NET, row("IS", others, "외부주주지분", "100")) is None
+    assert net_of(NET, row("IS", CUSTOM, "지배력상실이익", "100")) == 1000
+
+
+def test_owners_share_is_of_the_whole_income() -> None:
+    parts = [("계속영업순이익", "1,300"), ("중단영업순이익", "-400"), ("당기순이익", "900")]
+    rows = [row("IS", CUSTOM, f"지배기업 소유주지분 {name}", value) for name, value in parts]
+    assert net_of(NET, *rows) == 900

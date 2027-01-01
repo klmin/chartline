@@ -29,8 +29,8 @@ CODES_URL = "https://opendart.fss.or.kr/api/corpCode.xml"
 CODES_TTL_SECONDS = 24 * 3600
 RETRY_SECONDS = 600
 MAX_CODES_BYTES = 100_000_000  # 풀면 20MB 쯤이다. 깨진 파일이 메모리를 다 쓰지 못하게 한다
-# 리츠의 정식 이름에 든 말. 반년이나 석 달마다 결산하는 곳이 있어 한 해의 값으로 읽을 수 없다
-REIT = "부동산투자회사"
+# 리츠의 정식 이름과 짧은 이름. 반년이나 석 달마다 결산하는 곳이 있어 한 해의 값으로 읽을 수 없다
+REIT = re.compile(r"부동산투자회사|(?<!메)리츠$|이리츠코크렙")
 OK, EMPTY = "000", "013"
 REPORTS: dict[ReportKind, str] = {"q1": "11013", "half": "11012", "q3": "11014", "year": "11011"}
 
@@ -111,7 +111,7 @@ class DartFilings:
 
     async def reporter(self, stock_code: str) -> str | None:
         corp = await self._corp(stock_code)
-        return None if corp is None or REIT in corp.name else corp.code
+        return None if corp is None or REIT.search(corp.name) else corp.code
 
     async def statement(self, company: str, year: int, kind: ReportKind) -> Statement | None:
         """자회사를 합친 것(연결)을 먼저 찾고, 없으면 그 회사만의 것(별도)을 쓴다"""

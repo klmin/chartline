@@ -12,9 +12,11 @@ type Row = dict[str, Any]
 type Value = Callable[[list[str]], float | None]  # 칸을 앞에서부터 보고 처음 있는 값
 
 VIEWER_URL = "https://dart.fss.or.kr/dsaf001/main.do?rcpNo="
-NUMBERING = re.compile(r"^\s*(?:[ⅠⅡⅢⅣⅤⅥⅦⅧⅨⅩ]+|[IVX]+|\d+)\s*[.)]\s*")  # "1. 매출액"
-# 나눠 적었다는 표시. 지배와 비지배, 옛 이름인 소수주주
-SPLIT = re.compile(r"(비?지배|소수주주).*")
+# "1. 매출액", "(1) 매출액". 로마 숫자 글자(U+2160~217F)는 점이 없어도 번호다
+NUMBERING = re.compile(r"^\s*(?:[\u2160-\u217f]+[.)]?|\(?(?:[IVX]+|\d+)[.)])\s*")
+# 나눠 적었다는 표시. 소수주주는 비지배주주의 옛 이름이다
+SPLIT_NAME = re.compile(r"(지배(기업|회사|주주)|비지배|소수주주).*")
+SPLIT_ID = "NoncontrollingInterests"
 ABOUT_SHARE = "주당"  # 지배기업 소유주지분에 대한 기본주당순이익
 
 
@@ -36,7 +38,7 @@ class Account:
 
 
 def _name(row: Row) -> str:
-    return re.sub(r"\s", "", NUMBERING.sub("", row["account_nm"]))
+    return re.sub(r"\s", "", NUMBERING.sub("", row["account_nm"] or ""))
 
 
 def _reader(row: Row) -> Value:
@@ -58,8 +60,7 @@ def _account(name: str, *ids: str) -> Account:
 _GAIN = r"(이익|손익)(\(손실\))?"
 REVENUE = _account(
     r"매출액?|수익\(매출액\)|매출액\(영업수익\)|영업수익",
-    "ifrs-full_Revenue",
-    "ifrs-full_RevenueFromContractsWithCustomers",
+    "ifrs-full_Revenue",  # RevenueFromContractsWithCustomers 는 매출의 일부일 수 있어 쓰지 않는다
 )
 OPERATING = _account(
     rf"영업{_GAIN}", "dart_OperatingIncomeLoss", "ifrs-full_ProfitLossFromOperatingActivities"
@@ -67,7 +68,7 @@ OPERATING = _account(
 NET = _account(rf"(연결)?(당기|분기|반기|당분기|당반기)순{_GAIN}", "ifrs-full_ProfitLoss")
 # 포괄손익도 "지배기업 소유주지분"으로 나눠 적으므로 순이익이라고 적은 것만 이름으로 찾는다
 OWNERS_NET = _account(
-    rf"지배(기업|회사|주주)(?!.*({ABOUT_SHARE}|포괄)).*순{_GAIN}.*",
+    rf"지배(기업|회사|주주)(?!.*({ABOUT_SHARE}|포괄|계속영업|중단영업)).*순{_GAIN}.*",
     "ifrs-full_ProfitLossAttributableToOwnersOfParent",
 )
 EQUITY = _account("자본총계", "ifrs-full_Equity")
@@ -125,10 +126,15 @@ def _owners(rows: list[Row], whole: Account, owners: Account, fields: list[str])
     """지배주주의 몫. 나눠 적지 않았으면 전체가 그 몫이다. 나눴는데 그 몫을 찾지 못하면 알 수 없다"""
     if found := owners.find(rows, fields):
         return found
-    names = map(_name, rows)
-    if any(SPLIT.fullmatch(name) and ABOUT_SHARE not in name for name in names):
+    if any(map(_is_split, rows)):
         return _nothing
     return whole.find(rows, fields) or _nothing
+
+
+def _is_split(row: Row) -> bool:
+    name = _name(row)
+    named = SPLIT_NAME.fullmatch(name) and ABOUT_SHARE not in name
+    return bool(named) or SPLIT_ID in (row["account_id"] or "")
 
 
 def viewer_url(receipt: str) -> str:
