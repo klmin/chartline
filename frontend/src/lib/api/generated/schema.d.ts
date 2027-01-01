@@ -2585,10 +2585,10 @@ export interface components {
             code: string;
             /**
              * Count
-             * @description 제목이 같은 공시의 수
+             * @description 지분 보고처럼 여러 사람이 같은 제목으로 내는 것을 묶은 수
              */
             count: number;
-            /** @description 제목이 같은 것 가운데 마지막에 낸 것 */
+            /** @description 묶은 것 가운데 마지막에 낸 것 */
             filing: components["schemas"]["Filing"];
         };
         /** RecentFilings */

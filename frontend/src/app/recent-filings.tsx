@@ -31,16 +31,18 @@ export function RecentFilings() {
 function List({ names }: { names: ReadonlyMap<string, string> }) {
   const codes = [...names.keys()].slice(0, WATCHLIST_MAX).toSorted(); // 관심종목이 먼저다
   const [all, setAll] = useState(false);
-  const { data, isError } = useQuery({
+  const { data, isError, isPlaceholderData } = useQuery({
     ...feedQueries.recentFilings(codes),
     placeholderData: (previous) => previous,
   });
   const items = data?.items.filter(({ code }) => names.has(code)) ?? []; // 방금 뺀 종목
+  const loading = (!data || isPlaceholderData) && !isError;
   return (
     <section aria-label="최근 공시" className="card schedule">
       <InfoTitle title="최근 공시">
-        관심종목과 보유 종목 가운데 국내 종목이 최근 7일 동안 낸 공시입니다. 제목이 같은 것은 한
-        줄로 묶었고, 누르면 마지막에 낸 원문이 열립니다.
+        관심종목과 보유 종목 가운데 국내 종목이 최근 7일 동안 낸 공시입니다. 임원과 주요 주주의 지분
+        보고는 한 줄로 묶었고, 누르면 마지막에 낸 원문이 열립니다.
+        {names.size > WATCHLIST_MAX && ` ${WATCHLIST_MAX}종목까지 보며 관심종목이 먼저입니다.`}
         {data && ` 출처 ${data.source}`}
       </InfoTitle>
       {items.length > 0 && (
@@ -64,14 +66,16 @@ function List({ names }: { names: ReadonlyMap<string, string> }) {
           {all ? "최근 것만 보기" : `${items.length - SHOWN}개 더 보기`}
         </button>
       )}
-      {!data && !isError && <p role="status">공시를 받는 중…</p>}
-      {data && items.length === 0 && data.failed === 0 && !isError && (
+      {loading && <p role="status">공시를 받는 중…</p>}
+      {data && !loading && !isError && items.length === 0 && data.failed === 0 && (
         <p>최근 {data.days}일 동안 낸 공시가 없습니다.</p>
       )}
       {isError ? (
         <p role="status">공시를 받지 못했습니다. 잠시 뒤 다시 시도합니다.</p>
       ) : (
-        data && data.failed > 0 && <p role="status">{data.failed}종목의 공시를 받지 못했습니다.</p>
+        data &&
+        !loading &&
+        data.failed > 0 && <p role="status">{data.failed}종목의 공시를 받지 못했습니다.</p>
       )}
     </section>
   );

@@ -8,6 +8,13 @@ export type Filings = Schemas["Filings"];
 export type RecentFilings = Schemas["RecentFilings"];
 export type News = Schemas["News"];
 
+/** 30분마다. 받지 못한 종목이 있으면 5분 뒤에 */
+const recentRefreshMs = ({
+  state: { status, data },
+}: {
+  state: { status: string; data?: RecentFilings };
+}) => (status === "success" && data?.failed === 0 ? 1_800_000 : 300_000);
+
 type Signal = { signal: AbortSignal };
 
 const symbolPath = (code: string) => `/api/symbols/${encodeURIComponent(code)}`;
@@ -30,8 +37,8 @@ export const feedQueries = {
     queryKey: ["feeds", "recent-filings", ...codes] as const,
     queryFn: ({ signal }: Signal) =>
       apiGet<RecentFilings>("/api/market/filings", { codes: codes.join(",") }, signal),
-    staleTime: 1_800_000,
-    refetchInterval: 1_800_000,
+    staleTime: recentRefreshMs,
+    refetchInterval: recentRefreshMs,
   }),
   /** 부를 때마다 제공처의 하루 한도를 쓴다. 다시 시도하거나 탭으로 돌아왔다고 다시 부르지 않는다 */
   news: (code: string) => ({

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 
 import { holdings } from "@/lib/holdings";
@@ -60,6 +60,17 @@ it("없는 것과 받지 못한 것을 나눠 알린다", async () => {
   show(result([], 2));
   await screen.findByText(/2종목의 공시를 받지 못했습니다/);
   expect(screen.queryByText(/공시가 없습니다/)).toBeNull();
+});
+
+it("종목을 더해 새로 받는 동안 공시가 없다고 하지 않는다", async () => {
+  show(result([]));
+  await screen.findByText(/공시가 없습니다/);
+  const answered = fetch;
+  vi.stubGlobal("fetch", vi.fn().mockReturnValue(new Promise(() => {})));
+  act(() => watchlist.update((items) => [...items, { code: "035420.KS", name: "네이버" }]));
+  await screen.findByText(/받는 중/);
+  expect(screen.queryByText(/공시가 없습니다/)).toBeNull();
+  vi.stubGlobal("fetch", answered);
 });
 
 it("서버에 키가 없으면 자리를 두지 않고 묻지 않는다", async () => {

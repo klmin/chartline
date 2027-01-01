@@ -6,11 +6,11 @@ from fastapi import APIRouter, HTTPException, Path, Query, Request, Response
 from app.core.client_ip import ClientIp
 from app.market.http import ProviderError
 from app.services.company.feeds import (
+    DailyLimitError,
     FeedInfo,
     Filings,
     FilingService,
     News,
-    NewsLimitError,
     NewsService,
     RecentFilings,
 )
@@ -37,6 +37,7 @@ async def get_feeds(request: Request) -> FeedInfo:
 @router.get("/symbols/{code}/filings", response_model=Filings, responses=FAILED)
 async def get_filings(
     request: Request,
+    ip: ClientIp,
     code: Annotated[str, Path(pattern=KOREAN_CODE, description="국내 종목(005930.KS)")],
 ) -> Filings:
     """국내 종목의 최근 공시"""
@@ -44,7 +45,9 @@ async def get_filings(
     if service is None:
         raise HTTPException(404)
     try:
-        return await service.filings(code)
+        return await service.filings(code, ip or "")
+    except DailyLimitError:
+        raise HTTPException(429, "오늘은 공시를 더 받을 수 없다") from None
     except ProviderError:
         raise HTTPException(502, "공시를 받지 못했다. 잠시 뒤 다시 시도한다") from None
 
@@ -52,6 +55,7 @@ async def get_filings(
 @router.get("/market/filings", response_model=RecentFilings, responses={404: FAILED[404]})
 async def get_recent_filings(
     request: Request,
+    ip: ClientIp,
     codes: Annotated[str, Query(max_length=1000, description="쉼표로 이은 종목 코드")],
 ) -> RecentFilings:
     """여러 종목의 최근 7일 공시. 국내 종목만 본다"""
@@ -59,7 +63,8 @@ async def get_recent_filings(
     if service is None:
         raise HTTPException(404)
     parsed = parse_codes(codes, MAX_CODES)
-    return await service.recent([code for code in parsed if re.fullmatch(KOREAN_CODE, code)])
+    korean = [code for code in parsed if re.fullmatch(KOREAN_CODE, code)]
+    return await service.recent(korean, ip or "")
 
 
 @router.get("/symbols/{code}/news", response_model=News, responses=FAILED)
@@ -76,7 +81,7 @@ async def get_news(
     response.headers["Cache-Control"] = "no-store"
     try:
         news = await service.news(code.upper(), ip or "")
-    except NewsLimitError:
+    except DailyLimitError:
         raise HTTPException(429, "오늘은 뉴스를 더 받을 수 없다") from None
     except ProviderError:
         raise HTTPException(502, "뉴스를 받지 못했다. 잠시 뒤 다시 시도한다") from None
