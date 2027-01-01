@@ -14,6 +14,7 @@ import { myPrices, cardNote, NO_PRICES } from "@/lib/my-prices";
 import { firstLine, notes } from "@/lib/notes";
 import { sortByChange, WATCH_ORDERS, type WatchOrder, watchOrder } from "@/lib/watch-order";
 import { groupOf, groupsIn, type WatchGroup, watchGroup } from "@/lib/watch-group";
+import { watchView } from "@/lib/watch-view";
 import { sales } from "@/lib/sales";
 import { moveIn, removeFrom, type Watchlist as Items, watchlist } from "@/lib/watchlist";
 
@@ -21,6 +22,7 @@ import { BackupReminder, LastExport } from "./backup-reminder";
 import { BackupTools } from "./backup-tools";
 import { InfoTitle } from "./info";
 import { QuoteCard } from "./quote-card";
+import { WatchTable } from "./watch-table";
 
 export function Watchlist() {
   const { items, saved } = useWatchlist();
@@ -32,13 +34,15 @@ export function Watchlist() {
   const { saved: backupSaved } = useStoredValue(backupState);
   const { value: order, saved: orderSaved } = useStoredValue(watchOrder);
   const { value: picked, saved: groupSaved } = useStoredValue(watchGroup);
+  const { value: view, saved: viewSaved } = useStoredValue(watchView);
   const [sorting, setSorting] = useState(false);
   const note = useStorageNote();
   const groups = groupsIn(items ?? []);
   const group = groups.find(({ key }) => key === picked)?.key ?? "all"; // 고른 묶음이 비면 모두 보인다
   const several = (items?.length ?? 0) > 1;
   // 등락순이거나 일부만 보는 동안은 옮길 자리가 보이지 않는다
-  const sortable = several && order === "mine" && group === "all";
+  const table = view === "table";
+  const sortable = several && !table && order === "mine" && group === "all";
   return (
     <section aria-label="관심종목" className="card overview">
       <header>
@@ -51,12 +55,12 @@ export function Watchlist() {
             지금 목록을 둔 채 파일의 것을 더합니다.
           </p>
           <p>
-            시세는 1분마다 받는 야후의 비공식 값이라 늦거나 틀릴 수 있습니다. 시각은 그 값이 나온
-            때입니다. 프리마켓과 애프터마켓의 등락은 바로 앞 정규장 종가 대비입니다.
+            카드의 시세는 1분마다 받는 야후의 비공식 값이라 늦거나 틀릴 수 있습니다. 시각은 그 값이
+            나온 때입니다. 프리마켓과 애프터마켓의 등락은 바로 앞 정규장 종가 대비입니다.
           </p>
         </InfoTitle>
         <div className="tools">
-          {several && order && (
+          {several && !table && order && (
             <select
               aria-label="보이는 순서"
               value={order}
@@ -77,6 +81,16 @@ export function Watchlist() {
               onClick={() => setSorting((on) => !on)}
             >
               순서 바꾸기
+            </button>
+          )}
+          {view && items && items.length > 0 && (
+            <button
+              type="button"
+              className="toggle"
+              aria-pressed={table}
+              onClick={() => watchView.update(() => (table ? "cards" : "table"))}
+            >
+              상태 표
             </button>
           )}
           <BackupTools />
@@ -100,13 +114,23 @@ export function Watchlist() {
       {items?.length === 0 && (
         <p>종목을 검색해 차트를 열고 &quot;관심종목 추가&quot;를 누르면 여기에 모입니다.</p>
       )}
-      {items && items.length > 0 && (
-        <Cards items={items} group={group} order={order ?? "mine"} sorting={sorting && sortable} />
-      )}
+      {items &&
+        items.length > 0 &&
+        (table ? (
+          <WatchTable items={items} group={group} />
+        ) : (
+          <Cards
+            items={items}
+            group={group}
+            order={order ?? "mine"}
+            sorting={sorting && sortable}
+          />
+        ))}
       {!(
         saved &&
         orderSaved &&
         groupSaved &&
+        viewSaved &&
         pricesSaved &&
         holdingsSaved &&
         notesSaved &&

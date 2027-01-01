@@ -4755,6 +4755,93 @@
         "title": "Span",
         "type": "string"
       },
+      "Standing": {
+        "description": "거리는 0.1 = 10% 위. 봉이 모자라면 null",
+        "properties": {
+          "as_of": {
+            "description": "계산에 쓴 마지막 봉의 날. 장중이면 지금까지의 값이다",
+            "format": "date",
+            "title": "As Of",
+            "type": "string"
+          },
+          "from_high": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "52주 최고가까지. 상장한 지 1년이 안 되면 상장한 뒤의 최고가",
+            "title": "From High"
+          },
+          "from_ma20": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From Ma20"
+          },
+          "from_ma60": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From Ma60"
+          },
+          "rsi": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "RSI(14)",
+            "title": "Rsi"
+          }
+        },
+        "required": [
+          "as_of",
+          "rsi",
+          "from_ma20",
+          "from_ma60",
+          "from_high"
+        ],
+        "title": "Standing",
+        "type": "object"
+      },
+      "Standings": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SymbolStanding"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "items"
+        ],
+        "title": "Standings",
+        "type": "object"
+      },
       "State": {
         "enum": [
           "visible",
@@ -5114,6 +5201,37 @@
           "items"
         ],
         "title": "SymbolQuotes",
+        "type": "object"
+      },
+      "SymbolStanding": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "failed": {
+            "description": "새로 받지 못했다. standing 은 마지막으로 받은 값이다",
+            "title": "Failed",
+            "type": "boolean"
+          },
+          "standing": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Standing"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "모르거나 오래 거래가 없으면 null"
+          }
+        },
+        "required": [
+          "code",
+          "standing",
+          "failed"
+        ],
+        "title": "SymbolStanding",
         "type": "object"
       },
       "Target": {
@@ -7801,6 +7919,52 @@
           }
         },
         "summary": "Get Sentiment",
+        "tags": [
+          "market"
+        ]
+      }
+    },
+    "/api/market/standings": {
+      "get": {
+        "description": "고른 종목들의 RSI 와 이동평균·52주 최고가까지의 거리. 받지 못한 종목은 null 이다. 응답은 요청한 순서다",
+        "operationId": "get_standings_api_market_standings_get",
+        "parameters": [
+          {
+            "description": "시세 코드를 쉼표로. 40개까지",
+            "in": "query",
+            "name": "codes",
+            "required": true,
+            "schema": {
+              "description": "시세 코드를 쉼표로. 40개까지",
+              "maxLength": 2000,
+              "title": "Codes",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Standings"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Standings",
         "tags": [
           "market"
         ]

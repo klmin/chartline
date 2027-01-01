@@ -18,8 +18,10 @@ from app.services.market.overview import OverviewService
 from app.services.market.quotes import QuoteService
 from app.services.market.ranking import Market, MarketKey, RankingService, kr_market, us_market
 from app.services.market.sentiment import SentimentService
+from app.services.market.standings import StandingService
 from app.services.market.trends import TrendService
 
+STANDING_CONCURRENCY = 3
 RETRY = RetryPolicy(attempts=2)  # 사용자 요청 안에서 도는 호출이라 재시도를 줄인다
 
 
@@ -47,6 +49,21 @@ def assemble_market(
             # 곁들이는 그림이 현재값 호출을 밀어내지 않게 스레드를 따로 둔다
             app.closing(YahooQuotes(timeout_seconds=timeout, max_concurrency=1, retry=RETRY)),
             TtlCache(ttl_seconds=3600),
+        ),
+    )
+    app.provide(
+        "standing_service",
+        lambda: StandingService(
+            # 차트의 캐시와 스레드를 쓰지 않게 따로 받는다
+            app.closing(
+                YFinanceCandles(
+                    timeout_seconds=timeout / 2,  # 한 종목이 늦으면 표 전체가 기다린다
+                    max_concurrency=STANDING_CONCURRENCY,
+                    retry=RetryPolicy(attempts=1),
+                )
+            ),
+            TtlCache(ttl_seconds=2 * 3600),
+            concurrency=STANDING_CONCURRENCY,
         ),
     )
     app.provide("etf_service", lambda: build_etfs(app, quote_service))

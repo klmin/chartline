@@ -717,6 +717,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/market/standings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Standings
+         * @description 고른 종목들의 RSI 와 이동평균·52주 최고가까지의 거리. 받지 못한 종목은 null 이다. 응답은 요청한 순서다
+         */
+        get: operations["get_standings_api_market_standings_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/market/trends": {
         parameters: {
             query?: never;
@@ -2997,6 +3017,39 @@ export interface components {
          */
         Span: "1d" | "5d" | "1mo";
         /**
+         * Standing
+         * @description 거리는 0.1 = 10% 위. 봉이 모자라면 null
+         */
+        Standing: {
+            /**
+             * As Of
+             * Format: date
+             * @description 계산에 쓴 마지막 봉의 날. 장중이면 지금까지의 값이다
+             */
+            as_of: string;
+            /**
+             * From High
+             * @description 52주 최고가까지. 상장한 지 1년이 안 되면 상장한 뒤의 최고가
+             */
+            from_high: number | null;
+            /** From Ma20 */
+            from_ma20: number | null;
+            /** From Ma60 */
+            from_ma60: number | null;
+            /**
+             * Rsi
+             * @description RSI(14)
+             */
+            rsi: number | null;
+        };
+        /** Standings */
+        Standings: {
+            /** Items */
+            items: components["schemas"]["SymbolStanding"][];
+            /** Source */
+            source: string;
+        };
+        /**
          * State
          * @enum {string}
          */
@@ -3143,6 +3196,18 @@ export interface components {
             items: components["schemas"]["SymbolQuote"][];
             /** Source */
             source: string;
+        };
+        /** SymbolStanding */
+        SymbolStanding: {
+            /** Code */
+            code: string;
+            /**
+             * Failed
+             * @description 새로 받지 못했다. standing 은 마지막으로 받은 값이다
+             */
+            failed: boolean;
+            /** @description 모르거나 오래 거래가 없으면 null */
+            standing: components["schemas"]["Standing"] | null;
         };
         /**
          * Target
@@ -4951,6 +5016,38 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    get_standings_api_market_standings_get: {
+        parameters: {
+            query: {
+                /** @description 시세 코드를 쉼표로. 40개까지 */
+                codes: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Standings"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
     };
