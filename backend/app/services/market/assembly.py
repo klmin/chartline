@@ -16,6 +16,7 @@ from app.services.market.overview import OverviewService
 from app.services.market.quotes import QuoteService
 from app.services.market.ranking import Market, MarketKey, RankingService, kr_market, us_market
 from app.services.market.sentiment import SentimentService
+from app.services.market.standings import StandingService
 from app.services.market.trends import TrendService
 
 RETRY = RetryPolicy(attempts=2)  # 사용자 요청 안에서 도는 호출이라 재시도를 줄인다
@@ -42,6 +43,13 @@ def assemble_market(app: Assembly, chart: ChartService) -> None:
         lambda: TrendService(
             # 곁들이는 그림이 현재값 호출을 밀어내지 않게 스레드를 따로 둔다
             app.closing(YahooQuotes(timeout_seconds=timeout, max_concurrency=1, retry=RETRY)),
+            TtlCache(ttl_seconds=3600),
+        ),
+    )
+    app.provide(
+        "standing_service",
+        lambda: StandingService(
+            app.closing(YahooCloses(timeout_seconds=timeout, max_concurrency=1, retry=RETRY)),
             TtlCache(ttl_seconds=3600),
         ),
     )

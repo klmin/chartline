@@ -70,6 +70,23 @@ afterEach(() => {
 });
 
 describe("Watchlist", () => {
+  it("상태 표로 바꾸면 카드와 줄 세우기를 감추고, 고른 것을 기억한다", async () => {
+    store(["005930.KS", "삼성전자"], ["AAPL", "Apple"]);
+    renderList();
+    await settle();
+    fireEvent.click(screen.getByRole("button", { name: "상태 표" }));
+    await settle();
+
+    expect(screen.getByRole("table", { name: "관심종목 상태" })).toBeTruthy();
+    expect(screen.queryByRole("combobox", { name: "보이는 순서" })).toBeNull();
+    expect(localStorage.getItem("chartline.watch-view")).toBe('"table"');
+
+    fireEvent.click(screen.getByRole("button", { name: "미국" }));
+    expect(screen.getAllByRole("link")).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: "상태 표" }));
+    expect(screen.queryByRole("table")).toBeNull();
+  });
+
   it("추가한 순서로 현재값·등락을 보여 주고 차트로 연결한다", async () => {
     store(["005930.KS", "삼성전자"], ["AAPL", "Apple"], ["^TNX", "미 국채 10년"], ["NOPE", "없음"]);
     const fetchMock = renderList();

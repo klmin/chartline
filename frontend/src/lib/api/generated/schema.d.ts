@@ -717,6 +717,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/market/standings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Standings
+         * @description 고른 종목들의 RSI 와 이동평균·52주 최고가까지의 거리. 받지 못한 종목은 null 이다. 응답은 요청한 순서다
+         */
+        get: operations["get_standings_api_market_standings_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/market/trends": {
         parameters: {
             query?: never;
@@ -2916,6 +2936,42 @@ export interface components {
          */
         Span: "1d" | "5d" | "1mo";
         /**
+         * StandingOut
+         * @description 거리는 0.1 = 10% 위. 봉이 모자라면 null
+         */
+        StandingOut: {
+            /**
+             * As Of
+             * Format: date
+             * @description 마지막 종가의 날. 장중이면 지금까지의 값이다
+             */
+            as_of: string;
+            /**
+             * From High
+             * @description 52주의 가장 높은 종가까지. 상장한 지 1년이 안 되면 null
+             */
+            from_high: number | null;
+            /** From Ma20 */
+            from_ma20: number | null;
+            /** From Ma60 */
+            from_ma60: number | null;
+            /**
+             * Rsi
+             * @description RSI(14)
+             */
+            rsi: number | null;
+        };
+        /**
+         * Standings
+         * @description 분할만 반영하고 배당은 반영하지 않은 종가로 계산한다
+         */
+        Standings: {
+            /** Items */
+            items: components["schemas"]["SymbolStanding"][];
+            /** Source */
+            source: string;
+        };
+        /**
          * State
          * @enum {string}
          */
@@ -3062,6 +3118,13 @@ export interface components {
             items: components["schemas"]["SymbolQuote"][];
             /** Source */
             source: string;
+        };
+        /** SymbolStanding */
+        SymbolStanding: {
+            /** Code */
+            code: string;
+            /** @description 받지 못했거나 오래 거래가 없으면 null */
+            standing: components["schemas"]["StandingOut"] | null;
         };
         /**
          * Target
@@ -4852,6 +4915,38 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    get_standings_api_market_standings_get: {
+        parameters: {
+            query: {
+                /** @description 시세 코드를 쉼표로. 40개까지 */
+                codes: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Standings"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
     };

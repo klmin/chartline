@@ -7,7 +7,8 @@ from fastapi.testclient import TestClient
 from app.core.cache import TtlCache
 from app.main import create_app
 from app.market.http import ProviderError
-from app.services.market.trends import RETRY_SECONDS, TrendService
+from app.services.batches import RETRY_SECONDS
+from app.services.market.trends import TrendService
 
 
 class Source:
