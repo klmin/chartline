@@ -40,6 +40,10 @@ class Settings(BaseSettings):
     # 미국 경제 지표의 값(ADR 0043). 없으면 그 기관의 지표만 뺀다. 로그·예외·응답에 넣지 않는다
     bls_api_key: SecretStr | None = None
     bea_api_key: SecretStr | None = None
+    # 국내 공시와 뉴스 검색(ADR 0050). 없으면 그것만 끈다. 로그·예외·응답에 넣지 않는다
+    dart_api_key: SecretStr | None = None
+    naver_client_id: SecretStr | None = None
+    naver_client_secret: SecretStr | None = None
     http_timeout_seconds: float = 10.0
 
     @field_validator("admin_subjects", mode="before")

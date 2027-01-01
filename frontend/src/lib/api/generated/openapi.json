@@ -1600,6 +1600,81 @@
         "title": "FedRates",
         "type": "object"
       },
+      "FeedInfo": {
+        "description": "꺼진 것은 화면에 자리를 만들지 않는다",
+        "properties": {
+          "filings": {
+            "description": "국내 종목의 공시",
+            "title": "Filings",
+            "type": "boolean"
+          },
+          "news": {
+            "title": "News",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "filings",
+          "news"
+        ],
+        "title": "FeedInfo",
+        "type": "object"
+      },
+      "Filing": {
+        "description": "공시 하나(ADR 0050)",
+        "properties": {
+          "day": {
+            "description": "접수한 날",
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "filer": {
+            "description": "낸 곳. 회사이거나 주주다",
+            "title": "Filer",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "url": {
+            "description": "원문",
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "day",
+          "title",
+          "filer",
+          "url"
+        ],
+        "title": "Filing",
+        "type": "object"
+      },
+      "Filings": {
+        "properties": {
+          "items": {
+            "description": "최근 1년, 최근 것부터. ETF 처럼 공시가 없으면 빈다",
+            "items": {
+              "$ref": "#/components/schemas/Filing"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "items"
+        ],
+        "title": "Filings",
+        "type": "object"
+      },
       "FillOut": {
         "properties": {
           "price": {
@@ -2715,6 +2790,60 @@
           "value"
         ],
         "title": "NewVote",
+        "type": "object"
+      },
+      "News": {
+        "properties": {
+          "items": {
+            "description": "제공처가 준 차례 그대로. 바꾸거나 빼지 않는다",
+            "items": {
+              "$ref": "#/components/schemas/NewsItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "query": {
+            "description": "찾은 말. 같은 이름의 다른 것이 섞일 수 있어 화면에 적는다",
+            "title": "Query",
+            "type": "string"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "query",
+          "items"
+        ],
+        "title": "News",
+        "type": "object"
+      },
+      "NewsItem": {
+        "description": "뉴스 검색 결과 하나(ADR 0050)",
+        "properties": {
+          "at": {
+            "description": "제공처에 올라온 시각",
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "url",
+          "at"
+        ],
+        "title": "NewsItem",
         "type": "object"
       },
       "NextEarnings": {
@@ -6587,6 +6716,28 @@
         ]
       }
     },
+    "/api/feeds": {
+      "get": {
+        "description": "켜져 있는 것(ADR 0050)",
+        "operationId": "get_feeds_api_feeds_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedInfo"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Feeds",
+        "tags": [
+          "market"
+        ]
+      }
+    },
     "/api/formulas": {
       "get": {
         "operationId": "list_formulas_api_formulas_get",
@@ -8169,6 +8320,58 @@
         ]
       }
     },
+    "/api/symbols/{code}/filings": {
+      "get": {
+        "description": "국내 종목의 최근 공시",
+        "operationId": "get_filings_api_symbols__code__filings_get",
+        "parameters": [
+          {
+            "description": "국내 종목(005930.KS)",
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "description": "국내 종목(005930.KS)",
+              "pattern": "^[0-9][0-9A-Z]{5}\\.K[SQ]$",
+              "title": "Code",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Filings"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "키가 없어 꺼져 있거나 없는 종목"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "502": {
+            "description": "제공처 장애"
+          }
+        },
+        "summary": "Get Filings",
+        "tags": [
+          "market"
+        ]
+      }
+    },
     "/api/symbols/{code}/monthly-returns": {
       "get": {
         "description": "달마다 앞 달 마지막 종가 대비 수익률. 받을 수 있는 전체 기간이다",
@@ -8235,6 +8438,58 @@
           }
         },
         "summary": "Get Monthly Returns",
+        "tags": [
+          "market"
+        ]
+      }
+    },
+    "/api/symbols/{code}/news": {
+      "get": {
+        "description": "종목 이름으로 찾은 뉴스. 서버에 두지 않고 부를 때마다 제공처에 묻는다",
+        "operationId": "get_news_api_symbols__code__news_get",
+        "parameters": [
+          {
+            "description": "시세 코드(005930.KS, AAPL)",
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "description": "시세 코드(005930.KS, AAPL)",
+              "pattern": "^[A-Za-z0-9.\\-=^]{1,20}$",
+              "title": "Code",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/News"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "키가 없어 꺼져 있거나 없는 종목"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "502": {
+            "description": "제공처 장애"
+          }
+        },
+        "summary": "Get News",
         "tags": [
           "market"
         ]

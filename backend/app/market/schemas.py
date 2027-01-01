@@ -98,6 +98,23 @@ class EarningsDates(BaseModel):
     )
 
 
+class Filing(BaseModel):
+    """공시 하나(ADR 0050)"""
+
+    day: date = Field(description="접수한 날")
+    title: str
+    filer: str = Field(description="낸 곳. 회사이거나 주주다")
+    url: str = Field(description="원문")
+
+
+class NewsItem(BaseModel):
+    """뉴스 검색 결과 하나(ADR 0050)"""
+
+    title: str
+    url: str
+    at: datetime = Field(description="제공처에 올라온 시각")
+
+
 class PolicyRate(BaseModel):
     """하루의 연방기금 목표 범위(low~high)와 실제로 거래된 실효금리. 모두 %(ADR 0040)"""
 

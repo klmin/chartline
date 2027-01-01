@@ -5,6 +5,8 @@ from typing import Protocol
 from app.market.schemas import (
     DailyCandles,
     EarningsDates,
+    Filing,
+    NewsItem,
     PolicyRate,
     PressRelease,
     Quote,
@@ -78,6 +80,22 @@ class EarningsSource(Protocol):
     name: str
 
     async def dates(self, code: str) -> EarningsDates: ...
+
+
+class FilingSource(Protocol):
+    """국내 회사의 공시(ADR 0050). since 부터 최근 것 먼저 limit 개까지. 공시하는 회사가 아니면 빈 목록, 장애면 ProviderError."""
+
+    name: str
+
+    async def filings(self, stock_code: str, since: date, limit: int) -> list[Filing]: ...
+
+
+class NewsSource(Protocol):
+    """뉴스 검색(ADR 0050). 제공처가 준 차례 그대로 준다. 장애면 ProviderError."""
+
+    name: str
+
+    async def search(self, query: str, limit: int) -> list[NewsItem]: ...
 
 
 class YieldSource(Protocol):

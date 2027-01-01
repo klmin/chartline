@@ -2205,6 +2205,23 @@ main:not(.home) > .symbol-search {
   }
 }
 
+.feeds ul {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.feeds li {
+  overflow-wrap: anywhere;
+}
+
+.feeds li small {
+  display: block;
+  color: var(--muted);
+}
+
 .symbol-info dl {
   display: flex;
   flex-wrap: wrap;

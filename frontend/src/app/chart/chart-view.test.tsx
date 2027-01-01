@@ -28,6 +28,7 @@ vi.mock("./monthly-returns", () => ({
 }));
 vi.mock("./dividends", () => ({ Dividends: ({ code }: { code: string }) => <p>배당 {code}</p> }));
 // 다음 발표일을 넘겨받는지만 본다(symbol-info.test.tsx)
+vi.mock("./symbol-feeds", () => ({ SymbolFeeds: () => null }));
 vi.mock("./symbol-info", () => ({
   SymbolInfo: ({ next, earningsFailed }: { next?: { date: string }; earningsFailed: boolean }) => (
     <p>종목 정보 {earningsFailed ? "실패" : next?.date}</p>

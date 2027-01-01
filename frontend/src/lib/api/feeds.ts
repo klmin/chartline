@@ -1,0 +1,36 @@
+import type { components } from "@/lib/api/generated/schema";
+
+import { apiGet } from "./client";
+
+type Schemas = components["schemas"];
+export type FeedInfo = Schemas["FeedInfo"];
+export type Filings = Schemas["Filings"];
+export type News = Schemas["News"];
+
+type Signal = { signal: AbortSignal };
+
+const symbolPath = (code: string) => `/api/symbols/${encodeURIComponent(code)}`;
+
+export const feedQueries = {
+  /** 서버에 키가 있는 것 */
+  info: {
+    queryKey: ["feeds"] as const,
+    queryFn: ({ signal }: Signal) => apiGet<FeedInfo>("/api/feeds", {}, signal),
+    staleTime: Infinity,
+    retry: 1,
+  },
+  filings: (code: string) => ({
+    queryKey: ["feeds", "filings", code] as const,
+    queryFn: ({ signal }: Signal) => apiGet<Filings>(`${symbolPath(code)}/filings`, {}, signal),
+    staleTime: 600_000,
+  }),
+  /** 부를 때마다 제공처의 하루 한도를 쓴다. 다시 시도하거나 탭으로 돌아왔다고 다시 부르지 않는다 */
+  news: (code: string) => ({
+    queryKey: ["feeds", "news", code] as const,
+    queryFn: ({ signal }: Signal) => apiGet<News>(`${symbolPath(code)}/news`, {}, signal),
+    staleTime: 600_000,
+    retry: false,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+  }),
+};
