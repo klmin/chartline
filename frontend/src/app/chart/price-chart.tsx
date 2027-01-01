@@ -96,7 +96,7 @@ type BarEarnings = ReadonlyMap<string, string>;
  * 이 두 창 지표의 이름은 차트 위 범례에 둔다 — 가격축에는 금액선 이름표만 남긴다.
  * RSI·MACD·스토캐스틱·ATR 은 그 아래 창(pane)으로 — 같은 차트라 시간축이 함께 움직인다.
  * 봉이 늘거나 지표 조합, 화면 색이 바뀌면 차트를 다시 만든다(창 구성도 바뀐다). 보던 구간과 손으로 맞춘 가격축은 그대로 둔다(로그 눈금의 가격축은 새로 맞춘다).
- * 1분마다 받는 새 시세처럼 값만 바뀌면 그 자리에서 바꾼다. 십자선이 남고, 끄는 도중에도 끊기지 않는다.
+ * 간격마다 받는 새 시세처럼 값만 바뀌면 그 자리에서 바꾼다. 십자선이 남고, 끄는 도중에도 끊기지 않는다.
  */
 export function PriceChart({
   chart,
@@ -130,7 +130,7 @@ export function PriceChart({
 }) {
   const container = useRef<HTMLDivElement>(null);
   const drawn = useRef<Drawing>(null);
-  const seen = useRef<{ range: BarRange; axis: AxisLength }>(null); // 차트를 다시 만들기 전에 보던 구간
+  const seen = useRef<{ range: BarRange; axis: AxisLength; first?: string }>(null); // 차트를 다시 만들기 전에 보던 구간
   const held = useRef<IRange<number>>(null); // 손으로 맞춘 가격축의 범위
   const pending = useRef<BarRange>(null); // 맞추라고 했지만 아직 그려지지 않은 구간
 
@@ -185,8 +185,8 @@ export function PriceChart({
     });
     const drawing = draw(api, chart, lines, mine, precision, theme, paid, announced, turnover);
     if (seen.current) {
-      const { range, axis } = seen.current;
-      show(api, followLast(range, axis, { bars: candles.length, ahead }));
+      const { range, axis, first } = seen.current;
+      show(api, followLast(range, axis, { bars: candles.length, ahead }, find(first)));
     }
     // 메인 창만 로그로 한다. 여기서 준 값은 뒤에 만드는 창이 물려받으므로 창을 모두 만든 뒤에 건다(MACD 는 0 을 오르내린다).
     // 로그 눈금은 범위를 가격으로 주면서 받을 때는 로그 값으로 받아, 손으로 맞춘 범위를 되살리지 않고 새로 맞춘다
@@ -205,7 +205,11 @@ export function PriceChart({
     });
     return () => {
       const range = pending.current ?? api.timeScale().getVisibleLogicalRange();
-      seen.current = range && { range, axis: { bars: candles.length, ahead } };
+      seen.current = range && {
+        range,
+        axis: { bars: candles.length, ahead },
+        first: candles[0]?.t,
+      };
       held.current = log || scale.options().autoScale ? null : scale.getVisibleRange();
       drawn.current = null;
       pinch.detach();
