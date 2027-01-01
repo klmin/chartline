@@ -6,6 +6,7 @@ import { Holdings } from "./holdings";
 import { MarketOverview } from "./market-overview";
 import { MarketSentiment } from "./market-sentiment";
 import { PerAccount } from "./per-account";
+import { RecentFilings } from "./recent-filings";
 import { Sales } from "./sales";
 import { Watchlist } from "./watchlist";
 
@@ -27,6 +28,7 @@ export default function Home() {
       <PerAccount>
         <Watchlist />
         <EarningsSchedule />
+        <RecentFilings />
         <Holdings />
         <Sales />
       </PerAccount>

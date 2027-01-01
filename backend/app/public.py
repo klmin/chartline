@@ -21,6 +21,7 @@ PATH_REQUESTS_PER_MINUTE = {
     # 한 번에 종목을 40개까지 받아 종목마다 시세 제공처를 부른다. 화면은 관심종목이 바뀔 때와 5분~1시간마다 부른다
     "/api/market/dividends": 10,
     "/api/market/earnings": 10,
+    "/api/market/filings": 10,
     "/api/symbols/{code}/profile": 30,  # 처음 보는 종목마다 시세 제공처를 부른다. 화면은 차트를 열 때 한 번 부른다
     "/api/symbols/{code}/minutes": 30,  # 1분마다 새로 받는다
     "/api/symbols/{code}/news": 10,  # 부를 때마다 하루 한도(ADR 0050)를 하나씩 쓴다

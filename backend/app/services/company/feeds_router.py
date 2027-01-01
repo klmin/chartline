@@ -1,6 +1,7 @@
+import re
 from typing import Annotated, Any
 
-from fastapi import APIRouter, HTTPException, Path, Request, Response
+from fastapi import APIRouter, HTTPException, Path, Query, Request, Response
 
 from app.core.client_ip import ClientIp
 from app.market.http import ProviderError
@@ -11,10 +12,14 @@ from app.services.company.feeds import (
     News,
     NewsLimitError,
     NewsService,
+    RecentFilings,
 )
-from app.services.params import CODE_PATTERN
+from app.services.params import CODE_PATTERN, parse_codes
 
 router = APIRouter(prefix="/api", tags=["market"])
+
+KOREAN_CODE = r"^[0-9][0-9A-Z]{5}\.K[SQ]$"
+MAX_CODES = 40  # 관심종목의 상한
 
 FAILED: dict[int | str, dict[str, Any]] = {
     404: {"description": "키가 없어 꺼져 있거나 없는 종목"},
@@ -32,9 +37,7 @@ async def get_feeds(request: Request) -> FeedInfo:
 @router.get("/symbols/{code}/filings", response_model=Filings, responses=FAILED)
 async def get_filings(
     request: Request,
-    code: Annotated[
-        str, Path(pattern=r"^[0-9][0-9A-Z]{5}\.K[SQ]$", description="국내 종목(005930.KS)")
-    ],
+    code: Annotated[str, Path(pattern=KOREAN_CODE, description="국내 종목(005930.KS)")],
 ) -> Filings:
     """국내 종목의 최근 공시"""
     service: FilingService | None = request.app.state.filing_service
@@ -44,6 +47,19 @@ async def get_filings(
         return await service.filings(code)
     except ProviderError:
         raise HTTPException(502, "공시를 받지 못했다. 잠시 뒤 다시 시도한다") from None
+
+
+@router.get("/market/filings", response_model=RecentFilings, responses={404: FAILED[404]})
+async def get_recent_filings(
+    request: Request,
+    codes: Annotated[str, Query(max_length=1000, description="쉼표로 이은 종목 코드")],
+) -> RecentFilings:
+    """여러 종목의 최근 7일 공시. 국내 종목만 본다"""
+    service: FilingService | None = request.app.state.filing_service
+    if service is None:
+        raise HTTPException(404)
+    parsed = parse_codes(codes, MAX_CODES)
+    return await service.recent([code for code in parsed if re.fullmatch(KOREAN_CODE, code)])
 
 
 @router.get("/symbols/{code}/news", response_model=News, responses=FAILED)

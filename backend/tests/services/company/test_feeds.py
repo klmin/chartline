@@ -47,6 +47,54 @@ async def test_filings_are_kept_for_a_while() -> None:
     source.filings.assert_awaited_once_with("005930", date(2026, 1, 1), 10)  # 서울은 이미 새해다
 
 
+async def test_recent_filings_of_many_stocks() -> None:
+    def on(day: int, number: int, title: str) -> Filing:
+        url = f"https://a.b/{number}"
+        return Filing(day=date(2026, 12, day), title=title, filer="회사", url=url)
+
+    common = [on(31, 5, "지분"), on(30, 4, "지분"), on(29, 1, "배당")]
+    found = {"000010": common, "000015": common, "000020": [on(31, 7, "지분")], "000030": []}
+
+    async def filings(code: str, since: date, limit: int) -> list[Filing]:
+        assert (since, limit) == (date(2026, 12, 25), 100)  # 서울의 오늘(1월 1일)에서 7일 전
+        if code not in found:
+            raise ProviderError("장애")
+        return found[code]
+
+    source = AsyncMock()
+    source.filings.side_effect = filings
+    codes = ["000010.KS", "000015.KS", "000020.KQ", "000030.KS", "000090.KS"]
+    result = await filing_service(source).recent(codes)
+
+    # 제목이 같으면 묶고, 우선주(000015)의 같은 공시는 되풀이하지 않는다
+    assert [(i.code, i.filing.url[-1], i.count) for i in result.items] == [
+        ("000020.KQ", "7", 1),
+        ("000010.KS", "5", 2),
+        ("000010.KS", "1", 1),
+    ]
+    assert (result.failed, result.days) == (1, 7)
+
+
+async def test_recent_filings_stop_asking_a_broken_provider() -> None:
+    source = AsyncMock()
+    source.filings.side_effect = ProviderError("장애")
+    result = await filing_service(source).recent([f"{n:06}.KS" for n in range(40)])
+
+    assert (result.items, result.failed) == ([], 40)
+    assert source.filings.await_count <= 4
+
+
+def test_recent_filings_ask_only_korean_stocks() -> None:
+    source = AsyncMock()
+    source.filings.return_value = [FILING]
+    client = browser(filing_service(source), None)
+
+    response = client.get("/api/market/filings?codes=AAPL,005930.ks,^GSPC")
+    assert [item["code"] for item in response.json()["items"]] == ["005930.KS"]
+    assert client.get("/api/market/filings?codes=" + "1," * 3).status_code == 422
+    assert browser(None, None).get("/api/market/filings?codes=005930.KS").status_code == 404
+
+
 async def test_news_is_asked_every_time() -> None:
     """약관이 캐시를 막는다"""
     source = AsyncMock()
