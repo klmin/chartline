@@ -19,7 +19,7 @@ def to_news(body: Any) -> list[NewsItem]:
     try:
         return [
             NewsItem(
-                title=html.unescape(HIGHLIGHT.sub("", item["title"])),
+                title=_text(html.unescape(HIGHLIGHT.sub("", item["title"]))),
                 url=_web(item["link"]),
                 at=parsedate_to_datetime(item["pubDate"]),
             )
@@ -27,6 +27,11 @@ def to_news(body: Any) -> list[NewsItem]:
         ]
     except (LookupError, TypeError, AttributeError) as error:
         raise ValueError("뉴스 검색의 모양이 아니다") from error
+
+
+def _text(title: str) -> str:
+    title.encode()  # 짝이 없는 서로게이트는 응답에 넣을 수 없다. UnicodeEncodeError 는 ValueError 다
+    return title
 
 
 def _web(url: str) -> str:

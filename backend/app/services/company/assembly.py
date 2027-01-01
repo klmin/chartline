@@ -60,7 +60,7 @@ def build_filings(app: Assembly) -> FilingService | None:
     if not key:
         return None
     http = ResilientHttp(app.client, name="opendart", retry=RetryPolicy(attempts=2))
-    return FilingService(DartFilings(http, key), TtlCache(ttl_seconds=600))
+    return FilingService(app.closing(DartFilings(http, key)), TtlCache(ttl_seconds=600))
 
 
 def build_news(app: Assembly, chart: ChartService) -> NewsService | None:

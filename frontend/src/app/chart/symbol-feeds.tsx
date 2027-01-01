@@ -1,8 +1,7 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 import { type ReactNode, useState } from "react";
 
 import { feedQueries } from "@/lib/api/feeds";
-import { timeText } from "@/lib/market-overview";
 import { countryOf } from "@/lib/symbol-name";
 
 type Kind = "filings" | "news";
@@ -40,8 +39,9 @@ export function SymbolFeeds({ code }: { code: string }) {
 }
 
 function FilingList({ code }: { code: string }) {
-  const { data, error } = useQuery(feedQueries.filings(code));
-  if (!data) return <Waiting failed={error !== null} what="공시를" />;
+  const query = useQuery(feedQueries.filings(code));
+  const { data } = query;
+  if (!data) return <Waiting query={query} what="공시를" />;
   return (
     <>
       {data.items.length === 0 && <p className="muted">최근 1년 동안 낸 공시가 없습니다.</p>}
@@ -59,15 +59,16 @@ function FilingList({ code }: { code: string }) {
 
 /** 받은 차례와 글자를 그대로 보이고 사이에 다른 것을 넣지 않는다(네이버 약관) */
 function NewsList({ code }: { code: string }) {
-  const { data, error } = useQuery(feedQueries.news(code));
-  if (!data) return <Waiting failed={error !== null} what="뉴스를" />;
+  const query = useQuery(feedQueries.news(code));
+  const { data } = query;
+  if (!data) return <Waiting query={query} what="뉴스를" />;
   return (
     <>
       {data.items.length === 0 && <p className="muted">찾은 뉴스가 없습니다.</p>}
       <ul>
         {data.items.map(({ url, title, at }, i) => (
           <Item key={`${i}-${url}`} url={url} title={title}>
-            {timeText(at)}
+            {new Date(at).toLocaleDateString("ko-KR")}
           </Item>
         ))}
       </ul>
@@ -89,9 +90,20 @@ function Item({ url, title, children }: { url: string; title: string; children: 
   );
 }
 
-function Waiting({ failed, what }: { failed: boolean; what: string }) {
-  return failed ? (
-    <p role="alert">{what} 받지 못했습니다. 잠시 뒤 다시 여세요.</p>
+function Waiting({
+  query: { error, isFetching, refetch },
+  what,
+}: {
+  query: Pick<UseQueryResult, "error" | "isFetching" | "refetch">;
+  what: string;
+}) {
+  return error && !isFetching ? (
+    <p role="alert">
+      {what} 받지 못했습니다.{" "}
+      <button type="button" onClick={() => void refetch()}>
+        다시 시도
+      </button>
+    </p>
   ) : (
     <p>불러오는 중…</p>
   );

@@ -8325,7 +8325,7 @@
             "description": "Successful Response"
           },
           "404": {
-            "description": "키가 없어 꺼져 있다"
+            "description": "키가 없어 꺼져 있거나 없는 종목"
           },
           "422": {
             "content": {
@@ -8420,7 +8420,7 @@
     },
     "/api/symbols/{code}/news": {
       "get": {
-        "description": "종목 이름으로 찾은 뉴스. 누를 때마다 제공처에 묻는다",
+        "description": "종목 이름으로 찾은 뉴스. 서버에 두지 않고 부를 때마다 제공처에 묻는다",
         "operationId": "get_news_api_symbols__code__news_get",
         "parameters": [
           {
@@ -8448,7 +8448,7 @@
             "description": "Successful Response"
           },
           "404": {
-            "description": "키가 없어 꺼져 있다"
+            "description": "키가 없어 꺼져 있거나 없는 종목"
           },
           "422": {
             "content": {

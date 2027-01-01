@@ -1,3 +1,4 @@
+import asyncio
 import io
 import zipfile
 from datetime import date
@@ -7,7 +8,7 @@ import httpx2
 import pytest
 from pydantic import SecretStr
 
-from app.market.dart import CODES_TTL_SECONDS, DartFilings, to_corp_codes
+from app.market.dart import CODES_TTL_SECONDS, RETRY_SECONDS, DartFilings, to_corp_codes
 from app.market.http import ProviderError
 from app.market.schemas import Filing
 
@@ -24,11 +25,17 @@ def archive(*companies: tuple[str, str]) -> bytes:
         for corp, stock in companies
     )
     buffer = io.BytesIO()
-    with zipfile.ZipFile(buffer, "w") as file:
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as file:
         file.writestr(
             "CORPCODE.xml", f'<?xml version="1.0" encoding="UTF-8"?><result>{rows}</result>'
         )
     return buffer.getvalue()
+
+
+def damaged(content: bytes) -> bytes:
+    """압축한 내용의 앞부분만 깨뜨린다"""
+    start = content.index(b"CORPCODE.xml") + len("CORPCODE.xml")
+    return content[:start] + b"\xff" * 8 + content[start + 8 :]
 
 
 CODES = archive(("00126380", "005930"), ("00000001", " "))
@@ -116,18 +123,36 @@ async def test_codes_are_fetched_once_a_day() -> None:
     assert dart.paths().count("corpCode.xml") == 1
 
     dart.now = CODES_TTL_SECONDS
-    dart.codes = httpx2.Response(200, content=b"<result><status>020</status></result>")
-    await dart.source.filings("005930", SINCE, 10)  # 어제 것을 쓴다
+    dart.codes = httpx2.Response(200, content=damaged(CODES))
+    await dart.source.filings("005930", SINCE, 10)  # 어제 것을 바로 쓰고 새것은 뒤에서 받는다
+    await asyncio.sleep(0.05)
+    await dart.source.filings("005930", SINCE, 10)
     assert dart.paths().count("corpCode.xml") == 2
 
 
-async def test_without_codes_it_fails() -> None:
-    dart = Dart({}, httpx2.Response(200, content=b"<result><status>010</status></result>"))
+async def test_without_codes_all_fail_at_once_and_wait_before_asking_again() -> None:
+    dart = Dart({"status": "013"}, httpx2.Response(200, content=b"<result/>"))
+    ask = [dart.source.filings("005930", SINCE, 10) for _ in range(5)]
+    assert {type(it) for it in await asyncio.gather(*ask, return_exceptions=True)} == {
+        ProviderError
+    }
     with pytest.raises(ProviderError):
         await dart.source.filings("005930", SINCE, 10)
+    assert dart.paths() == ["corpCode.xml"]
+
+    dart.now = RETRY_SECONDS
+    dart.codes = httpx2.Response(200, content=CODES)
+    assert await dart.source.filings("005930", SINCE, 10) == []
 
 
-@pytest.mark.parametrize("content", [b"", b"PK", archive(), archive(("00000001", " "))])
+async def test_preferred_stock_uses_the_same_company() -> None:
+    dart = Dart({"status": "000", "list": [ROW]})
+    assert len(await dart.source.filings("005935", SINCE, 10)) == 1
+
+
+@pytest.mark.parametrize(
+    "content", [b"", b"PK", archive(), archive(("00000001", " ")), damaged(CODES)]
+)
 def test_broken_codes(content: bytes) -> None:
     with pytest.raises(ValueError, match="고유번호"):
         to_corp_codes(content)

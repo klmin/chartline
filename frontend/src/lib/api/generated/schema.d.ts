@@ -907,7 +907,7 @@ export interface paths {
         };
         /**
          * Get News
-         * @description 종목 이름으로 찾은 뉴스. 누를 때마다 제공처에 묻는다
+         * @description 종목 이름으로 찾은 뉴스. 서버에 두지 않고 부를 때마다 제공처에 묻는다
          */
         get: operations["get_news_api_symbols__code__news_get"];
         put?: never;
@@ -5016,7 +5016,7 @@ export interface operations {
                     "application/json": components["schemas"]["Filings"];
                 };
             };
-            /** @description 키가 없어 꺼져 있다 */
+            /** @description 키가 없어 꺼져 있거나 없는 종목 */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -5111,7 +5111,7 @@ export interface operations {
                     "application/json": components["schemas"]["News"];
                 };
             };
-            /** @description 키가 없어 꺼져 있다 */
+            /** @description 키가 없어 꺼져 있거나 없는 종목 */
             404: {
                 headers: {
                     [name: string]: unknown;

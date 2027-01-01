@@ -63,8 +63,10 @@ it("미국 종목은 공시 없이 뉴스만 있고, 받지 못하면 알린다"
 
   fireEvent.click(await screen.findByRole("button", { name: "뉴스 보기" }));
 
-  await screen.findByRole("alert");
-  expect(asked).toEqual(["/api/feeds", "/api/symbols/NVDA/news"]);
+  fireEvent.click(await screen.findByRole("button", { name: "다시 시도" }));
+  await waitFor(() =>
+    expect(asked).toEqual(["/api/feeds", "/api/symbols/NVDA/news", "/api/symbols/NVDA/news"]),
+  );
 });
 
 it.each([

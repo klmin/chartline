@@ -1,3 +1,4 @@
+import json
 from datetime import datetime
 from typing import Any
 
@@ -56,6 +57,7 @@ async def test_keeps_what_naver_gave() -> None:
         httpx2.Response(200, json={"items": [{}]}),
         httpx2.Response(200, json={"items": [ITEM | {"link": "javascript:alert(1)"}]}),
         httpx2.Response(200, json={"items": [ITEM | {"pubDate": "어제"}]}),
+        httpx2.Response(200, content=json.dumps({"items": [ITEM | {"title": "\ud83d"}]})),
     ],
 )
 async def test_other_answers_are_failures(response: Any) -> None:
