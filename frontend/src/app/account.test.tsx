@@ -70,7 +70,7 @@ it.each([
   show();
   await waitFor(() => expect(fetch).toHaveBeenCalled());
   await new Promise((resolve) => setTimeout(resolve, 20));
-  expect(screen.queryByText("klmin.dev 계정으로 로그인")).toBeNull();
+  expect(screen.queryByRole("link", { name: /로그인/ })).toBeNull();
   expect(notice()).toBe("");
   expect(document.body.textContent).toContain("서버로 보내지 않습니다");
 });

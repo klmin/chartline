@@ -56,8 +56,8 @@ export function Account() {
       {me.user ? (
         <SignedIn key={me.user.id} user={me.user} />
       ) : (
-        <a href={loginUrl()} className="button">
-          klmin.dev 계정으로 로그인
+        <a href={loginUrl()} className="button" aria-label="klmin.dev 계정으로 로그인">
+          로그인
         </a>
       )}
     </div>
@@ -232,7 +232,8 @@ function SignedIn({ user }: { user: User }) {
         <Modal title="내 데이터를 지울까요?" onCancel={cancel}>
           <p>
             관심종목, 내 가격, 보유 종목, 메모, 판 기록과 로그인 기록을 chartline 서버와 이
-            브라우저에서 지우고 로그아웃합니다. 되돌릴 수 없습니다.
+            브라우저에서 지우고 로그아웃합니다. 커뮤니티에 쓴 글(달린 댓글까지)과 댓글, 누른
+            좋아요도 지웁니다. 되돌릴 수 없습니다.
           </p>
           <p>klmin.dev 계정은 그대로 남습니다. 서버의 백업 사본에서는 7일 안에 사라집니다.</p>
           <div className="tools">

@@ -33,6 +33,9 @@ class Page(StrEnum):
     RANKING = "/ranking"
     CALENDAR = "/calendar"
     RISK = "/risk"
+    COMMUNITY = "/community"
+    COMMUNITY_POST = "/community/post"
+    COMMUNITY_WRITE = "/community/write"
     ABOUT = "/about"
     PRIVACY = "/privacy"
     OTHER = OTHER

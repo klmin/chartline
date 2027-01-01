@@ -2715,9 +2715,15 @@
         "properties": {
           "reason": {
             "$ref": "#/components/schemas/Reason"
+          },
+          "user_id": {
+            "format": "uuid",
+            "title": "User Id",
+            "type": "string"
           }
         },
         "required": [
+          "user_id",
           "reason"
         ],
         "title": "NewReport",
@@ -2764,6 +2770,11 @@
       "NewVote": {
         "additionalProperties": false,
         "properties": {
+          "user_id": {
+            "format": "uuid",
+            "title": "User Id",
+            "type": "string"
+          },
           "value": {
             "enum": [
               -1,
@@ -2775,6 +2786,7 @@
           }
         },
         "required": [
+          "user_id",
           "value"
         ],
         "title": "NewVote",
@@ -3038,6 +3050,9 @@
           "/ranking",
           "/calendar",
           "/risk",
+          "/community",
+          "/community/post",
+          "/community/write",
           "/about",
           "/privacy",
           "기타"
@@ -6414,7 +6429,7 @@
     },
     "/api/community/{target}s/{target_id}": {
       "delete": {
-        "description": "쓴 사람과 관리자만 지운다",
+        "description": "쓴 사람과 관리자만 지운다. user_id 는 화면에 보이던 사람",
         "operationId": "remove_api_community__target_s__target_id__delete",
         "parameters": [
           {
@@ -6434,6 +6449,16 @@
               "minimum": 1,
               "title": "Target Id",
               "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "User Id",
+              "type": "string"
             }
           },
           {

@@ -124,19 +124,21 @@ class Strict(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
-class NewPost(Strict):
-    user_id: UUID  # 화면에 보이던 사람. 다른 탭에서 계정을 바꿨으면 그 이름으로 올리지 않는다
+class Signed(Strict):
+    user_id: UUID  # 화면에 보이던 사람. 다른 탭에서 계정을 바꿨으면 그 이름으로 하지 않는다
+
+
+class NewPost(Signed):
     title: Title
     body: Body
     symbol: str | None = Field(None, pattern=CODE_PATTERN)
 
 
-class NewComment(Strict):
-    user_id: UUID
+class NewComment(Signed):
     body: CommentBody
 
 
-class NewVote(Strict):
+class NewVote(Signed):
     value: Literal[-1, 0, 1]
 
 
@@ -154,7 +156,7 @@ class Reason(StrEnum):
     OTHER = "other"
 
 
-class NewReport(Strict):
+class NewReport(Signed):
     reason: Reason
 
 
@@ -312,6 +314,7 @@ async def write_comment(
 
 @router.put("/posts/{post_id}/vote", response_model=Votes, **WRITE)
 async def vote(post_id: Id, new: NewVote, community: Writable, user: RequiredUser) -> Votes:
+    same_user(new.user_id, user)
     with answering(), community.quota.spend(Act.VOTE, user.id):
         likes, dislikes = await community.store.vote(user.id, post_id, new.value)
     return Votes(likes=likes, dislikes=dislikes, my_vote=new.value)
@@ -336,13 +339,17 @@ async def report(
     target: Target, target_id: Id, new: NewReport, community: Open, user: RequiredUser
 ) -> None:
     """읽기만 될 때도 신고는 받는다"""
+    same_user(new.user_id, user)
     with answering(), community.quota.spend(Act.REPORT, user.id):
         await community.store.report(user.id, target, target_id, new.reason)
 
 
 @router.delete("/{target}s/{target_id}", status_code=204, **WRITE)
-async def remove(target: Target, target_id: Id, community: Open, user: RequiredUser) -> None:
-    """쓴 사람과 관리자만 지운다"""
+async def remove(
+    target: Target, target_id: Id, user_id: UUID, community: Open, user: RequiredUser
+) -> None:
+    """쓴 사람과 관리자만 지운다. user_id 는 화면에 보이던 사람"""
+    same_user(user_id, user)
     author = None if community.admins.include(user) else user.id
     with answering():
         await community.store.remove(target, target_id, author)

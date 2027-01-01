@@ -17,6 +17,8 @@ import { LineLabelsPrimitive } from "./line-labels-primitive";
 import { VolumeBarsPrimitive } from "./volume-bars-primitive";
 
 const params = { code: "005930.KS" as string | null };
+// 차트가 부르는 것만 센다. 글은 community.test.tsx 가 본다
+vi.mock("../community/symbol-posts", () => ({ SymbolPosts: () => null }));
 vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(params.code ? { code: params.code } : {}),
 }));

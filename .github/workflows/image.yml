@@ -56,6 +56,8 @@ jobs:
         run: deploy/test-update.sh
       - name: Test blue-green
         run: deploy/gcp/test-release.sh
+      - name: Test web upload
+        run: deploy/gcp/test-upload-web.sh
       - name: Push
         if: github.ref == 'refs/heads/main'
         env:
