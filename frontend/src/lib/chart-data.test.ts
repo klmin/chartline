@@ -23,11 +23,13 @@ describe("chart-data", () => {
     const daily = { symbol, candles, missing: [], dividends: [] };
     expect(previousClose(daily, "2026-12-15T09:05")).toBe(96); // 그날의 일봉이 있다
     const early = { ...daily, candles: candles.slice(0, 1) };
-    expect(previousClose(early, "2026-12-14T09:05")).toBe(105); // 아직 없다
+    expect(previousClose(early, "2026-12-14T09:05")).toBeUndefined(); // 아직 없어 배당락일인지 모른다
+    const index = { ...early, symbol: { ...symbol, kind: "index" as const } };
+    expect(previousClose(index, "2026-12-14T09:05")).toBe(105);
     expect(previousClose(daily, "2026-12-11T09:05")).toBeUndefined();
     // 전일의 값이 오지 않았다
     expect(
-      previousClose({ ...early, missing: ["2026-12-14"] }, "2026-12-15T09:05"),
+      previousClose({ ...index, missing: ["2026-12-14"] }, "2026-12-15T09:05"),
     ).toBeUndefined();
     // 배당락일에는 일봉에서 뺀 배당을 되돌린다
     const dividends = [

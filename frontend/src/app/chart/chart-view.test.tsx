@@ -571,6 +571,11 @@ describe("ChartView", () => {
       Object.assign(answers, { bars, status: 200, noVolume: false });
       const daily = serve();
       const fetchMock = vi.fn(async (url: URL) => {
+        if (url.pathname.endsWith("/chart")) {
+          const body = await (await daily(url)).json();
+          const today = { ...body.candles.at(-1), t: "2026-12-31" }; // 분봉의 마지막 날
+          return Response.json({ ...body, candles: [...body.candles, today] });
+        }
         if (!url.pathname.endsWith("/minutes")) return daily(url);
         const minutes = Number(url.searchParams.get("minutes"));
         const indicators = { ...CHART.indicators, ma, rsi: null };

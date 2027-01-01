@@ -134,6 +134,8 @@ export function previousClose(
   // 값 없이 온 날이 사이에 있으면 이 종가는 전일의 것이 아닐 수 있다
   if (!previous || missing.some((t) => previous.t < t && t < day)) return undefined;
   // 배당락일이면 앞의 일봉에서 그 배당만큼 뺀 값이 온다. 분봉은 배당을 반영하지 않으므로 되돌린다
+  // 그날의 일봉이 아직 없으면 배당이 있었는지 알 수 없다. 지수에는 배당이 없다
+  if (symbol.kind !== "index" && !candles.some(({ t }) => t === day)) return undefined;
   const dividend = dividends.find(({ t }) => t === day)?.amount ?? 0;
   // 런던은 배당의 단위(펜스)와 일봉에서 뺀 값이 맞지 않아 되돌릴 수 없다
   if (dividend && symbol.code.endsWith(".L")) return undefined;

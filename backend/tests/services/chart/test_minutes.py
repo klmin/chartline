@@ -166,6 +166,14 @@ def test_vwap_is_empty_on_a_day_without_the_opening_volume() -> None:
     assert values[3:] == [None] * 3
 
 
+def test_vwap_is_empty_when_the_first_day_lacks_the_opening_bar() -> None:
+    first, second = (series(6, 5, datetime(2026, 12, day, 9, tzinfo=SEOUL)) for day in (29, 30))
+    values = session_vwap([*first[1:], *second], 5, 5)
+    assert values
+    assert values[:5] == [None] * 5
+    assert None not in values[5:]
+
+
 def test_no_vwap_without_volume_or_for_long_bars() -> None:
     bars = series(6, 60, datetime(2026, 12, 30, 9, tzinfo=SEOUL))
     assert session_vwap(bars, 60, 60) is None

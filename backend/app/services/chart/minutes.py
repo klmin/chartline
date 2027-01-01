@@ -155,8 +155,8 @@ def session_vwap(
         days,
     )
     unknown = set()
-    if not opened <= _seconds(bars[0].t) < opened + SHORTEST_BREAK:
-        unknown.add(days[0])  # 받은 첫날은 장 중간부터다
+    if not opened <= _seconds(bars[0].t) < opened + received * 60:
+        unknown.add(days[0])  # 받은 첫날에 장이 열린 때의 봉이 없다
     if opened < NOON:  # 저녁에 여는 선물은 첫 봉의 거래가 적어 빠져도 거의 같다
         firsts = {day: bar for day, bar in zip(reversed(days), reversed(bars), strict=True)}
         unknown |= {day for day, bar in firsts.items() if not bar.v and bar.h > bar.l}
