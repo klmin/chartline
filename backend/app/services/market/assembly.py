@@ -9,9 +9,11 @@ from app.market.yahoo_quotes import YahooQuotes
 from app.market.yahoo_stocks import YahooStocks
 from app.market.yfinance_candles import YFinanceCandles
 from app.services.chart.chart import ChartService
+from app.services.company.financials import StatementService
 from app.services.market.breadth import BreadthService
 from app.services.market.etfs import CONCURRENCY as ETF_CONCURRENCY
 from app.services.market.etfs import EtfService
+from app.services.market.financials import FinancialsService
 from app.services.market.overview import OverviewService
 from app.services.market.quotes import QuoteService
 from app.services.market.ranking import Market, MarketKey, RankingService, kr_market, us_market
@@ -21,7 +23,9 @@ from app.services.market.trends import TrendService
 RETRY = RetryPolicy(attempts=2)  # 사용자 요청 안에서 도는 호출이라 재시도를 줄인다
 
 
-def assemble_market(app: Assembly, chart: ChartService) -> None:
+def assemble_market(
+    app: Assembly, chart: ChartService, statements: StatementService | None
+) -> None:
     timeout = app.settings.http_timeout_seconds
     # 시황판과 관심종목이 동시 호출 제한을 함께 쓴다
     quotes = app.closing(YahooQuotes(timeout_seconds=timeout, retry=RETRY))
@@ -48,7 +52,10 @@ def assemble_market(app: Assembly, chart: ChartService) -> None:
     app.provide("etf_service", lambda: build_etfs(app, quote_service))
     app.provide("breadth_service", lambda: build_breadth(app))
     app.provide("sentiment_service", lambda: SentimentService(chart, TtlCache(ttl_seconds=3600)))
-    app.provide("ranking_service", lambda: build_ranking(app))
+    ranking = app.provide("ranking_service", lambda: build_ranking(app))
+    app.provide(
+        "financials_service", lambda: FinancialsService(statements, ranking) if statements else None
+    )
 
 
 def build_etfs(app: Assembly, quotes: QuoteService) -> EtfService:

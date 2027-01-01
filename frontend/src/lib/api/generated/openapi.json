@@ -1704,6 +1704,135 @@
         "title": "FillOut",
         "type": "object"
       },
+      "Financials": {
+        "description": "모르는 값은 null 이다",
+        "properties": {
+          "consolidated": {
+            "description": "거짓이면 자회사를 합치지 않은 값",
+            "title": "Consolidated",
+            "type": "boolean"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "debt_ratio": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "부채 ÷ 자본. 1 = 100%",
+            "title": "Debt Ratio"
+          },
+          "latest": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/app__services__market__financials__Period"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "사업보고서 뒤에 나온 분기·반기보고서"
+          },
+          "pbr": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pbr"
+          },
+          "per": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "최근 12개월 순이익 기준. 적자면 null",
+            "title": "Per"
+          },
+          "price_day": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "PER 과 PBR 에 쓴 시가총액의 날짜",
+            "title": "Price Day"
+          },
+          "roe": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "최근 12개월 순이익 ÷ 자본. 0.1 = 10%",
+            "title": "Roe"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "trailing": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Results"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "최근 12개월"
+          },
+          "url": {
+            "description": "가장 최근 정기보고서의 원문",
+            "title": "Url",
+            "type": "string"
+          },
+          "years": {
+            "description": "최근 해부터 3년까지. 연결 여부나 통화가 최근 보고서와 다르면 빈다",
+            "items": {
+              "$ref": "#/components/schemas/app__services__market__financials__Period"
+            },
+            "title": "Years",
+            "type": "array"
+          }
+        },
+        "required": [
+          "source",
+          "url",
+          "currency",
+          "consolidated",
+          "latest",
+          "years",
+          "trailing",
+          "per",
+          "pbr",
+          "roe",
+          "debt_ratio",
+          "price_day"
+        ],
+        "title": "Financials",
+        "type": "object"
+      },
       "FormulaOut": {
         "properties": {
           "name": {
@@ -2028,7 +2157,7 @@
             "type": "string"
           },
           "period": {
-            "$ref": "#/components/schemas/Period"
+            "$ref": "#/components/schemas/app__services__economy__economy__Period"
           },
           "previous": {
             "anyOf": [
@@ -3297,13 +3426,6 @@
         "title": "PerformanceOut",
         "type": "object"
       },
-      "Period": {
-        "enum": [
-          "month",
-          "quarter"
-        ],
-        "type": "string"
-      },
       "PeriodReturns": {
         "description": "마지막 봉에서 거슬러 잰 수익률. 그만큼의 시세가 없으면 값이 모두 null",
         "properties": {
@@ -4283,6 +4405,51 @@
           "remove"
         ],
         "title": "Resolution",
+        "type": "object"
+      },
+      "Results": {
+        "description": "한 기간에 번 것. 모르는 값은 None. 은행과 보험처럼 매출이 없는 회사도 있다",
+        "properties": {
+          "net": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Net"
+          },
+          "operating": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Operating"
+          },
+          "revenue": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revenue"
+          }
+        },
+        "required": [
+          "revenue",
+          "operating",
+          "net"
+        ],
+        "title": "Results",
         "type": "object"
       },
       "ReturnPoint": {
@@ -5607,6 +5774,47 @@
           "total"
         ],
         "title": "YearReturns",
+        "type": "object"
+      },
+      "app__services__economy__economy__Period": {
+        "enum": [
+          "month",
+          "quarter"
+        ],
+        "type": "string"
+      },
+      "app__services__market__financials__Period": {
+        "description": "한 해, 또는 그해 첫날부터 그 분기까지",
+        "properties": {
+          "growth": {
+            "$ref": "#/components/schemas/Results",
+            "description": "1년 전 같은 기간보다 늘어난 비율. 0.1 = 10%. 그때 적자였으면 null"
+          },
+          "kind": {
+            "enum": [
+              "q1",
+              "half",
+              "q3",
+              "year"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "results": {
+            "$ref": "#/components/schemas/Results"
+          },
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "year",
+          "kind",
+          "results",
+          "growth"
+        ],
+        "title": "Period",
         "type": "object"
       }
     }
@@ -8916,6 +9124,58 @@
           }
         },
         "summary": "Get Filings",
+        "tags": [
+          "market"
+        ]
+      }
+    },
+    "/api/symbols/{code}/financials": {
+      "get": {
+        "description": "국내 회사의 매출·영업이익·순이익과 PER·PBR·ROE(ADR 0054)",
+        "operationId": "get_financials_api_symbols__code__financials_get",
+        "parameters": [
+          {
+            "description": "국내 종목(005930.KS)",
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "description": "국내 종목(005930.KS)",
+              "pattern": "^[0-9][0-9A-Z]{5}\\.K[SQ]$",
+              "title": "Code",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Financials"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "키가 없어 꺼져 있거나 없는 종목"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "502": {
+            "description": "제공처 장애"
+          }
+        },
+        "summary": "Get Financials",
         "tags": [
           "market"
         ]

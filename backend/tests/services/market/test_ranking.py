@@ -120,6 +120,25 @@ async def test_domestic_uses_one_response_and_counts_each_stock() -> None:
     assert (caps.at, kr.calls) == (date(2026, 12, 30), 1)
 
 
+async def test_company_cap_adds_every_class_of_the_company() -> None:
+    day = date(2026, 12, 30)
+    caps = {"005930.KS": 400, "005935.KS": 80, "00593K.KS": 5, "005940.KS": 9, "000020.KS": None}
+    source = AsyncMock()
+    source.name = "fake"
+    source.all.return_value = [stock(code, cap, at=day) for code, cap in caps.items()]
+    service = RankingService({"kr": kr_market(source)})
+
+    assert await service.company_cap("005930.KS") == (485, day)
+    assert await service.company_cap("005935.KS") == (485, day)
+    assert await service.company_cap("000020.KS") is None
+    assert await service.company_cap("999999.KS") is None
+    assert await RankingService({}).company_cap("005930.KS") is None
+
+    source.all.side_effect = ProviderError("장애")
+    down = RankingService({"kr": kr_market(source)})
+    assert await down.company_cap("005930.KS") is None
+
+
 async def test_korea_breadth_counts_traded_stocks_by_market() -> None:
     day = date(2026, 12, 30)
     moves = {"1.KS": 0.3, "2.KS": 0.01, "3.KS": -0.02, "4.KS": 0.0, "5.KQ": -0.2998, "6.KQ": None}

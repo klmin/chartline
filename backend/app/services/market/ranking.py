@@ -216,6 +216,21 @@ class RankingService:
         day = latest.date() if isinstance(latest, datetime) else latest
         return KoreaBreadth(source=market.source, as_of=day, stale=stale, markets=markets)
 
+    async def company_cap(self, code: str) -> tuple[float, date] | None:
+        """국내 회사의 보통주와 우선주를 더한 시가총액과 그 날짜. 종목코드는 앞 다섯 자리가 회사다.
+
+        인증키가 없거나 받지 못했으면 None"""
+        try:
+            stocks, _ = await self._market("kr").largest.get()
+        except (ProviderError, MarketUnavailableError):
+            return None
+        classes = [stock for stock in stocks if stock.code[:5] == code[:5] and stock.market_cap]
+        if all(stock.code != code for stock in classes):
+            return None
+        day = max(stock.at for stock in classes)
+        cap = sum(stock.market_cap or 0 for stock in classes)
+        return cap, day.date() if isinstance(day, datetime) else day
+
     async def profile(self, code: str) -> SymbolProfile | None:
         """국내와 미국의 주식이 아니거나 없는 종목이면 None. 제공처 장애면 ProviderError"""
         key = market_of(code)
