@@ -6,6 +6,7 @@ import {
   dayText,
   daysLeftText,
   earningsByBar,
+  exDividends,
   koreaDay,
   koreaDaysLeft,
   upcomingEarnings,
@@ -61,6 +62,8 @@ describe("upcomingEarnings", () => {
       code,
       next: date ? next(date) : null,
       failed: false,
+      ex_dividend: code === "SPY" ? "2027-03-19" : null,
+      ex_dividend_failed: false,
     });
     const list = ["A", "B", "SPY", "NEW", "C"].map((code) => ({ code, name: `이름 ${code}` }));
     const schedule = {
@@ -76,6 +79,9 @@ describe("upcomingEarnings", () => {
     const found = upcomingEarnings(list, schedule);
     expect(found.map(({ code }) => code)).toEqual(["B", "A", "C"]);
     expect(found[0]).toEqual({ code: "B", name: "이름 B", next: next("2026-12-31") });
+    expect(exDividends(list, schedule)).toEqual([
+      { code: "SPY", name: "이름 SPY", date: "2027-03-19" },
+    ]);
   });
 
   it("날짜와 남은 날을 적는다", () => {

@@ -48,6 +48,17 @@ export function upcomingEarnings(items: Watchlist, schedule: EarningsSchedule): 
     .toSorted((a, b) => a.next.date.localeCompare(b.next.date));
 }
 
+export type ExDividend = { code: string; name: string; date: string };
+
+/** 제공처가 아는 마지막 배당락일(ADR 0058). 지난 날일 수도 있다 */
+export function exDividends(items: Watchlist, schedule: EarningsSchedule): ExDividend[] {
+  const dates = new Map(schedule.items.map(({ code, ex_dividend }) => [code, ex_dividend]));
+  return items.flatMap(({ code, name }) => {
+    const date = dates.get(code); // 배포하는 동안 옛 서버가 답하면 없다
+    return date ? [{ code, name, date }] : [];
+  });
+}
+
 const DAY = new Intl.DateTimeFormat("ko-KR", {
   month: "long",
   day: "numeric",

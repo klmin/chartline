@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 
 import { earningsQueries } from "@/lib/api/earnings";
-import { upcomingEarnings } from "@/lib/earnings";
+import { exDividends, upcomingEarnings } from "@/lib/earnings";
 import { holdings } from "@/lib/holdings";
 import { countryOf } from "@/lib/symbol-name";
 import type { Watchlist } from "@/lib/watchlist";
@@ -17,12 +17,14 @@ function useEarningsOf(items: Watchlist) {
   });
   return {
     earnings: data ? upcomingEarnings(items, data) : [],
+    dividends: data ? exDividends(items, data) : [],
     loading: isLoading || (items.length > 0 && isPlaceholderData),
     failed: isError || (!isPlaceholderData && !!data?.items.some(({ failed }) => failed)),
+    dividendFailed: !isPlaceholderData && !!data?.items.some((item) => item.ex_dividend_failed),
   };
 }
 
-/** 관심종목과 보유 종목의 다음 실적 발표일. 한 번에 40개까지라 둘을 따로 묻는다(관심종목은 시황 화면과 같은 요청이다) */
+/** 관심종목과 보유 종목의 다음 실적 발표일과 배당락일. 한 번에 40개까지라 둘을 따로 묻는다(관심종목은 시황 화면과 같은 요청이다) */
 export function useMyEarnings() {
   const { items } = useWatchlist();
   const { value: held } = useStoredValue(holdings);
@@ -33,8 +35,10 @@ export function useMyEarnings() {
   const parts = [useEarningsOf(watched), useEarningsOf(owned)];
   return {
     earnings: parts.flatMap(({ earnings }) => earnings),
+    dividends: parts.flatMap(({ dividends }) => dividends),
     loading: parts.some(({ loading }) => loading),
     failed: parts.some(({ failed }) => failed),
+    dividendFailed: parts.some(({ dividendFailed }) => dividendFailed),
     empty: items !== null && held !== null && watched.length + owned.length === 0,
   };
 }

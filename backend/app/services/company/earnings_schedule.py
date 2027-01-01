@@ -3,12 +3,13 @@
 import asyncio
 import logging
 from collections.abc import Sequence
+from datetime import date
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.core.cache import TtlCache
 from app.market.http import ProviderError
-from app.services.company.earnings import EarningsService, NextEarnings
+from app.services.company.earnings import Earnings, EarningsService, NextEarnings
 
 log = logging.getLogger(__name__)
 
@@ -18,9 +19,16 @@ MAX_FAILURES = 3  # 잇달아 이만큼 실패하면 제공처 장애로 보고 
 
 
 class ScheduledEarnings(BaseModel):
+    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
+
     code: str
     next: NextEarnings | None = Field(description="발표일이 없거나 받지 못했으면 null")
     failed: bool = Field(description="받지 못했다. 발표일이 없는 종목과 구별한다")
+    ex_dividend: date | None = Field(
+        default=None,
+        description="제공처가 아는 마지막 배당락일(ADR 0058). 지난 날일 수도 있다. 없거나 모르면 null",
+    )
+    ex_dividend_failed: bool = Field(default=False, description="배당락일만 받지 못했다")
 
 
 class EarningsSchedule(BaseModel):
@@ -44,10 +52,14 @@ class EarningsScheduleService:
         async def load(code: str) -> ScheduledEarnings:
             nonlocal failures
             if known := self._earnings.known(code):
-                return ScheduledEarnings(code=code, next=known.next, failed=False)
+                return _received(code, known)
             async with self._slots:
                 if known := self._earnings.known(code):  # 기다리는 동안 다른 요청이 받았다
-                    return ScheduledEarnings(code=code, next=known.next, failed=False)
+                    return _received(code, known)
+                if self._earnings.knows_days(
+                    code
+                ):  # 다음 일정만 묻는다. 장애인지는 이것으로 모른다
+                    return _received(code, await self._earnings.earnings(code))
                 if failures >= MAX_FAILURES or self._failed.get(code):
                     return ScheduledEarnings(code=code, next=None, failed=True)
                 try:
@@ -58,7 +70,17 @@ class EarningsScheduleService:
                     self._failed.set(code, True)
                     return ScheduledEarnings(code=code, next=None, failed=True)
                 failures = 0
-                return ScheduledEarnings(code=code, next=found.next, failed=False)
+                return _received(code, found)
 
         items = await asyncio.gather(*map(load, codes))
         return EarningsSchedule(source=self._earnings.source, items=items)
+
+
+def _received(code: str, earnings: Earnings) -> ScheduledEarnings:
+    return ScheduledEarnings(
+        code=code,
+        next=earnings.next,
+        failed=False,
+        ex_dividend=earnings.ex_dividend,
+        ex_dividend_failed=earnings.ex_dividend_failed,
+    )

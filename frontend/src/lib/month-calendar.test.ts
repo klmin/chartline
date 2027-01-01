@@ -35,6 +35,7 @@ it("지표는 한국 날짜에, 휴장일과 실적은 현지 날짜에 모은�
         next: { date: "2027-01-28", estimated: true, days_left: 27 },
       },
     ],
+    [{ code: "KO", name: "코카콜라", date: "2027-01-28" }],
   );
   expect(entries.get("2027-01-27")).toBeUndefined();
   expect(entries.get("2027-01-28")?.map(({ kind, short }) => [kind, short])).toEqual([
@@ -42,6 +43,7 @@ it("지표는 한국 날짜에, 휴장일과 실적은 현지 날짜에 모은�
     ["release", "FOMC"],
     ["release", "PCE"],
     ["earnings", "애플"],
+    ["dividend", "코카콜라"],
   ]);
   expect(entries.get("2027-11-26")?.[0]?.name).toBe("미국 조기 마감: 추수감사절 다음 날");
 });

@@ -31,6 +31,7 @@ def assemble_company(app: Assembly, chart: ChartService) -> StatementService | N
                 )
             ),
             TtlCache(ttl_seconds=12 * 3600),
+            TtlCache(ttl_seconds=12 * 3600),
         ),
     )
     app.provide(

@@ -1,7 +1,12 @@
 import type { EconomicCalendar } from "@/lib/api/economy";
-import { koreaDay, type Upcoming } from "@/lib/earnings";
+import { type ExDividend, koreaDay, type Upcoming } from "@/lib/earnings";
 
-const KINDS = { holiday: "휴장", release: "지표·금리", earnings: "실적" } as const;
+const KINDS = {
+  holiday: "휴장",
+  release: "지표·금리",
+  earnings: "실적",
+  dividend: "배당락",
+} as const;
 export type Kind = keyof typeof KINDS;
 /** 칸 안에서도 이 순서로 놓는다 */
 export const KIND_NAMES = Object.entries(KINDS) as [Kind, string][];
@@ -13,18 +18,20 @@ export type Entry = {
   /** 좁은 칸에 적을 짧은 이름 */
   short: string;
   name: string;
-  /** 지표는 발표 시각, 실적은 종목 코드와 예상인지 */
+  /** 지표의 발표 시각 */
   at?: string;
+  /** 종목의 일정이면 코드와 무슨 일정인지 */
   code?: string;
-  estimated?: boolean;
+  note?: string;
 };
 /** 날짜(yyyy-mm-dd) → 그날의 일정 */
 export type Entries = ReadonlyMap<string, readonly Entry[]>;
 
-/** 지표는 한국 날짜에, 휴장일과 실적은 현지 날짜에 둔다(ADR 0057) */
+/** 지표는 한국 날짜에, 휴장일, 실적, 배당락일은 현지 날짜에 둔다(ADR 0057) */
 export function calendarEntries(
   { releases, holidays }: Pick<EconomicCalendar, "releases" | "holidays">,
   earnings: readonly Upcoming[],
+  dividends: readonly ExDividend[],
 ): Entries {
   const dated: [string, Entry][] = [
     ...holidays.map(({ day, country, name, early_close }): [string, Entry] => {
@@ -37,7 +44,17 @@ export function calendarEntries(
     ]),
     ...earnings.map(({ code, name, next }): [string, Entry] => [
       next.date,
-      { kind: "earnings", short: name, name, code, estimated: next.estimated },
+      {
+        kind: "earnings",
+        short: name,
+        name,
+        code,
+        note: `실적 발표${next.estimated ? " 예상" : ""}`,
+      },
+    ]),
+    ...dividends.map(({ code, name, date }): [string, Entry] => [
+      date,
+      { kind: "dividend", short: name, name, code, note: "배당락일" },
     ]),
   ];
   const entries = new Map<string, Entry[]>();

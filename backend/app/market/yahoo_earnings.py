@@ -1,18 +1,17 @@
-"""실적 발표일(ADR 0032). 야후의 실적 달력 웹페이지에서 읽는다. 다음 발표일이 예상인지는 따로 묻는다.
+"""실적 발표일(ADR 0032). 야후의 실적 달력 웹페이지에서 읽는다. 다음 발표일이 예상인지와 배당락일(ADR 0058)은 따로 묻는다.
 
 yfinance 의 get_earnings_dates 는 쓰지 않는다. HTTP 상태를 보지 않아 오류 페이지와 발표일이 없는 종목을 구별할 수
 없고, 시한을 받지 않으며, 받은 페이지를 프로세스가 끝날 때까지 기억한다."""
 
-import logging
 import re
 from collections.abc import Callable
 from datetime import UTC, date, datetime
 from typing import Any
 from zoneinfo import ZoneInfo
 
-from app.market.calendar import exchange_today, exchange_zone
+from app.market.calendar import exchange_zone
 from app.market.http import DEFAULT_RETRY, ProviderError, RetryPolicy
-from app.market.schemas import EarningsDates
+from app.market.schemas import NextEvents
 from app.market.threaded import ThreadedCaller
 from app.market.yahoo_session import (
     YahooResponseError,
@@ -22,8 +21,6 @@ from app.market.yahoo_session import (
     read_text,
     retryable,
 )
-
-log = logging.getLogger(__name__)
 
 PAGE_URL = "https://finance.yahoo.com/calendar/earnings"
 SUMMARY_URL = "https://query2.finance.yahoo.com/v10/finance/quoteSummary"
@@ -64,15 +61,27 @@ def to_days(code: str, page: str) -> list[date]:
     return sorted(days)
 
 
-def to_confirmed(body: Any) -> list[date]:
-    """회사가 확정한 다음 발표일. 예상이거나 모르면 비운다"""
+def to_next_events(body: Any) -> NextEvents:
+    """한쪽의 모양이 달라도 다른 쪽은 쓴다"""
     try:
-        earnings = body["quoteSummary"]["result"][0]["calendarEvents"]["earnings"]
-        if earnings["isEarningsDateEstimate"] is not False:
-            return []
-        return [datetime.fromtimestamp(time, UTC).date() for time in earnings["earningsDate"]]
-    except (LookupError, TypeError, ValueError, OverflowError, OSError) as error:
-        raise YahooResponseError("다음 발표 정보의 모양이 다르다") from error
+        events = body["quoteSummary"]["result"][0]["calendarEvents"]
+        earnings, ex_dividend = events.get("earnings"), events.get("exDividendDate")
+    except (LookupError, TypeError, AttributeError) as error:
+        raise YahooResponseError("다음 일정의 모양이 다르다") from error
+    try:
+        sure = earnings["isEarningsDateEstimate"] is False
+        confirmed = [_utc_day(time) for time in earnings["earningsDate"]] if sure else []
+    except (LookupError, TypeError, ValueError, OverflowError, OSError):
+        confirmed = []  # 예상으로 본다
+    try:
+        day = None if ex_dividend is None else _utc_day(ex_dividend)
+    except (TypeError, ValueError, OverflowError, OSError) as error:
+        raise YahooResponseError("배당락일의 모양이 다르다") from error
+    return NextEvents(confirmed=confirmed, ex_dividend=day)
+
+
+def _utc_day(time: float) -> date:
+    return datetime.fromtimestamp(time, UTC).date()
 
 
 class YahooEarnings:
@@ -86,7 +95,6 @@ class YahooEarnings:
         retry: RetryPolicy = DEFAULT_RETRY,
         page: Fetch = fetch_page,
         summary: Fetch = fetch_summary,
-        now: Callable[[], datetime] = lambda: datetime.now(UTC),
     ) -> None:
         self._timeout = timeout_seconds
         self._pages = ThreadedCaller(
@@ -106,21 +114,19 @@ class YahooEarnings:
         )
         self._page = page
         self._summary = summary
-        self._now = now
 
-    async def dates(self, code: str) -> EarningsDates:
-        days = await self._pages.run(lambda: to_days(code, self._page(code, self._timeout)))
-        coming = bool(days) and days[-1] >= exchange_today(code, self._now())
-        return EarningsDates(days=days, confirmed=await self._confirmed(code) if coming else [])
+    async def days(self, code: str) -> list[date]:
+        return await self._pages.run(lambda: to_days(code, self._page(code, self._timeout)))
 
-    async def _confirmed(self, code: str) -> list[date]:
+    async def next_events(self, code: str) -> NextEvents:
         # 인증값을 받는 동안 일봉과 함께 쓰는 락을 잡고, 한 번에 여러 주소를 부른다
         timeout = self._timeout / 4
         try:
-            return await self._summaries.run(lambda: to_confirmed(self._summary(code, timeout)))
-        except ProviderError as error:  # 발표일은 받았으니 예상으로 둔다
-            log.warning("다음 실적 발표 정보를 받지 못했다: %s", error)
-            return []
+            return await self._summaries.run(lambda: to_next_events(self._summary(code, timeout)))
+        except ProviderError as error:
+            if error.status == 404:  # 상장폐지된 회사는 발표 기록만 남아 있다
+                return NextEvents()
+            raise
 
     def close(self) -> None:
         self._pages.close()
