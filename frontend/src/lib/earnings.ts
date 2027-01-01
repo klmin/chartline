@@ -1,9 +1,9 @@
-import type { Chart } from "@/lib/api/chart";
 import type { Earnings, EarningsSchedule } from "@/lib/api/earnings";
+import type { BarInterval } from "@/lib/chart-data";
 import type { Watchlist } from "@/lib/watchlist";
 
 /** 그 날이 든 봉의 첫 날짜. 서버(services/chart/bars.py)와 같다. 주는 월요일부터다 */
-function periodStart(day: string, interval: Chart["interval"]): string {
+function periodStart(day: string, interval: BarInterval): string {
   if (interval === "1d") return day;
   if (interval === "1mo") return `${day.slice(0, 7)}-01`;
   if (interval === "1y") return `${day.slice(0, 4)}-01-01`;
@@ -19,7 +19,7 @@ function periodStart(day: string, interval: Chart["interval"]): string {
 export function earningsByBar(
   bars: readonly { t: string }[],
   days: readonly string[],
-  interval: Chart["interval"],
+  interval: BarInterval,
 ): ReadonlyMap<string, string> {
   const first = bars[0] && periodStart(bars[0].t, interval);
   const found = new Map<string, string>();

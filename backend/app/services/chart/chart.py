@@ -17,7 +17,7 @@ from app.analysis.position import quantities_per_loss
 from app.core.cache import TtlCache
 from app.market.calendar import exchange_today, is_crypto
 from app.market.port import CandleSource
-from app.market.schemas import Candle, DailyCandles, Symbol, SymbolKind
+from app.market.schemas import Candle, DailyCandles, MinuteBar, Symbol, SymbolKind
 from app.market.search import SymbolSearch
 from app.services.chart.bars import TRADING_DAYS, Interval, dividends_by_bar, period_start, resample
 from app.services.chart.schemas import (
@@ -200,7 +200,7 @@ def compute_lines(candles: list[Candle], request: LineRequest) -> list[PriceLine
 
 
 def compute_indicators(
-    candles: list[Candle], request: IndicatorRequest, keep_from: int
+    candles: Sequence[Candle | MinuteBar], request: IndicatorRequest, keep_from: int
 ) -> Indicators:
     """candles 전체로 계산하고 keep_from 번째 봉부터 잘라 돌려준다"""
     close = np.array([c.c for c in candles], dtype=np.float64)

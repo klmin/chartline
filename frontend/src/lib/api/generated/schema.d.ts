@@ -1008,7 +1008,7 @@ export interface paths {
         };
         /**
          * Get Minutes
-         * @description 최근 하루는 5분봉, 5일은 15분봉, 한 달은 60분봉(ADR 0051)
+         * @description 최근 분봉 1,000개 남짓과 요청한 지표(ADR 0055). 지표 배열은 bars 와 같은 길이이고 앞부분은 null 일 수 있다
          */
         get: operations["get_minutes_api_symbols__code__minutes_get"];
         put?: never;
@@ -2162,7 +2162,7 @@ export interface components {
         };
         /**
          * MinuteBar
-         * @description 분봉 하나(ADR 0051)
+         * @description 분봉 하나(ADR 0055)
          */
         MinuteBar: {
             /** C */
@@ -2189,17 +2189,20 @@ export interface components {
         MinuteChart: {
             /**
              * Bars
-             * @description 오래된 것부터. 정규장만 있고 배당은 반영하지 않았다. 최근 거래가 없으면 빈다
+             * @description 오래된 것부터. 거래소의 시계로 겹치지 않는다. 정규장만 있고 배당은 반영하지 않았다. 최근 거래가 없으면 빈다
              */
             bars: components["schemas"]["MinuteBar"][];
-            /**
-             * Minutes
-             * @description 봉 하나의 길이(분)
-             */
-            minutes: number;
+            indicators: components["schemas"]["Indicators"];
+            minutes: components["schemas"]["Minutes"];
             /** Source */
             source: string;
         };
+        /**
+         * Minutes
+         * @description 봉 하나의 길이(분)
+         * @enum {integer}
+         */
+        Minutes: 1 | 3 | 5 | 10 | 30 | 60 | 120 | 240;
         /**
          * MonthSummary
          * @description 해마다의 같은 달을 모은 값. 아직 끝나지 않은 달은 넣지 않는다
@@ -3011,11 +3014,6 @@ export interface components {
          * @enum {string}
          */
         Sort: "latest" | "likes" | "views";
-        /**
-         * Span
-         * @enum {string}
-         */
-        Span: "1d" | "5d" | "1mo";
         /**
          * Standing
          * @description 거리는 0.1 = 10% 위. 봉이 모자라면 null
@@ -5525,24 +5523,6 @@ export interface operations {
                 to?: string | null;
                 /** @description 봉: 1d 일, 1w 주(월요일부터), 1mo 월, 1y 년. 주·월·연봉의 날짜는 마지막 거래일 */
                 interval?: "1d" | "1w" | "1mo" | "1y";
-                /** @description 이동평균 기간들(5,20,60,120) */
-                ma?: string | null;
-                /** @description 지수이동평균 기간들(12,26) */
-                ema?: string | null;
-                /** @description 볼린저밴드 기간,배수(20,2) */
-                bb?: string | null;
-                /** @description RSI 기간(14) */
-                rsi?: number | null;
-                /** @description MACD 빠른,느린,시그널(12,26,9) */
-                macd?: string | null;
-                /** @description 거래량 이동평균 기간(20) */
-                volume_ma?: number | null;
-                /** @description Slow 스토캐스틱 %K 기간,%K 평활,%D 기간(14,3,3) */
-                stoch?: string | null;
-                /** @description 일목균형표 전환선,기준선,선행스팬 2 기간(9,26,52) */
-                ichimoku?: string | null;
-                /** @description ATR(평균 변동폭) 기간(14) */
-                atr?: number | null;
                 /** @description 지지선·저항선(계산식 support_resistance) 켜기 */
                 sr?: boolean;
                 /** @description 지지·저항 파라미터 '이름:값' 쉼표 목록(left:5,right:5,tol:0.5). 이름·범위는 /api/formulas */
@@ -5575,6 +5555,24 @@ export interface operations {
                 oversold?: boolean;
                 /** @description 과매도 반등 파라미터 '이름:값' 쉼표 목록(period:14,level:30). 이름·범위는 /api/formulas */
                 oversold_params?: string | null;
+                /** @description 이동평균 기간들(5,20,60,120) */
+                ma?: string | null;
+                /** @description 지수이동평균 기간들(12,26) */
+                ema?: string | null;
+                /** @description 볼린저밴드 기간,배수(20,2) */
+                bb?: string | null;
+                /** @description RSI 기간(14) */
+                rsi?: number | null;
+                /** @description MACD 빠른,느린,시그널(12,26,9) */
+                macd?: string | null;
+                /** @description 거래량 이동평균 기간(20) */
+                volume_ma?: number | null;
+                /** @description Slow 스토캐스틱 %K 기간,%K 평활,%D 기간(14,3,3) */
+                stoch?: string | null;
+                /** @description 일목균형표 전환선,기준선,선행스팬 2 기간(9,26,52) */
+                ichimoku?: string | null;
+                /** @description ATR(평균 변동폭) 기간(14) */
+                atr?: number | null;
             };
             header?: never;
             path: {
@@ -5802,7 +5800,26 @@ export interface operations {
     get_minutes_api_symbols__code__minutes_get: {
         parameters: {
             query?: {
-                span?: components["schemas"]["Span"];
+                /** @description 봉 하나의 길이(분) */
+                minutes?: components["schemas"]["Minutes"];
+                /** @description 이동평균 기간들(5,20,60,120) */
+                ma?: string | null;
+                /** @description 지수이동평균 기간들(12,26) */
+                ema?: string | null;
+                /** @description 볼린저밴드 기간,배수(20,2) */
+                bb?: string | null;
+                /** @description RSI 기간(14) */
+                rsi?: number | null;
+                /** @description MACD 빠른,느린,시그널(12,26,9) */
+                macd?: string | null;
+                /** @description 거래량 이동평균 기간(20) */
+                volume_ma?: number | null;
+                /** @description Slow 스토캐스틱 %K 기간,%K 평활,%D 기간(14,3,3) */
+                stoch?: string | null;
+                /** @description 일목균형표 전환선,기준선,선행스팬 2 기간(9,26,52) */
+                ichimoku?: string | null;
+                /** @description ATR(평균 변동폭) 기간(14) */
+                atr?: number | null;
             };
             header?: never;
             path: {

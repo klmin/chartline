@@ -662,6 +662,11 @@ button:disabled {
   margin: 0;
 }
 
+/* 분봉의 날짜와 시각은 폰의 칸보다 길다 */
+.day-info div:first-child > dd {
+  white-space: normal;
+}
+
 .day-info .move {
   font-size: 12px;
 }
@@ -693,14 +698,6 @@ button:disabled {
 }
 
 /* 차트 안에 겹치면 좁은 화면에서 최고가 글자를 가린다 */
-.price-chart .minute-info {
-  min-height: 3em; /* 폰에서 두 줄이 될 때 차트가 밀리지 않는다 */
-  margin: 0;
-  padding: 0 8px;
-  font-size: 13px;
-  font-variant-numeric: tabular-nums;
-}
-
 .price-chart ul {
   display: flex;
   flex-wrap: wrap;
@@ -897,22 +894,38 @@ td .reached {
 
 .line-settings fieldset {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(52px, 1fr));
-  gap: 6px;
+  grid-template-columns: repeat(auto-fit, minmax(92px, 1fr));
+  gap: 8px;
   margin: 0;
   padding: 0;
   border: 0;
 }
-
 .line-settings legend {
   margin-bottom: 4px;
   padding: 0;
 }
-
-.line-settings fieldset input {
+.indicator-settings fieldset label {
+  flex-direction: column;
+  gap: 4px;
+  align-items: stretch;
+  font-size: 13px;
+}
+.indicator-settings span {
+  display: flex;
+  gap: 4px;
+}
+.indicator-settings fieldset input[type="number"] {
   box-sizing: border-box;
   width: 100%;
+  min-width: 0;
+  flex: 1;
   padding-inline: 8px;
+}
+.indicator-settings input[type="color"] {
+  box-sizing: border-box;
+  width: 36px;
+  height: 36px;
+  padding: 3px;
 }
 
 .chips + .line-settings {

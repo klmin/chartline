@@ -1,6 +1,13 @@
 import type { Chart } from "@/lib/api/chart";
-import { INTERVALS, VIEW_RANGES, type ViewRangeKey } from "@/lib/chart-data";
-import { DEFAULT_TOGGLES, INDICATORS, type IndicatorParams, type Toggles } from "@/lib/indicators";
+import type { Minutes } from "@/lib/api/minutes";
+import { INTERVALS, MINUTES, VIEW_RANGES, type ViewRangeKey } from "@/lib/chart-data";
+import {
+  DEFAULT_TOGGLES,
+  type IndicatorColors,
+  INDICATORS,
+  type IndicatorParams,
+  type Toggles,
+} from "@/lib/indicators";
 import {
   DEFAULT_LINE_TOGGLES,
   LINE_SETS,
@@ -17,8 +24,8 @@ export type ChartSettings = {
   compareRange: ViewRangeKey;
   /** 봉: 일·주·월·년 */
   interval: Chart["interval"];
-  /** 가격축을 로그 눈금으로 */
-  log: boolean;
+  /** 분봉을 볼 때의 봉 길이(분). 분봉을 보는 중인지는 기억하지 않는다(ADR 0055) */
+  minutes: Minutes;
   /** 아래쪽 막대를 거래량 대신 거래대금으로 */
   turnover: boolean;
   /** 보유에 적은 산 평균 가격을 긋는다. 저장한 그림에도 들어가므로 켜야만 보인다 */
@@ -30,6 +37,8 @@ export type ChartSettings = {
   toggles: Toggles;
   /** 바꾼 지표 기간. lineParams 처럼 기본값과 다른 것만 둔다 */
   indicatorParams: IndicatorParams;
+  /** 바꾼 지표 색 */
+  indicatorColors: IndicatorColors;
   lineToggles: LineToggles;
   /** 기본값과 다른 파라미터만 둔다. 서버의 기본값이 바뀌면 나머지는 새 기본값을 따른다 */
   lineParams: LineSetParams;
@@ -39,13 +48,14 @@ export const DEFAULT_SETTINGS: ChartSettings = {
   range: "3m",
   compareRange: "1y",
   interval: "1d",
-  log: false,
+  minutes: 5,
   turnover: false,
   cost: false,
   dividends: false,
   earnings: false,
   toggles: DEFAULT_TOGGLES,
   indicatorParams: {},
+  indicatorColors: {},
   lineToggles: DEFAULT_LINE_TOGGLES,
   lineParams: {},
 };
@@ -57,14 +67,14 @@ export function parseSettings(stored: unknown): ChartSettings {
   const own = record(stored);
   // 두 기간을 나누기 전에는 고르지 않은 기본 기간(1년)도 저장했다. 그 값은 비교에만 이어 쓴다
   const split = "compareRange" in own;
-  const { interval, log, turnover, cost, dividends, earnings, toggles, lineToggles } = own;
+  const { interval, minutes, turnover, cost, dividends, earnings, toggles, lineToggles } = own;
   const params = record(own.lineParams);
   const periods = record(own.indicatorParams);
   return {
     range: parseRange(split || own.range !== "1y" ? own.range : undefined, DEFAULT_SETTINGS.range),
     compareRange: parseRange(split ? own.compareRange : own.range, DEFAULT_SETTINGS.compareRange),
     interval: INTERVALS.find(({ key }) => key === interval)?.key ?? DEFAULT_SETTINGS.interval,
-    log: log === true,
+    minutes: MINUTES.find((m) => m === minutes) ?? DEFAULT_SETTINGS.minutes,
     turnover: turnover === true,
     cost: cost === true,
     dividends: dividends === true,
@@ -75,6 +85,12 @@ export function parseSettings(stored: unknown): ChartSettings {
         const value = periods[key];
         return typeof value === "string" && /^[\d.,]{1,40}$/.test(value) ? [[key, value]] : [];
       }),
+    ),
+    indicatorColors: Object.fromEntries(
+      Object.entries(record(own.indicatorColors)).filter(
+        (entry): entry is [string, string] =>
+          typeof entry[1] === "string" && /^#[\da-f]{6}$/i.test(entry[1]),
+      ),
     ),
     lineToggles: mergeToggles(DEFAULT_LINE_TOGGLES, lineToggles),
     lineParams: Object.fromEntries(

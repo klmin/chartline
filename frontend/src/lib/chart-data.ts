@@ -1,11 +1,32 @@
-import type { CandlestickData, HistogramData } from "lightweight-charts";
+import type { CandlestickData, HistogramData, Time, UTCTimestamp } from "lightweight-charts";
 
 import type { Candle, Chart } from "@/lib/api/chart";
+import type { Minutes } from "@/lib/api/minutes";
 import type { ChartColors } from "@/lib/chart-colors";
 
-/** 일봉 날짜(거래소 현지 YYYY-MM-DD)를 그대로 시간축에 쓴다 — 시간대를 바꾸면 하루씩 밀린다 */
+/**
+ * 봉의 시각을 시간축의 값으로. 일봉의 날짜(거래소 현지 YYYY-MM-DD)는 그대로 쓴다 — 시간대를 바꾸면 하루씩 밀린다.
+ * 분봉(YYYY-MM-DDTHH:mm)은 초로 바꾼다. 차트는 시각을 UTC 로만 그려, 거래소의 시계를 UTC 인 것처럼 준다
+ */
+export const barTime = (t: string): Time =>
+  t.includes("T") ? ((Date.parse(`${t}Z`) / 1000) as UTCTimestamp) : t;
+
+/** barTime 의 반대. 봉이 없는 자리면 undefined */
+export const barOf = (time: Time | undefined): string | undefined =>
+  typeof time === "number"
+    ? new Date(time * 1000).toISOString().slice(0, 16)
+    : typeof time === "string"
+      ? time
+      : undefined;
+
 export function toCandleData(candles: readonly Candle[]): CandlestickData[] {
-  return candles.map(({ t, o, h, l, c }) => ({ time: t, open: o, high: h, low: l, close: c }));
+  return candles.map(({ t, o, h, l, c }) => ({
+    time: barTime(t),
+    open: o,
+    high: h,
+    low: l,
+    close: c,
+  }));
 }
 
 /** 아래쪽 막대: 거래량, 또는 봉마다의 다른 값(거래대금). 값이 없는 봉(null)은 막대를 그리지 않는다. 색은 그날 캔들 방향을 따른다 */
@@ -16,7 +37,7 @@ export function toVolumeData(
 ): HistogramData[] {
   return candles.flatMap(({ t, o, c }, i) => {
     const value = values[i];
-    return value == null ? [] : [{ time: t, value, color: c >= o ? up : down }];
+    return value == null ? [] : [{ time: barTime(t), value, color: c >= o ? up : down }];
   });
 }
 
@@ -44,7 +65,14 @@ export const INTERVALS = [
   { key: "1y", label: "년", bar: "연봉", date: "마지막 거래일" },
 ] as const satisfies readonly { key: Chart["interval"]; [text: string]: string }[];
 
-export const intervalOf = (key: Chart["interval"]) => INTERVALS.find((i) => i.key === key)!;
+/** 고를 수 있는 분봉의 길이(ADR 0055) */
+export const MINUTES = [1, 3, 5, 10, 30, 60, 120, 240] as const satisfies readonly Minutes[];
+
+export type BarInterval = Chart["interval"] | `${Minutes}m`;
+
+/** 봉의 이름과, 그 봉의 시각이 뜻하는 것 */
+export const intervalOf = (key: BarInterval): { bar: string; date: string } =>
+  INTERVALS.find((i) => i.key === key) ?? { bar: `${parseInt(key)}분봉`, date: "현지 시각" };
 
 /** 봉을 바꿀 때 함께 쓸 기간. 연봉은 짧은 기간이면 봉이 몇 개뿐이라 전체로 넓힌다 */
 export const rangeOf = (interval: Chart["interval"], range: ViewRangeKey): ViewRangeKey =>
@@ -84,6 +112,12 @@ export function barsSince(candles: readonly Candle[], from: string, ahead = 0): 
   const first = candles.findIndex(({ t }) => t >= from);
   return { from: Math.max(first, 0), to: candles.length - 1 + ahead };
 }
+
+/** 마지막 봉부터 거꾸로 count 개 */
+export const lastBars = (candles: readonly Candle[], count: number, ahead = 0): BarRange => ({
+  from: Math.max(candles.length - count, 0),
+  to: candles.length - 1 + ahead,
+});
 
 /** 시간축의 길이: 봉 수와, 마지막 봉 뒤로 더 보이는 자리(앞에 그린 구름) */
 export type AxisLength = { bars: number; ahead: number };

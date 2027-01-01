@@ -12,9 +12,9 @@ from app.services.chart.chart import ChartService
 from app.services.chart.indicator_params import (
     MAX_LINE_PARAMS_TEXT,
     InvalidIndicatorParam,
-    parse_indicators,
     parse_line_option,
 )
+from app.services.chart.indicator_query import RequestedIndicators
 from app.services.chart.schemas import Chart
 from app.services.params import CODE_PATTERN, DEFAULT_SPAN_DAYS, date_range
 
@@ -53,6 +53,7 @@ async def get_chart(
     code: Annotated[
         str, Path(pattern=CODE_PATTERN, description="시세 코드(005930.KS, AAPL, CL=F)")
     ],
+    indicators: RequestedIndicators,
     start: Annotated[
         date | None, Query(alias="from", description="시작일(포함). 기본: 끝 1년 전")
     ] = None,
@@ -63,29 +64,6 @@ async def get_chart(
             description="봉: 1d 일, 1w 주(월요일부터), 1mo 월, 1y 년. 주·월·연봉의 날짜는 마지막 거래일"
         ),
     ] = "1d",
-    ma: Annotated[
-        str | None, Query(max_length=40, description="이동평균 기간들(5,20,60,120)")
-    ] = None,
-    ema: Annotated[
-        str | None, Query(max_length=40, description="지수이동평균 기간들(12,26)")
-    ] = None,
-    bb: Annotated[
-        str | None, Query(max_length=20, description="볼린저밴드 기간,배수(20,2)")
-    ] = None,
-    rsi: Annotated[int | None, Query(description="RSI 기간(14)")] = None,
-    macd: Annotated[
-        str | None, Query(max_length=20, description="MACD 빠른,느린,시그널(12,26,9)")
-    ] = None,
-    volume_ma: Annotated[int | None, Query(description="거래량 이동평균 기간(20)")] = None,
-    stoch: Annotated[
-        str | None,
-        Query(max_length=20, description="Slow 스토캐스틱 %K 기간,%K 평활,%D 기간(14,3,3)"),
-    ] = None,
-    ichimoku: Annotated[
-        str | None,
-        Query(max_length=20, description="일목균형표 전환선,기준선,선행스팬 2 기간(9,26,52)"),
-    ] = None,
-    atr: Annotated[int | None, Query(description="ATR(평균 변동폭) 기간(14)")] = None,
     sr: Annotated[bool, Query(description="지지선·저항선(계산식 support_resistance) 켜기")] = False,
     sr_params: Annotated[
         str | None,
@@ -153,17 +131,6 @@ async def get_chart(
     지표는 고른 봉으로, 금액선은 늘 일봉으로 계산한다.
     금액선(sr·buy·fib·pivot_week·pivot_month·vp·pullback·breakout·oversold)은 끝일 기준, 장중인 오늘 봉을 뺀 확정된 마지막 봉 시점이다(ADR 0009·0011·0015·0016·0017·0021~0023)"""
     try:
-        indicators = parse_indicators(
-            ma=ma,
-            ema=ema,
-            bb=bb,
-            rsi=rsi,
-            macd=macd,
-            volume_ma=volume_ma,
-            stoch=stoch,
-            ichimoku=ichimoku,
-            atr=atr,
-        )
         lines = [
             line
             for option, formula, on, params in (

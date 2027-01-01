@@ -14,6 +14,9 @@ export function changeAt(candles: readonly Candle[], index: number, key: PriceKe
 
 export type PriceKey = "o" | "h" | "l" | "c";
 
+/** 분봉의 시각(2026-12-31T09:30)은 날짜와 띄운다. 일봉의 날짜는 그대로다 */
+export const whenText = (t: string) => t.replace("T", " ");
+
 /** 등락폭: "+1,200" */
 export function moveText(change: number, precision: number): string {
   const size = formatPrice(Math.abs(change), precision);

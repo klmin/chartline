@@ -90,7 +90,7 @@ class YieldCurve(BaseModel):
 
 
 class MinuteBar(BaseModel):
-    """분봉 하나(ADR 0051)"""
+    """분봉 하나(ADR 0055)"""
 
     t: datetime = Field(description="봉이 시작한 시각. 거래소의 시차가 붙어 있다")
     o: FiniteFloat

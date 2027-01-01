@@ -1,4 +1,4 @@
-"""야후의 분봉 어댑터(ADR 0051). 화면에 보이기만 하고 지표나 금액선을 계산하지 않아 수정주가로 바꾸지 않는다."""
+"""야후의 분봉 어댑터(ADR 0055). 분할은 반영돼 오고 배당은 반영하지 않는다."""
 
 import math
 from collections.abc import Callable
