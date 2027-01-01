@@ -20,6 +20,7 @@ import { exportBackup } from "@/lib/backup-store";
 import { useAccountStatus } from "@/lib/hooks/use-account-status";
 import { useStoredValue } from "@/lib/hooks/use-stored-value";
 import { copyOwner } from "@/lib/owned-value";
+import { keepPush, stopPush } from "@/lib/push";
 import { createSync } from "@/lib/sync";
 
 import { Modal } from "./modal";
@@ -82,6 +83,7 @@ function SignedIn({ user }: { user: User }) {
     }),
   );
   useEffect(() => sync.start(), [sync]);
+  useEffect(() => void keepPush(user.id), [user.id]);
   useEffect(() => {
     const closeOutside = ({ target }: PointerEvent) => {
       if (menu.current && !menu.current.contains(target as Node)) menu.current.open = false;
@@ -120,6 +122,7 @@ function SignedIn({ user }: { user: User }) {
   /** keep 이 아니면 저장하지 못한 것도 지운다 */
   const leave = (keep: boolean) =>
     attempt("로그아웃하는 중입니다", "로그아웃하지 못했습니다.", async () => {
+      await stopPush().catch(() => {}); // 못 끄면 로그아웃한 화면에 끄는 단추가 남는다
       const { redirect_to } = await sync.leave(logout, keep);
       signedOut();
       window.location.assign(redirect_to);
@@ -136,6 +139,7 @@ function SignedIn({ user }: { user: User }) {
     });
   const erase = () =>
     attempt("지우는 중입니다", "지우지 못했습니다.", async () => {
+      await stopPush().catch(() => {}); // 못 끄면 로그아웃한 화면에 끄는 단추가 남는다
       await sync.leave(() => deleteMyData(user.id), false);
       signedOut();
       accountStatus.tell("chartline 에 둔 데이터를 모두 지우고 로그아웃했습니다.");

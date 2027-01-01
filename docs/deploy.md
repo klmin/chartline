@@ -147,6 +147,18 @@ curl -s https://chart.klmin.dev/api/auth/me
 gcloud compute ssh chartline --zone=asia-northeast3-a --tunnel-through-iap --command='sudo docker exec chartline-db psql -U chartline -c "delete from sessions"'
 ```
 
+## 가격 알림
+
+앱을 꺼도 오는 알림(ADR 0053)은 로그인이 켜져 있으면 저절로 켜진다. 푸시 서버에 보이는 키는 처음 배포할 때 서버의 `/opt/chartline/push.pem` 에 만든다. 지우면 새로 만들어지고, 사람들이 사이트를 다시 열 때까지 그 기기로 알림이 가지 않는다.
+
+**끄기.** 설정에 `PUSH_ALERTS_ENABLED=false` 를 넣는다. 켠 사람이 있으면 화면을 보는 사람이 없어도 1분마다 야후를 부르므로, 야후가 막으면 먼저 끈다
+
+**켠 기기 수**
+
+```bash
+gcloud compute ssh chartline --zone=asia-northeast3-a --tunnel-through-iap --command='sudo docker exec chartline-db psql -U chartline -c "select count(distinct user_id) people, count(*) devices from push_subscriptions"'
+```
+
 ## 커뮤니티
 
 [설정](#설정과-키)에 `COMMUNITY_ENABLED=true` 를 넣으면 켜진다([ADR 0049](adr/0049-community.md)). 신고를 처리할 사람이 있어야 하므로 아래의 `ADMIN_SUBJECTS` 를 먼저 넣는다.

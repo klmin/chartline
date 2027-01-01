@@ -23,6 +23,9 @@ class Settings(BaseSettings):
     auth_issuer: str = "https://auth.klmin.dev"
     auth_client_id: str = "chartline"
     auth_private_key: SecretStr | None = None
+    # 앱을 꺼도 오는 가격 알림(ADR 0053)의 서버 키(P-256 PEM). 없으면 그것만 끈다. 로그·응답에 넣지 않는다
+    push_private_key: SecretStr | None = None
+    push_alerts_enabled: bool = True
     public_url: str = "https://chart.klmin.dev"  # 로그인하고 돌아오는 곳. 끝에 / 를 쓰지 않는다
     # 방문 통계를 볼 사람의 인증 서버 회원번호(sub, ADR 0045). 쉼표로 나눈다. 비우면 아무도 보지 못하고 방문도 모으지 않는다
     admin_subjects: Annotated[frozenset[str], NoDecode] = frozenset()

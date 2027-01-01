@@ -22,6 +22,7 @@ class Base(DeclarativeBase):
     type_annotation_map: ClassVar[dict[Any, Any]] = {
         datetime: DateTime(timezone=True),
         dict[str, Any] | list[Any]: JSONB,
+        list[Any]: JSONB,
     }
 
 
@@ -63,3 +64,17 @@ class UserData(Base):
     value: Mapped[dict[str, Any] | list[Any]]
     version: Mapped[int]  # 다른 기기가 먼저 바꿨는지 본다
     updated_at: Mapped[datetime] = mapped_column(server_default=func.now(), onupdate=func.now())
+
+
+class PushSubscription(Base):
+    """알림을 받을 브라우저 하나(ADR 0053). 주소와 키는 그 브라우저의 푸시 서버가 준 것이다."""
+
+    __tablename__ = "push_subscriptions"
+
+    endpoint: Mapped[str] = mapped_column(primary_key=True)
+    user_id: Mapped[UUID] = mapped_column(ForeignKey(User.id, ondelete="CASCADE"), index=True)
+    sid: Mapped[str | None]  # 켠 로그인. 인증 서버가 그 로그인을 끊으면 함께 지운다
+    p256dh: Mapped[str]
+    auth: Mapped[str]
+    waiting: Mapped[list[Any]]  # 아직 닿지 않은 가격의 이름표. 여기 있던 것이 닿으면 보낸다
+    seen_at: Mapped[datetime] = mapped_column(server_default=func.now())  # 마지막으로 연 때

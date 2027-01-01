@@ -13,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 
 from app.core.db import transaction
 from app.user.oidc import Identity, LogoutNotice
-from app.user.tables import Session, User
+from app.user.tables import PushSubscription, Session, User
 
 SESSION_LIFETIME = timedelta(days=7)
 
@@ -24,6 +24,7 @@ class SignedInUser:
     issuer: str
     subject: str
     nickname: str
+    sid: str | None = None  # 인증 서버의 세션
 
 
 class SessionStore:
@@ -68,13 +69,13 @@ class SessionStore:
 
     async def find(self, token: str) -> SignedInUser | None:
         query = (
-            select(User.id, User.issuer, User.subject, User.nickname)
+            select(User.id, User.issuer, User.subject, User.nickname, Session.sid)
             .join(Session, Session.user_id == User.id)
             .where(Session.token_hash == _hash(token), Session.expires_at > self._clock())
         )
         async with transaction(self._engine) as connection:
             row = (await connection.execute(query)).one_or_none()
-        return SignedInUser(row.id, row.issuer, row.subject, row.nickname) if row else None
+        return SignedInUser(**row._mapping) if row else None
 
     async def sign_out(self, token: str) -> str | None:
         """인증 서버에서도 로그아웃할 때 쓸 ID 토큰을 준다"""
@@ -86,14 +87,16 @@ class SessionStore:
         return id_token
 
     async def revoke(self, notice: LogoutNotice) -> None:
+        """인증 서버가 끊은 로그인을 끝낸다. 그 로그인으로 켠 알림도 멈춘다"""
         users = select(User.id).where(User.issuer == notice.issuer)
         if notice.subject is not None:
             users = users.where(User.subject == notice.subject)
-        query = delete(Session).where(Session.user_id.in_(users))
-        if notice.sid is not None:
-            query = query.where(Session.sid == notice.sid)
         async with transaction(self._engine) as connection:
-            await connection.execute(query)
+            for table in (Session, PushSubscription):
+                query = delete(table).where(table.user_id.in_(users))
+                if notice.sid is not None:
+                    query = query.where(table.sid == notice.sid)
+                await connection.execute(query)
 
 
 def _hash(token: str) -> bytes:

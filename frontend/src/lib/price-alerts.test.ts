@@ -86,27 +86,39 @@ describe("showNotification", () => {
     return shown;
   };
 
-  it("허락했을 때만 띄우고, 누르면 그 종목을 연다", () => {
+  it("허락했을 때만 띄우고, 누르면 그 종목을 연다", async () => {
     const denied = stub("denied");
-    showNotification(hits, vi.fn());
+    await showNotification(hits, vi.fn());
     expect(denied).toEqual([]);
     const shown = stub("granted");
     const open = vi.fn();
     vi.stubGlobal("focus", vi.fn());
-    showNotification(hits.slice(0, 1), open);
+    await showNotification(hits.slice(0, 1), open);
     expect(shown.map(({ title }) => title)).toEqual(["AAPL 목표 350.00 도달"]);
     shown[0]!.onclick!();
     expect(open).toHaveBeenCalledWith("AAPL");
   });
 
-  it("여러 개는 하나로 모으고, 새로 닿은 것이 없거나 띄우지 못해도 멈추지 않는다", () => {
+  it("여러 개는 하나로 모으고, 새로 닿은 것이 없거나 띄우지 못해도 멈추지 않는다", async () => {
     const shown = stub("granted");
-    showNotification([], vi.fn());
-    showNotification(hits, vi.fn());
+    await showNotification([], vi.fn());
+    await showNotification(hits, vi.fn());
     expect(shown).toHaveLength(1);
     expect(shown[0]!.title).toBe("내 가격 2개 도달");
     expect(shown[0]!.body.split("\n")).toHaveLength(2);
     stub("granted", true);
-    expect(() => showNotification(hits, vi.fn())).not.toThrow();
+    await expect(showNotification(hits, vi.fn())).resolves.toBeUndefined();
+  });
+
+  it("푸시를 켰으면 서비스 워커로, 서버와 같은 이름표로 띄운다", async () => {
+    const shown = stub("granted");
+    const worker = { showNotification: vi.fn() };
+    vi.stubGlobal("navigator", { serviceWorker: { getRegistration: async () => worker } });
+    await showNotification(hits.slice(0, 1), vi.fn());
+    expect(shown).toEqual([]);
+    expect(worker.showNotification).toHaveBeenCalledWith(
+      "AAPL 목표 350.00 도달",
+      expect.objectContaining({ tag: "AAPL 350.00 1", data: { code: "AAPL" } }), // test_prices.py 와 같은 꼴
+    );
   });
 });

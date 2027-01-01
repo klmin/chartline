@@ -5,6 +5,8 @@ import { useWatchlist } from "@/lib/hooks/use-watchlist";
 import { myPrices } from "@/lib/my-prices";
 import { ALERT_CODES_MAX, alertsOn, waitingCodes } from "@/lib/price-alerts";
 
+import { PushSwitch } from "./push-switch";
+
 const permissionNow = () =>
   typeof Notification === "undefined" ? "unsupported" : Notification.permission;
 
@@ -35,6 +37,7 @@ export function AlertSwitch() {
             : " 이 브라우저에서 알림을 허락하지 않아 윈도우 알림은 뜨지 않습니다."}
         </p>
       )}
+      <PushSwitch />
       {left > 0 && (
         <p>
           {ALERT_CODES_MAX}종목까지 지켜봅니다. 관심종목을 먼저 보고 {left}종목은 보지 못합니다.

@@ -2206,6 +2206,27 @@
         "title": "Indicators",
         "type": "object"
       },
+      "Keys": {
+        "additionalProperties": false,
+        "properties": {
+          "auth": {
+            "maxLength": 30,
+            "title": "Auth",
+            "type": "string"
+          },
+          "p256dh": {
+            "maxLength": 100,
+            "title": "P256Dh",
+            "type": "string"
+          }
+        },
+        "required": [
+          "p256dh",
+          "auth"
+        ],
+        "title": "Keys",
+        "type": "object"
+      },
       "Kind-Input": {
         "enum": [
           "watchlist",
@@ -3795,6 +3816,20 @@
         "title": "PriceLineOut",
         "type": "object"
       },
+      "PushInfo": {
+        "properties": {
+          "public_key": {
+            "description": "브라우저가 등록할 때 쓰는 서버의 공개키",
+            "title": "Public Key",
+            "type": "string"
+          }
+        },
+        "required": [
+          "public_key"
+        ],
+        "title": "PushInfo",
+        "type": "object"
+      },
       "RankedStock": {
         "properties": {
           "change_rate": {
@@ -4616,6 +4651,33 @@
         "title": "StochasticLines",
         "type": "object"
       },
+      "Subscribe": {
+        "additionalProperties": false,
+        "description": "PushSubscription.toJSON() 의 endpoint 와 keys",
+        "properties": {
+          "endpoint": {
+            "maxLength": 1000,
+            "title": "Endpoint",
+            "type": "string"
+          },
+          "keys": {
+            "$ref": "#/components/schemas/Keys"
+          },
+          "user_id": {
+            "description": "화면이 아는 사람",
+            "format": "uuid",
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id",
+          "endpoint",
+          "keys"
+        ],
+        "title": "Subscribe",
+        "type": "object"
+      },
       "SwingOut": {
         "description": "되돌림 선이 나누는 구간(ADR 0015). 시작점이 도착점보다 앞선 날이고, ratio 0 이 도착점, 1 이 시작점이다.\n\ntruncated 면 시작점이 계산 창의 첫 봉이다. 실제 시작은 더 과거일 수 있고 선이 날마다 움직일 수 있다",
         "properties": {
@@ -5071,6 +5133,21 @@
           "values"
         ],
         "title": "Turnover",
+        "type": "object"
+      },
+      "Unsubscribe": {
+        "additionalProperties": false,
+        "properties": {
+          "endpoint": {
+            "maxLength": 1000,
+            "title": "Endpoint",
+            "type": "string"
+          }
+        },
+        "required": [
+          "endpoint"
+        ],
+        "title": "Unsubscribe",
         "type": "object"
       },
       "UserDataEntries": {
@@ -7745,6 +7822,174 @@
           }
         },
         "summary": "Put Data",
+        "tags": [
+          "me"
+        ]
+      }
+    },
+    "/api/me/push": {
+      "get": {
+        "operationId": "get_push_api_me_push_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PushInfo"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "로그인하지 않음"
+          },
+          "404": {
+            "description": "이 서버는 알림을 보내지 않는다"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "DB 장애"
+          }
+        },
+        "summary": "Get Push",
+        "tags": [
+          "me"
+        ]
+      },
+      "put": {
+        "description": "켜거나, 켜 둔 브라우저가 다녀간 것을 알린다",
+        "operationId": "put_push_api_me_push_put",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "origin",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Origin"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Subscribe"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "로그인하지 않음"
+          },
+          "403": {
+            "description": "다른 사이트에서 보낸 요청"
+          },
+          "404": {
+            "description": "이 서버는 알림을 보내지 않는다"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "DB 장애"
+          }
+        },
+        "summary": "Put Push",
+        "tags": [
+          "me"
+        ]
+      }
+    },
+    "/api/me/push/off": {
+      "post": {
+        "description": "주소가 길고 그 브라우저를 가리키므로 URL 이 아니라 본문으로 받는다",
+        "operationId": "turn_off_api_me_push_off_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "origin",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Origin"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Unsubscribe"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "로그인하지 않음"
+          },
+          "403": {
+            "description": "다른 사이트에서 보낸 요청"
+          },
+          "404": {
+            "description": "이 서버는 알림을 보내지 않는다"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "DB 장애"
+          }
+        },
+        "summary": "Turn Off",
         "tags": [
           "me"
         ]

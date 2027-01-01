@@ -78,6 +78,15 @@ load_auth_key() {
   export AUTH_PRIVATE_KEY
 }
 
+# 가격 알림을 보내는 서버임을 푸시 서버에 보이는 키(ADR 0053). 잃으면 기기마다 알림을 다시 켜야 한다
+load_push_key() {
+  if [ ! -s "${PUSH_KEY:=/opt/chartline/push.pem}" ]; then
+    (umask 077 && openssl genpkey -quiet -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out "$PUSH_KEY")
+  fi
+  PUSH_PRIVATE_KEY=$(cat "$PUSH_KEY")
+  export PUSH_PRIVATE_KEY
+}
+
 # 쓰지 않는 옛 이미지를 지워 새 이미지를 받을 자리를 만든다. DB 도 같은 디스크라 차면 저장까지 멈춘다.
 # 컨테이너가 쓰는 것은 docker 가 지우지 않는다. 되돌릴 때는 다시 받는다
 make_room() {
@@ -94,6 +103,7 @@ case $1 in
     docker pull --quiet "$image" >/dev/null
     start_db
     load_auth_key
+    load_push_key
     # 옛 앱이 아직 돌고 있다. 실패하면 여기서 멈춰 옛 앱을 그대로 둔다
     # DB 를 넣기 전의 이미지로 되돌릴 때는 alembic 이 없다
     docker run --rm --network "$db" --env DATABASE_URL "$image" \
@@ -101,7 +111,7 @@ case $1 in
     docker rm --force "$name" >/dev/null 2>&1 || true
     # 제한은 ../compose.yml 과 같다
     docker run --detach --name "$name" --network "$db" --publish "$port:8000" \
-      --env DATA_GO_KR_SERVICE_KEY --env DATABASE_URL --env AUTH_PRIVATE_KEY --env ADMIN_SUBJECTS --env FED_OUTLOOK_ENABLED \
+      --env DATA_GO_KR_SERVICE_KEY --env DATABASE_URL --env AUTH_PRIVATE_KEY --env PUSH_PRIVATE_KEY --env PUSH_ALERTS_ENABLED --env ADMIN_SUBJECTS --env FED_OUTLOOK_ENABLED \
       --env BLS_API_KEY --env BEA_API_KEY --env DART_API_KEY --env NAVER_CLIENT_ID --env NAVER_CLIENT_SECRET --env COMMUNITY_ENABLED --env COMMUNITY_WRITABLE \
       --memory 1g --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges:true \
       --restart unless-stopped --log-opt max-size=10m --log-opt max-file=3 "$image" >/dev/null

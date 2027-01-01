@@ -13,7 +13,7 @@ export type Shape<T, E extends string | object> = {
   build: (items: ReadonlyMap<string, E>) => T;
   /** 앞의 것을 그대로 두고 뒤에만 있는 것을 더한다 */
   merge: (now: T, added: T) => T;
-  /** 저절로 바뀌는 필드(알림 표시, 이름). 이것만 바꾼 것은 고친 것으로 세지 않는다 */
+  /** 저절로 바뀌는 필드(알림 표시, 이름). 이것만 바꾼 것은 고친 것으로 세지 않는다. 앞의 것에 딸린 것을 뒤에 둔다 */
   auto?: readonly (keyof E)[];
   name: (item: E, key: string) => string;
   /** 다른 기기의 값을 보고 고칠 수 있게 적는 글 */
@@ -146,9 +146,16 @@ export function rebase<T, E extends string | object>(
       if (kept === undefined) next.delete(key);
       continue;
     }
-    // 저절로 바뀐 필드는 어느 쪽 내용이 남든 바꾼 쪽의 것을 쓴다
-    const changed = (field: keyof E) => now === undefined || !same(old?.[field], own[field]);
-    next.set(key, withAuto(kept, changed, own, now));
+    // 저절로 바뀐 필드는 어느 쪽 내용이 남든 바꾼 쪽의 것을 쓴다.
+    // 가격을 다시 적으면 from 이 바뀌고 옛 alert 는 뜻을 잃는다. 먼저 바뀐 필드의 주인 것을 모두 쓴다
+    const first = auto.find(
+      (field) => !same(old?.[field], own[field]) || !same(old?.[field], now?.[field]),
+    );
+    const owns = now === undefined || (first !== undefined && !same(old?.[first], own[first]));
+    next.set(
+      key,
+      withAuto(kept, () => owns, own, now),
+    );
   }
 
   // 자리는 서버에 있던 것이 먼저 갖는다. 순서는 그 뒤에 맞춘다

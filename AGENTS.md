@@ -28,6 +28,7 @@ chartline/
         ├── market/    # 시세 제공처 어댑터(외부 호출은 여기서만)
         ├── services/  # 시세와 계산을 묶어 API 로 준다: chart, company(배당·실적), market(시황·순위), economy(금리·지표)
         ├── visit/     # 방문 통계와 접속 기록(ADR 0045). 관리자만 본다
+        ├── push/      # 앱을 꺼도 오는 가격 알림(ADR 0053). 기기를 적고 1분마다 시세를 본다
         ├── community/ # 글, 댓글, 좋아요, 신고(ADR 0049)
         └── user/      # 로그인한 사람과 그가 적어 둔 것(ADR 0038). 로그인하지 않으면 브라우저에만 둔다
 ```
@@ -53,7 +54,7 @@ chartline/
   - Next.js 16 은 학습 데이터와 API 가 다를 수 있다. 코드를 쓰기 전에 `frontend/node_modules/next/dist/docs/` 의 해당 문서를 먼저 읽는다(`frontend/AGENTS.md`)
 - 로컬 DB(로그인을 쓰지 않으면 켜지 않아도 된다): `docker compose up -d postgres` (계정·DB 는 `compose.yml`, 접속 문자열은 `.env.example`)
   - 스키마 맞추기: `cd backend && uv run alembic upgrade head`. 배포할 때는 새 앱을 띄우기 전에 저절로 돈다
-  - 스키마 바꾸기: `app/user/tables.py`(방문은 `app/visit/tables.py`, 커뮤니티는 `app/community/tables.py`)를 고치고 `uv run alembic revision --autogenerate --rev-id 0004 -m "무엇"`. 배포하는 동안 옛 앱도 같은 DB 를 쓰므로 바로 앞 버전의 앱도 돌 수 있게 바꾼다
+  - 스키마 바꾸기: `app/user/tables.py`(방문은 `app/visit/tables.py`, 커뮤니티는 `app/community/tables.py`)를 고치고 `uv run alembic revision --autogenerate --rev-id 0005 -m "무엇"`. 배포하는 동안 옛 앱도 같은 DB 를 쓰므로 바로 앞 버전의 앱도 돌 수 있게 바꾼다
   - 마이그레이션 테스트는 `TEST_DATABASE_URL` 이 있을 때만 돈다(그 DB 는 비운다). CI 는 늘 돌린다
 - push 전 검사: `git config core.hooksPath .githooks` 로 켜는 `.githooks/pre-push` 가 바뀐 쪽(backend·frontend·`.claude/hooks`)만 검사한다. Claude Code 는 세션 시작 훅이 자동으로 켠다. 실패하면 원인을 고친다(`--no-verify` 금지)
 - CI(`.github/workflows/ci.yml`): 바뀐 쪽(backend·frontend·훅)만 돈다. 필수 체크는 `ci-passed` 하나(이름을 바꾸면 브랜치 보호 설정도 바꾼다). draft PR 에서는 돌지 않는다
