@@ -31,6 +31,10 @@ export default function AboutPage() {
             100개
           </li>
           <li>
+            <Link href="/stocks">주요 종목</Link>: 많이 찾는 국내·미국 주식과 ETF 가 어떤 회사인지와
+            시세, 배당, 실적 발표일
+          </li>
+          <li>
             <Link href="/calendar">일정</Link>: 미국 CPI, 고용, GDP 발표와 금리 결정, 내 종목의 실적
             발표와 배당락일, 한국과 미국 증시 휴장일을 모은 월 달력. 지표의 최근 값
           </li>

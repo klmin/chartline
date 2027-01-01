@@ -7,6 +7,8 @@ const PAGES: Record<components["schemas"]["Page"], string> = {
   "/compare": "종목 비교",
   "/sectors": "업종",
   "/ranking": "순위",
+  "/stocks": "주요 종목",
+  "/stocks/[slug]": "종목 화면",
   "/calendar": "일정",
   "/risk": "위험 지표",
   "/community": "커뮤니티",
