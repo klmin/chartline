@@ -57,7 +57,9 @@ def assemble_market(
             # 차트의 캐시와 스레드를 쓰지 않게 따로 받는다
             app.closing(
                 YFinanceCandles(
-                    timeout_seconds=timeout, max_concurrency=STANDING_CONCURRENCY, retry=RETRY
+                    timeout_seconds=timeout / 2,  # 한 종목이 늦으면 표 전체가 기다린다
+                    max_concurrency=STANDING_CONCURRENCY,
+                    retry=RetryPolicy(attempts=1),
                 )
             ),
             TtlCache(ttl_seconds=2 * 3600),

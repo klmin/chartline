@@ -1,6 +1,7 @@
 from datetime import UTC, date, datetime, timedelta
 from unittest.mock import AsyncMock
 
+import pytest
 from fastapi.testclient import TestClient
 
 from app.core.cache import TtlCache
@@ -77,9 +78,9 @@ def test_halted_stock_has_bars_without_trades() -> None:
     resting = [bar(i, volume=5 if i > 13 else 0) for i in reversed(range(40))]
     assert is_halted(halted, TODAY)
     assert not is_halted(resting, TODAY)
-    assert not is_halted([bar(1, volume=0), bar(0, volume=0)], TODAY)  # 환율
+    assert not is_halted([bar(1, 100, 0), bar(0, 101, 0)], TODAY)  # 환율
+    assert is_halted([bar(i, volume=0) for i in reversed(range(112))], TODAY)  # 016790.KQ
     assert is_halted([bar(15, volume=None)], TODAY)
-    assert is_halted([], TODAY)
 
 
 async def test_failure_keeps_the_last_value_and_says_so() -> None:
@@ -99,12 +100,34 @@ async def test_failure_keeps_the_last_value_and_says_so() -> None:
     assert not (await setup.service.standings(["AAPL"])).items[0].failed
 
 
-async def test_stops_asking_a_broken_provider() -> None:
+async def test_empty_answer_is_a_failure() -> None:
+    """yfinance 는 야후의 오류 응답에도 빈 결과를 준다"""
     setup = Setup()
-    setup.source.daily.side_effect = ProviderError("장애")
+    setup.source.daily.return_value = DailyCandles()
+    assert (await setup.service.standings(["AAPL"])).items[0].failed
+
+
+@pytest.mark.parametrize("healthy", [0, 1])
+async def test_stops_asking_a_broken_provider(healthy: int) -> None:
+    """성공이 섞여도 멈추고, 1분 뒤에 다시 부른다"""
+    setup = Setup()
+
+    async def daily(code: str, start: date, end: date) -> DailyCandles:
+        if int(code[:6]) % 3 < healthy:
+            return bars(30)
+        raise ProviderError("장애")
+
+    setup.source.daily.side_effect = daily
     found = await setup.service.standings([f"{n:06}.KS" for n in range(40)])
-    assert all(item.failed for item in found.items)
-    assert setup.source.daily.await_count <= MAX_FAILURES + 1  # 함께 부르던 하나
+    assert sum(not item.failed for item in found.items) <= 2
+    calls = setup.source.daily.await_count
+    assert calls <= MAX_FAILURES + 3
+    await setup.service.standings(["AAPL"])
+    assert setup.source.daily.await_count == calls
+    setup.time = 61
+    setup.source.daily.side_effect = None
+    setup.source.daily.return_value = bars(30)
+    assert not (await setup.service.standings(["MSFT"])).items[0].failed
 
 
 async def test_today_is_the_day_of_each_exchange() -> None:

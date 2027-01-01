@@ -6,6 +6,7 @@ import asyncio
 import time
 from collections.abc import Callable, Sequence
 from datetime import UTC, date, datetime, timedelta
+from itertools import pairwise
 
 from pydantic import BaseModel, Field
 
@@ -22,7 +23,7 @@ from app.services.latest import Pause
 
 FETCH_MONTHS = 24  # 52주와, RSI 의 앞부분이 안정될 만큼
 HALTED = timedelta(days=14)  # 이만큼 거래가 없었으면 "지금"을 말할 수 없다. 가장 긴 연휴보다 길다
-MAX_FAILURES = 3  # 잇달아 이만큼 실패하면 제공처 장애로 보고 나머지는 부르지 않는다
+MAX_FAILURES = 3  # 1분 안에 이만큼 실패하면 제공처 장애로 보고 1분 동안 부르지 않는다
 PAUSE_SECONDS = 60.0
 
 
@@ -50,9 +51,10 @@ class Standings(BaseModel):
 
 
 def is_halted(candles: Sequence[Candle], today: date) -> bool:
-    """멈춘 종목은 옛 가격에 거래량이 0 인 봉이 이어진다. 환율과 일부 지수는 거래량이 늘 0 이라 날짜만 본다"""
-    traded = [c.t for c in candles if c.v] or [c.t for c in candles]
-    return not traded or today - traded[-1] > HALTED
+    """멈춘 종목은 같은 가격에 거래량이 0 인 봉이 날마다 이어진다. 환율과 일부 지수는 거래량이 늘 0 이라 가격도 본다"""
+    moved = [c.t for before, c in pairwise(candles) if c.v or c.c != before.c]
+    last = moved[-1] if moved else candles[0].t
+    return today - last > HALTED
 
 
 class StandingService:
@@ -71,7 +73,7 @@ class StandingService:
         self._batches = Batches("상태 표", self._load, max_codes=1, cache=cache)
         # 제공처의 스레드 풀에서 기다리는 시간은 시한에 든다. 차례가 온 것만 넘긴다
         self._slots = asyncio.Semaphore(concurrency)
-        self._failures = 0  # 잇달아 실패한 수
+        self._failures: list[float] = []  # 최근에 실패한 때
         self._pause = Pause()
 
     async def standings(self, codes: Sequence[str]) -> Standings:
@@ -90,15 +92,7 @@ class StandingService:
         async with self._slots:
             if self._pause.error and self._pause.active(self._clock()):
                 raise self._pause.error
-            try:
-                item = await self._standing(code)
-            except ProviderError as error:
-                self._failures += 1
-                if self._failures >= MAX_FAILURES:
-                    self._failures = 0
-                    self._pause.start(self._clock() + PAUSE_SECONDS, error)
-                raise
-        self._failures = 0
+            item = await self._standing(code)
         return {code: item} if item else {}
 
     async def _standing(self, code: str) -> Standing | None:
@@ -108,6 +102,11 @@ class StandingService:
             daily = await self._source.daily(code, start, today)
         except CandlesNotFoundError:
             return None
+        except ProviderError as error:
+            self._count(error)
+            raise
+        if not daily.candles:  # 없는 종목일 수도 있어 장애로 세지는 않는다
+            raise ProviderError(f"{code} 의 봉이 비어 있다")
         if is_halted(daily.candles, today):
             return None
         found, year = standing([c.c for c in daily.candles]), to_year_range(daily, start)
@@ -118,3 +117,10 @@ class StandingService:
             from_ma60=found.from_ma60,
             from_high=year.from_high if year else None,
         )
+
+    def _count(self, error: ProviderError) -> None:
+        """성공이 섞여도 센다. 시한까지 기다리는 실패가 이어지면 다른 요청도 그만큼 기다린다"""
+        now = self._clock()
+        self._failures = [at for at in self._failures if now - at < PAUSE_SECONDS] + [now]
+        if len(self._failures) >= MAX_FAILURES:
+            self._pause.start(now + PAUSE_SECONDS, error)
