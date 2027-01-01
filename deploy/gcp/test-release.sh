@@ -26,6 +26,8 @@ cat >"$tmp/bin/gcloud" <<'FAKE'
 set -euo pipefail
 slot=${4#chartline-}
 case "$1 $2 $3" in
+  "secrets versions access")
+    cat "$STATE.secret" 2>/dev/null ;;
   "compute ssh "*)
     command=${*: -1}
     sed '/docker image prune/d' | bash -s -- ${command#sudo bash -s -- } ;;
@@ -48,7 +50,7 @@ case "$1 $2 $3" in
 esac
 FAKE
 chmod +x "$tmp/bin/gcloud"
-export PATH="$tmp/bin:$PATH" STATE="$tmp/state" ENV_FILE="$tmp/none" DB_ENV="$tmp/db.env" AUTH_KEY="$tmp/auth.pem"
+export PATH="$tmp/bin:$PATH" STATE="$tmp/state" ENV_FILE="$tmp/env" DB_ENV="$tmp/db.env" AUTH_KEY="$tmp/auth.pem"
 export DRAIN_SECONDS=0 SETTLE_SECONDS=0 POLL_SECONDS=1 HEALTH_TRIES=3 WAIT_SECONDS=30
 
 docker run --detach --name chartline-registry-gcp --publish 127.0.0.1:5001:5000 registry:2 >/dev/null
@@ -70,7 +72,11 @@ only() {
 sql() { docker exec chartline-db psql --username chartline --quiet --tuples-only --no-align --command "$1"; }
 fails() { if ./release.sh "$1"; then echo "실패해야 한다" >&2; exit 1; fi; }
 
+echo "== 설정이 없으면 시작하지 않는다"
+fails "$image:good"
+[ -z "$(ls "$STATE")" ]
 echo "== 처음"
+touch "$ENV_FILE"
 ./release.sh "$image:good"
 only blue
 [ "$(stat --format %a "$DB_ENV" "$AUTH_KEY" | uniq)" = 600 ]
@@ -83,6 +89,32 @@ echo "== 바꾸기"
 ./release.sh "$image:good"
 only green
 [ "$(auth 8002 jwks)" = "$jwks" ] # 배포해도 키가 바뀌지 않는다
+echo "== 설정은 Secret Manager 의 것을 먼저 쓴다"
+setting() { docker exec "chartline-$1" printenv "$2"; }
+echo 'BLS_API_KEY=server' >"$ENV_FILE"
+cat >"$STATE.secret" <<'ENV'
+# 설명
+BLS_API_KEY="a b$(false)=="  # 셸로 실행하지 않는다
+BEA_API_KEY=c==   # 뒤의 설명
+
+ADMIN_SUBJECTS='1,2'
+ENV
+log=$(./release.sh "$image:good" 2>&1)
+only blue
+[ "$(setting blue BLS_API_KEY)" = 'a b$(false)==' ]
+[ "$(setting blue BEA_API_KEY)" = 'c==' ]
+[ "$(setting blue ADMIN_SUBJECTS)" = '1,2' ]
+[[ $log != *'c=='* ]]
+echo "== 설정이 틀리면 값을 찍지 않고 멈춘다"
+echo 'private value' >"$STATE.secret"
+if log=$(./release.sh "$image:good" 2>&1); then echo "실패해야 한다" >&2; exit 1; fi
+[[ $log == *'1번째 줄'* && $log != *private* ]]
+only blue
+echo "== 읽지 못하면 서버의 .env 를 쓴다"
+rm "$STATE.secret"
+./release.sh "$image:good"
+only green
+[ "$(setting green BLS_API_KEY)" = server ]
 echo "== 켜지지 않는 이미지"
 WAIT_SECONDS=3 fails "$image:bad"
 only green

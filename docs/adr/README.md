@@ -54,6 +54,7 @@
 | [0048](0048-tradingview-widgets.md) | 하이일드 스프레드는 TradingView 의 차트 위젯으로 보인다(0043 의 9항을 바꾼다) | 채택 |
 | [0049](0049-community.md) | 로그인한 사람끼리 글과 댓글을 쓰는 게시판을 둔다 | 채택 |
 | [0050](0050-filings-and-news.md) | 종목의 공시는 DART, 뉴스는 네이버 검색에서 받고 키가 있을 때만 켠다 | 채택 |
+| [0052](0052-secret-manager.md) | 서버의 키와 설정은 Secret Manager 의 비밀 하나에 둔다 | 채택 |
 
 ## 템플릿
 

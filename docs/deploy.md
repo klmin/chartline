@@ -83,13 +83,39 @@ cd ~/chartline/deploy/gcp && git pull && ./release.sh ghcr.io/klmin/chartline:<�
 
 **화면 되돌리기.** 되돌리는 PR 을 머지한다
 
-**금리 확률 끄기.** 서버의 `/opt/chartline/deploy/.env` 에 `FED_OUTLOOK_ENABLED=false` 를 넣고 아래처럼 `release.sh` 를 다시 돌린다. 다음 회의의 확률만 빠지고 선물 시세를 받지 않는다(ADR 0040)
+**금리 확률 끄기.** [설정](#설정과-키)에 `FED_OUTLOOK_ENABLED=false` 를 넣는다. 다음 회의의 확률만 빠지고 선물 시세를 받지 않는다(ADR 0040)
 
-**경제 지표 키 넣기.** 같은 파일에 `BLS_API_KEY` 와 `BEA_API_KEY` 를 넣고 `release.sh` 를 다시 돌린다. 없으면 경제 일정 화면에서 그 기관의 지표만 빠진다(ADR 0043)
+**경제 지표 키 넣기.** 설정에 `BLS_API_KEY` 와 `BEA_API_KEY` 를 넣는다. 없으면 경제 일정 화면에서 그 기관의 지표만 빠진다(ADR 0043)
 
-**공시와 뉴스 켜기.** 같은 파일에 `DART_API_KEY`, 그리고 `NAVER_CLIENT_ID` 와 `NAVER_CLIENT_SECRET` 을 넣고 `release.sh` 를 다시 돌린다. 네이버 키는 개발자센터가 아니라 네이버 클라우드의 NAVER API HUB 에서 Application 을 등록해 받는다. 없으면 차트 화면에서 그 칸만 빠진다(ADR 0050)
+**공시와 뉴스 켜기.** 설정에 `DART_API_KEY`, 그리고 `NAVER_CLIENT_ID` 와 `NAVER_CLIENT_SECRET` 을 넣는다. 네이버 키는 개발자센터가 아니라 네이버 클라우드의 NAVER API HUB 에서 Application 을 등록해 받는다. 없으면 차트 화면에서 그 칸만 빠진다(ADR 0050)
 
-**공공데이터포털 키 바꾸기.** 서버에 접속해 `sudo nano /opt/chartline/deploy/.env` 로 고치고, 떠 있는 이미지로 `release.sh` 를 다시 돌린다. 컨테이너를 재시작하는 것으로는 바뀌지 않는다
+**공공데이터포털 키 바꾸기.** 설정의 `DATA_GO_KR_SERVICE_KEY` 를 고친다. 컨테이너를 재시작하는 것으로는 바뀌지 않는다
+
+## 설정과 키
+
+Secret Manager 의 `chartline-env` 에 `이름=값` 을 한 줄에 하나씩 둔다([ADR 0052](adr/0052-secret-manager.md)). 배포할 때만 읽는다.
+
+**옮기기(처음 한 번).** Cloud Shell 에서 한다. 서버의 `.env` 를 그대로 옮기므로 값이 화면에 나오지 않는다
+
+```bash
+cd ~/chartline/deploy/gcp && git pull && export TF_VAR_project=$(gcloud config get-value project) && terraform init -backend-config=bucket=$TF_VAR_project-tfstate && terraform apply
+```
+
+```bash
+gcloud compute ssh chartline --zone=asia-northeast3-a --tunnel-through-iap --command='sudo cat /opt/chartline/deploy/.env' | gcloud secrets versions add chartline-env --data-file=-
+```
+
+**바꾸기.** 콘솔의 [Secret Manager](https://console.cloud.google.com/security/secret-manager) 에서 `chartline-env` 를 열고 **새 버전**을 누른다. 새 버전은 앞의 내용을 이어받지 않으므로 지금 값을 모두 복사해 고친 뒤 넣는다
+
+**적용하기.** GitHub 의 [Actions → Image](https://github.com/klmin/chartline/actions/workflows/image.yml) 에서 **Run workflow** 를 누른다. 10분쯤 걸린다. `deploy-api` 의 로그에 `설정: Secret Manager` 가 나와야 한다. `서버의 .env 를 쓴다` 가 나오면 권한이나 이름이 틀린 것이다
+
+**서버의 `.env` 지우기.** 위 로그를 확인한 뒤 지운다. 남겨 두면 비밀을 읽지 못했을 때 옛 값으로 켜진다
+
+```bash
+gcloud compute ssh chartline --zone=asia-northeast3-a --tunnel-through-iap --command='sudo rm /opt/chartline/deploy/.env'
+```
+
+아래에서 "설정에 넣는다"는 이 비밀을 바꾸고 적용한다는 뜻이다.
 
 ## 로그인
 
@@ -111,9 +137,9 @@ gcloud compute ssh chartline --zone=asia-northeast3-a --tunnel-through-iap --com
 
 ## 커뮤니티
 
-서버의 `/opt/chartline/deploy/.env` 에 `COMMUNITY_ENABLED=true` 를 넣고 떠 있는 이미지로 `release.sh` 를 다시 돌리면 켜진다([ADR 0049](adr/0049-community.md)). 신고를 처리할 사람이 있어야 하므로 아래의 `ADMIN_SUBJECTS` 를 먼저 넣는다.
+[설정](#설정과-키)에 `COMMUNITY_ENABLED=true` 를 넣으면 켜진다([ADR 0049](adr/0049-community.md)). 신고를 처리할 사람이 있어야 하므로 아래의 `ADMIN_SUBJECTS` 를 먼저 넣는다.
 
-감당하지 못할 때는 `COMMUNITY_WRITABLE=false` 를 넣고 다시 돌린다. 읽기, 신고, 지우기만 된다.
+감당하지 못할 때는 `COMMUNITY_WRITABLE=false` 를 넣는다. 읽기, 신고, 지우기만 된다.
 
 ## 방문 통계
 
@@ -134,9 +160,9 @@ https://chart.klmin.dev/admin 에서 관리자만 본다([ADR 0045](adr/0045-vis
    gcloud compute ssh chartline --zone=asia-northeast3-a --tunnel-through-iap --command='sudo docker exec chartline-db psql -U chartline -c "select u.nickname, u.subject, s.created_at from sessions s join users u on u.id = s.user_id order by s.created_at desc limit 3"'
    ```
 
-4. 서버의 `/opt/chartline/deploy/.env` 에 `ADMIN_SUBJECTS=<회원번호>` 를 넣고, 떠 있는 이미지로 `release.sh` 를 다시 돌린다
+4. [설정](#설정과-키)에 `ADMIN_SUBJECTS=<회원번호>` 를 넣는다
 
-**끄기.** 그 줄을 지우고 `release.sh` 를 다시 돌린 뒤 아래 명령으로 비운다. 비우지 않아도 기한에는 지워진다
+**끄기.** 설정에서 그 줄을 지우고 적용한 뒤 아래 명령으로 비운다. 비우지 않아도 기한에는 지워진다
 
 **이 기능이 없는 이미지로 되돌렸을 때.** 지우는 코드도 없어 IP 가 기한 없이 남는다. **되돌린 뒤 꼭 비운다**
 

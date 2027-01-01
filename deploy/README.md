@@ -47,7 +47,7 @@ Cloudflare 에 `chart` A 레코드를 서버의 공인 IP 로 넣는다. 프록�
 sudo git clone https://github.com/klmin/chartline /opt/chartline
 ```
 
-국내 전체 종목을 한글로 찾으려면 공공데이터포털 키를 `/opt/chartline/deploy/.env` 에 넣는다. 없어도 켜진다.
+국내 전체 종목을 한글로 찾으려면 공공데이터포털 키를 `/opt/chartline/deploy/.env` 에 넣는다. 없어도 켜진다. GCP 의 로드 밸런서 구성으로 옮긴 뒤에는 Secret Manager 에 둔다([docs/deploy.md](../docs/deploy.md#설정과-키)).
 
 ```bash
 sudo install -m 600 /dev/null /opt/chartline/deploy/.env && sudo nano /opt/chartline/deploy/.env

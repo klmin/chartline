@@ -9,7 +9,7 @@
 
 | 파일 | 하는 일 |
 |---|---|
-| `*.tf` | 로드 밸런서, 버킷, NAT, 방화벽, GitHub 인증, 디스크 백업 |
+| `*.tf` | 로드 밸런서, 버킷, NAT, 방화벽, GitHub 인증, 디스크 백업, 설정을 두는 비밀 |
 | `release.sh`, `slot.sh` | DB 켜기와 마이그레이션, API 블루그린. 앞의 것은 Actions 나 Cloud Shell 에서, 뒤의 것은 서버 안에서 돈다 |
 | `upload-web.sh` | 화면을 압축해 버킷에 올린다 |
 | `test-upload-web.sh` | 확장자 없는 주소로도 화면이 올라가는지 가짜 gcloud 로 확인한다 |
@@ -64,7 +64,7 @@ gcloud compute instances add-metadata chartline --zone=asia-northeast3-a --metad
 ```
 
 ### 4. 처음 배포
-화면은 이미지에 든 것을 꺼내 올린다.
+설정을 먼저 넣는다([docs/deploy.md](../../docs/deploy.md#설정과-키)). 비밀도 서버의 `.env` 도 없으면 시작하지 않는다. 화면은 이미지에 든 것을 꺼내 올린다.
 
 ```bash
 ./release.sh ghcr.io/klmin/chartline:latest
