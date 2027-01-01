@@ -155,7 +155,9 @@ function Status({
         ) : (
           <>
             <p>시가총액은 하루 한 번 나오고, 우선주는 보통주와 따로 셉니다.</p>
-            <p>PER, PBR, ROE 는 아래 &lsquo;실적&rsquo; 칸에 있습니다.</p>
+            <p>
+              PER, PBR, ROE 는 정기보고서를 받을 수 있는 종목이면 &lsquo;실적&rsquo; 칸에 나옵니다.
+            </p>
           </>
         )}
       </Info>

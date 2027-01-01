@@ -34,7 +34,9 @@ class Financials(BaseModel):
     currency: str
     consolidated: bool = Field(description="거짓이면 자회사를 합치지 않은 값")
     latest: Period | None = Field(description="사업보고서 뒤에 나온 분기·반기보고서")
-    years: list[Period] = Field(description="최근 해부터 3년까지")
+    years: list[Period] = Field(
+        description="최근 해부터 3년까지. 연결 여부나 통화가 최근 보고서와 다르면 빈다"
+    )
     trailing: Results | None = Field(description="최근 12개월")
     per: float | None = Field(description="최근 12개월 순이익 기준. 적자면 null")
     pbr: float | None
@@ -86,7 +88,7 @@ class FinancialsService:
             latest=None
             if latest.kind == "year"
             else _period(latest.year, latest.kind, latest.results, latest.year_ago),
-            years=_years(annual) if annual else [],
+            years=_years(annual) if annual and found.comparable else [],
             trailing=trailing,
             per=value.per,
             pbr=value.pbr,

@@ -1808,7 +1808,7 @@
             "type": "string"
           },
           "years": {
-            "description": "최근 해부터 3년까지",
+            "description": "최근 해부터 3년까지. 연결 여부나 통화가 최근 보고서와 다르면 빈다",
             "items": {
               "$ref": "#/components/schemas/app__services__market__financials__Period"
             },

@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 
+import { ApiError } from "@/lib/api/client";
 import { type Financials as Data, feedQueries } from "@/lib/api/feeds";
 import { growthText, periodText, ratioItems } from "@/lib/financials";
 import { TREND_COLORS } from "@/lib/market-overview";
@@ -30,13 +31,15 @@ export function Financials({ code }: { code: string }) {
         정기보고서의 매출, 영업이익, 순이익입니다. 아래의 작은 글자는 1년 전 같은 기간과 견준
         것입니다. 순이익은 자회사의 다른 주주 몫을 뺀 값이고, PER 과 ROE 는 최근 12개월 순이익으로,
         PER 과 PBR 은 우선주까지 더한 시가총액으로 계산해 다른 곳과 조금 다를 수 있습니다. 은행과
-        보험은 매출이 없을 수 있습니다.
+        보험은 매출이 없을 수 있습니다. 연도와 분기는 회사의 회계연도입니다.
       </InfoTitle>
       {data ? (
         <Report data={data} />
       ) : error && !isFetching ? (
         <p role="alert">
-          실적을 받지 못했습니다.{" "}
+          {error instanceof ApiError && error.status === 429
+            ? "오늘은 실적을 더 받을 수 없습니다. 내일 다시 열어 보세요."
+            : "실적을 받지 못했습니다."}{" "}
           <button type="button" onClick={() => void refetch()}>
             다시 시도
           </button>
@@ -101,6 +104,7 @@ function Report({ data }: { data: Data }) {
         · 출처 {data.source}
         {price_day && ` · 주가 ${price_day}`}
         {!data.consolidated && " · 자회사를 합치지 않은 값"}
+        {currency === "KRW" && !price_day && " · 시가총액을 받지 못해 PER 과 PBR 은 뺐습니다"}
       </p>
     </>
   );

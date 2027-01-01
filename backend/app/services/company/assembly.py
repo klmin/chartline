@@ -59,7 +59,11 @@ def assemble_company(app: Assembly, chart: ChartService) -> StatementService | N
     )
     statements = app.provide(
         "statement_service",
-        lambda: StatementService(dart, TtlCache(ttl_seconds=12 * 3600)) if dart else None,
+        lambda: (
+            StatementService(dart, TtlCache(ttl_seconds=12 * 3600, max_entries=8192))
+            if dart
+            else None
+        ),
     )
     app.provide("news_service", lambda: build_news(app, chart))
     return statements

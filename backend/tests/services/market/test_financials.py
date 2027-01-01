@@ -51,6 +51,14 @@ async def test_interim_and_three_years() -> None:
     assert found.price_day == CAP[1]
 
 
+@pytest.mark.parametrize("more", [{"currency": "USD"}, {"consolidated": False}])
+async def test_years_on_another_basis_are_left_out(more: dict[str, object]) -> None:
+    other = statement(2025, "year", 100, 80, **more)
+    found = await build(CompanyResults(LATEST, other)).financials("005930.KS", "1")
+    assert found is not None
+    assert (found.years, found.trailing, found.per, found.pbr) == ([], None, None, 2.4)
+
+
 async def test_annual_report_is_not_shown_twice() -> None:
     found = await build(CompanyResults(ANNUAL, ANNUAL)).financials("005930.KS", "1")
     assert found is not None

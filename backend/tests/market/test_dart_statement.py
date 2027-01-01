@@ -6,12 +6,13 @@ import httpx2
 import pytest
 from pydantic import SecretStr
 
-from app.market.dart import DartFilings, to_statement
+from app.market.dart import DartFilings
+from app.market.dart_statement import to_statement
 from app.market.http import ProviderError
 from app.market.schemas import Results
 
 from .fakes import http_with
-from .test_dart import CODES, KEY
+from .test_dart import CODES, KEY, archive
 
 
 def row(division: str, account_id: str, name: str, *amounts: str) -> dict[str, str]:
@@ -89,7 +90,73 @@ def test_single_statement_with_its_own_account_names() -> None:
 
 def test_unknown_owner_share_is_not_guessed() -> None:
     rows = [r for r in INCOME if "OwnersOfParent" not in r["account_id"]]
-    assert to_statement({"list": rows}, 2025, "year", True).results.net is None
+    assert net_of(*rows[:3], rows[3]) is None
+
+
+def net_of(*rows: dict[str, str]) -> float | None:
+    return to_statement({"list": list(rows)}, 2025, "year", True).results.net
+
+
+NET = row("IS", "ifrs-full_ProfitLoss", "당기순이익", "1,000")
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "지배기업 소유주지분에 대한 기본주당순이익",
+        "지배기업의 소유주에게 귀속되는 주당순이익(손실)",
+        "지배기업의 소유주에게 귀속되는 총포괄이익",
+    ],
+)
+def test_per_share_and_comprehensive_income_are_not_the_net_income(name: str) -> None:
+    assert net_of(NET, row("IS", CUSTOM, name, "7")) in (1000, None)
+    assert net_of(*INCOME, row("IS", CUSTOM, name, "7")) == 2
+
+
+def test_comprehensive_split_alone_leaves_the_net_share_unknown() -> None:
+    assert net_of(NET, row("IS", CUSTOM, "지배기업 소유주지분", "777")) is None
+
+
+@pytest.mark.parametrize(
+    "name", ["지배주주지분 당기순이익", "지배기업의 소유주에게 귀속되는 당기순이익(손실)"]
+)
+def test_owners_share_by_name(name: str) -> None:
+    assert (
+        net_of(NET, row("IS", CUSTOM, name, "900"), row("IS", CUSTOM, "소수주주지분", "100")) == 900
+    )
+
+
+def test_old_name_of_other_owners_is_also_a_split() -> None:
+    assert net_of(NET, row("IS", CUSTOM, "소수주주지분", "100")) is None
+
+
+def test_every_period_comes_from_one_row() -> None:
+    rows = [
+        row("IS", CUSTOM, "매출액", "9", "", "9", "", "9"),
+        row("IS", "ifrs-full_Revenue", "영업수익", "30", "", "20"),
+    ]
+    found = to_statement({"list": rows}, 2025, "year", True)
+    assert [r.revenue for r in (found.results, found.year_ago, found.two_years_ago)] == [
+        30,
+        20,
+        None,
+    ]
+
+
+@pytest.mark.parametrize(
+    ("account_id", "name", "expected"),
+    [
+        (CUSTOM, "영업손익", -5),
+        (CUSTOM, "I. 영업이익 (손실)", -5),
+        (CUSTOM, "2) 영업이익", -5),
+        ("ifrs-full_ProfitLossFromOperatingActivities", "영업활동", -5),
+        (CUSTOM, "영업손실", None),  # 부호를 알 수 없다
+        (CUSTOM, "영업외이익", None),
+    ],
+)
+def test_operating_income_names(account_id: str, name: str, expected: float | None) -> None:
+    found = to_statement({"list": [row("IS", account_id, name, "-5")]}, 2025, "year", True)
+    assert found.results.operating == expected
 
 
 @pytest.mark.parametrize("body", [{}, {"list": []}, {"list": [{"sj_div": "IS"}]}, {"list": None}])
@@ -101,12 +168,13 @@ def test_rejects_other_shapes(body: Any) -> None:
 class Server:
     def __init__(self, answers: dict[str, Any]) -> None:
         self.answers = answers
+        self.codes = CODES
         self.asked: list[dict[str, str]] = []
         self.source = DartFilings(http_with(self.handle), SecretStr(KEY))
 
     def handle(self, request: httpx2.Request) -> httpx2.Response:
         if request.url.path.endswith("corpCode.xml"):
-            return httpx2.Response(200, content=CODES)
+            return httpx2.Response(200, content=self.codes)
         params = dict(request.url.params)
         self.asked.append(params)
         return httpx2.Response(200, json=self.answers[params["fs_div"]])
@@ -114,7 +182,7 @@ class Server:
 
 async def test_falls_back_to_the_company_alone() -> None:
     server = Server({"CFS": {"status": "013"}, "OFS": {"status": "000", "list": INCOME}})
-    found = await server.source.statement("005930", 2026, "q3")
+    found = await server.source.statement("00126380", 2026, "q3")
 
     assert found is not None
     assert not found.consolidated
@@ -128,15 +196,26 @@ async def test_falls_back_to_the_company_alone() -> None:
     }
 
 
-async def test_no_report_and_not_a_company() -> None:
+async def test_no_report() -> None:
     server = Server({"CFS": {"status": "013"}, "OFS": {"status": "013"}})
-    assert await server.source.statement("005930", 2026, "q3") is None
-    assert await server.source.statement("069500", 2026, "q3") is None
+    assert await server.source.statement("00126380", 2026, "q3") is None
     assert len(server.asked) == 2
+
+
+async def test_who_reports_by_the_year() -> None:
+    server = Server({})
+    server.codes = archive(
+        ("00126380", "005930"), ("00000002", "330590", "롯데위탁관리부동산투자회사")
+    )
+    reporters = [
+        await server.source.reporter(code) for code in ("005930", "005935", "069500", "330590")
+    ]
+    assert reporters == ["00126380", "00126380", None, None]
+    assert server.asked == []
 
 
 async def test_provider_failure_does_not_show_the_key() -> None:
     server = Server({"CFS": {"status": "020", "message": KEY}})
     with pytest.raises(ProviderError) as caught:
-        await server.source.statement("005930", 2026, "q3")
+        await server.source.statement("00126380", 2026, "q3")
     assert KEY not in str(caught.value)

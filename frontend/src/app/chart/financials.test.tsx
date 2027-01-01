@@ -33,14 +33,14 @@ const DATA = {
   price_day: "2026-12-30",
 };
 
-function show(code: string, filings: boolean, status = 200) {
+function show(code: string, filings: boolean, status = 200, body: object = DATA) {
   const asked: string[] = [];
   vi.stubGlobal(
     "fetch",
     vi.fn(async (url: URL) => {
       asked.push(url.pathname);
       if (url.pathname === "/api/feeds") return Response.json({ filings, news: false });
-      return status === 200 ? Response.json(DATA) : new Response(null, { status });
+      return status === 200 ? Response.json(body) : new Response(null, { status });
     }),
   );
   const client = new QueryClient({ defaultOptions: { queries: { retryDelay: 0 } } });
@@ -84,4 +84,20 @@ it("보고서를 내지 않는 종목은 자리를 만들지 않고, 장애면 �
   cleanup();
   show("005930.KS", true, 502);
   expect(await screen.findByRole("button", { name: "다시 시도" })).toBeTruthy();
+});
+
+it("하루 한도를 넘으면 내일 오라고 한다", async () => {
+  show("005930.KS", true, 429);
+  expect((await screen.findByRole("alert")).textContent).toContain("오늘은");
+});
+
+it("시가총액을 모르거나 통화와 기준이 다르면 알린다", async () => {
+  show("005930.KS", true, 200, { ...DATA, per: null, pbr: null, price_day: null });
+  expect(await screen.findByText(/PER 과 PBR 은 뺐습니다/)).toBeTruthy();
+  cleanup();
+  const foreign = { ...DATA, currency: "CNY", consolidated: false, price_day: null };
+  show("900140.KS", true, 200, foreign);
+  expect(await screen.findByText(/자회사를 합치지 않은 값/)).toBeTruthy();
+  expect(screen.queryByText(/뺐습니다/)).toBeNull();
+  expect(screen.getByText(/250,000,000,000,000 CNY/)).toBeTruthy();
 });

@@ -134,6 +134,10 @@ async def test_company_cap_adds_every_class_of_the_company() -> None:
     assert await service.company_cap("999999.KS") is None
     assert await RankingService({}).company_cap("005930.KS") is None
 
+    source.all.side_effect = ProviderError("장애")
+    down = RankingService({"kr": kr_market(source)})
+    assert await down.company_cap("005930.KS") is None
+
 
 async def test_korea_breadth_counts_traded_stocks_by_market() -> None:
     day = date(2026, 12, 30)
