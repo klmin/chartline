@@ -1,3 +1,5 @@
+"use client";
+
 import { CN, EU, HK, JP, KR, US } from "country-flag-icons/react/1x1";
 import { useState, type ReactElement } from "react";
 

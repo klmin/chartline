@@ -38,7 +38,9 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
           {children}
           <footer className="site-note">
             시세는 Yahoo Finance 에서 받으며 늦거나 빠질 수 있습니다. 규칙으로 계산한 참고값이며
-            투자 권유가 아닙니다. <Link href="/about">chartline 소개</Link>
+            투자 권유가 아닙니다. <Link href="/stocks">주요 종목</Link>
+            {" · "}
+            <Link href="/about">chartline 소개</Link>
             {" · "}
             <Link href="/privacy">개인정보 처리방침</Link>
             {/* 라이선스가 요구하는 NOTICE 원문과 링크. 차트 안의 로고를 끈 대신 늘 보인다 */}

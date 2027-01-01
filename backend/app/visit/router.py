@@ -31,6 +31,8 @@ class Page(StrEnum):
     COMPARE = "/compare"
     SECTORS = "/sectors"
     RANKING = "/ranking"
+    STOCKS = "/stocks"
+    STOCK = "/stocks/[slug]"
     CALENDAR = "/calendar"
     RISK = "/risk"
     COMMUNITY = "/community"

@@ -3473,6 +3473,8 @@
           "/compare",
           "/sectors",
           "/ranking",
+          "/stocks",
+          "/stocks/[slug]",
           "/calendar",
           "/risk",
           "/community",

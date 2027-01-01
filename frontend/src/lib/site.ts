@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 export const SITE_URL = "https://chart.klmin.dev";
 export const SITE_NAME = "chartline";
 
-/** 검색에 내보내는 화면. 여기에 한 줄을 넣으면 사이트맵에도 들어간다. 종목마다 주소가 다른 차트와 비교는 넣지 않는다(ADR 0046) */
+/** 검색에 내보내는 화면. 여기에 한 줄을 넣으면 사이트맵에도 들어간다. 종목마다 주소가 다른 차트와 비교는 넣지 않는다(ADR 0046). 종목 화면은 stocks.ts 에 있다 */
 export const PAGES = {
   "/": {
     title: "chartline - 지지선, 저항선, 분할매수 가격을 보는 주식 차트",
@@ -19,6 +19,11 @@ export const PAGES = {
     title: "미국·국내 주식 거래대금, 거래량, 시가총액 순위",
     description:
       "미국과 국내 주식의 거래대금, 거래량, 시가총액 상위 100개를 현재가, 등락률과 함께 봅니다. 종목을 누르면 차트로 이어집니다.",
+  },
+  "/stocks": {
+    title: "주요 종목 - 국내·미국 주식과 ETF",
+    description:
+      "삼성전자, SK하이닉스, 엔비디아, 애플, SCHD 처럼 많이 찾는 국내·미국 주식과 ETF 를 업종별로 모았습니다. 종목마다 어떤 회사인지와 시세, 배당, 실적 발표일을 봅니다.",
   },
   "/calendar": {
     title: "증시 일정 달력 - CPI, 고용, FOMC 발표일과 휴장일",
@@ -44,8 +49,13 @@ export const PAGES = {
 
 export type PagePath = keyof typeof PAGES;
 
-export function pageMetadata(path: PagePath): Metadata {
-  const { title, description } = PAGES[path];
+export const pageMetadata = (path: PagePath) => metadataOf(path, PAGES[path]);
+
+/** 검색에 내보내는 화면의 제목, 설명, 대표 주소 */
+export function metadataOf(
+  path: string,
+  { title, description }: { title: string; description: string },
+): Metadata {
   return {
     title: path === "/" ? { absolute: title } : title,
     description,
