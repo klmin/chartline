@@ -409,7 +409,14 @@ function draw(
   ) => {
     const s: ISeriesApi<SeriesType> = api.addSeries(
       LineSeries,
-      { color, lineWidth: 1, priceLineVisible: false, lastValueVisible: false, ...options },
+      {
+        color,
+        crosshairMarkerBackgroundColor: color, // 빈 자리 앞의 투명한 점에서도 표시점이 보인다
+        lineWidth: 1,
+        priceLineVisible: false,
+        lastValueVisible: false,
+        ...options,
+      },
       pane,
     );
     bind((c) => s.setData(toLineData(c.candles, values(c) ?? [])));

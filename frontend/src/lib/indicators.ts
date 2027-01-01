@@ -182,14 +182,19 @@ export function basisText(toggles: Toggles, params: IndicatorParams = {}): strin
     .join(" · ");
 }
 
-/** 지표 값을 캔들 날짜에 맞춘다. null(워밍업 전·정의 없음)은 빈 자리로 둬 선이 끊기게 한다 */
+/**
+ * 지표 값을 캔들 날짜에 맞춘다. null(워밍업 전·정의 없음)인 곳에서는 선이 끊긴다.
+ * 라이브러리는 빈 자리의 앞뒤 점을 잇고 그 구간을 앞 점의 색으로 그린다. 그래서 빈 자리 바로 앞 점을 투명하게 둔다
+ */
 export function toLineData(
   candles: readonly Candle[],
   values: readonly (number | null)[],
 ): (LineData | WhitespaceData)[] {
   return candles.map((c, i) => {
     const value = values[i];
-    return value == null ? { time: barTime(c.t) } : { time: barTime(c.t), value };
+    const time = barTime(c.t);
+    if (value == null) return { time };
+    return values[i + 1] === null ? { time, value, color: "transparent" } : { time, value };
   });
 }
 
