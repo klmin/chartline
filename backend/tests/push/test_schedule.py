@@ -159,6 +159,31 @@ async def test_stops_asking_when_everything_fails(morning: Morning) -> None:
     assert morning.schedules.asked == codes[:MAX_FAILURES]
 
 
+async def test_broken_symbols_do_not_block_the_rest(morning: Morning) -> None:
+    broken = [f"A{chr(65 + i)}" for i in range(MAX_FAILURES)]
+    await morning.join(*broken, "VZ")
+    morning.schedules.failing = set(broken)
+    morning.schedules.dividends = {"VZ": FRIDAY}
+    assert await morning.check() == []
+    assert len(await morning.check()) == 1
+
+
+async def test_sends_nothing_when_noon_passes_while_asking(morning: Morning) -> None:
+    await morning.join("VZ")
+    morning.schedules.dividends = {"VZ": FRIDAY}
+    morning.now += timedelta(hours=2, minutes=59)
+    ask = morning.schedules.schedule
+
+    async def slow(codes: Sequence[str]) -> EarningsSchedule:
+        morning.now += timedelta(minutes=2)
+        return await ask(codes)
+
+    morning.schedules.schedule = slow  # type: ignore[method-assign]
+    assert await morning.check() == []
+    [person] = await morning.store.people(Topic.SCHEDULE)
+    assert person.devices[0].told == []
+
+
 async def test_does_not_repeat_what_was_refused(morning: Morning) -> None:
     await morning.join("VZ")
     morning.schedules.dividends = {"VZ": FRIDAY}

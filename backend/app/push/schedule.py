@@ -86,6 +86,7 @@ class ScheduleWatch:
         self._schedules = schedules
         self._sender = Sender(store, push)
         self._now = now
+        self._resume = ""  # 막혀서 멈췄으면 다음 확인은 이 종목부터 묻는다
 
     async def run(self) -> None:
         while True:
@@ -101,10 +102,8 @@ class ScheduleWatch:
         await self._sender.finish()
 
     async def check(self) -> None:
-        now = self._now().astimezone(SEOUL)
-        today = now.date()
-        if not OPENS <= now.time() < CLOSES or today.weekday() >= 5:
-            return  # 주말은 어느 일정의 전 거래일도 아니다
+        if (today := self._today()) is None:
+            return
         people = await self._store.people(Topic.SCHEDULE)
         codes: set[str] = set()
         sound: list[Person] = []
@@ -113,22 +112,31 @@ class ScheduleWatch:
                 codes.update(followed(person))
                 sound.append(person)
         events = await self._events(codes, today)
+        if self._today() != today:  # 일정을 받는 사이 정오가 지났다
+            return
         for person in sound:
             with one_person():
                 await self._deliver(person, events, today)
+
+    def _today(self) -> date | None:
+        """지금이 알릴 때면 오늘. 주말은 어느 일정의 전 거래일도 아니다"""
+        now = self._now().astimezone(SEOUL)
+        return now.date() if OPENS <= now.time() < CLOSES and now.weekday() < 5 else None
 
     async def _events(self, codes: Iterable[str], today: date) -> list[Event]:
         """오늘 알릴 것. 받지 못한 종목은 다음 확인에서 다시 묻는다.
         화면과 함께 쓰는 자리를 하나만 차지하게 한 종목씩 묻는다"""
         found: list[Event] = []
         failures = 0
-        for code in sorted(codes):
+        # 늘 실패하는 종목이 뒤의 종목을 계속 막지 않게 멈췄던 곳부터 돈다
+        for code in sorted(codes, key=lambda code: (code < self._resume, code)):
             [item] = (await self._schedules.schedule([code])).items
             found += [
                 event for event in events_of(item) if previous_trading_day(code, event.day) == today
             ]
             failures = failures + 1 if item.failed else 0
             if failures >= MAX_FAILURES:
+                self._resume = code
                 break
         return sorted(found, key=lambda event: event.key)
 

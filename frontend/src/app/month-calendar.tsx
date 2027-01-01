@@ -103,11 +103,10 @@ function Month({ releases, holidays, bea_dates_missing, today }: Schedule & { to
       </table>
       <Chosen day={shown} items={items} exported={upcoming} />
       {shown && upcoming && items.length > 0 && <Export day={shown} items={items} />}
-      {!empty && (
-        <div className="schedule-push">
-          <PushSwitch topic="schedule" />
-        </div>
-      )}
+      {/* 종목을 다 지워도 켜 둔 것을 끌 수 있게 늘 둔다 */}
+      <div className="schedule-push">
+        <PushSwitch topic="schedule" />
+      </div>
       {bea_dates_missing && <p role="status">GDP와 PCE 발표일을 받지 못해 달력에 없습니다.</p>}
       {loading && <p role="status">실적 발표일과 배당락일을 받는 중…</p>}
       {failed && (
