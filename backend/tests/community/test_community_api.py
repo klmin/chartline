@@ -82,11 +82,11 @@ def site() -> Site:
 WRITES: list[tuple[str, str, dict[str, Any] | None]] = [
     ("POST", "/posts", POST),
     ("POST", "/posts/7/comments", {"user_id": ME, "body": "댓글"}),
-    ("PUT", "/posts/7/vote", {"value": 1}),
-    ("POST", "/posts/7/reports", {"reason": "spam"}),
-    ("POST", "/comments/7/reports", {"reason": "spam"}),
-    ("DELETE", "/posts/7", None),
-    ("DELETE", "/comments/7", None),
+    ("PUT", "/posts/7/vote", {"user_id": ME, "value": 1}),
+    ("POST", "/posts/7/reports", {"user_id": ME, "reason": "spam"}),
+    ("POST", "/comments/7/reports", {"user_id": ME, "reason": "spam"}),
+    ("DELETE", f"/posts/7?user_id={ME}", None),
+    ("DELETE", f"/comments/7?user_id={ME}", None),
 ]
 
 
@@ -111,7 +111,7 @@ def test_writes(site: Site) -> None:
 
     posted = me.post("/api/community/posts", json=POST | {"symbol": "brk-b"})
     commented = me.post("/api/community/posts/9/comments", json={"user_id": ME, "body": " 댓글 "})
-    voted = me.put("/api/community/posts/9/vote", json={"value": -1})
+    voted = me.put("/api/community/posts/9/vote", json={"user_id": ME, "value": -1})
 
     assert (posted.status_code, posted.json()) == (201, {"id": 9})
     assert (commented.status_code, commented.json()) == (201, {"id": 5})
@@ -154,8 +154,15 @@ def test_longest_post_fits_in_the_body_limit(site: Site) -> None:
     assert response.status_code == 201
 
 
-def test_other_account_in_another_tab(site: Site) -> None:
-    assert site.browser("you").post("/api/community/posts", json=POST).status_code == 401
+@pytest.mark.parametrize(("method", "path", "body"), WRITES)
+def test_other_account_in_another_tab(
+    site: Site, method: str, path: str, body: dict[str, Any] | None
+) -> None:
+    """화면에는 me 가 보이는데 쿠키는 you 다"""
+    response = site.browser("you").request(method, f"/api/community{path}", json=body)
+
+    assert response.status_code == 401
+    assert not site.store.mock_calls
 
 
 def test_too_fast(site: Site) -> None:
@@ -175,7 +182,9 @@ def test_too_fast(site: Site) -> None:
 def test_store_errors(site: Site, error: Exception, status: int) -> None:
     site.store.vote.side_effect = error
 
-    response = site.browser("you").put("/api/community/posts/7/vote", json={"value": 1})
+    response = site.browser("me").put(
+        "/api/community/posts/7/vote", json={"user_id": ME, "value": 1}
+    )
 
     assert response.status_code == status
 
@@ -252,8 +261,9 @@ def test_who_can_delete(site: Site, session: str | None, mine: bool, can_delete:
 
 
 def test_admin_deletes_anything(site: Site) -> None:
-    site.browser("me").delete("/api/community/posts/7")
-    site.browser("admin").delete("/api/community/comments/8")
+    site.browser("me").delete(f"/api/community/posts/7?user_id={ME}")
+    admin = USERS["admin"].id
+    site.browser("admin").delete(f"/api/community/comments/8?user_id={admin}")
 
     assert [call.args for call in site.store.remove.await_args_list] == [
         (Target.POST, 7, USERS["me"].id),

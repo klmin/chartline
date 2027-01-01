@@ -11,7 +11,7 @@ function Signal() {
   const code = useSearchParams().get("code");
   const symbol = path === "/chart" ? code : null;
   useEffect(() => {
-    if (path !== "/admin") sendVisit(path, symbol);
+    if (!path.startsWith("/admin")) sendVisit(path, symbol);
   }, [path, symbol]);
   return null;
 }

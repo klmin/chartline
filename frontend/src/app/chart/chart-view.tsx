@@ -56,6 +56,7 @@ import { MinuteView } from "./minute-chart";
 import { MonthlyReturns } from "./monthly-returns";
 import { NotePanel } from "./note-panel";
 import { PriceChart, type PriceChartHandle } from "./price-chart";
+import { SymbolPosts } from "../community/symbol-posts";
 import { SymbolInfo } from "./symbol-info";
 import { WatchButton } from "./watch-button";
 import { YearRange } from "./year-range";
@@ -371,6 +372,7 @@ function SymbolChart({ code }: { code: string }) {
             )}
             <NotePanel key={`note-${symbolCode}`} code={symbolCode} known={close !== undefined} />
           </PerAccount>
+          {data && <SymbolPosts code={symbolCode} />}
           {hasLines && interval !== "1d" && (
             <p className="muted">금액선은 봉을 바꿔도 일봉으로 계산합니다.</p>
           )}

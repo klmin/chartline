@@ -245,7 +245,8 @@ main.home > .aside {
   }
 
   .top-bar nav a {
-    padding: 8px 6px;
+    padding: 8px clamp(3px, 1.2vw, 6px);
+    font-size: clamp(13px, 3.5vw, 14px);
     white-space: nowrap;
   }
 
@@ -2137,7 +2138,7 @@ main:not(.home) > .symbol-search {
   margin-top: 16px;
 }
 
-.modal .primary {
+:is(.modal, form) .primary {
   border-color: var(--accent);
   background: var(--accent-soft);
   color: var(--accent);

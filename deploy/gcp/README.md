@@ -12,6 +12,7 @@
 | `*.tf` | 로드 밸런서, 버킷, NAT, 방화벽, GitHub 인증, 디스크 백업 |
 | `release.sh`, `slot.sh` | DB 켜기와 마이그레이션, API 블루그린. 앞의 것은 Actions 나 Cloud Shell 에서, 뒤의 것은 서버 안에서 돈다 |
 | `upload-web.sh` | 화면을 압축해 버킷에 올린다 |
+| `test-upload-web.sh` | 확장자 없는 주소로도 화면이 올라가는지 가짜 gcloud 로 확인한다 |
 | `test-release.sh` | 블루그린을 가짜 gcloud 와 실제 컨테이너로 돌려 본다 |
 
 ## 처음 한 번
