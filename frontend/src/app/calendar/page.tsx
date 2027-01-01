@@ -31,7 +31,7 @@ const LINKS = [
 export default function CalendarPage() {
   return (
     <main className="home calendar">
-      <h1 className="visually-hidden">경제 일정</h1>
+      <h1 className="visually-hidden">일정</h1>
       <EconomicCalendar />
       <OutsideLinks links={LINKS} />
     </main>

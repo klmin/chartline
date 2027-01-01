@@ -3,9 +3,10 @@
 import asyncio
 import time
 from collections.abc import Awaitable, Callable, Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from datetime import UTC, date, datetime, timedelta
 from typing import Literal
+from zoneinfo import ZoneInfo
 
 from pydantic import BaseModel, Field
 
@@ -19,6 +20,7 @@ from app.analysis.economy import (
 )
 from app.market import bls_schedule
 from app.market.fomc import MEETINGS, Meeting
+from app.market.holidays import HOLIDAYS, Country
 from app.market.http import ProviderError
 from app.market.port import PolicyRateHistorySource, ReleaseDateSource, SeriesSource
 from app.market.schemas import PolicyRate
@@ -35,6 +37,8 @@ AFTER_RELEASE_SECONDS = 60.0
 
 AHEAD = timedelta(days=75)  # 회의가 가장 뜸한 때(11월 → 1월)에도 다음 회의가 든다
 FOMC = "FOMC(연준 금리 결정)"
+SEOUL = ZoneInfo("Asia/Seoul")
+HOLIDAYS_UNTIL = date(max(item.day for item in HOLIDAYS).year, 12, 31)
 
 type Agency = Literal["bls", "bea"]
 type Group = Literal["labor", "pce", "gdp"]  # 한 번의 요청으로 받는 묶음
@@ -159,8 +163,21 @@ class RateDecision(BaseModel):
     change_bp: int
 
 
+class MarketHoliday(BaseModel):
+    day: date = Field(description="현지 날짜")
+    country: Country
+    name: str
+    early_close: bool = Field(description="쉬지 않고 일찍 닫는다")
+
+
 class EconomicCalendar(BaseModel):
     events: list[ReleaseDate] = Field(description="앞으로 75일, 가까운 순")
+    releases: list[ReleaseDate] = Field(
+        description="한국 날짜로 이번 달 1일부터 휴장일 표의 마지막 달까지. 지난 것도 있다"
+    )
+    holidays: list[MarketHoliday] = Field(
+        description="한국과 미국 주식시장이 쉬는 평일. 범위는 releases 와 같다"
+    )
     bea_dates_missing: bool = Field(description="GDP·PCE 발표일을 받지 못해 events 에 없다")
     bls_dates_checked_on: date
     indicators: list[Indicator] = Field(description="API 키가 없는 기관의 지표는 들어 있지 않다")
@@ -254,8 +271,16 @@ class EconomyService:
             self._decision.get_or_none(), *(part.get_or_none() for part in self._groups.values())
         )
         now = self._now()
+        releases = _releases(bea_dates or {})
+        first = now.astimezone(SEOUL).date().replace(day=1)
         return EconomicCalendar(
-            events=_events(now, bea_dates or {}),
+            events=[event for event in releases if now < event.at <= now + AHEAD],
+            releases=[
+                event
+                for event in releases
+                if first <= event.at.astimezone(SEOUL).date() <= HOLIDAYS_UNTIL
+            ],
+            holidays=[MarketHoliday(**asdict(item)) for item in HOLIDAYS if item.day >= first],
             bea_dates_missing=bea_dates is None,
             bls_dates_checked_on=bls_schedule.CHECKED_ON,
             indicators=[
@@ -297,18 +322,14 @@ class EconomyService:
         return last_decision(now, rates)
 
 
-def _events(now: datetime, bea_dates: Mapping[str, list[datetime]]) -> list[ReleaseDate]:
+def _releases(bea_dates: Mapping[str, list[datetime]]) -> list[ReleaseDate]:
+    """아는 발표와 금리 결정 모두. 지난 것도 있다"""
     dates = {
         FOMC: [m.ends_at for m in MEETINGS if m.decides],
         **bls_schedule.RELEASES,
         **bea_dates,
     }
-    events = [
-        ReleaseDate(name=name, at=at)
-        for name, days in dates.items()
-        for at in days
-        if now < at <= now + AHEAD
-    ]
+    events = [ReleaseDate(name=name, at=at) for name, days in dates.items() for at in days]
     return sorted(events, key=lambda event: event.at)
 
 

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 
 import type { EconomicCalendar as Calendar, Indicator } from "@/lib/api/economy";
@@ -32,6 +32,8 @@ const CALENDAR: Calendar = {
     name: day === 0 ? "CPI(소비자물가)" : `지표 ${day}`,
     at: `2027-01-${13 + day}T08:30:00-05:00`,
   })),
+  releases: [],
+  holidays: [],
   bea_dates_missing: false,
   bls_dates_checked_on: "2026-12-31",
   indicators: [CPI, GDP],
@@ -61,7 +63,11 @@ async function renderCard(changes: Partial<Calendar> | null) {
   if (changes) await screen.findByText("최근 결과");
 }
 const region = (name: string) => screen.getByRole("region", { name }).textContent;
-const rows = () => screen.getAllByRole("row").map((row) => row.textContent);
+const results = () => within(screen.getByRole("region", { name: "최근 결과" }));
+const rows = () =>
+  results()
+    .getAllByRole("row")
+    .map((row) => row.textContent);
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
@@ -114,7 +120,7 @@ it("쓴 기관의 정해진 문구와 받은 때를 보인다", async () => {
   cleanup();
 
   await renderCard({ indicators: [] }); // 키가 없으면 지표만 빠진다
-  expect(screen.queryByRole("table")).toBeNull();
+  expect(results().queryByRole("table")).toBeNull();
   expect(region("최근 결과")).not.toMatch(/BLS|BEA/);
   expect(region("최근 결과")).toContain("0.25%p 인상");
 });
@@ -132,6 +138,12 @@ it("받지 못한 것만 비우거나 전의 값을 보인다", async () => {
   expect(screen.getByText("마지막 결정을 받지 못했습니다.")).toBeTruthy();
   expect(rows()[1]).toContain("전에 받은 값입니다3.7%");
   expect(rows()[2]).toContain("받지 못했습니다––");
+});
+
+it("달력의 자료가 없는 옛 응답이면 달력만 뺀다", async () => {
+  await renderCard({ releases: undefined, holidays: undefined });
+  expect(screen.queryByRole("region", { name: "월 달력" })).toBeNull();
+  expect(region("다가오는 일정")).toContain("CPI");
 });
 
 it("실패하면 알린다", async () => {

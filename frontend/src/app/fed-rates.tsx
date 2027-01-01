@@ -155,7 +155,7 @@ function Releases({ releases, bea_dates_missing }: Pick<Rates, "releases" | "bea
       </ul>
       {bea_dates_missing && <p>GDP와 PCE 발표일을 받지 못했습니다.</p>}
       <p className="muted">
-        지난 값과 그 뒤의 일정은 <Link href="/calendar">경제 일정</Link>에 있습니다.
+        지난 값과 그 뒤의 일정은 <Link href="/calendar">일정</Link>에 있습니다.
       </p>
     </>
   );

@@ -15,11 +15,13 @@ import { changeText, koreaTimeText } from "@/lib/fed-rates";
 import { useKoreaToday } from "@/lib/hooks/use-today";
 
 import { InfoTitle } from "./info";
+import { MonthCalendar } from "./month-calendar";
 import { NewYorkFedNotice } from "./new-york-fed-notice";
+import { PerAccount } from "./per-account";
 
 const SHOWN = 8; // 먼저 보이는 일정의 수
 
-/** 미국 지표의 발표 일정과 최근 값(ADR 0043). 제공처마다 따로 받아, 못 받은 칸만 비운다 */
+/** 월 달력(ADR 0057)과 미국 지표의 발표 일정, 최근 값(ADR 0043). 제공처마다 따로 받아, 못 받은 칸만 비운다 */
 export function EconomicCalendar() {
   const { data, error, errorUpdateCount } = useQuery(economyQueries.calendar());
   const failed = error !== null || (!data && errorUpdateCount > 0);
@@ -35,6 +37,12 @@ export function EconomicCalendar() {
     );
   return (
     <>
+      {/* 배포하는 동안 옛 서버가 답하면 달력의 자료가 없다 */}
+      {data.holidays && (
+        <PerAccount>
+          <MonthCalendar {...data} />
+        </PerAccount>
+      )}
       <Events {...data} failed={failed} />
       <Results {...data} />
     </>
