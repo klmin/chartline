@@ -37,6 +37,7 @@ export function VisitReport() {
     <main className={styles.page}>
       <header>
         <h1>방문 통계</h1>
+        <Link href="/admin/community">신고 처리</Link>
         <div role="group" aria-label="기간" className="segments">
           {PERIODS.map((period) => (
             <button

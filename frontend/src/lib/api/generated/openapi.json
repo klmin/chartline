@@ -2899,6 +2899,9 @@
           "/ranking",
           "/calendar",
           "/risk",
+          "/community",
+          "/community/post",
+          "/community/write",
           "/about",
           "/privacy",
           "기타"
