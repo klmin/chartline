@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 
 from app.core.db import transaction
 from app.market.http import ProviderError
-from app.push.store import DEVICES_MAX, Device, PushStore
+from app.push.store import DEVICES_MAX, Device, PushStore, Topic
 from app.push.watch import QUIET_SECONDS, PriceWatch
 from app.push.webpush import Sent, Target, WebPush
 from app.services.market.overview import OverviewQuote
@@ -58,7 +58,7 @@ class Phone:
         self.free = asyncio.Event()
         self.free.set()
 
-    async def send(self, target: Target, message: dict[str, Any]) -> Sent:
+    async def send(self, target: Target, message: dict[str, Any], keep: int = 0) -> Sent:
         await self.free.wait()
         self.got.append((target.endpoint, message["title"]))
         return self.answer
@@ -194,7 +194,7 @@ async def test_forgets_a_browser_that_is_gone(world: World) -> None:
     await world.minute()
     world.quotes.prices, world.phone.answer = {"AAPL": 111}, Sent.GONE
     await world.minute()
-    assert await world.store.people() == []
+    assert await world.store.people(Topic.PRICES) == []
 
 
 async def test_closed_markets_are_asked_less(world: World) -> None:
@@ -223,10 +223,10 @@ async def test_a_browser_belongs_to_the_last_person(world: World) -> None:
     await world.minute()
     second = await world.join("shared")
 
-    [person] = await world.store.people()
+    [person] = await world.store.people(Topic.PRICES)
     assert (person.id, person.devices[0].waiting) == (second, [])
     await world.store.remove("shared", first)  # 남의 것은 끄지 못한다
-    assert len(await world.store.people()) == 1
+    assert len(await world.store.people(Topic.PRICES)) == 1
 
 
 async def test_coming_back_keeps_what_it_waits_for(world: World) -> None:
@@ -234,20 +234,20 @@ async def test_coming_back_keeps_what_it_waits_for(world: World) -> None:
     await world.write(me, price(110))
     await world.minute()
     await world.store.add(me, "sid", Target("phone", "p", "a"))
-    [person] = await world.store.people()
+    [person] = await world.store.people(Topic.PRICES)
     assert person.devices[0].waiting == ["AAPL 110"]
 
 
 async def test_old_and_excess_browsers_are_removed(world: World) -> None:
     await world.join(*(f"d{n}" for n in range(DEVICES_MAX + 2)))
-    [person] = await world.store.people()
+    [person] = await world.store.people(Topic.PRICES)
     assert len(person.devices) == DEVICES_MAX
     async with transaction(world.engine) as connection:
         await connection.execute(
             text("update push_subscriptions set seen_at = now() - interval '91 days'")
         )
     await world.store.purge()
-    assert await world.store.people() == []
+    assert await world.store.people(Topic.PRICES) == []
 
 
 async def test_a_slow_push_server_delays_nobody_and_is_waited_for_at_the_end(world: World) -> None:
@@ -304,11 +304,11 @@ async def test_a_login_ended_by_the_auth_server_ends_its_alerts(world: World) ->
     await world.store.add(me, "other", Target("pc", "p", "a"))
     sessions = SessionStore(world.engine)
     await sessions.revoke(LogoutNotice("i", str(me), "sid"))
-    [person] = await world.store.people()
+    [person] = await world.store.people(Topic.PRICES)
     assert [device.target.endpoint for device in person.devices] == ["pc"]
     assert not await world.store.add(me, "sid", Target("late", "p", "a"))
     await sessions.revoke(LogoutNotice("i", str(me), None))
-    assert await world.store.people() == []
+    assert await world.store.people(Topic.PRICES) == []
 
 
 async def test_gives_up_on_slow_quotes(world: World, monkeypatch: pytest.MonkeyPatch) -> None:

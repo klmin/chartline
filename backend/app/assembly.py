@@ -38,7 +38,7 @@ def create_lifespan(settings: Settings) -> Callable[[FastAPI], AbstractAsyncCont
             assemble_market(assembly, chart, statements)
             assemble_economy(assembly)
             app.state.push = await stack.enter_async_context(
-                open_push(settings, app.state.quote_service)
+                open_push(settings, app.state.quote_service, app.state.earnings_schedule_service)
             )
             yield
 

@@ -82,7 +82,15 @@ def reply(status: int) -> Callable[[httpx2.Request], httpx2.Response]:
 
 @pytest.mark.parametrize(
     ("status", "expected"),
-    [(201, Sent.OK), (404, Sent.GONE), (410, Sent.GONE), (302, Sent.FAILED), (429, Sent.FAILED)],
+    [
+        (201, Sent.OK),
+        (404, Sent.GONE),
+        (410, Sent.GONE),
+        (302, Sent.REFUSED),
+        (403, Sent.REFUSED),
+        (429, Sent.FAILED),
+        (503, Sent.FAILED),
+    ],
 )
 async def test_tells_a_gone_browser_from_a_failure(status: int, expected: Sent) -> None:
     async with httpx2.AsyncClient(transport=httpx2.MockTransport(reply(status))) as http:

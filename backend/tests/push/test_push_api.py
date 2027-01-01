@@ -6,7 +6,7 @@ from httpx2 import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from app.push.push import Push
-from app.push.store import PushStore
+from app.push.store import PushStore, Topic
 from tests.push.test_webpush import AUTH, THEIRS
 from tests.user.test_data_api import app, guest, me, user_id
 
@@ -31,17 +31,17 @@ async def body(client: AsyncClient, **changes: Any) -> dict[str, Any]:
 async def test_on_and_off(store: PushStore, me: AsyncClient) -> None:
     assert (await me.get(PUSH)).json() == {"public_key": "KEY"}
     assert (await me.put(PUSH, json=await body(me))).status_code == 204
-    [person] = await store.people()
+    [person] = await store.people(Topic.PRICES)
     assert person.devices[0].target.endpoint == ENDPOINT
 
     assert (await me.post(f"{PUSH}/off", json={"endpoint": ENDPOINT})).status_code == 204
-    assert await store.people() == []
+    assert await store.people(Topic.PRICES) == []
 
 
 async def test_erasing_my_data_erases_the_browser(store: PushStore, me: AsyncClient) -> None:
     await me.put(PUSH, json=await body(me))
     await me.delete("/api/me", params={"user_id": await user_id(me)})
-    assert await store.people() == []
+    assert await store.people(Topic.PRICES) == []
 
 
 @pytest.mark.parametrize(
@@ -82,3 +82,9 @@ async def test_off_without_a_key(app: FastAPI, me: AsyncClient) -> None:
 async def test_refuses_a_large_body(store: PushStore, guest: AsyncClient) -> None:
     for send, path in ((guest.put, PUSH), (guest.post, f"{PUSH}/off")):
         assert (await send(path, content=b" " * 10_000)).status_code == 413
+
+
+async def test_chooses_what_to_get(store: PushStore, me: AsyncClient) -> None:
+    await me.put(PUSH, json=await body(me, topics={"prices": False, "schedule": True}))
+    assert await store.people(Topic.PRICES) == []
+    assert len(await store.people(Topic.SCHEDULE)) == 1

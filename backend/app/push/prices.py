@@ -69,7 +69,7 @@ def price_text(code: str, price: float) -> str:
     return f"{whole}.{decimals}" if decimals else whole
 
 
-def _shorten(lines: list[str]) -> str:
+def shorten(lines: list[str]) -> str:
     """앞에서부터 들어가는 데까지"""
     sizes = accumulate(len(line.encode()) + 1 for line in lines)
     shown = lines[: sum(size <= BODY_BYTES for size in sizes)]
@@ -89,7 +89,7 @@ def message(person: Person, hits: Iterable[tuple[str, Item]]) -> dict[str, str]:
     first = min(f"{code} {price_text(code, item['price'])}" for code, item in found)
     return {
         "title": lines[0] if alone else f"내 가격 {len(lines)}개 도달",
-        "body": "" if alone else _shorten(lines),
+        "body": "" if alone else shorten(lines),
         "code": found[0][0],
         "tag": f"{first} {len(lines)}",  # 화면도 같은 값으로 띄워 하나로 합쳐진다
     }

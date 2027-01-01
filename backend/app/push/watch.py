@@ -3,17 +3,16 @@
 import asyncio
 import logging
 import time
-from collections.abc import Callable, Coroutine, Iterable, Iterator
-from contextlib import contextmanager
+from collections.abc import Callable, Iterable
 from datetime import UTC, datetime, timedelta
 from itertools import batched
-from typing import Any
 
 from app.core.db import DbError
 from app.market.http import ProviderError
 from app.push.prices import key_of, mark_reached, message, watched
-from app.push.store import Device, Person, PushStore
-from app.push.webpush import Sent, WebPush
+from app.push.sender import Sender, one_person
+from app.push.store import Device, Person, PushStore, Topic
+from app.push.webpush import WebPush
 from app.services.market.overview import OverviewQuote
 from app.services.market.quotes import MAX_CODES, QuoteService
 from app.user.data import UserDataStore
@@ -27,19 +26,6 @@ QUIET = timedelta(minutes=30)  # 이만큼 값이 그대로면 장이 끝난 것
 QUIET_SECONDS = 300.0
 PURGE_SECONDS = 3600.0
 QUOTE_SECONDS = 10.0  # 시세를 받는 동안 화면의 요청이 기다린다. 야후가 느리면 이번은 넘긴다
-SENDS_AT_ONCE = 10
-FINISH_SECONDS = 5.0
-
-
-@contextmanager
-def _one_person() -> Iterator[None]:
-    """한 사람의 잘못된 값이 다른 사람의 알림까지 막지 않게 한다"""
-    try:
-        yield
-    except DbError:
-        raise
-    except Exception:
-        log.exception("한 사람의 알림을 확인하지 못했다")
 
 
 class PriceWatch:
@@ -54,15 +40,13 @@ class PriceWatch:
         now: Callable[[], datetime] = lambda: datetime.now(UTC),
     ) -> None:
         self._store = store
+        self._sender = Sender(store, push)
         self._data = data
         self._quotes = quotes
-        self._push = push
         self._clock = clock
         self._now = now
         self._due: dict[str, float] = {}  # 종목 → 다음에 볼 때
         self._purge_at = clock()
-        self._sending: set[asyncio.Task[None]] = set()
-        self._slots = asyncio.Semaphore(SENDS_AT_ONCE)
 
     async def run(self) -> None:
         while True:
@@ -75,29 +59,25 @@ class PriceWatch:
             await asyncio.sleep(CHECK_SECONDS)
 
     async def finish(self) -> None:
-        """보내던 것을 마저 보낸다. 이미 보낸 것으로 적혀 있어 여기서 버리면 다시 가지 않는다"""
-        if self._sending:
-            _, late = await asyncio.wait(self._sending, timeout=FINISH_SECONDS)
-            for task in late:
-                task.cancel()
+        await self._sender.finish()
 
     async def check(self) -> None:
         if self._clock() >= self._purge_at:
             await self._store.purge()
             self._purge_at = self._clock() + PURGE_SECONDS
-        people = await self._store.people()
+        people = await self._store.people(Topic.PRICES)
         # 방금 적은 가격은 다음에 본다. 시세가 1분 캐시라 적기 전의 값일 수 있다
         known = {p.id: {key for device in p.devices for key in device.waiting} for p in people}
         codes: set[str] = set()
         sound: list[Person] = []
         for person in people:
-            with _one_person():
+            with one_person():
                 await self._deliver(person)
                 codes.update(watched(person))
                 sound.append(person)
         prices = await self._prices(codes)
         for person in sound:
-            with _one_person():
+            with one_person():
                 await self._mark(person, known[person.id], prices)
 
     async def _mark(self, person: Person, known: set[str], prices: dict[str, float]) -> None:
@@ -128,25 +108,8 @@ class PriceWatch:
             devices.append(Device(device.target, waiting))
             hits = [reached[key] for key in device.waiting if key in reached]
             if hits:
-                self._start(self._send(device, message(person, hits)))
+                self._sender.start(device, message(person, hits))
         person.devices = devices
-
-    def _start(self, work: Coroutine[Any, Any, None]) -> None:
-        """느린 푸시 서버가 다른 사람의 확인을 늦추지 않게 따로 보낸다"""
-        task = asyncio.create_task(work)
-        self._sending.add(task)
-        task.add_done_callback(self._sending.discard)
-
-    async def _send(self, device: Device, text: dict[str, str]) -> None:
-        async with self._slots:
-            sent = await self._push.send(device.target, text)
-        if sent is Sent.GONE:
-            try:
-                await self._store.remove(device.target.endpoint)
-            except DbError as error:
-                log.warning("끊긴 기기를 지우지 못했다: %s", error)  # 다음에 보낼 때 다시 안다
-        elif sent is Sent.FAILED:
-            log.warning("알림을 보내지 못했다")  # 주소는 그 기기를 가리키므로 적지 않는다
 
     async def _prices(self, codes: Iterable[str]) -> dict[str, float]:
         """볼 때가 된 종목의 현재가. 오래 기다린 것부터. 받지 못한 종목은 뺀다"""

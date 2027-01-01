@@ -18,6 +18,7 @@ import {
   monthWeeks,
 } from "@/lib/month-calendar";
 
+import { PushSwitch } from "./chart/push-switch";
 import { InfoTitle } from "./info";
 import { SymbolName } from "./symbol-name";
 
@@ -102,6 +103,11 @@ function Month({ releases, holidays, bea_dates_missing, today }: Schedule & { to
       </table>
       <Chosen day={shown} items={items} exported={upcoming} />
       {shown && upcoming && items.length > 0 && <Export day={shown} items={items} />}
+      {!empty && (
+        <div className="schedule-push">
+          <PushSwitch topic="schedule" />
+        </div>
+      )}
       {bea_dates_missing && <p role="status">GDP와 PCE 발표일을 받지 못해 달력에 없습니다.</p>}
       {loading && <p role="status">실적 발표일과 배당락일을 받는 중…</p>}
       {failed && (

@@ -1384,6 +1384,13 @@ export interface components {
             /** @description 52주 최고·최저. 봉 종류와 상관없이 일봉으로 구한다. 받은 봉이 52주를 덮지 못하면 null */
             year_range: components["schemas"]["YearRange"] | null;
         };
+        /** Chosen */
+        Chosen: {
+            /** Prices */
+            prices: boolean;
+            /** Schedule */
+            schedule: boolean;
+        };
         /** CommentItem */
         CommentItem: {
             author: components["schemas"]["Author"] | null;
@@ -3131,6 +3138,8 @@ export interface components {
             /** Endpoint */
             endpoint: string;
             keys: components["schemas"]["Keys"];
+            /** @description 이 기기로 받을 것. 없으면 전에 고른 것을 두고, 처음이면 가격만 */
+            topics?: components["schemas"]["Chosen"] | null;
             /**
              * User Id
              * Format: uuid

@@ -698,6 +698,25 @@
         "title": "Chart",
         "type": "object"
       },
+      "Chosen": {
+        "additionalProperties": false,
+        "properties": {
+          "prices": {
+            "title": "Prices",
+            "type": "boolean"
+          },
+          "schedule": {
+            "title": "Schedule",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "prices",
+          "schedule"
+        ],
+        "title": "Chosen",
+        "type": "object"
+      },
       "CommentItem": {
         "properties": {
           "author": {
@@ -5045,6 +5064,17 @@
           },
           "keys": {
             "$ref": "#/components/schemas/Keys"
+          },
+          "topics": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Chosen"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "이 기기로 받을 것. 없으면 전에 고른 것을 두고, 처음이면 가격만"
           },
           "user_id": {
             "description": "화면이 아는 사람",

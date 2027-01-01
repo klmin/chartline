@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-import { keepPush, pushOwner, startPush, stopPush } from "@/lib/push";
+import { keepPush, pushOwner, pushTopics, startPush, stopPush } from "@/lib/push";
 
 import { PushSwitch } from "./push-switch";
 
@@ -75,15 +75,16 @@ afterEach(() => {
   vi.clearAllMocks();
   delete (navigator as { serviceWorker?: unknown }).serviceWorker;
   act(() => pushOwner.update(() => null));
+  act(() => pushTopics.update(() => ({ prices: true, schedule: false })));
   localStorage.clear();
 });
 
-const show = () =>
+const show = (topic: "prices" | "schedule" = "prices") =>
   render(
     <QueryClientProvider
       client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
     >
-      <PushSwitch />
+      <PushSwitch topic={topic} />
     </QueryClientProvider>,
   );
 const button = () => screen.findByRole("button", { name: "꺼 놔도 알리기" });
@@ -97,7 +98,12 @@ it("켜면 이 브라우저를 서버에 알리고, 끄면 둘 다에서 지운�
     [
       "PUT",
       "/api/me/push",
-      { user_id: "me", endpoint: ENDPOINT, keys: { p256dh: "p", auth: "a" } },
+      {
+        user_id: "me",
+        endpoint: ENDPOINT,
+        keys: { p256dh: "p", auth: "a" },
+        topics: { prices: true, schedule: false },
+      },
     ],
   ]);
 
@@ -174,7 +180,7 @@ it("이어 가는 중에 끄면 끈 것으로 끝난다", async () => {
 it("푸시 서버가 답하지 않으면 기다리다 그만둔다", async () => {
   vi.useFakeTimers();
   subscribe.mockReturnValueOnce(new Promise(() => {}));
-  const started = expect(startPush("me")).rejects.toThrow();
+  const started = expect(startPush("me", "prices")).rejects.toThrow();
   await vi.advanceTimersByTimeAsync(10_000);
   await started;
   vi.useRealTimers();
@@ -210,4 +216,28 @@ it("다른 사람이 로그인하거나 로그아웃하면 연결이 안 돼도 
 
   await stopPush(); // 켜지 않은 사람의 로그아웃에서는 아무것도 부르지 않는다
   expect(sent).toHaveLength(1);
+});
+
+it("가격 알림을 켜 둔 채 일정을 켜고 끄면 가격 알림은 남는다", async () => {
+  pushOwner.update(() => "me"); // 고르기 전에 켠 사람
+  subscription = subscribed(KEY);
+  const chosen = () => sent.map(([, , body]) => (body as { topics?: object }).topics);
+  show("schedule");
+  const schedule = await screen.findByRole("button", { name: "내 종목 일정 미리 알리기" });
+  expect(schedule.getAttribute("aria-pressed")).toBe("false");
+
+  server.down = true;
+  fireEvent.click(schedule);
+  await screen.findByText(/켜지 못했습니다/);
+  expect([pushOwner.current().value, subscription === null]).toEqual(["me", false]);
+
+  server.down = false;
+  fireEvent.click(schedule);
+  await screen.findByText(/전 거래일 아침 8시 30분쯤/);
+  await keepPush("me");
+  fireEvent.click(schedule);
+  await waitFor(() => expect(schedule.getAttribute("aria-pressed")).toBe("false"));
+  const both = { prices: true, schedule: true };
+  expect(chosen()).toEqual([both, both, both, { prices: true, schedule: false }]);
+  expect(subscription).not.toBeNull();
 });
