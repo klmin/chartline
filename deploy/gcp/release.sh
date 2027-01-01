@@ -16,7 +16,7 @@ on_vm() { gcloud compute ssh "$vm" --tunnel-through-iap --quiet --ssh-key-expire
 start() {
   local settings=''
   if settings=$(gcloud secrets versions access latest --secret=chartline-env 2>/dev/null | base64 --wrap=0) && [ -n "$settings" ]; then
-    echo "설정: Secret Manager"
+    echo "설정: Secret Manager 에서 읽었다"
   else
     settings=''
     echo "설정: Secret Manager 에서 읽지 못해 서버의 .env 를 쓴다"

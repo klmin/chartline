@@ -95,21 +95,33 @@ cd ~/chartline/deploy/gcp && git pull && ./release.sh ghcr.io/klmin/chartline:<�
 
 Secret Manager 의 `chartline-env` 에 `이름=값` 을 한 줄에 하나씩 둔다([ADR 0052](adr/0052-secret-manager.md)). 배포할 때만 읽는다.
 
-**옮기기(처음 한 번).** Cloud Shell 에서 한다. 서버의 `.env` 를 그대로 옮기므로 값이 화면에 나오지 않는다
+**옮기기(처음 한 번).** Cloud Shell 에서 한다. 키 값은 화면에 나오지 않는다
 
-```bash
-cd ~/chartline/deploy/gcp && git pull && export TF_VAR_project=$(gcloud config get-value project) && terraform init -backend-config=bucket=$TF_VAR_project-tfstate && terraform apply
-```
+1. 비밀을 만든다. API 를 켠 직후라 실패하면 1~2분 뒤 다시 한다. `terraform: command not found` 가 나오면 [설치](../deploy/gcp/README.md#1-만들기)부터 한다
 
-```bash
-gcloud compute ssh chartline --zone=asia-northeast3-a --tunnel-through-iap --command='sudo cat /opt/chartline/deploy/.env' | gcloud secrets versions add chartline-env --data-file=-
-```
+   ```bash
+   cd ~/chartline/deploy/gcp && git pull && export PATH=~/bin:$PATH TF_VAR_project=$(gcloud config get-value project) && terraform init -backend-config=bucket=$TF_VAR_project-tfstate && terraform apply
+   ```
+
+2. 서버의 `.env` 를 그대로 옮긴다
+
+   ```bash
+   gcloud compute ssh chartline --zone=asia-northeast3-a --tunnel-through-iap --command='sudo cat /opt/chartline/deploy/.env' | gcloud secrets versions add chartline-env --data-file=-
+   ```
+
+3. 온전히 옮겨졌는지 본다. `같다` 가 나와야 한다. 아니면 2번을 다시 한다
+
+   ```bash
+   a=$(gcloud compute ssh chartline --zone=asia-northeast3-a --tunnel-through-iap --command='sudo cat /opt/chartline/deploy/.env'); b=$(gcloud secrets versions access latest --secret=chartline-env); [ -n "$a" ] && [ "$a" = "$b" ] && echo 같다 || echo 다르다; unset a b
+   ```
 
 **바꾸기.** 콘솔의 [Secret Manager](https://console.cloud.google.com/security/secret-manager) 에서 `chartline-env` 를 열고 **새 버전**을 누른다. 새 버전은 앞의 내용을 이어받지 않으므로 지금 값을 모두 복사해 고친 뒤 넣는다
 
-**적용하기.** GitHub 의 [Actions → Image](https://github.com/klmin/chartline/actions/workflows/image.yml) 에서 **Run workflow** 를 누른다. 10분쯤 걸린다. `deploy-api` 의 로그에 `설정: Secret Manager` 가 나와야 한다. `서버의 .env 를 쓴다` 가 나오면 권한이나 이름이 틀린 것이다
+**적용하기.** GitHub 의 [Actions → Image](https://github.com/klmin/chartline/actions/workflows/image.yml) 에서 **Run workflow** 를 누른다. 10분쯤 걸린다. `deploy-api` 가 성공하고 로그에 `설정: Secret Manager 에서 읽었다` 가 나와야 한다. `서버의 .env 를 쓴다` 가 나오면 권한이나 이름이 틀린 것이다. 실패하거나 취소되면 다음 머지가 대신 해 주지 않으니 다시 누른다
 
-**서버의 `.env` 지우기.** 위 로그를 확인한 뒤 지운다. 남겨 두면 비밀을 읽지 못했을 때 옛 값으로 켜진다
+이 방법은 늘 `main` 을 배포한다. API 를 되돌려 둔 동안이나 급할 때는 Cloud Shell 에서 떠 있는 이미지로 `release.sh` 를 돌린다([API 되돌리기](#운영)의 명령)
+
+**서버의 `.env` 지우기.** 3번에서 `같다` 를 보고, 적용해서 위 로그까지 확인한 뒤 지운다. 지운 뒤에는 `git pull` 하지 않은 옛 `release.sh` 를 쓰지 않는다. 키 없이 켜진다. 남겨 두면 비밀을 읽지 못했을 때 옛 값으로 켜진다
 
 ```bash
 gcloud compute ssh chartline --zone=asia-northeast3-a --tunnel-through-iap --command='sudo rm /opt/chartline/deploy/.env'

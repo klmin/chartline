@@ -878,6 +878,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/symbols/{code}/minutes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Minutes
+         * @description 최근 하루는 5분봉, 5일은 15분봉, 한 달은 60분봉(ADR 0051)
+         */
+        get: operations["get_minutes_api_symbols__code__minutes_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/symbols/{code}/monthly-returns": {
         parameters: {
             query?: never;
@@ -1916,6 +1936,46 @@ export interface components {
             user: components["schemas"]["Account"] | null;
         };
         /**
+         * MinuteBar
+         * @description 분봉 하나(ADR 0051)
+         */
+        MinuteBar: {
+            /** C */
+            c: number;
+            /** H */
+            h: number;
+            /** L */
+            l: number;
+            /** O */
+            o: number;
+            /**
+             * T
+             * Format: date-time
+             * @description 봉이 시작한 시각. 거래소의 시차가 붙어 있다
+             */
+            t: string;
+            /**
+             * V
+             * @description 모르면 null
+             */
+            v: number | null;
+        };
+        /** MinuteChart */
+        MinuteChart: {
+            /**
+             * Bars
+             * @description 오래된 것부터. 정규장만 있고 배당은 반영하지 않았다. 최근 거래가 없으면 빈다
+             */
+            bars: components["schemas"]["MinuteBar"][];
+            /**
+             * Minutes
+             * @description 봉 하나의 길이(분)
+             */
+            minutes: number;
+            /** Source */
+            source: string;
+        };
+        /**
          * MonthSummary
          * @description 해마다의 같은 달을 모은 값. 아직 끝나지 않은 달은 넣지 않는다
          */
@@ -2676,6 +2736,11 @@ export interface components {
          * @enum {string}
          */
         Sort: "latest" | "likes" | "views";
+        /**
+         * Span
+         * @enum {string}
+         */
+        Span: "1d" | "5d" | "1mo";
         /**
          * State
          * @enum {string}
@@ -5045,6 +5110,54 @@ export interface operations {
                 };
             };
             /** @description 제공처 장애 */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_minutes_api_symbols__code__minutes_get: {
+        parameters: {
+            query?: {
+                span?: components["schemas"]["Span"];
+            };
+            header?: never;
+            path: {
+                /** @description 시세 코드(005930.KS, AAPL) */
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MinuteChart"];
+                };
+            };
+            /** @description 없는 종목 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description 시세 제공처 장애 */
             502: {
                 headers: {
                     [name: string]: unknown;

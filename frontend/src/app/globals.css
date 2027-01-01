@@ -693,6 +693,14 @@ button:disabled {
 }
 
 /* 차트 안에 겹치면 좁은 화면에서 최고가 글자를 가린다 */
+.price-chart .minute-info {
+  min-height: 3em; /* 폰에서 두 줄이 될 때 차트가 밀리지 않는다 */
+  margin: 0;
+  padding: 0 8px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
 .price-chart ul {
   display: flex;
   flex-wrap: wrap;

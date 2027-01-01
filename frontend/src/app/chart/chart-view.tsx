@@ -52,6 +52,7 @@ import { PerAccount } from "../per-account";
 import { HoldingPanel } from "./holding-panel";
 import { LinesPanel } from "./lines-panel";
 import { MyPricesPanel } from "./my-prices";
+import { MinuteView } from "./minute-chart";
 import { MonthlyReturns } from "./monthly-returns";
 import { NotePanel } from "./note-panel";
 import { PriceChart, type PriceChartHandle } from "./price-chart";
@@ -100,6 +101,7 @@ function SymbolChart({ code }: { code: string }) {
     recentStart(today),
   );
   const symbolCode = code.toUpperCase();
+  const [minutes, setMinutes] = useState(false); // 분봉을 보는 중. 지표와 금액선이 없어 다른 종목까지 이어 가지 않는다
   const { item, receivedAt } = useQuote(symbolCode, !!received || !isNotFound(error));
   const data = useMemo(() => (received ? withQuote(received, item) : undefined), [received, item]);
 
@@ -160,7 +162,7 @@ function SymbolChart({ code }: { code: string }) {
         <Link href={compareHref([code])} className="button">
           다른 종목과 비교
         </Link>
-        {data && <p className="muted">{sourceText(data)}</p>}
+        {data && <p className="muted">{sourceText(data, minutes)}</p>}
       </header>
       {close !== undefined && data?.symbol.kind === "stock" && (
         <SymbolInfo
@@ -174,28 +176,39 @@ function SymbolChart({ code }: { code: string }) {
       <div ref={layout} className="chart-layout">
         <section aria-label="차트" className="card" data-loading={loading}>
           <div className="tools">
-            <div role="group" aria-label="기간" className="segments">
-              {VIEW_RANGES.map((r) => (
-                <button
-                  key={r.key}
-                  type="button"
-                  aria-pressed={r.key === range}
-                  onClick={() => select(r.key)}
-                >
-                  {r.label}
-                </button>
-              ))}
-            </div>
+            {!minutes && (
+              <div role="group" aria-label="기간" className="segments">
+                {VIEW_RANGES.map((r) => (
+                  <button
+                    key={r.key}
+                    type="button"
+                    aria-pressed={r.key === range}
+                    onClick={() => select(r.key)}
+                  >
+                    {r.label}
+                  </button>
+                ))}
+              </div>
+            )}
             <div role="group" aria-label="봉" className="segments">
+              <button
+                type="button"
+                aria-label="분봉"
+                aria-pressed={minutes}
+                onClick={() => setMinutes(true)}
+              >
+                분
+              </button>
               {INTERVALS.map(({ key, label, bar }) => (
                 <button
                   key={key}
                   type="button"
                   aria-label={bar}
-                  aria-pressed={key === interval}
-                  onClick={() =>
-                    setSettings((s) => ({ ...s, interval: key, range: rangeOf(key, s.range) }))
-                  }
+                  aria-pressed={!minutes && key === interval}
+                  onClick={() => {
+                    setMinutes(false);
+                    setSettings((s) => ({ ...s, interval: key, range: rangeOf(key, s.range) }));
+                  }}
                 >
                   {label}
                 </button>
@@ -203,58 +216,62 @@ function SymbolChart({ code }: { code: string }) {
             </div>
             {/* 좁은 화면에서는 한 줄로 두고 옆으로 민다 */}
             <div className="options">
-              <button
-                type="button"
-                aria-pressed={log}
-                className="toggle"
-                onClick={() => setSettings((s) => ({ ...s, log: !s.log }))}
-              >
-                로그 눈금
-              </button>
-              {data?.turnover && (
-                <button
-                  type="button"
-                  aria-pressed={turnover}
-                  className="toggle"
-                  onClick={() => setSettings((s) => ({ ...s, turnover: !s.turnover }))}
-                >
-                  거래대금 막대
-                </button>
-              )}
-              {!!data?.dividends.length && (
-                <button
-                  type="button"
-                  aria-pressed={dividends}
-                  className="toggle"
-                  onClick={() => setSettings((s) => ({ ...s, dividends: !s.dividends }))}
-                >
-                  배당락일
-                </button>
-              )}
-              {hasEarnings && (
-                <button
-                  type="button"
-                  aria-pressed={settings.earnings}
-                  className="toggle"
-                  onClick={() => setSettings((s) => ({ ...s, earnings: !s.earnings }))}
-                >
-                  실적 발표일
-                </button>
-              )}
-              {paid !== undefined && (
-                <button
-                  type="button"
-                  aria-pressed={cost}
-                  className="toggle"
-                  onClick={() => setSettings((s) => ({ ...s, cost: !s.cost }))}
-                >
-                  산 가격 선
-                </button>
-              )}
-              {data && data.candles.length > 0 && (
-                <button type="button" onClick={() => priceChart.current?.save()}>
-                  이미지 저장
-                </button>
+              {!minutes && (
+                <>
+                  <button
+                    type="button"
+                    aria-pressed={log}
+                    className="toggle"
+                    onClick={() => setSettings((s) => ({ ...s, log: !s.log }))}
+                  >
+                    로그 눈금
+                  </button>
+                  {data?.turnover && (
+                    <button
+                      type="button"
+                      aria-pressed={turnover}
+                      className="toggle"
+                      onClick={() => setSettings((s) => ({ ...s, turnover: !s.turnover }))}
+                    >
+                      거래대금 막대
+                    </button>
+                  )}
+                  {!!data?.dividends.length && (
+                    <button
+                      type="button"
+                      aria-pressed={dividends}
+                      className="toggle"
+                      onClick={() => setSettings((s) => ({ ...s, dividends: !s.dividends }))}
+                    >
+                      배당락일
+                    </button>
+                  )}
+                  {hasEarnings && (
+                    <button
+                      type="button"
+                      aria-pressed={settings.earnings}
+                      className="toggle"
+                      onClick={() => setSettings((s) => ({ ...s, earnings: !s.earnings }))}
+                    >
+                      실적 발표일
+                    </button>
+                  )}
+                  {paid !== undefined && (
+                    <button
+                      type="button"
+                      aria-pressed={cost}
+                      className="toggle"
+                      onClick={() => setSettings((s) => ({ ...s, cost: !s.cost }))}
+                    >
+                      산 가격 선
+                    </button>
+                  )}
+                  {data && data.candles.length > 0 && (
+                    <button type="button" onClick={() => priceChart.current?.save()}>
+                      이미지 저장
+                    </button>
+                  )}
+                </>
               )}
               <FullscreenButton target={layout} />
             </div>
@@ -264,57 +281,63 @@ function SymbolChart({ code }: { code: string }) {
               {loading && "불러오는 중…"}
             </span>
           </div>
-          {missing.length > 0 && <p role="status">{missingText(missing)}</p>}
-          {error && data && (
-            <p role="status">
-              {clipped
-                ? "전체 기간을 받지 못해 최근 봉만 보입니다. 5분마다 다시 시도합니다."
-                : "새 시세를 받지 못해 마지막으로 받은 차트를 보입니다."}
-            </p>
-          )}
-          {error && !data ? (
-            <p role="alert">{errorMessage(error, "차트를 불러오지 못했습니다")}</p>
-          ) : !data ? (
-            <p>불러오는 중…</p>
-          ) : data.candles.length === 0 ? (
-            <p>시세가 없습니다</p>
+          {minutes ? (
+            <MinuteView code={symbolCode} precision={precision} />
           ) : (
             <>
-              {data.year_range && (
-                <YearRange range={data.year_range} close={close} precision={precision} />
-              )}
-              <PriceChart
-                ref={priceChart}
-                chart={data}
-                view={view}
-                log={log}
-                turnover={turnover}
-                dividends={dividends}
-                earnings={settings.earnings ? earnings?.days : undefined}
-                lines={lines}
-                mine={drawnPrices}
-                precision={precision}
-              />
-              {settings.earnings && hasEarnings && (
-                <p className="muted">
-                  실적 발표일은 최근 약 5년 반입니다. 장이 끝난 뒤에 발표하면 가격은 다음 봉에서
-                  움직일 수 있습니다. 국내 종목의 잠정 실적은 들어 있지 않습니다. 출처{" "}
-                  {earnings.source}
+              {missing.length > 0 && <p role="status">{missingText(missing)}</p>}
+              {error && data && (
+                <p role="status">
+                  {clipped
+                    ? "전체 기간을 받지 못해 최근 봉만 보입니다. 5분마다 다시 시도합니다."
+                    : "새 시세를 받지 못해 마지막으로 받은 차트를 보입니다."}
                 </p>
               )}
-              {lines.length + drawnPrices.length > 0 && (
+              {error && !data ? (
+                <p role="alert">{errorMessage(error, "차트를 불러오지 못했습니다")}</p>
+              ) : !data ? (
+                <p>불러오는 중…</p>
+              ) : data.candles.length === 0 ? (
+                <p>시세가 없습니다</p>
+              ) : (
+                <>
+                  {data.year_range && (
+                    <YearRange range={data.year_range} close={close} precision={precision} />
+                  )}
+                  <PriceChart
+                    ref={priceChart}
+                    chart={data}
+                    view={view}
+                    log={log}
+                    turnover={turnover}
+                    dividends={dividends}
+                    earnings={settings.earnings ? earnings?.days : undefined}
+                    lines={lines}
+                    mine={drawnPrices}
+                    precision={precision}
+                  />
+                  {settings.earnings && hasEarnings && (
+                    <p className="muted">
+                      실적 발표일은 최근 약 5년 반입니다. 장이 끝난 뒤에 발표하면 가격은 다음 봉에서
+                      움직일 수 있습니다. 국내 종목의 잠정 실적은 들어 있지 않습니다. 출처{" "}
+                      {earnings.source}
+                    </p>
+                  )}
+                  {lines.length + drawnPrices.length > 0 && (
+                    <p className="muted">
+                      가격축의 이름표는 겹치면 일부만 보입니다. 모든 가격은 표와 보유 칸에 있습니다.
+                    </p>
+                  )}
+                </>
+              )}
+              {/* 금액선·지표는 참고값이다 — 계산 근거를 함께 보여 준다(AGENTS.md) */}
+              {basisText(toggles, indicatorParams) && (
                 <p className="muted">
-                  가격축의 이름표는 겹치면 일부만 보입니다. 모든 가격은 표와 보유 칸에 있습니다.
+                  계산({intervalOf(shown ?? interval).bar}): {basisText(toggles, indicatorParams)}.
+                  받을 수 있는 첫 봉부터 계산한다.
                 </p>
               )}
             </>
-          )}
-          {/* 금액선·지표는 참고값이다 — 계산 근거를 함께 보여 준다(AGENTS.md) */}
-          {basisText(toggles, indicatorParams) && (
-            <p className="muted">
-              계산({intervalOf(shown ?? interval).bar}): {basisText(toggles, indicatorParams)}. 받을
-              수 있는 첫 봉부터 계산한다.
-            </p>
           )}
         </section>
         <aside aria-label="지표와 금액선">
@@ -406,11 +429,11 @@ function SymbolChart({ code }: { code: string }) {
 }
 
 /** "KOSPI · 일봉 · 수정주가 · 출처 yfinance" */
-function sourceText({ symbol, interval, adjusted, source }: Chart): string {
+function sourceText({ symbol, interval, adjusted, source }: Chart, minutes: boolean): string {
   return [
     symbol.market,
-    intervalOf(interval).bar,
-    adjusted ? "수정주가" : "원주가",
+    minutes ? "분봉" : intervalOf(interval).bar,
+    adjusted && !minutes ? "수정주가" : "원주가",
     `출처 ${source}`,
   ]
     .filter(Boolean)

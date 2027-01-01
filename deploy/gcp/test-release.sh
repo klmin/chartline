@@ -95,7 +95,7 @@ echo 'BLS_API_KEY=server' >"$ENV_FILE"
 cat >"$STATE.secret" <<'ENV'
 # 설명
 BLS_API_KEY="a b$(false)=="  # 셸로 실행하지 않는다
-BEA_API_KEY=c==   # 뒤의 설명
+BEA_API_KEY= c==   # 뒤의 설명
 
 ADMIN_SUBJECTS='1,2'
 ENV
@@ -106,9 +106,11 @@ only blue
 [ "$(setting blue ADMIN_SUBJECTS)" = '1,2' ]
 [[ $log != *'c=='* ]]
 echo "== 설정이 틀리면 값을 찍지 않고 멈춘다"
-echo 'private value' >"$STATE.secret"
-if log=$(./release.sh "$image:good" 2>&1); then echo "실패해야 한다" >&2; exit 1; fi
-[[ $log == *'1번째 줄'* && $log != *private* ]]
+for wrong in 'private value' 'BLS_API_KEY="private' 'BLS_API_KEY="private" value'; do
+  echo "$wrong" >"$STATE.secret"
+  if log=$(./release.sh "$image:good" 2>&1); then echo "실패해야 한다" >&2; exit 1; fi
+  [[ $log == *'1번째 줄'* && $log != *private* ]]
+done
 only blue
 echo "== 읽지 못하면 서버의 .env 를 쓴다"
 rm "$STATE.secret"

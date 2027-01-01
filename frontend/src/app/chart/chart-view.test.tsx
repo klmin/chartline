@@ -571,6 +571,28 @@ describe("ChartView", () => {
     expect(url.searchParams.get("from")).toMatch(/^\d{4}-\d{2}-\d{2}$/);
   });
 
+  it("분봉을 보다가 일봉으로 돌아오고, 다른 종목은 일봉으로 연다", async () => {
+    vi.stubGlobal("fetch", serve());
+    const { rerender } = renderView();
+    await screen.findByRole("img", { name: "가격 차트" });
+    fireEvent.click(screen.getByRole("button", { name: "분봉" }));
+
+    screen.getByRole("group", { name: "분봉 기간" });
+    screen.getByText("KOSPI · 분봉 · 원주가 · 출처 yfinance");
+    expect(screen.queryByRole("img", { name: "가격 차트" })).toBeNull();
+    expect(screen.queryByRole("group", { name: "기간" })).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "일봉" }));
+    await screen.findByRole("img", { name: "가격 차트" });
+    expect(screen.queryByRole("group", { name: "분봉 기간" })).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "분봉" }));
+    params.code = "000660.KS";
+    rerender();
+    await screen.findByRole("img", { name: "가격 차트" });
+    params.code = "005930.KS";
+  });
+
   it("제공처가 값 없이 보낸 날이 있으면 알린다", async () => {
     vi.stubGlobal(
       "fetch",

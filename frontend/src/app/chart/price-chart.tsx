@@ -69,7 +69,7 @@ import { LineLabelsPrimitive } from "./line-labels-primitive";
 import { pinchZoom } from "./pinch";
 import { VolumeBarsPrimitive } from "./volume-bars-primitive";
 
-const MIN_BAR_SPACING = 0.01; // 라이브러리 기본값(0.5)은 1,600봉쯤까지만 한 화면에 담는다
+export const MIN_BAR_SPACING = 0.01; // 라이브러리 기본값(0.5)은 1,600봉쯤까지만 한 화면에 담는다
 
 export type PriceChartHandle = {
   /** 지금 보이는 차트를 PNG 로 내려받는다 */
