@@ -13,11 +13,12 @@ class DbError(Exception):
     """DB 를 쓰지 못했다. 원래 오류에는 저장하려던 값이 있을 수 있어 이름만 남긴다."""
 
 
-def create_db_engine(url: str) -> AsyncEngine:
-    """처음 쓸 때 접속한다. DB 가 멈춰 있어도 앱은 켜진다."""
+def create_db_engine(url: str, max_overflow: int = 10) -> AsyncEngine:
+    """처음 쓸 때 접속한다. DB 가 멈춰 있어도 앱은 켜진다. 접속은 5개를 두고 몰리면 max_overflow 개를 더 연다"""
     return create_async_engine(
         url,
         pool_pre_ping=True,
+        max_overflow=max_overflow,
         pool_timeout=STATEMENT_SECONDS,
         connect_args={
             "connect_timeout": STATEMENT_SECONDS,

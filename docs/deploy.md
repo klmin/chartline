@@ -107,6 +107,12 @@ curl -s https://chart.klmin.dev/api/auth/me
 gcloud compute ssh chartline --zone=asia-northeast3-a --tunnel-through-iap --command='sudo docker exec chartline-db psql -U chartline -c "delete from sessions"'
 ```
 
+## 커뮤니티
+
+서버의 `/opt/chartline/deploy/.env` 에 `COMMUNITY_ENABLED=true` 를 넣고 떠 있는 이미지로 `release.sh` 를 다시 돌리면 켜진다([ADR 0049](adr/0049-community.md)). 신고를 처리할 사람이 있어야 하므로 아래의 `ADMIN_SUBJECTS` 를 먼저 넣는다.
+
+감당하지 못할 때는 `COMMUNITY_WRITABLE=false` 를 넣고 다시 돌린다. 읽기, 신고, 지우기만 된다.
+
 ## 방문 통계
 
 https://chart.klmin.dev/admin 에서 관리자만 본다([ADR 0045](adr/0045-visit-stats.md)). `ADMIN_SUBJECTS` 가 비어 있으면 화면이 열리지 않고 방문도 모으지 않는다.

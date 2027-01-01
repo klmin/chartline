@@ -16,6 +16,7 @@ from app.core.config import Settings
 from app.core.db import DbError
 from app.main import create_app
 from app.public import create_public_app
+from app.user.admins import Admins
 from app.user.auth_router import SESSION_COOKIE
 from app.user.sessions import SignedInUser
 from app.visit.store import Stats, Visit
@@ -77,7 +78,7 @@ class Site:
         self.app: FastAPI = create_app(Settings(_env_file=None))
         # lifespan 을 켜지 않아 외부를 부르지 않는다
         self.app.state.auth = SimpleNamespace(sessions=MemorySessions(), public_url=SITE)
-        self.app.state.visits = Visits(self.store, ISSUER, frozenset({"me"}))
+        self.app.state.visits = Visits(self.store, Admins(ISSUER, frozenset({"me"})))
 
     def browser(self, session: str | None = None) -> TestClient:
         cookies = {SESSION_COOKIE: session} if session else {}
@@ -208,7 +209,7 @@ def test_public_server_does_not_tell_it_apart(tmp_path: Path, method: str) -> No
     (tmp_path / "404.html").write_text("화면의 404")
     app = create_public_app(Settings(_env_file=None), tmp_path)
     app.state.auth = SimpleNamespace(sessions=MemorySessions(), public_url=SITE)
-    app.state.visits = Visits(MemoryStore(), ISSUER, frozenset({"me"}))
+    app.state.visits = Visits(MemoryStore(), Admins(ISSUER, frozenset({"me"})))
     member = TestClient(app, base_url=SITE, cookies={SESSION_COOKIE: "member"})
 
     answers = [
@@ -256,6 +257,6 @@ async def test_admin_setting(monkeypatch: pytest.MonkeyPatch) -> None:
 
     async with open_visits(settings) as visits:
         assert visits
-        assert visits.is_admin(USERS["admin"])
-        assert visits.admin_subjects == {"me", "other"}
-        assert not visits.is_admin(None)
+        assert visits.admins.include(USERS["admin"])
+        assert visits.admins.subjects == {"me", "other"}
+        assert not visits.admins.include(None)

@@ -2,12 +2,12 @@
 
 from datetime import date, datetime
 from enum import StrEnum
-from ipaddress import ip_address
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, Response
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, IPvAnyAddress
 
+from app.core.client_ip import ClientIp
 from app.core.db import DbError
 from app.services.params import CODE_PATTERN
 from app.user.auth_router import current_user, same_origin, unavailable
@@ -101,21 +101,13 @@ CurrentUser = Annotated[SignedInUser | None, Depends(current_user)]
 def require_admin(visits: FoundVisits, user: CurrentUser, response: Response) -> Visits:
     """관리자가 아니면 없는 주소로 답한다"""
     no_store = {"Cache-Control": "no-store"}
-    if visits is None or not visits.is_admin(user):
+    if visits is None or not visits.admins.include(user):
         raise HTTPException(404, headers=no_store)
     response.headers.update(no_store)
     return visits
 
 
 Admin = Annotated[Visits, Depends(require_admin)]
-
-
-def visitor_ip(request: Request) -> str | None:
-    """로드 밸런서가 덮어쓴 X-Forwarded-For 를 uvicorn 이 client 에 넣는다(Dockerfile). 헤더를 직접 읽지 않는다"""
-    try:
-        return str(ip_address(request.client.host)) if request.client else None
-    except ValueError:
-        return None
 
 
 @router.post(
@@ -129,12 +121,12 @@ async def post_visit(
     visit: NewVisit,
     visits: FoundVisits,
     user: CurrentUser,
-    ip: Annotated[str | None, Depends(visitor_ip)],
+    ip: ClientIp,
     user_agent: Annotated[str, Header(include_in_schema=False)] = "",
     x_client_region: Annotated[str, Header(include_in_schema=False)] = "",
 ) -> None:
     """화면을 열었다. 봇과 관리자는 세지 않는다"""
-    if visits is None or ip is None or is_bot(user_agent) or visits.is_admin(user):
+    if visits is None or ip is None or is_bot(user_agent) or visits.admins.include(user):
         return
     known = len(x_client_region) == 2 and x_client_region.isascii() and x_client_region.isalpha()
     try:
