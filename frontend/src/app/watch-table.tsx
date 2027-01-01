@@ -2,25 +2,42 @@ import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useState } from "react";
 
-import { quoteQueries } from "@/lib/api/quotes";
-import { COLUMNS, nextSort, type Sort, sortByStanding } from "@/lib/watch-view";
+import { quoteQueries, type WatchStanding } from "@/lib/api/quotes";
+import { groupOf, type WatchGroup } from "@/lib/watch-group";
+import { tickerText } from "@/lib/symbol-name";
+import { COLUMNS, lateDays, nextSort, type Sort, sortByStanding } from "@/lib/watch-view";
 import type { Watchlist as Items } from "@/lib/watchlist";
 
 import { RateText } from "./rate-text";
 import { SymbolName } from "./symbol-name";
 
 const MARKS = { ascending: "▲", descending: "▼" } as const;
-const NOTHING: ReadonlyMap<string, null> = new Map();
+const NOTHING: ReadonlyMap<string, WatchStanding> = new Map();
 
 /** 관심종목이 지금 어디쯤 있는지 한눈에 견주는 표 */
-export function WatchTable({ items }: { items: Items }) {
-  const codes = items.map(({ code }) => code).toSorted(); // 순서만 바꿨을 때 다시 받지 않는다
-  const { data, error } = useQuery(quoteQueries.standings(codes));
+export function WatchTable({ items, group }: { items: Items; group: WatchGroup }) {
+  const codes = items.map(({ code }) => code).toSorted(); // 순서나 묶음만 바꿨을 때 다시 받지 않는다
+  const { data, error, errorUpdateCount } = useQuery(quoteQueries.standings(codes));
   const [sort, setSort] = useState<Sort>();
-  const found = data ?? NOTHING;
+  // 종목을 넣고 빼면 새 요청이라 data 가 빈다. 받을 때까지, 실패해도 나머지를 그대로 둔다
+  const [last, setLast] = useState(data);
+  if (data && data !== last) setLast(data);
+  const found = data ?? last ?? NOTHING;
+  // 데이터 없이 다시 시도하는 동안에도 안내를 유지한다(market-overview.tsx 와 같다)
+  const failed =
+    error !== null ||
+    (!data && errorUpdateCount > 0) ||
+    [...found.values()].some((item) => item.failed);
+  const visible = items.filter(({ code }) => group === "all" || groupOf(code) === group);
+  const late = lateDays(found.values());
   return (
     <div className="watch-table">
-      {error && !data && <p role="alert">상태를 받지 못했습니다. 5분마다 다시 시도합니다.</p>}
+      {failed && (
+        <p role="alert">
+          새로 받지 못한 종목이 있습니다. 5분마다 다시 시도합니다. 값이 보이면 마지막으로 받은
+          것입니다.
+        </p>
+      )}
       <table aria-label="관심종목 상태">
         <thead>
           <tr>
@@ -39,13 +56,18 @@ export function WatchTable({ items }: { items: Items }) {
           </tr>
         </thead>
         <tbody>
-          {sortByStanding(items, sort, found).map(({ code, name }) => {
-            const standing = found.get(code);
+          {sortByStanding(visible, sort, found).map(({ code, name }) => {
+            const standing = found.get(code)?.standing;
+            const day = late.get(code);
             return (
               <tr key={code}>
                 <th scope="row">
                   <Link href={{ pathname: "/chart", query: { code } }}>
-                    <SymbolName code={code} name={name} />
+                    <SymbolName
+                      code={code}
+                      name={name}
+                      note={[tickerText(code), day && `${day} 기준`].filter(Boolean).join(" · ")}
+                    />
                   </Link>
                 </th>
                 {COLUMNS.map(({ key }) => (
@@ -63,9 +85,10 @@ export function WatchTable({ items }: { items: Items }) {
         </tbody>
       </table>
       <p className="muted">
-        일봉의 마지막 종가로 계산하고 1시간마다 새로 받습니다. 20일선과 60일선은 그 평균에서, 52주
-        고점은 52주의 가장 높은 종가에서 얼마나 떨어졌는지입니다. 배당을 반영하지 않아 차트의 RSI 와
-        조금 다를 수 있습니다. 매매 신호가 아닙니다.
+        일봉의 종가로 계산하고, 장중에는 그때까지의 값을 씁니다. 두 시간까지 늦을 수 있습니다.
+        20일선과 60일선은 그 평균에서, 52주 고점은 52주의 가장 높은 종가에서 얼마나
+        떨어졌는지입니다. 배당과 장중 고가를 반영하지 않아 차트의 값과 조금 다릅니다. 매매 신호가
+        아닙니다.
       </p>
     </div>
   );
@@ -77,7 +100,7 @@ function Rsi({ value }: { value: number | null }) {
   const note = value <= 30 ? "과매도" : value >= 70 ? "과매수" : undefined;
   return (
     <>
-      {value.toFixed(0)}
+      {value.toFixed(1)}
       {note && <small>{note}</small>}
     </>
   );

@@ -2145,6 +2145,10 @@ main:not(.home) > .symbol-search {
   font-weight: 600;
 }
 
+.watch-table {
+  overflow-x: auto; /* 아주 좁은 화면 */
+}
+
 .watch-table table {
   width: 100%;
   border-collapse: collapse;

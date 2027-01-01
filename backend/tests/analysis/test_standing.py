@@ -44,3 +44,23 @@ def test_nothing_to_say_without_recent_trades() -> None:
     assert standing({}, TODAY) is None
     assert standing(days(1.0, 2.0, last=TODAY - timedelta(days=15)), TODAY) is None
     assert standing(days(1.0, 2.0, last=TODAY - timedelta(days=14)), TODAY) is not None
+
+
+def test_halted_stock_has_an_old_price_on_a_recent_day() -> None:
+    """야후가 2027-01-01 에 019490.KS 에 준 모양: 2025-11-21 에 멈췄는데 마지막 거래일의 봉이 있다"""
+    halted = days(*[100.0] * 300, last=date(2025, 11, 21)) | {date(2026, 12, 30): 100.0}
+    assert standing(halted, TODAY) is None
+
+
+def test_only_days_after_a_halt_count() -> None:
+    resumed = days(*[500.0] * 300, last=date(2026, 11, 1)) | days(*[100.0] * 30)
+    found = standing(resumed, TODAY)
+    assert found is not None
+    assert (found.from_ma20, found.from_ma60, found.from_high) == (0, None, None)
+
+
+def test_a_day_short_of_a_year_has_no_high() -> None:
+    full, short = (standing(days(*[100.0] * n), TODAY) for n in (365, 364))
+    assert full is not None
+    assert short is not None
+    assert (full.from_high, short.from_high) == (0, None)

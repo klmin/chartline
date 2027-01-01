@@ -4592,7 +4592,7 @@
         "description": "거리는 0.1 = 10% 위. 봉이 모자라면 null",
         "properties": {
           "as_of": {
-            "description": "마지막 종가의 날. 장중이면 지금까지의 값이다",
+            "description": "계산에 쓴 마지막 봉의 날. 장중이면 지금까지의 값이다",
             "format": "date",
             "title": "As Of",
             "type": "string"
@@ -5043,6 +5043,11 @@
             "title": "Code",
             "type": "string"
           },
+          "failed": {
+            "description": "새로 받지 못했다. standing 은 마지막으로 받은 값이다",
+            "title": "Failed",
+            "type": "boolean"
+          },
           "standing": {
             "anyOf": [
               {
@@ -5052,12 +5057,13 @@
                 "type": "null"
               }
             ],
-            "description": "받지 못했거나 오래 거래가 없으면 null"
+            "description": "모르거나 오래 거래가 없으면 null"
           }
         },
         "required": [
           "code",
-          "standing"
+          "standing",
+          "failed"
         ],
         "title": "SymbolStanding",
         "type": "object"

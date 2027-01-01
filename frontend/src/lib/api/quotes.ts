@@ -7,7 +7,7 @@ export type SymbolQuotes = components["schemas"]["SymbolQuotes"];
 
 type Trends = components["schemas"]["Trends"];
 export type Standings = components["schemas"]["Standings"];
-type Standing = Standings["items"][number]["standing"];
+export type WatchStanding = Standings["items"][number];
 type TrailingDividends = components["schemas"]["TrailingDividends"];
 
 /** 1시간마다. 받지 못한 종목이 있으면 서버가 다시 받는 5분 뒤에 */
@@ -16,7 +16,7 @@ const refreshMs =
   ({ state }: { state: { data?: ReadonlyMap<string, T> } }) =>
     state.data && [...state.data.values()].every(known) ? 3_600_000 : 300_000;
 const trendRefreshMs = refreshMs<number[]>((closes) => closes.length > 0);
-const standingRefreshMs = refreshMs<Standing>((standing) => standing !== null);
+const standingRefreshMs = refreshMs<WatchStanding>(({ failed }) => !failed);
 const dividendRefreshMs = refreshMs<number | null>((trailing) => trailing !== null);
 
 export const quoteQueries = {
@@ -41,7 +41,7 @@ export const quoteQueries = {
     staleTime: trendRefreshMs,
     refetchInterval: trendRefreshMs,
   }),
-  /** RSI 와 이동평균·52주 고점까지의 거리. 종목 → 상태(모르면 null) */
+  /** RSI 와 이동평균·52주 고점까지의 거리. 종목 → 상태 */
   standings: (codes: readonly string[]) => ({
     queryKey: ["market", "standings", ...codes] as const,
     queryFn: async ({ signal }: { signal: AbortSignal }) => {
@@ -50,7 +50,7 @@ export const quoteQueries = {
         { codes: codes.join(",") },
         signal,
       );
-      return new Map(items.map(({ code, standing }) => [code, standing]));
+      return new Map(items.map((item) => [item.code, item]));
     },
     staleTime: standingRefreshMs,
     refetchInterval: standingRefreshMs,

@@ -55,8 +55,8 @@ export function Watchlist() {
             지금 목록을 둔 채 파일의 것을 더합니다.
           </p>
           <p>
-            시세는 1분마다 받는 야후의 비공식 값이라 늦거나 틀릴 수 있습니다. 시각은 그 값이 나온
-            때입니다. 프리마켓과 애프터마켓의 등락은 바로 앞 정규장 종가 대비입니다.
+            카드의 시세는 1분마다 받는 야후의 비공식 값이라 늦거나 틀릴 수 있습니다. 시각은 그 값이
+            나온 때입니다. 프리마켓과 애프터마켓의 등락은 바로 앞 정규장 종가 대비입니다.
           </p>
         </InfoTitle>
         <div className="tools">
@@ -117,9 +117,7 @@ export function Watchlist() {
       {items &&
         items.length > 0 &&
         (table ? (
-          <WatchTable
-            items={items.filter(({ code }) => group === "all" || groupOf(code) === group)}
-          />
+          <WatchTable items={items} group={group} />
         ) : (
           <Cards
             items={items}

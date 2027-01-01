@@ -3,14 +3,16 @@
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import date, timedelta
+from itertools import pairwise
 
 import numpy as np
 
 from app.analysis.indicators import rsi
 
 RSI_PERIOD = 14
-# 마지막 종가가 이만큼 지난 종목(거래정지, 상장폐지)은 "지금"을 말할 수 없다. 설 연휴보다 길게 둔다
-STALE = timedelta(days=14)
+# 이만큼 봉이 없었으면 거래가 멈췄던 것으로 보고 그 앞의 봉을 쓰지 않는다. 가장 긴 연휴보다 길다.
+# 야후는 멈춘 종목에도 옛 가격으로 최근 날짜의 봉을 하나 붙인다
+GAP = timedelta(days=14)
 YEAR = timedelta(weeks=52)
 
 
@@ -26,9 +28,9 @@ class Standing:
 
 
 def standing(closes: Mapping[date, float], today: date) -> Standing | None:
-    """closes 는 0 보다 큰 종가. 비었거나 오래됐으면 None"""
-    days = sorted(closes)
-    if not days or today - days[-1] > STALE:
+    """closes 는 0 보다 큰 종가. 오래 거래가 없었으면 None"""
+    days = _unbroken(sorted(closes))
+    if len(days) < 2 or today - days[-1] > GAP:
         return None
     last = days[-1]
     values = np.array([closes[day] for day in days], dtype=np.float64)
@@ -48,3 +50,9 @@ def standing(closes: Mapping[date, float], today: date) -> Standing | None:
         if full
         else None,
     )
+
+
+def _unbroken(days: list[date]) -> list[date]:
+    """마지막으로 오래 멈춘 뒤의 날들"""
+    breaks = [i for i, (before, after) in enumerate(pairwise(days), 1) if after - before > GAP]
+    return days[breaks[-1] :] if breaks else days

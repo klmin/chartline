@@ -9,7 +9,7 @@ from app.analysis.standing import Standing, standing
 from app.core.cache import TtlCache
 from app.market.calendar import exchange_today
 from app.market.port import DailyClosesSource
-from app.services.batches import Batches
+from app.services.batches import Batches, Found
 
 
 class StandingOut(BaseModel):
@@ -17,7 +17,7 @@ class StandingOut(BaseModel):
 
     model_config = ConfigDict(from_attributes=True)
 
-    as_of: date = Field(description="마지막 종가의 날. 장중이면 지금까지의 값이다")
+    as_of: date = Field(description="계산에 쓴 마지막 봉의 날. 장중이면 지금까지의 값이다")
     rsi: float | None = Field(description="RSI(14)")
     from_ma20: float | None
     from_ma60: float | None
@@ -28,7 +28,8 @@ class StandingOut(BaseModel):
 
 class SymbolStanding(BaseModel):
     code: str
-    standing: StandingOut | None = Field(description="받지 못했거나 오래 거래가 없으면 null")
+    standing: StandingOut | None = Field(description="모르거나 오래 거래가 없으면 null")
+    failed: bool = Field(description="새로 받지 못했다. standing 은 마지막으로 받은 값이다")
 
 
 class Standings(BaseModel):
@@ -42,7 +43,7 @@ class StandingService:
     def __init__(
         self,
         source: DailyClosesSource,
-        cache: TtlCache[str, tuple[Standing | None]],
+        cache: TtlCache[str, Found[Standing]],
         now: Callable[[], datetime] = lambda: datetime.now(UTC),
     ) -> None:
         self._source = source
@@ -55,7 +56,11 @@ class StandingService:
         return Standings(
             source=self._source.name,
             items=[
-                SymbolStanding(code=code, standing=item and StandingOut.model_validate(item))
+                SymbolStanding(
+                    code=code,
+                    standing=item.value and StandingOut.model_validate(item.value),
+                    failed=item.failed,
+                )
                 for code, item in found.items()
             ],
         )

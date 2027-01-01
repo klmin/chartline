@@ -2943,7 +2943,7 @@ export interface components {
             /**
              * As Of
              * Format: date
-             * @description 마지막 종가의 날. 장중이면 지금까지의 값이다
+             * @description 계산에 쓴 마지막 봉의 날. 장중이면 지금까지의 값이다
              */
             as_of: string;
             /**
@@ -3123,7 +3123,12 @@ export interface components {
         SymbolStanding: {
             /** Code */
             code: string;
-            /** @description 받지 못했거나 오래 거래가 없으면 null */
+            /**
+             * Failed
+             * @description 새로 받지 못했다. standing 은 마지막으로 받은 값이다
+             */
+            failed: boolean;
+            /** @description 모르거나 오래 거래가 없으면 null */
             standing: components["schemas"]["StandingOut"] | null;
         };
         /**

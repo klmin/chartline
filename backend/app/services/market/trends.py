@@ -6,7 +6,7 @@ from pydantic import BaseModel
 
 from app.core.cache import TtlCache
 from app.market.port import TrendSource
-from app.services.batches import Batches
+from app.services.batches import Batches, Found
 
 
 class Trend(BaseModel):
@@ -22,16 +22,14 @@ class Trends(BaseModel):
 
 
 class TrendService:
-    def __init__(
-        self, source: TrendSource, cache: TtlCache[str, tuple[list[float] | None]]
-    ) -> None:
+    def __init__(self, source: TrendSource, cache: TtlCache[str, Found[list[float]]]) -> None:
         self._source = source
         self._batches = Batches("추세선", self._load, max_codes=source.max_codes, cache=cache)
 
     async def trends(self, codes: Sequence[str]) -> Trends:
         """codes 는 중복 없는 대문자 코드"""
         found = await self._batches.get(codes)
-        items = [Trend(code=code, closes=closes or []) for code, closes in found.items()]
+        items = [Trend(code=code, closes=item.value or []) for code, item in found.items()]
         return Trends(source=self._source.name, items=items)
 
     async def _load(self, codes: Sequence[str]) -> dict[str, list[float]]:
