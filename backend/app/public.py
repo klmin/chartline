@@ -22,6 +22,7 @@ PATH_REQUESTS_PER_MINUTE = {
     "/api/market/dividends": 10,
     "/api/market/earnings": 10,
     "/api/symbols/{code}/profile": 30,  # 처음 보는 종목마다 시세 제공처를 부른다. 화면은 차트를 열 때 한 번 부른다
+    "/api/symbols/{code}/minutes": 30,  # 1분마다 새로 받는다
     "/api/visits": 60,  # 누구나 DB 에 쓰는 곳이다(ADR 0045)
     "/api/community/posts/{post_id}/view": 60,  # 이것도 그렇다(ADR 0049)
 }

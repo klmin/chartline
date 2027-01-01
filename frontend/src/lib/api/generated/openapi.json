@@ -2426,6 +2426,83 @@
         "title": "Me",
         "type": "object"
       },
+      "MinuteBar": {
+        "description": "분봉 하나(ADR 0051)",
+        "properties": {
+          "c": {
+            "title": "C",
+            "type": "number"
+          },
+          "h": {
+            "title": "H",
+            "type": "number"
+          },
+          "l": {
+            "title": "L",
+            "type": "number"
+          },
+          "o": {
+            "title": "O",
+            "type": "number"
+          },
+          "t": {
+            "description": "봉이 시작한 시각. 거래소의 시차가 붙어 있다",
+            "format": "date-time",
+            "title": "T",
+            "type": "string"
+          },
+          "v": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "모르면 null",
+            "title": "V"
+          }
+        },
+        "required": [
+          "t",
+          "o",
+          "h",
+          "l",
+          "c",
+          "v"
+        ],
+        "title": "MinuteBar",
+        "type": "object"
+      },
+      "MinuteChart": {
+        "properties": {
+          "bars": {
+            "description": "오래된 것부터. 정규장만 있고 배당은 반영하지 않았다. 최근 거래가 없으면 빈다",
+            "items": {
+              "$ref": "#/components/schemas/MinuteBar"
+            },
+            "title": "Bars",
+            "type": "array"
+          },
+          "minutes": {
+            "description": "봉 하나의 길이(분)",
+            "title": "Minutes",
+            "type": "integer"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "minutes",
+          "bars"
+        ],
+        "title": "MinuteChart",
+        "type": "object"
+      },
       "MonthSummary": {
         "description": "해마다의 같은 달을 모은 값. 아직 끝나지 않은 달은 넣지 않는다",
         "properties": {
@@ -4180,6 +4257,15 @@
           "views"
         ],
         "title": "Sort",
+        "type": "string"
+      },
+      "Span": {
+        "enum": [
+          "1d",
+          "5d",
+          "1mo"
+        ],
+        "title": "Span",
         "type": "string"
       },
       "State": {
@@ -8141,6 +8227,67 @@
         "summary": "Get Earnings",
         "tags": [
           "market"
+        ]
+      }
+    },
+    "/api/symbols/{code}/minutes": {
+      "get": {
+        "description": "최근 하루는 5분봉, 5일은 15분봉, 한 달은 60분봉(ADR 0051)",
+        "operationId": "get_minutes_api_symbols__code__minutes_get",
+        "parameters": [
+          {
+            "description": "시세 코드(005930.KS, AAPL)",
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "description": "시세 코드(005930.KS, AAPL)",
+              "pattern": "^[A-Za-z0-9.\\-=^]{1,20}$",
+              "title": "Code",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "span",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Span",
+              "default": "1d"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MinuteChart"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "없는 종목"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "502": {
+            "description": "시세 제공처 장애"
+          }
+        },
+        "summary": "Get Minutes",
+        "tags": [
+          "chart"
         ]
       }
     },

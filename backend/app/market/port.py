@@ -5,6 +5,7 @@ from typing import Protocol
 from app.market.schemas import (
     DailyCandles,
     EarningsDates,
+    MinuteBar,
     PolicyRate,
     PressRelease,
     Quote,
@@ -70,6 +71,14 @@ class ConstituentSource(Protocol):
     name: str
 
     async def codes(self) -> list[str]: ...
+
+
+class MinuteSource(Protocol):
+    """최근 분봉(ADR 0051). 없는 종목이면 CandlesNotFoundError, 그동안 거래가 없으면 빈 목록, 장애면 ProviderError."""
+
+    name: str
+
+    async def bars(self, code: str, period: str, minutes: int) -> list[MinuteBar]: ...
 
 
 class EarningsSource(Protocol):

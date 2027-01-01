@@ -89,6 +89,17 @@ class YieldCurve(BaseModel):
     rates: dict[float, float]
 
 
+class MinuteBar(BaseModel):
+    """분봉 하나(ADR 0051)"""
+
+    t: datetime = Field(description="봉이 시작한 시각. 거래소의 시차가 붙어 있다")
+    o: FiniteFloat
+    h: FiniteFloat
+    l: FiniteFloat  # noqa: E741
+    c: FiniteFloat
+    v: FiniteFloat | None = Field(description="모르면 null")
+
+
 class EarningsDates(BaseModel):
     """실적 발표일(ADR 0032). 앞으로의 날짜도 들어 있고, confirmed 에 없으면 예상이다"""
 
