@@ -5,34 +5,39 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { type FormEvent, useState } from "react";
 
+import type { User } from "@/lib/api/account";
 import { communityApi } from "@/lib/api/community";
 import { BODY_MAX, lengthOf, TITLE_MAX, writeError } from "@/lib/community";
 
 import { SymbolSearch } from "../symbol-search";
 import styles from "./community.module.css";
-import { CommunityGate, LoginToWrite, SymbolTag, useUser, useWritable } from "./parts";
+import { CommunityGate, LoginToWrite, SymbolTag, useWritable, useWriter } from "./parts";
 
 const withSymbol = (code: string) => ({ pathname: "/community/write", query: { code } });
 
 export function PostForm() {
   return (
     <CommunityGate>
-      <Form />
+      <Writer />
     </CommunityGate>
   );
 }
 
-function Form() {
+function Writer() {
+  const writer = useWriter();
+  const writable = useWritable();
+  if (!writer || !writable) return <LoginToWrite what="글을 쓰려면" />;
+  return <Form key={writer.id} writer={writer} />;
+}
+
+function Form({ writer }: { writer: User }) {
   const client = useQueryClient();
   const router = useRouter();
   const code = useSearchParams().get("code")?.toUpperCase() || null; // 붙일 종목. 고르면 주소만 바뀌어 적던 글이 남는다
-  const user = useUser();
-  const writable = useWritable();
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [problem, setProblem] = useState<string>();
   const [busy, setBusy] = useState(false);
-  if (!user || !writable) return <LoginToWrite what="글을 쓰려면" />;
   const lengths = { title: lengthOf(title), body: lengthOf(body) };
   const ready =
     lengths.title > 0 && lengths.title <= TITLE_MAX && lengths.body > 0 && lengths.body <= BODY_MAX;
@@ -41,7 +46,7 @@ function Form() {
     setBusy(true);
     setProblem(undefined);
     try {
-      const { id } = await communityApi.write(user.id, { title, body, symbol: code });
+      const { id } = await communityApi.write(writer.id, { title, body, symbol: code });
       void client.invalidateQueries({ queryKey: ["community", "posts"] });
       router.replace(`/community/post?id=${id}`);
     } catch (error) {
@@ -52,13 +57,13 @@ function Form() {
   return (
     <>
       <p>
-        <b>{user.nickname}</b> 이름으로 누구에게나 보입니다. 전화번호나 계좌처럼 알려지면 안 되는
+        <b>{writer.nickname}</b> 이름으로 누구에게나 보입니다. 전화번호나 계좌처럼 알려지면 안 되는
         것은 적지 마세요.
       </p>
       <div className={`card ${styles.attach}`}>
         {code ? (
           <p>
-            붙인 종목 <SymbolTag code={code} />{" "}
+            붙인 종목 <SymbolTag code={code} linked={false} />{" "}
             <Link href="/community/write" replace>
               떼기
             </Link>

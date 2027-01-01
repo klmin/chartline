@@ -18,6 +18,16 @@ it("https 주소만 링크로 나누고 글자를 잃지 않는다", () => {
 });
 
 it.each([
+  ["https://a.com입니다", "https://a.com"],
+  ["https://a.com/a에서 봤다", "https://a.com/a"],
+  ["(https://b.com/c_(d))", "https://b.com/c_(d)"],
+  ["HTTPS://A.com:8443/?q=1&r=%20#x.", "HTTPS://A.com:8443/?q=1&r=%20#x"],
+])("주소에 붙은 글자는 넣지 않는다: %s", (text, link) => {
+  expect(links(text)).toEqual([link]);
+});
+
+it.each([
+  "https://한글.com",
   "javascript:alert(1)",
   "http://a.com",
   "https://",

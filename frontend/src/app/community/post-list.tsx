@@ -13,9 +13,11 @@ import {
   AuthorName,
   CommunityGate,
   LoginToWrite,
+  More,
   SymbolTag,
   useUser,
   useWritable,
+  withoutRepeats,
 } from "./parts";
 
 const SORTS: { key: Sort; label: string }[] = [
@@ -39,10 +41,9 @@ function Posts() {
   const sort = SORTS.find(({ key }) => key === params.get("sort"))?.key ?? "latest";
   const user = useUser();
   const writable = useWritable();
-  const { data, error, hasNextPage, isFetchingNextPage, fetchNextPage } = useInfiniteQuery(
-    communityQueries.posts(sort, code),
-  );
-  const posts = data?.pages.flatMap((page) => page.items) ?? [];
+  const query = useInfiniteQuery(communityQueries.posts(sort, code));
+  const { data, error } = query;
+  const posts = withoutRepeats(data?.pages);
   return (
     <>
       <header>
@@ -93,11 +94,7 @@ function Posts() {
           ))}
         </ul>
       )}
-      {hasNextPage && (
-        <button type="button" disabled={isFetchingNextPage} onClick={() => void fetchNextPage()}>
-          {isFetchingNextPage ? "불러오는 중…" : "더 보기"}
-        </button>
-      )}
+      <More label="더 보기" query={query} />
       <p className="muted">
         {sort !== "latest" && "최근 7일의 글을 견줍니다. "}글은 회원의 의견이며 chartline 의 의견이
         아닙니다. 투자 판단과 책임은 본인에게 있습니다.

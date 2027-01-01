@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { Component, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
@@ -92,14 +92,20 @@ class Boundary extends Component<{ children: ReactNode }> {
   static getDerivedStateFromError = (error: Error) => ({ message: error.message });
   override render = () => this.state.message || this.props.children;
 }
-const show = (view: ReactNode) =>
-  render(
-    <QueryClientProvider
-      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
-    >
+const show = (view: ReactNode) => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const { container } = render(
+    <QueryClientProvider client={client}>
       <Boundary>{view}</Boundary>
     </QueryClientProvider>,
   );
+  return { client, container };
+};
+/** 다른 탭에서 로그인이 바뀐 뒤 돌아왔다 */
+const become = async (client: QueryClient, user: typeof USER | null) => {
+  answers["GET /api/auth/me"] = { body: { login_enabled: true, user } };
+  await act(() => client.refetchQueries({ queryKey: ["me"] }));
+};
 const writes = () => sent.filter(({ path }) => !path.endsWith("/view"));
 
 it("남이 쓴 것은 글자로만 보이고 https 주소만 링크가 된다", async () => {
@@ -120,11 +126,14 @@ it("좋아요를 누르고 다시 누르면 취소한다", async () => {
   await waitFor(() => expect(like.hasAttribute("disabled")).toBe(false)); // 누가 로그인했는지 안 뒤
   fireEvent.click(like);
   const pressed = await screen.findByRole("button", { name: "좋아요 2", pressed: true });
-  await waitFor(() => expect(pressed.hasAttribute("disabled")).toBe(false));
+  await waitFor(() => expect(pressed.getAttribute("aria-disabled")).toBe("false"));
   fireEvent.click(pressed);
 
   await waitFor(() =>
-    expect(writes().map(({ body }) => body)).toEqual([{ value: 1 }, { value: 0 }]),
+    expect(writes().map(({ body }) => body)).toEqual([
+      { user_id: USER.id, value: 1 },
+      { user_id: USER.id, value: 0 },
+    ]),
   );
 });
 
@@ -172,7 +181,7 @@ it("까닭을 골라 신고한다", async () => {
     {
       method: "POST",
       path: "/api/community/posts/7/reports",
-      body: { reason: "manipulation" },
+      body: { user_id: USER.id, reason: "manipulation" },
     },
   ]);
 });
@@ -257,4 +266,66 @@ it("차트 옆에는 그 종목의 글이 있을 때만 보인다", async () => 
   show(<SymbolPosts code="AAPL" />);
   await waitFor(() => expect(vi.mocked(fetch).mock.calls.length).toBe(4));
   expect(container.textContent).toBe("");
+});
+
+const OTHER = { id: "8d1c3a52-0000-4000-8000-000000000002", nickname: "새" };
+const draft = async () => {
+  const box = await screen.findByRole<HTMLTextAreaElement>("textbox", { name: "댓글" });
+  fireEvent.change(box, { target: { value: "적던 글" } });
+};
+const typed = () => screen.getByRole<HTMLTextAreaElement>("textbox", { name: "댓글" }).value;
+
+it("로그인이 끝나도 적던 글은 남고, 다시 로그인하면 이어서 올린다", async () => {
+  answers["POST /api/community/posts/7/comments"] = { status: 401 };
+  const { client } = show(<PostView />);
+  await draft();
+
+  await become(client, null);
+  fireEvent.click(screen.getByRole("button", { name: "댓글 쓰기" }));
+  expect((await screen.findByRole("alert")).textContent).toContain("새 탭에서 로그인");
+  expect(typed()).toBe("적던 글");
+
+  await become(client, USER);
+  expect(typed()).toBe("적던 글");
+});
+
+it("다른 사람으로 바뀌면 적던 글을 넘기지 않고 글을 다시 받는다", async () => {
+  const { client } = show(<PostView />);
+  await draft();
+  answers["GET /api/community/posts/7"] = { body: { ...DETAIL, mine: true } };
+
+  await become(client, OTHER);
+
+  await waitFor(() => expect(typed()).toBe(""));
+  await waitFor(() =>
+    expect(screen.getByRole("button", { name: "좋아요 1" }).getAttribute("title")).toContain(
+      "자기 글",
+    ),
+  );
+});
+
+it("더 불러오지 못하면 알리고, 겹쳐 온 글은 한 번만 보인다", async () => {
+  nav.search = "sort=likes";
+  const first = { items: [POST], next_cursor: "1.7" };
+  answers["GET /api/community/posts"] = { body: first };
+  show(<PostList />);
+  const more = await screen.findByRole("button", { name: "더 보기" });
+
+  answers["GET /api/community/posts"] = { status: 503 };
+  fireEvent.click(more);
+  expect((await screen.findByRole("alert")).textContent).toContain("더 불러오지 못했습니다");
+
+  answers["GET /api/community/posts"] = {
+    body: { items: [POST, { ...POST, id: 3, title: "다음" }], next_cursor: null },
+  };
+  fireEvent.click(screen.getByRole("button", { name: "더 보기" }));
+  await screen.findByRole("link", { name: "다음" });
+  expect(screen.getAllByRole("link", { name: POST.title })).toHaveLength(1);
+});
+
+it("글을 적는 중에는 붙인 종목이 화면을 떠나는 링크가 아니다", async () => {
+  nav.search = "code=AAPL";
+  show(<PostForm />);
+  await screen.findByRole("textbox", { name: "제목" });
+  expect(screen.queryByRole("link", { name: /AAPL/ })).toBeNull();
 });

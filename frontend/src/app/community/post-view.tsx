@@ -3,7 +3,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { notFound, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { isNotFound } from "@/lib/api/error-message";
 import { communityApi, communityQueries, type PostDetail } from "@/lib/api/community";
@@ -36,6 +36,15 @@ function Post({ id }: { id: string }) {
   const client = useQueryClient();
   const router = useRouter();
   const { data, error } = useQuery(communityQueries.post(id));
+  const user = useUser();
+  const viewer = user && user.id;
+  const known = useRef(viewer);
+  useEffect(() => {
+    // 계정이 바뀌면 누른 것과 내 글인지가 달라진다
+    if (known.current !== undefined && known.current !== viewer)
+      void client.invalidateQueries({ queryKey: ["community", "post"] });
+    known.current = viewer;
+  }, [client, viewer]);
   const title = data?.post?.title;
   const shown = title !== undefined;
   useEffect(() => {
@@ -53,7 +62,11 @@ function Post({ id }: { id: string }) {
     );
   }
   const removed = () => {
-    void client.invalidateQueries({ queryKey: ["community", "posts"] });
+    // 뒤로 와도 지운 글을 다시 보이지 않는다
+    client.setQueryData<PostDetail>(
+      communityQueries.post(id).queryKey,
+      (old) => old && { ...old, state: "deleted", post: null, body: "", can_delete: false },
+    );
     router.push("/community");
   };
   const { post } = data;
@@ -121,10 +134,12 @@ function Votes({ id, data }: { id: string; data: PostDetail }) {
   const [message, setMessage] = useState<string>();
   const [busy, setBusy] = useState(false);
   const vote = async (value: number) => {
+    if (!user || busy) return;
     setBusy(true);
     setMessage(undefined);
     try {
       const { my_vote, ...counts } = await communityApi.vote(
+        user.id,
         data.id,
         value === data.my_vote ? 0 : value,
       );
@@ -150,7 +165,8 @@ function Votes({ id, data }: { id: string; data: PostDetail }) {
           key={value}
           type="button"
           aria-pressed={data.my_vote === value}
-          disabled={busy || !writable || blocked !== undefined}
+          aria-disabled={busy} // disabled 로 두면 키보드의 초점을 잃는다
+          disabled={!writable || blocked !== undefined}
           title={blocked}
           onClick={() => void vote(value)}
         >

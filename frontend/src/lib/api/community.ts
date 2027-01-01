@@ -28,24 +28,27 @@ export const communityQueries = {
     queryKey: ["community", "info"] as const,
     queryFn: ({ signal }: Signal) => apiGet<CommunityInfo>(BASE, {}, signal),
     staleTime: Infinity,
-    retry: false,
+    retry: 1,
   },
   posts: (sort: Sort, symbol?: string) => ({
     queryKey: ["community", "posts", sort, symbol] as const,
     queryFn: ({ signal, pageParam }: Signal & { pageParam: string | undefined }) =>
       apiGet<PostPage>(`${BASE}/posts`, { sort, symbol, cursor: pageParam }, signal),
+    staleTime: 0, // 글을 보거나 쓰고 돌아오면 수가 바뀌어 있다
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (page: PostPage) => page.next_cursor ?? undefined,
   }),
   post: (id: string) => ({
     queryKey: ["community", "post", id] as const,
     queryFn: ({ signal }: Signal) => apiGet<PostDetail>(`${BASE}/posts/${id}`, {}, signal),
+    staleTime: 0, // 보는 사람마다 답이 다르다
     retry: false,
   }),
   comments: (id: string) => ({
     queryKey: ["community", "post", id, "comments"] as const,
     queryFn: ({ signal, pageParam }: Signal & { pageParam: number }) =>
       apiGet<CommentPage>(`${BASE}/posts/${id}/comments`, { after: pageParam }, signal),
+    staleTime: 0,
     initialPageParam: 0,
     getNextPageParam: (page: CommentPage) => page.next_after ?? undefined,
   }),
@@ -71,12 +74,13 @@ export const communityApi = {
     send<Schemas["Created"]>("POST", `${BASE}/posts`, { ...post, user_id: userId }),
   comment: (userId: string, postId: number, body: string) =>
     send<Schemas["Created"]>("POST", `${BASE}/posts/${postId}/comments`, { user_id: userId, body }),
-  vote: (postId: number, value: number) =>
-    send<Schemas["Votes"]>("PUT", `${BASE}/posts/${postId}/vote`, { value }),
+  vote: (userId: string, postId: number, value: number) =>
+    send<Schemas["Votes"]>("PUT", `${BASE}/posts/${postId}/vote`, { user_id: userId, value }),
   view: (postId: number) => send<undefined>("POST", `${BASE}/posts/${postId}/view`),
-  report: (target: Target, id: number, reason: ReportReason) =>
-    send<undefined>("POST", `${BASE}/${target}s/${id}/reports`, { reason }),
-  remove: (target: Target, id: number) => send<undefined>("DELETE", `${BASE}/${target}s/${id}`),
+  report: (userId: string, target: Target, id: number, reason: ReportReason) =>
+    send<undefined>("POST", `${BASE}/${target}s/${id}/reports`, { user_id: userId, reason }),
+  remove: (userId: string, target: Target, id: number) =>
+    send<undefined>("DELETE", `${BASE}/${target}s/${id}?user_id=${encodeURIComponent(userId)}`),
   resolve: (target: Target, id: number, answer: { remove: boolean; ban: boolean }) =>
     send<undefined>("POST", `${ADMIN}/${target}s/${id}`, answer),
   unban: (userId: string) => send<undefined>("DELETE", `${ADMIN}/bans/${userId}`),

@@ -1,6 +1,7 @@
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useRef, useState } from "react";
 
+import type { User } from "@/lib/api/account";
 import { communityApi, communityQueries } from "@/lib/api/community";
 import { COMMENT_MAX, lengthOf, writeError } from "@/lib/community";
 
@@ -10,23 +11,29 @@ import {
   AuthorName,
   ItemActions,
   LoginToWrite,
+  More,
   PlainText,
-  useUser,
   useWritable,
+  useWriter,
+  withoutRepeats,
 } from "./parts";
 
 /** open 이 아니면(지운 글) 새 댓글을 받지 않는다 */
 export function Comments({ id, postId, open }: { id: string; postId: number; open: boolean }) {
   const client = useQueryClient();
-  const { data, error, hasNextPage, isFetchingNextPage, fetchNextPage } = useInfiniteQuery(
-    communityQueries.comments(id),
-  );
-  const comments = data?.pages.flatMap((page) => page.items) ?? [];
+  const writer = useWriter();
+  const writable = useWritable();
+  const heading = useRef<HTMLHeadingElement>(null);
+  const query = useInfiniteQuery(communityQueries.comments(id));
+  const { data, error } = query;
+  const comments = withoutRepeats(data?.pages);
   // 글의 키가 댓글 키의 앞부분이라 댓글 수와 댓글을 함께 다시 받는다
   const refresh = () => client.invalidateQueries({ queryKey: communityQueries.post(id).queryKey });
   return (
     <section aria-label="댓글" className="card">
-      <h2>댓글</h2>
+      <h2 ref={heading} tabIndex={-1}>
+        댓글
+      </h2>
       {error && !data ? (
         <p role="alert">댓글을 불러오지 못했습니다. 잠시 뒤 다시 시도하세요.</p>
       ) : !data ? (
@@ -47,7 +54,10 @@ export function Comments({ id, postId, open }: { id: string; postId: number; ope
                       id={comment.id}
                       mine={comment.mine}
                       canDelete={comment.can_delete}
-                      onRemoved={() => void refresh()}
+                      onRemoved={() => {
+                        heading.current?.focus(); // 누른 단추가 사라진다
+                        void refresh();
+                      }}
                     />
                   </div>
                   <PlainText text={comment.body} />
@@ -59,31 +69,40 @@ export function Comments({ id, postId, open }: { id: string; postId: number; ope
           ))}
         </ul>
       )}
-      {hasNextPage && (
-        <button type="button" disabled={isFetchingNextPage} onClick={() => void fetchNextPage()}>
-          {isFetchingNextPage ? "불러오는 중…" : "댓글 더 보기"}
-        </button>
-      )}
-      {open && <CommentForm postId={postId} onWritten={refresh} />}
+      <More label="댓글 더 보기" query={query} />
+      {open &&
+        (writer && writable ? (
+          <CommentForm key={writer.id} writer={writer} postId={postId} onWritten={refresh} />
+        ) : (
+          <LoginToWrite what="댓글을 쓰려면" />
+        ))}
     </section>
   );
 }
 
-function CommentForm({ postId, onWritten }: { postId: number; onWritten: () => Promise<void> }) {
-  const user = useUser();
-  const writable = useWritable();
+function CommentForm({
+  writer,
+  postId,
+  onWritten,
+}: {
+  writer: User;
+  postId: number;
+  onWritten: () => Promise<void>;
+}) {
   const [text, setText] = useState("");
   const [problem, setProblem] = useState<string>();
+  const [done, setDone] = useState(false);
   const [busy, setBusy] = useState(false);
-  if (!user || !writable) return <LoginToWrite what="댓글을 쓰려면" />;
   const length = lengthOf(text);
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     setBusy(true);
     setProblem(undefined);
+    setDone(false);
     try {
-      await communityApi.comment(user.id, postId, text);
+      await communityApi.comment(writer.id, postId, text);
       setText("");
+      setDone(true); // 댓글이 많으면 쓴 것이 뒤쪽에 있어 바로 보이지 않는다
       await onWritten();
     } catch (error) {
       setProblem(writeError(error));
@@ -95,7 +114,7 @@ function CommentForm({ postId, onWritten }: { postId: number; onWritten: () => P
     <form className={styles.form} onSubmit={(event) => void submit(event)}>
       <textarea
         aria-label="댓글"
-        placeholder={`${user.nickname} 이름으로 누구에게나 보입니다`}
+        placeholder={`${writer.nickname} 이름으로 누구에게나 보입니다`}
         rows={3}
         value={text}
         onChange={({ currentTarget }) => setText(currentTarget.value)}
@@ -111,6 +130,7 @@ function CommentForm({ postId, onWritten }: { postId: number; onWritten: () => P
         <span className="muted">
           {length.toLocaleString()}/{COMMENT_MAX.toLocaleString()}자
         </span>
+        <span role="status">{done && "댓글을 올렸습니다."}</span>
         {problem && <span role="alert">{problem}</span>}
       </div>
     </form>

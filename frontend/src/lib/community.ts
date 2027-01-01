@@ -23,7 +23,8 @@ export function writeError(error: unknown): string {
   if (!(error instanceof ApiError)) return "하지 못했습니다. 잠시 뒤 다시 시도하세요.";
   const reason = REFUSALS[error.detail as Refusal];
   if (reason) return reason;
-  if (error.status === 401) return "로그인이 끝났거나 바뀌었습니다. 새로고침한 뒤 다시 하세요.";
+  if (error.status === 401)
+    return "로그인이 끝났거나 바뀌었습니다. 새 탭에서 로그인한 뒤 다시 누르세요.";
   if (error.status === 404) return "지워졌거나 가려진 글입니다.";
   if (error.status === 422) return "쓸 수 없는 글자가 있거나 너무 깁니다.";
   if (error.status === 429) return REFUSALS.too_fast;
@@ -39,7 +40,10 @@ export const REASONS: Record<ReportReason, string> = {
   other: "그 밖의 것",
 };
 
-const LINK = /https:\/\/[^\s<>"']+/g;
+// 주소에 바로 붙여 쓴 한글("a.com입니다")이 다른 주소로 이어지지 않게 아스키만 받는다
+const LINK = /https:\/\/[a-z\d.-]+(:\d+)?([/?#][!#-&(-;=?-~]*)?/gi;
+
+const count = (text: string, char: string) => text.split(char).length - 1;
 
 export type TextPart = { text: string; href?: string };
 
@@ -48,8 +52,9 @@ export function splitLinks(text: string): TextPart[] {
   const parts: TextPart[] = [];
   let end = 0;
   for (const match of text.matchAll(LINK)) {
-    let href = match[0].replace(/[.,!?:;]+$/, "");
-    if (href.endsWith(")") && !href.includes("(")) href = href.replace(/[).,!?:;]+$/, "");
+    let href = match[0];
+    while (/[.,!?:;]$/.test(href) || (href.endsWith(")") && count(href, ")") > count(href, "(")))
+      href = href.slice(0, -1);
     if (!URL.canParse(href)) continue;
     if (match.index > end) parts.push({ text: text.slice(end, match.index) });
     parts.push({ text: href, href });

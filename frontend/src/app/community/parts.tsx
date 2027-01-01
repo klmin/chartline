@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, type UseInfiniteQueryResult } from "@tanstack/react-query";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { type ReactNode, useState } from "react";
@@ -29,6 +29,45 @@ export function CommunityGate({ children }: { children: ReactNode }) {
 /** 로그인한 사람. 모르는 동안은 undefined, 로그인하지 않았으면 null */
 export function useUser() {
   return useQuery(meQuery).data?.user;
+}
+
+/**
+ * 적는 사람. 적는 동안 로그인이 끝나도 그 사람으로 두어 적던 글을 지킨다(서버가 다시 확인한다).
+ * 다른 사람으로 바뀌면 적던 글을 넘기지 않게 id 를 폼의 key 로 쓴다
+ */
+export function useWriter() {
+  const user = useUser();
+  const [writer, setWriter] = useState(user);
+  if (user && user.id !== writer?.id) setWriter(user);
+  return user ?? writer ?? user;
+}
+
+/** 글이 그사이 늘면 다음 쪽에 같은 것이 또 온다 */
+export const withoutRepeats = <T extends { id: number }>(pages: { items: T[] }[] = []): T[] => [
+  ...new Map(pages.flatMap(({ items }) => items).map((item) => [item.id, item])).values(),
+];
+
+export function More({
+  label,
+  query: { hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage },
+}: {
+  label: string;
+  query: Pick<
+    UseInfiniteQueryResult,
+    "hasNextPage" | "isFetchingNextPage" | "isFetchNextPageError" | "fetchNextPage"
+  >;
+}) {
+  if (!hasNextPage) return null;
+  return (
+    <div className="tools">
+      <button type="button" disabled={isFetchingNextPage} onClick={() => void fetchNextPage()}>
+        {isFetchingNextPage ? "불러오는 중…" : label}
+      </button>
+      {isFetchNextPageError && (
+        <span role="alert">더 불러오지 못했습니다. 잠시 뒤 다시 누르세요.</span>
+      )}
+    </div>
+  );
 }
 
 export const useWritable = () => useQuery(communityQueries.info).data?.writable ?? false;
@@ -68,13 +107,21 @@ export function Ago({ at }: { at: string }) {
   );
 }
 
-export function SymbolTag({ code }: { code: string }) {
+/** 글을 적는 중에는 화면을 떠나지 않게 linked 를 끈다 */
+export function SymbolTag({ code, linked = true }: { code: string; linked?: boolean }) {
   const text = tickerText(code) ?? code;
-  return (
-    <Link href={{ pathname: "/chart", query: { code } }} className={styles.symbol}>
+  const label = (
+    <>
       <MarketIcon code={code} name={text} />
       {text}
+    </>
+  );
+  return linked ? (
+    <Link href={{ pathname: "/chart", query: { code } }} className={styles.symbol}>
+      {label}
     </Link>
+  ) : (
+    <span className={styles.symbol}>{label}</span>
   );
 }
 
@@ -132,12 +179,12 @@ export function ItemActions({
   return (
     <span className={styles.actions}>
       {!mine && (
-        <button type="button" disabled={busy} onClick={() => setDialog("report")}>
+        <button type="button" onClick={() => setDialog("report")}>
           신고
         </button>
       )}
       {canDelete && (
-        <button type="button" disabled={busy} onClick={() => setDialog("delete")}>
+        <button type="button" onClick={() => setDialog("delete")}>
           지우기
         </button>
       )}
@@ -167,7 +214,7 @@ export function ItemActions({
               disabled={busy}
               onClick={() =>
                 void attempt(async () => {
-                  await communityApi.report(target, id, reason);
+                  await communityApi.report(user.id, target, id, reason);
                   setMessage("신고했습니다.");
                 })
               }
@@ -192,7 +239,7 @@ export function ItemActions({
               disabled={busy}
               onClick={() =>
                 void attempt(async () => {
-                  await communityApi.remove(target, id);
+                  await communityApi.remove(user.id, target, id);
                   onRemoved();
                 })
               }
