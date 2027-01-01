@@ -4,7 +4,12 @@ import type { BarInterval } from "@/lib/chart-data";
 
 export type QuoteItem = SymbolQuotes["items"][number];
 /** current 는 현재가. 마지막 봉의 종가와 다를 수 있다(선물은 야후가 오늘 봉을 늦게 준다) */
-export type LiveChart = Omit<Chart, "interval"> & { interval: BarInterval; current?: number };
+export type LiveChart = Omit<Chart, "interval"> & {
+  interval: BarInterval;
+  current?: number;
+  /** 분봉의 당일 평균가 */
+  vwap?: readonly (number | null)[];
+};
 
 const SPLIT_GAP = 0.2; // 같은 날의 두 값이 이만큼 벌어지면 한쪽에만 분할이 반영된 것으로 본다
 

@@ -13,6 +13,7 @@ import {
   intervalOf,
   isoDate,
   MINUTES,
+  VWAP_MAX_MINUTES,
   missingText,
   rangeFor,
   rangeOf,
@@ -68,6 +69,9 @@ import { YearRange } from "./year-range";
 /** 가질 수 있는 종류. 지수·환율·선물은 한 주의 값이 아니다 */
 const HOLDABLE: ReadonlySet<string> = new Set(["stock", "etf", "crypto"]);
 
+/** 일봉의 날짜가 거래일과 같은 종류. 선물은 전날 저녁부터고 환율과 코인은 마감이 없다 */
+const DAILY_CLOSE: ReadonlySet<string> = new Set(["stock", "etf", "index"]);
+
 /** 정적 내보내기라 종목은 경로가 아니라 쿼리(?code=)로 받는다(ADR 0006) */
 export function ChartView() {
   const code = useSearchParams().get("code")?.trim();
@@ -105,6 +109,8 @@ function SymbolChart({ code }: { code: string }) {
   );
   const symbolCode = code.toUpperCase();
   const [minutes, setMinutes] = useState(false); // 분봉을 보는 중. 다른 종목까지 이어 가지 않는다(ADR 0055)
+  const hasVwap = minutes && settings.minutes <= VWAP_MAX_MINUTES;
+  const drawnToggles = { ...toggles, vwap: toggles.vwap && hasVwap };
   const { item, receivedAt } = useQuote(symbolCode, !!received || !isNotFound(error));
   const data = useMemo(() => (received ? withQuote(received, item) : undefined), [received, item]);
 
@@ -138,6 +144,11 @@ function SymbolChart({ code }: { code: string }) {
     [mine, cost, paid],
   );
   const close = data?.current ?? data?.candles.at(-1)?.c; // 현재가. 모르면 마지막 종가
+  const hasPreviousClose =
+    !!data &&
+    data.interval === "1d" &&
+    DAILY_CLOSE.has(data.symbol.kind) &&
+    symbolCode !== "DX-Y.NYB"; // 달러인덱스는 지수지만 선물처럼 저녁에 연다
   const holdable = !!data && HOLDABLE.has(data.symbol.kind);
   const { earnings, failed: earningsFailed } = useEarnings(
     symbolCode,
@@ -222,7 +233,10 @@ function SymbolChart({ code }: { code: string }) {
                 type="button"
                 aria-label="분봉"
                 aria-pressed={minutes}
-                onClick={() => setMinutes(true)}
+                onClick={() => {
+                  setMinutes(true);
+                  setSettings((s) => ({ ...s, interval: "1d" })); // 전일 종가를 일봉에서 찾는다
+                }}
               >
                 분
               </button>
@@ -243,6 +257,16 @@ function SymbolChart({ code }: { code: string }) {
             </div>
             {/* 좁은 화면에서는 한 줄로 두고 옆으로 민다 */}
             <div className="options">
+              {minutes && hasPreviousClose && (
+                <button
+                  type="button"
+                  aria-pressed={settings.previousClose}
+                  className="toggle"
+                  onClick={() => setSettings((s) => ({ ...s, previousClose: !s.previousClose }))}
+                >
+                  전일 종가
+                </button>
+              )}
               {!minutes && (
                 <>
                   {data?.turnover && (
@@ -306,6 +330,8 @@ function SymbolChart({ code }: { code: string }) {
               symbol={data?.symbol ?? unknown}
               minutes={settings.minutes}
               indicators={indicators}
+              daily={settings.previousClose && hasPreviousClose ? data : undefined}
+              showVwap={drawnToggles.vwap}
               colors={indicatorColors}
               lines={lines}
               mine={drawnPrices}
@@ -361,10 +387,10 @@ function SymbolChart({ code }: { code: string }) {
             </>
           )}
           {/* 금액선·지표는 참고값이다 — 계산 근거를 함께 보여 준다(AGENTS.md) */}
-          {basisText(toggles, indicatorParams) && (
+          {basisText(drawnToggles, indicatorParams) && (
             <p className="muted">
               계산({intervalOf(minutes ? `${settings.minutes}m` : (shown ?? interval)).bar}):{" "}
-              {basisText(toggles, indicatorParams)}.{" "}
+              {basisText(drawnToggles, indicatorParams)}.{" "}
               {minutes ? "최근 봉만 받아 계산한다." : "받을 수 있는 첫 봉부터 계산한다."}
             </p>
           )}
@@ -373,14 +399,14 @@ function SymbolChart({ code }: { code: string }) {
           <div className="card">
             <Chips
               legend="지표"
-              items={INDICATORS}
+              items={INDICATORS.filter((i) => hasVwap || !i.minuteOnly)}
               checked={toggles}
               onToggle={(key, on) =>
                 setSettings((s) => ({ ...s, toggles: { ...s.toggles, [key]: on } }))
               }
             />
             <IndicatorSettings
-              toggles={toggles}
+              toggles={drawnToggles}
               params={indicatorParams}
               colors={indicatorColors}
               onApply={({ params, colors }) =>

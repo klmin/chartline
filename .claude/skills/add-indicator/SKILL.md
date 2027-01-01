@@ -11,7 +11,7 @@ description: 차트에 표준 지표(CCI, 윌리엄스 %R 등)를 추가하거�
 - `indicators.py` 에 이미 있는지 본다.
 - 평활 방식(SMA·EMA·Wilder), 시드, 표준편차 종류, 값이 처음 나오는 봉을 정하고 `docs/plan/phase1-chart.md` "지표" 표에 한 줄 적는다.
 - TA-Lib 으로 계산한다(ADR 0004). 도구마다 값이 다른 구간(분모 0 등)은 NaN 으로 둔다(ADR 0008). 그 값이 평활에 섞이는 뒤쪽 봉도 NaN 이어야 한다. TA-Lib 에 없거나 빠진 봉(NaN) 때문에 못 쓰면 ADR 을 먼저 쓴다.
-- OBV 같은 누적 지표는 시작일에 따라 값이 달라져 지금의 워밍업 방식으로는 맞출 수 없다. 어디서부터 쌓을지 ADR 로 먼저 정한다.
+- OBV 같은 누적 지표는 시작일에 따라 값이 달라져 지금의 워밍업 방식으로는 맞출 수 없다. 어디서부터 쌓을지 ADR 로 먼저 정한다. 분봉의 VWAP 은 장이 열린 때부터 쌓고, 파라미터가 없어 쿼리 없이 `/minutes` 가 늘 준다(ADR 0056, `INDICATORS` 의 `minuteOnly`).
 
 ## 1. 계산 — `backend/app/analysis/indicators.py`
 - 순수 함수. 입력과 같은 길이의 배열을 돌려주고 앞부분(워밍업)은 NaN. 선이 여럿이면 `Bands`·`Macd` 처럼 dataclass 로 묶는다.

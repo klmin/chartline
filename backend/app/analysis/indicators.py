@@ -6,6 +6,7 @@ JSON 으로 내보낼 때 NaN 은 null 로 바꾼다(to_nullable). 정의와 함
 """
 
 from dataclasses import dataclass
+from itertools import pairwise
 
 import numpy as np
 import numpy.typing as npt
@@ -161,6 +162,27 @@ def volume_ma(volume: npt.ArrayLike, period: int) -> Series:
     out = np.full(len(values), np.nan)
     if 0 < period <= len(values):
         out[period - 1 :] = np.lib.stride_tricks.sliding_window_view(values, period).mean(axis=1)
+    return out
+
+
+def vwap(
+    high: npt.ArrayLike,
+    low: npt.ArrayLike,
+    close: npt.ArrayLike,
+    volume: npt.ArrayLike,
+    sessions: npt.ArrayLike,
+) -> Series:
+    """거래량 가중 평균가. 봉의 (고가 + 저가 + 종가) / 3 을 거래량으로 가중해 sessions 가 같은 봉끼리 누적한다.
+
+    거래량을 모르는 봉(NaN)은 세지 않는다. 그 세션에서 아직 거래가 없었으면 NaN 이다"""
+    traded = np.nan_to_num(_f64(volume))
+    amount = (_f64(high) + _f64(low) + _f64(close)) / 3 * traded
+    out = np.full(len(traded), np.nan)
+    days = np.asarray(sessions)
+    edges = [0, *(np.flatnonzero(days[1:] != days[:-1]) + 1), len(days)]
+    for start, end in pairwise(edges):
+        total = np.cumsum(traded[start:end])
+        np.divide(np.cumsum(amount[start:end]), total, out=out[start:end], where=total > 0)
     return out
 
 

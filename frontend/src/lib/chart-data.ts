@@ -68,6 +68,9 @@ export const INTERVALS = [
 /** 고를 수 있는 분봉의 길이(ADR 0055) */
 export const MINUTES = [1, 3, 5, 10, 30, 60, 120, 240] as const satisfies readonly Minutes[];
 
+/** 당일 평균가를 내는 가장 긴 분봉(ADR 0056) */
+export const VWAP_MAX_MINUTES = 30;
+
 export type BarInterval = Chart["interval"] | `${Minutes}m`;
 
 /** 봉의 이름과, 그 봉의 시각이 뜻하는 것 */
@@ -111,6 +114,32 @@ export type BarRange = { from: number; to: number };
 export function barsSince(candles: readonly Candle[], from: string, ahead = 0): BarRange {
   const first = candles.findIndex(({ t }) => t >= from);
   return { from: Math.max(first, 0), to: candles.length - 1 + ahead };
+}
+
+/**
+ * 분봉의 마지막 거래일 바로 앞 거래일의 종가. 국내 분봉에는 마지막 동시호가가 없어 분봉이 아니라 일봉에서 찾는다.
+ * 분봉은 시차를 뗀 거래소의 시각이라 앞 열 글자가 날짜다
+ */
+export function previousClose(
+  {
+    symbol,
+    candles,
+    missing,
+    dividends,
+  }: Pick<Chart, "symbol" | "candles" | "missing" | "dividends">,
+  lastBar: string,
+): number | undefined {
+  const day = lastBar.slice(0, 10);
+  const previous = candles.findLast(({ t }) => t < day);
+  // 값 없이 온 날이 사이에 있으면 이 종가는 전일의 것이 아닐 수 있다
+  if (!previous || missing.some((t) => previous.t < t && t < day)) return undefined;
+  // 배당락일이면 앞의 일봉에서 그 배당만큼 뺀 값이 온다. 분봉은 배당을 반영하지 않으므로 되돌린다
+  // 그날의 일봉이 아직 없으면 배당이 있었는지 알 수 없다. 지수에는 배당이 없다
+  if (symbol.kind !== "index" && !candles.some(({ t }) => t === day)) return undefined;
+  const dividend = dividends.find(({ t }) => t === day)?.amount ?? 0;
+  // 런던은 배당의 단위(펜스)와 일봉에서 뺀 값이 맞지 않아 되돌릴 수 없다
+  if (dividend && symbol.code.endsWith(".L")) return undefined;
+  return previous.c + dividend;
 }
 
 /** 마지막 봉부터 거꾸로 count 개 */

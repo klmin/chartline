@@ -3,9 +3,10 @@ import type { LineData, WhitespaceData } from "lightweight-charts";
 import type { Candle, Chart } from "@/lib/api/chart";
 import type { ChartColors } from "@/lib/chart-colors";
 import { barTime } from "@/lib/chart-data";
+import type { LiveChart } from "@/lib/live-chart";
 
 export type IndicatorKey =
-  "ma" | "ema" | "bb" | "volume_ma" | "rsi" | "macd" | "stoch" | "atr" | "ichimoku";
+  "ma" | "ema" | "bb" | "volume_ma" | "rsi" | "macd" | "stoch" | "atr" | "ichimoku" | "vwap";
 export type Toggles = Record<IndicatorKey, boolean>;
 
 /** 기본값과 다른 파라미터만 둔다. 값은 쿼리에 쓰는 글자 그대로다("5,20") */
@@ -32,6 +33,8 @@ export type Indicator = {
   fields: readonly IndicatorField[];
   /** 기간을 여섯 개까지 적는 이평. 칸마다 선 하나다. 값은 기본 색이 CHART_COLORS.lines 의 몇 번째부터인지 */
   lines?: number;
+  /** 분봉에만 있다. 서버가 늘 주므로 쿼리로 묻지 않는다 */
+  minuteOnly?: boolean;
   /** 앞의 이만큼은 차례로 커야 한다 */
   ascending?: number;
   colors: readonly { id: string; label: string; base: (colors: ChartColors) => string }[];
@@ -132,6 +135,15 @@ export const INDICATORS: readonly Indicator[] = [
       { id: "lagging", label: "후행스팬", base: (c) => c.ichimoku.lagging },
     ],
   },
+  {
+    key: "vwap",
+    label: "당일 평균가",
+    param: "",
+    basis: () => "", // 거래량이 오는 종목에만 그려 분봉 차트가 적는다
+    fields: [],
+    minuteOnly: true,
+    colors: [{ id: "vwap", label: "선", base: (c) => c.vwap }],
+  },
 ];
 
 /** 이평 선의 기본 색. index 는 짧은 기간부터 센 차례다 */
@@ -148,6 +160,7 @@ export const DEFAULT_TOGGLES: Toggles = {
   stoch: false,
   atr: false,
   ichimoku: false,
+  vwap: false,
 };
 
 /** 켠 지표만 쿼리로. 키 순서를 고정해 같은 조합이면 같은 캐시 키가 되게 한다 */
@@ -156,12 +169,15 @@ export function indicatorQuery(
   params: IndicatorParams = {},
 ): Record<string, string> {
   return Object.fromEntries(
-    INDICATORS.filter((i) => toggles[i.key]).map((i) => [i.key, params[i.key] ?? i.param]),
+    INDICATORS.filter((i) => toggles[i.key] && !i.minuteOnly).map((i) => [
+      i.key,
+      params[i.key] ?? i.param,
+    ]),
   );
 }
 
 export function basisText(toggles: Toggles, params: IndicatorParams = {}): string {
-  return INDICATORS.filter((i) => toggles[i.key])
+  return INDICATORS.filter((i) => toggles[i.key] && !i.minuteOnly)
     .map((i) => i.basis(params[i.key] ?? i.param))
     .join(" · ");
 }
@@ -193,8 +209,9 @@ export function overlays(
   {
     candles,
     indicators: { ma, ema, bb, volume_ma, ichimoku },
-  }: Pick<Chart, "candles" | "indicators">,
-  colors: Pick<ChartColors, "lines" | "band" | "volumeAverage" | "ichimoku">,
+    vwap,
+  }: Pick<LiveChart, "candles" | "indicators" | "vwap">,
+  colors: Pick<ChartColors, "lines" | "band" | "volumeAverage" | "ichimoku" | "vwap">,
   own: IndicatorColors = NO_COLORS,
 ): Overlay[] {
   const band = colorOf(own, "bb", colors.band);
@@ -207,6 +224,7 @@ export function overlays(
   return [
     ...averages("MA", ma, 0),
     ...averages("EMA", ema, 4),
+    ...(vwap ? [{ label: "VWAP", color: colorOf(own, "vwap", colors.vwap), values: vwap }] : []),
     ...(bb
       ? [
           { label: `볼린저밴드 ${bb.period}, ±${bb.k}σ`, color: band, values: bb.upper },

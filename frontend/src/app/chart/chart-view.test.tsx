@@ -566,15 +566,26 @@ describe("ChartView", () => {
       ...{ o: 100, h: 120, l: 90, c: 110, v: 7 },
     }));
     const ma = { "5": bars.map((_, i) => (i < 4 ? null : 105)) };
-    const answers = { bars: bars as unknown[], status: 200 };
+    const answers = { bars: bars as unknown[], status: 200, noVolume: false };
     const open = async () => {
-      Object.assign(answers, { bars, status: 200 });
+      Object.assign(answers, { bars, status: 200, noVolume: false });
       const daily = serve();
       const fetchMock = vi.fn(async (url: URL) => {
+        if (url.pathname.endsWith("/chart")) {
+          const body = await (await daily(url)).json();
+          const today = { ...body.candles.at(-1), t: "2026-12-31" }; // 분봉의 마지막 날
+          return Response.json({ ...body, candles: [...body.candles, today] });
+        }
         if (!url.pathname.endsWith("/minutes")) return daily(url);
         const minutes = Number(url.searchParams.get("minutes"));
         const indicators = { ...CHART.indicators, ma, rsi: null };
-        const body = { source: "yfinance", minutes, bars: answers.bars, indicators };
+        const body = {
+          source: "yfinance",
+          minutes,
+          bars: answers.bars,
+          indicators,
+          vwap: minutes > 30 || answers.noVolume ? null : bars.map(() => 104),
+        };
         return Response.json(body, { status: answers.status });
       });
       vi.stubGlobal("fetch", fetchMock);
@@ -617,6 +628,43 @@ describe("ChartView", () => {
       expect(prices).toBeNull();
       expect(asked().at(-1)?.get("minutes")).toBe("120");
       expect(chartSettings.current().value.minutes).toBe(120);
+    });
+
+    it("당일 평균가와 전일 종가를 그리고, 끄면 뺀다", async () => {
+      await open();
+      const vwap = () => series.find(({ color }) => color === CHART_COLORS.light.vwap)?.value;
+      const previous = () => drawn.find(({ title }) => title === "전일 종가")?.price;
+      expect(vwap()).toBeUndefined(); // 새 지표는 꺼 둔다
+      fireEvent.click(screen.getByRole("checkbox", { name: "당일 평균가" }));
+      await vi.waitFor(() => expect(vwap()).toBe(104));
+      expect(previous()).toBe(70000); // 2026-12-15 의 일봉
+      screen.getByText(/당일 평균가\(VWAP\): 장이 열린 때부터/);
+
+      fireEvent.click(screen.getByRole("checkbox", { name: "당일 평균가" }));
+      fireEvent.click(screen.getByRole("button", { name: "전일 종가" }));
+      await vi.waitFor(() => expect([vwap(), previous()]).toEqual([undefined, undefined]));
+
+      // 일봉과 긴 분봉에는 없다
+      fireEvent.click(screen.getByRole("button", { name: "60분봉" }));
+      expect(screen.queryByRole("checkbox", { name: "당일 평균가" })).toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: "일봉" }));
+      expect(screen.queryByRole("button", { name: "전일 종가" })).toBeNull();
+    });
+
+    it("거래량이 없는 종목만 당일 평균가가 없다고 알린다", async () => {
+      await open();
+      const note = () => screen.queryByText(/분봉 거래량이 오지 않아/);
+      fireEvent.click(screen.getByRole("checkbox", { name: "당일 평균가" }));
+      fireEvent.click(screen.getByRole("button", { name: "60분봉" }));
+      await vi.waitFor(() => expect(series.at(-1)).toBeDefined());
+      await screen.findByText(/계산\(60분봉\)/);
+      await vi.waitFor(() => expect(screen.queryByText(/당일 평균가\(VWAP\)/)).toBeNull());
+      expect(note()).toBeNull();
+
+      answers.noVolume = true;
+      fireEvent.click(screen.getByRole("button", { name: "3분봉" }));
+      expect(note()).toBeNull(); // 아직 60분봉의 응답이다
+      await vi.waitFor(() => expect(note()).not.toBeNull());
     });
 
     it("고른 봉의 시각과 값을 적고, 내 가격선과 금액선을 함께 긋는다", async () => {

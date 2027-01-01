@@ -22,6 +22,7 @@ from app.services.chart.minutes import (
     first_shown,
     group,
     opening,
+    session_vwap,
 )
 from app.services.chart.schemas import IndicatorRequest
 
@@ -131,6 +132,55 @@ def test_repeated_hour_is_one_bar() -> None:
     assert [f"{item.t:%H:%M}" for item in group(local, 60, 60)] == ["00:00", "01:00", "02:00"]
 
 
+def test_vwap_restarts_when_the_market_opens() -> None:
+    """선물의 하루는 전날 18시에 시작한다. 자정에는 이어진다"""
+    first = series(46, 30, datetime(2026, 12, 29, 18, tzinfo=NEW_YORK))
+    second = series(46, 30, datetime(2026, 12, 30, 18, tzinfo=NEW_YORK))
+    values = session_vwap([*first, *second], 30, 30)
+    assert values
+    assert values[0] == values[46] == 2
+    assert values[45] == values[91] == pytest.approx(sum(range(2, 48)) / 46)
+    # 장 중간부터 받은 첫날은 비운다
+    assert session_vwap([*first[12:], *second], 30, 30) == [None] * 34 + values[46:]
+    # 첫 봉의 거래량이 오지 않아도 거래가 적은 때라 둔다
+    quiet = session_vwap([*first, second[0].model_copy(update={"v": 0}), *second[1:]], 30, 30)
+    assert quiet
+    assert quiet[46:48] == [None, 3]
+
+
+def test_vwap_is_built_from_the_received_bars() -> None:
+    bars = series(12, 5, datetime(2026, 12, 30, 9, tzinfo=SEOUL))
+    fine, coarse = session_vwap(bars, 5, 5), session_vwap(bars, 10, 5)
+    assert fine
+    assert coarse == fine[1::2]
+    assert len(group(bars, 10, 5)) == len(coarse)
+
+
+def test_vwap_is_empty_on_a_day_without_the_opening_volume() -> None:
+    """야후는 가격이 움직인 첫 봉에도 거래량 0 을 줄 때가 있다. 개장 거래가 빠지면 그날 끝까지 틀린다"""
+    first, second = (series(6, 5, datetime(2026, 12, day, 9, tzinfo=SEOUL)) for day in (29, 30))
+    unknown = second[0].model_copy(update={"v": 0})
+    values = session_vwap([*first, unknown, *second[1:]], 10, 5)
+    assert values
+    assert None not in values[:3]
+    assert values[3:] == [None] * 3
+
+
+def test_vwap_is_empty_when_the_first_day_lacks_the_opening_bar() -> None:
+    first, second = (series(6, 5, datetime(2026, 12, day, 9, tzinfo=SEOUL)) for day in (29, 30))
+    values = session_vwap([*first[1:], *second], 5, 5)
+    assert values
+    assert values[:5] == [None] * 5
+    assert None not in values[5:]
+
+
+def test_no_vwap_without_volume_or_for_long_bars() -> None:
+    bars = series(6, 60, datetime(2026, 12, 30, 9, tzinfo=SEOUL))
+    assert session_vwap(bars, 60, 60) is None
+    assert session_vwap([item.model_copy(update={"v": None}) for item in bars], 30, 30) is None
+    assert session_vwap([], 30, 30) is None
+
+
 def test_shows_whole_days() -> None:
     bars = series(3 * 1440, 1, datetime(2026, 12, 29, tzinfo=UTC))
     assert first_shown(bars) == 2 * 1440
@@ -153,6 +203,20 @@ async def test_indicators_use_bars_before_the_shown_ones(
     assert len(chart.indicators.rsi.values) == shown
     assert None not in chart.indicators.rsi.values
     assert shown + WARMUP_BARS < len(bars)
+
+
+async def test_vwap_lines_up_with_the_shown_bars(service: MinuteService, source: AsyncMock) -> None:
+    source.bars.return_value = bars = [
+        item
+        for day in range(1, 29)
+        for item in series(390, 1, datetime(2026, 12, day, 9, tzinfo=SEOUL))
+    ]
+    chart = await service.chart("005930.KS", Minutes.M1)
+    assert len(bars) > len(chart.bars) + WARMUP_BARS
+    assert chart.vwap
+    assert len(chart.vwap) == len(chart.bars)
+    assert chart.vwap[0] == chart.vwap[390] == 2  # 저마다 그날의 첫 봉이다
+    assert chart.vwap[389] == pytest.approx(sum(range(2, 392)) / 390)
 
 
 async def test_same_requests_share_one_fetch(service: MinuteService, source: AsyncMock) -> None:

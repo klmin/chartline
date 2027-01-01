@@ -4,6 +4,7 @@ import {
   barsSince,
   followLast,
   missingText,
+  previousClose,
   rangeFor,
   toCandleData,
   toVolumeData,
@@ -17,6 +18,30 @@ const candles = [
 ];
 
 describe("chart-data", () => {
+  it("전일 종가는 분봉의 마지막 거래일보다 앞선 일봉에서 찾는다", () => {
+    const symbol = { code: "KO", name: "KO", market: "", kind: "stock" } as const;
+    const daily = { symbol, candles, missing: [], dividends: [] };
+    expect(previousClose(daily, "2026-12-15T09:05")).toBe(96); // 그날의 일봉이 있다
+    const early = { ...daily, candles: candles.slice(0, 1) };
+    expect(previousClose(early, "2026-12-14T09:05")).toBeUndefined(); // 아직 없어 배당락일인지 모른다
+    const index = { ...early, symbol: { ...symbol, kind: "index" as const } };
+    expect(previousClose(index, "2026-12-14T09:05")).toBe(105);
+    expect(previousClose(daily, "2026-12-11T09:05")).toBeUndefined();
+    // 전일의 값이 오지 않았다
+    expect(
+      previousClose({ ...index, missing: ["2026-12-14"] }, "2026-12-15T09:05"),
+    ).toBeUndefined();
+    // 배당락일에는 일봉에서 뺀 배당을 되돌린다
+    const dividends = [
+      { t: "2026-12-11", amount: 1 },
+      { t: "2026-12-15", amount: 4 },
+    ];
+    expect(previousClose({ ...daily, dividends }, "2026-12-15T09:05")).toBe(100);
+    const london = { ...daily, symbol: { ...symbol, code: "BP.L" } };
+    expect(previousClose(london, "2026-12-15T09:05")).toBe(96);
+    expect(previousClose({ ...london, dividends }, "2026-12-15T09:05")).toBeUndefined();
+  });
+
   it("일봉 날짜를 시간축 값으로 그대로 쓴다", () => {
     expect(toCandleData(candles)[0]).toEqual({
       time: "2026-12-11",

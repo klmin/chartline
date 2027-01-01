@@ -107,6 +107,7 @@ export function PriceChart({
   earnings,
   lines = NO_LINES,
   mine = NO_PRICES,
+  previous,
   colors: own = NO_COLORS,
   precision = 2,
   ref,
@@ -124,6 +125,8 @@ export function PriceChart({
   lines?: readonly PriceLine[];
   /** 직접 적은 가격. 실선으로 그린다 */
   mine?: readonly MyPrice[];
+  /** 전일 종가 */
+  previous?: number;
   /** 바꾼 지표 색 */
   colors?: IndicatorColors;
   precision?: number;
@@ -190,7 +193,19 @@ export function PriceChart({
       },
       rightPriceScale: { borderVisible: false, entireTextOnly: true }, // 창 끝에서 숫자가 잘리지 않게
     });
-    const drawing = draw(api, chart, lines, mine, precision, theme, own, paid, announced, turnover);
+    const drawing = draw(
+      api,
+      chart,
+      lines,
+      mine,
+      previous,
+      precision,
+      theme,
+      own,
+      paid,
+      announced,
+      turnover,
+    );
     if (seen.current) {
       const { range, candles: old } = seen.current;
       const before = { bars: old.length, ahead: seen.current.ahead };
@@ -225,7 +240,19 @@ export function PriceChart({
   });
   useEffect(
     () => build(),
-    [shape, turnover, dividends, chart.dividends, earnings, lines, mine, painted, precision, theme],
+    [
+      shape,
+      turnover,
+      dividends,
+      chart.dividends,
+      earnings,
+      lines,
+      mine,
+      previous,
+      painted,
+      precision,
+      theme,
+    ],
   );
 
   const refresh = useEffectEvent((next: LiveChart) => {
@@ -329,7 +356,7 @@ function shownOverlays(
  * 시리즈와 창의 구성을 정하는 것. 같으면 값만 바꿔 넣을 수 있다. 값의 배열은 길이만 본다.
  * 분봉은 새 봉이 자주 와서 뒤에 느는 것을 값으로 본다 */
 function shapeOf(chart: LiveChart): string {
-  const { symbol, interval, candles, indicators, turnover } = chart;
+  const { symbol, interval, candles, indicators, turnover, vwap } = chart;
   const growing = isIntraday(chart);
   const isValues = (v: unknown) =>
     Array.isArray(v) && v.every((item) => item === null || typeof item === "number");
@@ -341,6 +368,7 @@ function shapeOf(chart: LiveChart): string {
       !growing && [candles.length, candles.at(-1)?.t],
       hasNegative(candles),
       !!turnover,
+      !!vwap,
       indicators,
     ],
     (_key, value: unknown) => (isValues(value) ? growing || (value as unknown[]).length : value),
@@ -357,6 +385,7 @@ function draw(
   chart: LiveChart,
   lines: readonly PriceLine[],
   mine: readonly MyPrice[],
+  previous: number | undefined,
   precision: number,
   theme: Theme,
   own: IndicatorColors,
@@ -447,6 +476,14 @@ function draw(
       const title = myPriceTitle(item);
       return [item, drawLine(item.price, title, colors.mine, LineStyle.Solid)] as const;
     }),
+    ...(previous === undefined
+      ? []
+      : [
+          [
+            { price: previous },
+            drawLine(previous, "전일 종가", colors.band, LineStyle.Dotted),
+          ] as const,
+        ]),
   ]);
   if (drawn.size > 0) price.attachPrimitive(new LineLabelsPrimitive(drawn));
   const dots = [

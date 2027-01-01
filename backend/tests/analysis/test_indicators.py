@@ -150,6 +150,26 @@ def test_volume_ma_equals_talib_sma_without_gaps(walk: list[float]) -> None:
     assert np.isnan(ind.volume_ma([1.0, 2.0], 5)).all()
 
 
+def test_vwap_accumulates_within_a_session() -> None:
+    high, low, close = [12, 15, 30, 9, 9], [8, 9, 30, 9, 9], [10, 12, 30, 9, 9]
+    volume, sessions = [1, 3, NAN, NAN, 2], [1, 1, 1, 2, 2]
+    # 거래량을 모르는 봉은 앞의 값을 잇고, 새 세션의 첫 거래 전에는 값이 없다
+    values = ind.vwap(high, low, close, volume, sessions)
+    approx_series(values, [10, (10 + 3 * 12) / 4, 11.5, None, 9])
+
+
+def test_vwap_equals_a_plain_loop(walk: list[float]) -> None:
+    rng = np.random.default_rng(1)
+    volume = [float(v) for v in rng.integers(0, 50, len(walk))]
+    sessions = [i // 78 for i in range(len(walk))]
+    expected = []
+    for i, session in enumerate(sessions):
+        same = [j for j in range(i + 1) if sessions[j] == session]
+        total = sum(volume[j] for j in same)
+        expected.append(sum(walk[j] * volume[j] for j in same) / total if total else None)
+    approx_series(ind.vwap(walk, walk, walk, volume, sessions), expected, 1e-8)
+
+
 def test_to_nullable() -> None:
     assert ind.to_nullable(np.array([NAN, 1.23456789, math.inf, -math.inf])) == [
         None,

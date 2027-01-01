@@ -26,6 +26,8 @@ export type ChartSettings = {
   interval: Chart["interval"];
   /** 분봉을 볼 때의 봉 길이(분). 분봉을 보는 중인지는 기억하지 않는다(ADR 0055) */
   minutes: Minutes;
+  /** 분봉에 전일 종가를 긋는다 */
+  previousClose: boolean;
   /** 아래쪽 막대를 거래량 대신 거래대금으로 */
   turnover: boolean;
   /** 보유에 적은 산 평균 가격을 긋는다. 저장한 그림에도 들어가므로 켜야만 보인다 */
@@ -49,6 +51,7 @@ export const DEFAULT_SETTINGS: ChartSettings = {
   compareRange: "1y",
   interval: "1d",
   minutes: 5,
+  previousClose: true,
   turnover: false,
   cost: false,
   dividends: false,
@@ -75,6 +78,7 @@ export function parseSettings(stored: unknown): ChartSettings {
     compareRange: parseRange(split ? own.compareRange : own.range, DEFAULT_SETTINGS.compareRange),
     interval: INTERVALS.find(({ key }) => key === interval)?.key ?? DEFAULT_SETTINGS.interval,
     minutes: MINUTES.find((m) => m === minutes) ?? DEFAULT_SETTINGS.minutes,
+    previousClose: own.previousClose !== false,
     turnover: turnover === true,
     cost: cost === true,
     dividends: dividends === true,

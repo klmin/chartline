@@ -148,9 +148,11 @@ export function IndicatorSettings({
 }
 
 const hint = ({ fields, lines, param }: Indicator) =>
-  lines === undefined
-    ? `기본 ${param.replaceAll(",", "·")}`
-    : `${fields[0]!.min}~${fields[0]!.max} · 여섯 개까지, 안 쓰는 칸은 비웁니다 · 기본 ${param.replaceAll(",", "·")}`;
+  fields.length === 0
+    ? ""
+    : lines === undefined
+      ? `기본 ${param.replaceAll(",", "·")}`
+      : `${fields[0]!.min}~${fields[0]!.max} · 여섯 개까지, 안 쓰는 칸은 비웁니다 · 기본 ${param.replaceAll(",", "·")}`;
 
 /** 이 지표의 선 가운데 색을 바꾼 것 */
 const ownColors = ({ key, lines, colors }: Indicator, own: IndicatorColors) =>
