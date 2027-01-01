@@ -2,6 +2,7 @@ import asyncio
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
+from psycopg.errors import DeadlockDetected
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, create_async_engine
 
@@ -11,6 +12,10 @@ TRANSACTION_SECONDS = 8
 
 class DbError(Exception):
     """DB 를 쓰지 못했다. 원래 오류에는 저장하려던 값이 있을 수 있어 이름만 남긴다."""
+
+
+class DeadlockError(DbError):
+    """다른 트랜잭션과 서로 기다려 DB 가 이쪽을 되돌렸다. 다시 하면 된다."""
 
 
 def create_db_engine(url: str, max_overflow: int = 10) -> AsyncEngine:
@@ -37,4 +42,6 @@ async def transaction(
         async with asyncio.timeout(seconds), engine.begin() as connection:
             yield connection
     except (SQLAlchemyError, TimeoutError) as error:
+        if isinstance(getattr(error, "orig", None), DeadlockDetected):
+            raise DeadlockError(type(error).__name__) from None
         raise DbError(type(error).__name__) from None

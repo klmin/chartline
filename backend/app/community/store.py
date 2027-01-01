@@ -150,10 +150,16 @@ class CommunityStore:
             row = (await connection.execute(counts)).one()
         return row.likes, row.dislikes
 
-    async def add_view(self, post_id: int) -> None:
-        query = update(Post).where(Post.id == post_id, VISIBLE).values(views=Post.views + 1)
+    async def add_view(self, post_id: int) -> bool:
+        """보이는 글이 없으면 False"""
+        query = (
+            update(Post)
+            .where(Post.id == post_id, VISIBLE)
+            .values(views=Post.views + 1)
+            .returning(Post.id)
+        )
         async with transaction(self._engine) as connection:
-            await connection.execute(query)
+            return await connection.scalar(query) is not None
 
     async def report(self, user_id: UUID, target: Target, target_id: int, reason: str) -> None:
         """서로 다른 세 사람이 신고하면 가린다. 같은 사람의 두 번째 신고는 세지 않는다"""
@@ -226,6 +232,18 @@ async def erase(connection: AsyncConnection, target: Target, target_id: int, now
     )
     if target is Target.COMMENT or await connection.scalar(emptied) is None:
         await connection.execute(delete(table).where(table.id == target_id))
+    await close_reports(connection, target, target_id, now)
+
+
+async def close_reports(
+    connection: AsyncConnection, target: Target, target_id: int, now: datetime
+) -> None:
+    """관리자가 보았거나, 쓴 사람이 먼저 지워 볼 것이 없다"""
+    await connection.execute(
+        update(Report)
+        .where(REPORTED[target] == target_id, Report.handled_at.is_(None))
+        .values(handled_at=now)
+    )
 
 
 def _with_author(

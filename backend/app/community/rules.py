@@ -63,14 +63,16 @@ class Quota:
         """기다리기 전에 세어 함께 온 요청도 막는다. 쓰지 못했으면 돌려준다"""
         now = self._clock()
         self._forget(now)
-        spent = self._spent[act, user_id]
+        longest = max(span for _, span in LIMITS[act])
+        spent = [at for at in self._spent[act, user_id] if at > now - longest]
+        self._spent[act, user_id] = spent
         if any(sum(at > now - span for at in spent) >= limit for limit, span in LIMITS[act]):
             raise RefusedError(Refusal.TOO_FAST)
         spent.append(now)
         try:
             yield
         except BaseException:
-            spent.remove(now)
+            self._spent[act, user_id].remove(now)
             raise
 
     def _forget(self, now: float) -> None:
@@ -100,17 +102,36 @@ class Views:
         self._seen.add((ip, post_id))
         return True
 
+    def forget(self, ip: str, post_id: int) -> None:
+        """세지 못했다. 없는 글 번호로 자리를 채우지 못하게 한다"""
+        self._seen.discard((ip, post_id))
+
+
+# 방향을 뒤집는 문자는 글자를 다른 것으로 보이게 한다
+BIDI = frozenset("\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069")
+# 유니코드가 글자나 기호로 치지만 아무것도 보이지 않는다(한글 채움 문자, 빈 점자)
+BLANK = frozenset("\u115f\u1160\u3164\uffa0\u2800")
+
+
+def _is_odd(char: str) -> bool:
+    return char in BIDI or unicodedata.category(char) in {"Cc", "Cs", "Zl", "Zp"}
+
+
+def _is_blank(text: str) -> bool:
+    return not any(unicodedata.category(c)[0] in "LNPS" and c not in BLANK for c in text)
+
+
+def shown_name(nickname: str) -> str:
+    """인증 서버가 준 닉네임을 남에게 보일 때. 거기서 무엇을 막는지 모르므로 여기서도 거른다"""
+    name = "".join(char for char in nickname if not _is_odd(char))[:40]
+    return "이름 없음" if _is_blank(name) else name
+
 
 def _clean(text: str, limit: int, newline: str) -> str:
     text = unicodedata.normalize("NFC", text).replace("\r\n", "\n").strip()
-    for char in text:
-        # Cc 는 제어 문자. 방향을 뒤집는 문자는 글자를 다른 것으로 보이게 한다
-        if char not in newline and (
-            unicodedata.category(char) in {"Cc", "Cs", "Zl", "Zp"}
-            or char in "\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069"
-        ):
-            raise ValueError("쓸 수 없는 글자가 있다")
-    if not any(unicodedata.category(char)[0] in "LNPS" for char in text):
+    if any(_is_odd(char) and char not in newline for char in text):
+        raise ValueError("쓸 수 없는 글자가 있다")
+    if _is_blank(text):
         raise ValueError("비어 있다")
     if len(text) > limit:
         raise ValueError(f"{limit}자까지다")

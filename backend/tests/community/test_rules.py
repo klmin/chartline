@@ -12,6 +12,7 @@ from app.community.rules import (
     RefusedError,
     Title,
     Views,
+    shown_name,
 )
 
 
@@ -35,6 +36,8 @@ def test_cleans(kind: object, text: str, cleaned: str) -> None:
         (Title, ""),
         (Title, " \n "),
         (Title, "\u200b\u200d"),  # 보이는 글자가 없다
+        (Title, "\u3164"),
+        (Title, "\u2800 \u115f"),
         (Title, "두\n줄"),
         (Title, "가" * 101),
         (Body, "널\x00문자"),
@@ -84,6 +87,24 @@ def test_failure_gives_the_turn_back() -> None:
 
     with quota.spend(Act.POST, me):
         pass
+
+
+def test_keeps_only_what_it_counts() -> None:
+    clock = Clock()
+    quota, me = Quota(clock), uuid4()
+    for _ in range(300):
+        with quota.spend(Act.VOTE, me):
+            clock.now += 3
+
+    assert len(quota._spent[Act.VOTE, me]) <= 30
+
+
+@pytest.mark.parametrize(
+    ("nickname", "shown"),
+    [("곰 🐻", "곰 🐻"), ("a\u202eb\x00", "ab"), ("\u3164", "이름 없음"), ("가" * 99, "가" * 40)],
+)
+def test_nickname_shown_to_others(nickname: str, shown: str) -> None:
+    assert shown_name(nickname) == shown
 
 
 def test_forgets_people_from_yesterday() -> None:
