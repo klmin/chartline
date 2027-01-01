@@ -71,7 +71,7 @@ class CommunityInfo(BaseModel):
 
 class Author(BaseModel):
     nickname: str
-    hue: int  # 닉네임이 같은 사람을 가리는 색(0~359). 회원번호는 내보내지 않는다
+    hues: tuple[int, int]  # 닉네임이 같은 사람을 가리는 두 색(0~359). 회원번호는 내보내지 않는다
 
 
 class PostSummary(BaseModel):
@@ -201,7 +201,8 @@ def answering() -> Iterator[None]:
 
 def _author(row: Row[Any]) -> Author:
     digest = hashlib.sha256(b"community" + row.author_id.bytes).digest()
-    return Author(nickname=row.nickname, hue=int.from_bytes(digest[:4]) % 360)
+    hues = int.from_bytes(digest[:4]) % 360, int.from_bytes(digest[4:8]) % 360
+    return Author(nickname=row.nickname, hues=hues)
 
 
 def _summary(row: Row[Any]) -> PostSummary:
