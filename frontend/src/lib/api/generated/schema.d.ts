@@ -537,6 +537,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/market/korea-breadth": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Korea Breadth
+         * @description 국내에서 하루에 오른 종목과 내린 종목의 수. 하루 한 번, 다음 영업일 오후에 바뀐다
+         */
+        get: operations["get_korea_breadth_api_market_korea_breadth_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/market/leverage": {
         parameters: {
             query?: never;
@@ -1850,6 +1870,23 @@ export interface components {
          * @enum {string}
          */
         "Kind-Output": "source" | "path" | "symbol" | "country" | "device" | "browser";
+        /** KoreaBreadth */
+        KoreaBreadth: {
+            /**
+             * As Of
+             * Format: date
+             */
+            as_of: string;
+            /** Markets */
+            markets: components["schemas"]["MarketMoves"][];
+            /** Source */
+            source: string;
+            /**
+             * Stale
+             * @description 새로 받지 못해 마지막으로 받은 값을 준다
+             */
+            stale: boolean;
+        };
         /** Leverage */
         Leverage: {
             /** Quoted At */
@@ -1897,6 +1934,35 @@ export interface components {
             signal_line: (number | null)[];
             /** Slow */
             slow: number;
+        };
+        /** MarketMoves */
+        MarketMoves: {
+            /** Advancing */
+            advancing: number;
+            /** Declining */
+            declining: number;
+            /**
+             * Market
+             * @enum {string}
+             */
+            market: "KOSPI" | "KOSDAQ";
+            /**
+             * Plunged
+             * @description 29% 이상 내린 종목
+             */
+            plunged: number;
+            /**
+             * Surged
+             * @description 29% 이상 오른 종목. 상한가와, 제한이 없는 상장 첫날·정리매매가 여기에 든다
+             */
+            surged: number;
+            /**
+             * Turnover
+             * @description 거래대금(원)
+             */
+            turnover: number;
+            /** Unchanged */
+            unchanged: number;
         };
         /** MarketOverview */
         MarketOverview: {
@@ -4361,6 +4427,40 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+        };
+    };
+    get_korea_breadth_api_market_korea_breadth_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KoreaBreadth"];
+                };
+            };
+            /** @description 시세 제공처 장애 */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 국내 자료를 받을 인증키가 없다 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

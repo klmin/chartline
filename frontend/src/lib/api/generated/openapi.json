@@ -2229,6 +2229,39 @@
         "title": "Kind",
         "type": "string"
       },
+      "KoreaBreadth": {
+        "properties": {
+          "as_of": {
+            "format": "date",
+            "title": "As Of",
+            "type": "string"
+          },
+          "markets": {
+            "items": {
+              "$ref": "#/components/schemas/MarketMoves"
+            },
+            "title": "Markets",
+            "type": "array"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "stale": {
+            "description": "새로 받지 못해 마지막으로 받은 값을 준다",
+            "title": "Stale",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "source",
+          "as_of",
+          "stale",
+          "markets"
+        ],
+        "title": "KoreaBreadth",
+        "type": "object"
+      },
       "Leverage": {
         "properties": {
           "quoted_at": {
@@ -2410,6 +2443,56 @@
           "histogram"
         ],
         "title": "MacdLines",
+        "type": "object"
+      },
+      "MarketMoves": {
+        "properties": {
+          "advancing": {
+            "title": "Advancing",
+            "type": "integer"
+          },
+          "declining": {
+            "title": "Declining",
+            "type": "integer"
+          },
+          "market": {
+            "enum": [
+              "KOSPI",
+              "KOSDAQ"
+            ],
+            "title": "Market",
+            "type": "string"
+          },
+          "plunged": {
+            "description": "29% 이상 내린 종목",
+            "title": "Plunged",
+            "type": "integer"
+          },
+          "surged": {
+            "description": "29% 이상 오른 종목. 상한가와, 제한이 없는 상장 첫날·정리매매가 여기에 든다",
+            "title": "Surged",
+            "type": "integer"
+          },
+          "turnover": {
+            "description": "거래대금(원)",
+            "title": "Turnover",
+            "type": "number"
+          },
+          "unchanged": {
+            "title": "Unchanged",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "market",
+          "advancing",
+          "declining",
+          "unchanged",
+          "surged",
+          "plunged",
+          "turnover"
+        ],
+        "title": "MarketMoves",
         "type": "object"
       },
       "MarketOverview": {
@@ -7034,6 +7117,34 @@
           }
         },
         "summary": "Get Etfs",
+        "tags": [
+          "market"
+        ]
+      }
+    },
+    "/api/market/korea-breadth": {
+      "get": {
+        "description": "국내에서 하루에 오른 종목과 내린 종목의 수. 하루 한 번, 다음 영업일 오후에 바뀐다",
+        "operationId": "get_korea_breadth_api_market_korea_breadth_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KoreaBreadth"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "502": {
+            "description": "시세 제공처 장애"
+          },
+          "503": {
+            "description": "국내 자료를 받을 인증키가 없다"
+          }
+        },
+        "summary": "Get Korea Breadth",
         "tags": [
           "market"
         ]
