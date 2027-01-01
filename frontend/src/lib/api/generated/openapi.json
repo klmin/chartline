@@ -4066,6 +4066,64 @@
         "title": "Reason",
         "type": "string"
       },
+      "RecentFiling": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "count": {
+            "description": "지분 보고처럼 여러 사람이 같은 제목으로 내는 것을 묶은 수",
+            "title": "Count",
+            "type": "integer"
+          },
+          "filing": {
+            "$ref": "#/components/schemas/Filing",
+            "description": "묶은 것 가운데 마지막에 낸 것"
+          }
+        },
+        "required": [
+          "code",
+          "filing",
+          "count"
+        ],
+        "title": "RecentFiling",
+        "type": "object"
+      },
+      "RecentFilings": {
+        "properties": {
+          "days": {
+            "description": "오늘부터 며칠 전까지인지",
+            "title": "Days",
+            "type": "integer"
+          },
+          "failed": {
+            "description": "받지 못한 종목의 수",
+            "title": "Failed",
+            "type": "integer"
+          },
+          "items": {
+            "description": "최근 것부터",
+            "items": {
+              "$ref": "#/components/schemas/RecentFiling"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "days",
+          "items",
+          "failed"
+        ],
+        "title": "RecentFilings",
+        "type": "object"
+      },
       "Refusal": {
         "enum": [
           "read_only",
@@ -7117,6 +7175,55 @@
           }
         },
         "summary": "Get Etfs",
+        "tags": [
+          "market"
+        ]
+      }
+    },
+    "/api/market/filings": {
+      "get": {
+        "description": "여러 종목의 최근 7일 공시. 국내 종목만 본다",
+        "operationId": "get_recent_filings_api_market_filings_get",
+        "parameters": [
+          {
+            "description": "쉼표로 이은 종목 코드",
+            "in": "query",
+            "name": "codes",
+            "required": true,
+            "schema": {
+              "description": "쉼표로 이은 종목 코드",
+              "maxLength": 1000,
+              "title": "Codes",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecentFilings"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "키가 없어 꺼져 있거나 없는 종목"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Recent Filings",
         "tags": [
           "market"
         ]

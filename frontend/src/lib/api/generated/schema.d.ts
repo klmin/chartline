@@ -537,6 +537,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/market/filings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Recent Filings
+         * @description 여러 종목의 최근 7일 공시. 국내 종목만 본다
+         */
+        get: operations["get_recent_filings_api_market_filings_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/market/korea-breadth": {
         parameters: {
             query?: never;
@@ -2625,6 +2645,38 @@ export interface components {
          * @enum {string}
          */
         Reason: "spam" | "abuse" | "manipulation" | "privacy" | "other";
+        /** RecentFiling */
+        RecentFiling: {
+            /** Code */
+            code: string;
+            /**
+             * Count
+             * @description 지분 보고처럼 여러 사람이 같은 제목으로 내는 것을 묶은 수
+             */
+            count: number;
+            /** @description 묶은 것 가운데 마지막에 낸 것 */
+            filing: components["schemas"]["Filing"];
+        };
+        /** RecentFilings */
+        RecentFilings: {
+            /**
+             * Days
+             * @description 오늘부터 며칠 전까지인지
+             */
+            days: number;
+            /**
+             * Failed
+             * @description 받지 못한 종목의 수
+             */
+            failed: number;
+            /**
+             * Items
+             * @description 최근 것부터
+             */
+            items: components["schemas"]["RecentFiling"][];
+            /** Source */
+            source: string;
+        };
         /**
          * Refusal
          * @enum {string}
@@ -4418,6 +4470,45 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["EtfGroup"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_recent_filings_api_market_filings_get: {
+        parameters: {
+            query: {
+                /** @description 쉼표로 이은 종목 코드 */
+                codes: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecentFilings"];
+                };
+            };
+            /** @description 키가 없어 꺼져 있거나 없는 종목 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
