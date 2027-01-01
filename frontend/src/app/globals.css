@@ -2300,19 +2300,53 @@ main:not(.home) > .symbol-search {
   color: var(--muted);
 }
 
-.symbol-info dl {
+.financials table {
+  width: 100%;
+  margin-top: 8px;
+}
+
+.financials th,
+.financials td {
+  padding: 4px 0 4px 8px;
+  font-size: 13px;
+  text-align: right;
+  vertical-align: top;
+  font-variant-numeric: tabular-nums;
+}
+
+.financials th:first-child {
+  padding-left: 0;
+  text-align: left;
+}
+
+.financials th {
+  font-weight: normal;
+}
+
+.financials td {
+  white-space: nowrap;
+}
+
+.financials td small {
+  display: block;
+}
+
+.symbol-info dl,
+.financials dl {
   display: flex;
   flex-wrap: wrap;
   gap: 6px 28px;
   margin: 0;
 }
 
-.symbol-info dt {
+.symbol-info dt,
+.financials dt {
   color: var(--muted);
   font-size: 12px;
 }
 
-.symbol-info dd {
+.symbol-info dd,
+.financials dd {
   margin: 0;
   font-weight: 600;
   font-variant-numeric: tabular-nums;

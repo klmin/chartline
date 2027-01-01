@@ -8,7 +8,7 @@ import httpx2
 import pytest
 from pydantic import SecretStr
 
-from app.market.dart import CODES_TTL_SECONDS, RETRY_SECONDS, DartFilings, to_corp_codes
+from app.market.dart import CODES_TTL_SECONDS, RETRY_SECONDS, DartFilings, to_corps
 from app.market.http import ProviderError
 from app.market.schemas import Filing
 
@@ -18,11 +18,11 @@ KEY = "secret-key"
 SINCE = date(2026, 1, 1)
 
 
-def archive(*companies: tuple[str, str]) -> bytes:
+def archive(*companies: tuple[str, ...]) -> bytes:
     rows = "".join(
-        f"<list><corp_code>{corp}</corp_code><corp_name>회사</corp_name>"
+        f"<list><corp_code>{corp}</corp_code><corp_name>{name[0] if name else '회사'}</corp_name>"
         f"<stock_code>{stock}</stock_code><modify_date>20260101</modify_date></list>"
-        for corp, stock in companies
+        for corp, stock, *name in companies
     )
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as file:
@@ -155,4 +155,4 @@ async def test_preferred_stock_uses_the_same_company() -> None:
 )
 def test_broken_codes(content: bytes) -> None:
     with pytest.raises(ValueError, match="고유번호"):
-        to_corp_codes(content)
+        to_corps(content)

@@ -87,7 +87,7 @@ cd ~/chartline/deploy/gcp && git pull && ./release.sh ghcr.io/klmin/chartline:<�
 
 **경제 지표 키 넣기.** 설정에 `BLS_API_KEY` 와 `BEA_API_KEY` 를 넣는다. 없으면 경제 일정 화면에서 그 기관의 지표만 빠진다(ADR 0043)
 
-**공시와 뉴스 켜기.** 설정에 `DART_API_KEY`, 그리고 `NAVER_CLIENT_ID` 와 `NAVER_CLIENT_SECRET` 을 넣는다. 네이버 키는 개발자센터가 아니라 네이버 클라우드의 NAVER API HUB 에서 Application 을 등록해 받는다. 없으면 차트 화면에서 그 칸만 빠진다(ADR 0050)
+**공시, 실적, 뉴스 켜기.** 설정에 `DART_API_KEY`(공시와 실적, ADR 0054), 그리고 `NAVER_CLIENT_ID` 와 `NAVER_CLIENT_SECRET` 을 넣는다. 네이버 키는 개발자센터가 아니라 네이버 클라우드의 NAVER API HUB 에서 Application 을 등록해 받는다. 없으면 차트 화면에서 그 칸만 빠진다(ADR 0050)
 
 **공공데이터포털 키 바꾸기.** 설정의 `DATA_GO_KR_SERVICE_KEY` 를 고친다. 컨테이너를 재시작하는 것으로는 바뀌지 않는다
 

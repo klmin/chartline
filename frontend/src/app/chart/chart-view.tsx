@@ -47,6 +47,7 @@ import { LastPrice } from "./last-price";
 import { IndicatorSettings } from "./indicator-settings";
 import { LineSettings } from "./line-settings";
 import { Dividends } from "./dividends";
+import { Financials } from "./financials";
 import { MarketIcon } from "../market-icon";
 import { PerAccount } from "../per-account";
 import { HoldingPanel } from "./holding-panel";
@@ -373,7 +374,12 @@ function SymbolChart({ code }: { code: string }) {
             )}
             <NotePanel key={`note-${symbolCode}`} code={symbolCode} known={close !== undefined} />
           </PerAccount>
-          {data?.symbol.kind === "stock" && <SymbolFeeds key={symbolCode} code={symbolCode} />}
+          {data?.symbol.kind === "stock" && (
+            <>
+              <Financials code={symbolCode} />
+              <SymbolFeeds key={symbolCode} code={symbolCode} />
+            </>
+          )}
           {data && <SymbolPosts code={symbolCode} />}
           {hasLines && interval !== "1d" && (
             <p className="muted">금액선은 봉을 바꿔도 일봉으로 계산합니다.</p>
