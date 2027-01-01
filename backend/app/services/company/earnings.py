@@ -17,7 +17,7 @@ log = logging.getLogger(__name__)
 
 type Failed = Literal["failed"]
 FAILED: Failed = "failed"
-RETRY_SECONDS = 3600.0  # 받지 못한 다음 일정을 다시 물을 때까지
+RETRY_SECONDS = 600.0  # 받지 못한 다음 일정을 다시 물을 때까지
 MAX_FAILURES = (
     3  # 서로 다른 종목을 잇달아 이만큼 받지 못하면 RETRY_SECONDS 동안 어느 종목도 묻지 않는다
 )

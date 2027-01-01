@@ -10,7 +10,10 @@ const scheduleRefreshMs = ({
   state: { status, data },
 }: {
   state: { status: string; data?: EarningsSchedule };
-}) => (status === "success" && data?.items.every(({ failed }) => !failed) ? 3_600_000 : 300_000);
+}) =>
+  status === "success" && data?.items.every((item) => !item.failed && !item.ex_dividend_failed)
+    ? 3_600_000
+    : 300_000;
 
 export const earningsQueries = {
   dates: (code: string) => ({

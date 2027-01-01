@@ -134,7 +134,7 @@ async def test_one_bad_symbol_never_blocks_the_rest() -> None:
         TtlCache(12 * 3600, clock=lambda: seconds[0]),
         now=lambda: NOW,
     )
-    for _ in range(MAX_FAILURES + 1):  # 한 시간마다 혼자 실패한다
+    for _ in range(MAX_FAILURES + 1):  # 물을 때마다 혼자 실패한다
         assert (await service.earnings("BAD")).ex_dividend_failed
         seconds[0] += RETRY_SECONDS + 1
     assert not (await service.earnings("AAPL")).ex_dividend_failed

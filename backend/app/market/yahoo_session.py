@@ -15,6 +15,10 @@ class YahooResponseError(Exception):
     """응답이 오류이거나 모양이 다르다. 일시적일 수 있어 재시도한다"""
 
 
+class YahooUnauthorizedError(YahooResponseError):
+    """인증값(crumb)이 없거나 낡았다"""
+
+
 def get(url: str, params: dict[str, Any], timeout: float) -> Any:
     """응답 객체. 오류 응답도 그대로 돌려준다"""
     return YfData()._session.get(url, params=params, timeout=timeout)
@@ -22,12 +26,20 @@ def get(url: str, params: dict[str, Any], timeout: float) -> Any:
 
 def get_authorized(url: str, params: dict[str, Any], timeout: float) -> Any:
     """인증값을 붙여 부른다. timeout 은 요청 하나의 시한이고, 인증값을 받느라 여러 번 요청할 수 있다"""
-    return YfData().get(url, params=params, timeout=timeout)
+    return _authorized(YfData().get(url, params=params, timeout=timeout))
 
 
 def post_authorized(url: str, params: dict[str, Any], body: dict[str, Any], timeout: float) -> Any:
     """get_authorized 와 같고 body 를 JSON 으로 보낸다"""
-    return YfData().post(url, body=body, params=params, timeout=timeout)
+    return _authorized(YfData().post(url, body=body, params=params, timeout=timeout))
+
+
+def _authorized(response: Any) -> Any:
+    """인증값을 받는 주소가 429 로 거절하면 yfinance 는 인증값 없이 불러 401 을 받는다. 다시 부르면 새로 받는다
+    (2027-01-01 실측: 막 켠 서버의 첫 요청들에서 잦다)"""
+    if response.status_code == 401:
+        raise YahooUnauthorizedError("HTTP 401")
+    return response
 
 
 def _check(response: Any) -> None:
