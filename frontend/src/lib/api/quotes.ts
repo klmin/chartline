@@ -10,11 +10,13 @@ export type Standings = components["schemas"]["Standings"];
 export type WatchStanding = Standings["items"][number];
 type TrailingDividends = components["schemas"]["TrailingDividends"];
 
-/** 1시간마다. 받지 못한 종목이 있으면 서버가 다시 받는 5분 뒤에 */
+/** 1시간마다. 요청이 실패했거나 받지 못한 종목이 있으면 서버가 다시 받는 5분 뒤에 */
 const refreshMs =
   <T>(known: (value: T) => boolean) =>
-  ({ state }: { state: { data?: ReadonlyMap<string, T> } }) =>
-    state.data && [...state.data.values()].every(known) ? 3_600_000 : 300_000;
+  ({ state }: { state: { status: string; data?: ReadonlyMap<string, T> } }) =>
+    state.status === "success" && state.data && [...state.data.values()].every(known)
+      ? 3_600_000
+      : 300_000;
 const trendRefreshMs = refreshMs<number[]>((closes) => closes.length > 0);
 const standingRefreshMs = refreshMs<WatchStanding>(({ failed }) => !failed);
 const dividendRefreshMs = refreshMs<number | null>((trailing) => trailing !== null);

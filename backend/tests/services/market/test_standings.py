@@ -7,65 +7,109 @@ from app.core.cache import TtlCache
 from app.core.config import Settings
 from app.main import create_app
 from app.market.http import ProviderError
-from app.services.market.standings import StandingService
+from app.market.port import CandlesNotFoundError
+from app.market.schemas import Candle, DailyCandles
+from app.services.batches import RETRY_SECONDS
+from app.services.market.standings import MAX_FAILURES, StandingService, is_halted
 
-NOW = datetime(2026, 12, 31, 3, tzinfo=UTC)
+TODAY = date(2026, 12, 31)
 
 
-def service(source: AsyncMock) -> StandingService:
-    source.name, source.max_codes = "fake", 2
-    return StandingService(source, TtlCache(ttl_seconds=3600), now=lambda: NOW)
+def bar(ago: int, close: float = 100, volume: float | None = 5, *, last: date = TODAY) -> Candle:
+    day = last - timedelta(days=ago)
+    return Candle(t=day, o=close, h=close * 2, l=close, c=close, v=volume)
+
+
+def bars(count: int, last: date = TODAY) -> DailyCandles:
+    return DailyCandles(candles=[bar(i, last=last) for i in reversed(range(count))])
+
+
+class Setup:
+    def __init__(self, now: datetime = datetime(2026, 12, 31, 3, tzinfo=UTC)) -> None:
+        self.time = 0.0
+        self.source = AsyncMock()
+        self.source.name = "fake"
+        self.service = StandingService(
+            self.source,
+            TtlCache(ttl_seconds=7200, clock=lambda: self.time),
+            concurrency=2,
+            now=lambda: now,
+            clock=lambda: self.time,
+        )
 
 
 def test_api_keeps_the_order_and_leaves_unknown_empty() -> None:
-    days = {date(2026, 12, 31) - timedelta(days=i): 100.0 + i for i in range(20)}
-    old = {date(2026, 1, 1): 1.0}
-    source = AsyncMock()
-    source.daily_closes.return_value = {"005930.KS": days, "000020.KS": old}
+    setup = Setup()
+
+    async def daily(code: str, start: date, end: date) -> DailyCandles:
+        if code == "NOPE":
+            raise CandlesNotFoundError(code)
+        return bars(30)
+
+    setup.source.daily.side_effect = daily
     app = create_app(Settings(_env_file=None))
-    app.state.standing_service = service(source)
+    app.state.standing_service = setup.service
     client = TestClient(app)
 
-    url = "/api/market/standings?codes=NOPE,005930.ks,000020.KS"
-    nope, samsung, stopped = client.get(url).json()["items"]
-    assert (nope, stopped) == (
+    for _ in range(2):
+        response = client.get("/api/market/standings?codes=NOPE,005930.ks")
+    assert response.json()["items"] == [
         {"code": "NOPE", "standing": None, "failed": False},
-        {"code": "000020.KS", "standing": None, "failed": False},
-    )
-    assert samsung["code"] == "005930.KS"
-    assert samsung["standing"]["as_of"] == "2026-12-31"
-    assert samsung["standing"]["rsi"] == 0
-    assert samsung["standing"]["from_ma60"] is None
+        {
+            "code": "005930.KS",
+            "standing": {
+                "as_of": "2026-12-31",
+                "rsi": None,
+                "from_ma20": 0,
+                "from_ma60": None,
+                "from_high": -0.5,  # 차트처럼 장중 고가에서 잰다
+            },
+            "failed": False,
+        },
+    ]
+    assert setup.source.daily.await_count == 2
+    assert setup.source.daily.await_args.args == ("005930.KS", date(2024, 12, 31), TODAY)
 
-    client.get(url)
-    assert source.daily_closes.await_count == 2  # 두 종목씩 두 묶음
+
+def test_halted_stock_has_bars_without_trades() -> None:
+    """야후는 멈춘 종목(019490.KS)에 옛 가격과 거래량 0 인 봉을 날마다 준다"""
+    halted = [bar(i, volume=5 if i > 14 else 0) for i in reversed(range(40))]
+    resting = [bar(i, volume=5 if i > 13 else 0) for i in reversed(range(40))]
+    assert is_halted(halted, TODAY)
+    assert not is_halted(resting, TODAY)
+    assert not is_halted([bar(1, volume=0), bar(0, volume=0)], TODAY)  # 환율
+    assert is_halted([bar(15, volume=None)], TODAY)
+    assert is_halted([], TODAY)
 
 
 async def test_failure_keeps_the_last_value_and_says_so() -> None:
-    clock = [0.0]
-    days = {date(2026, 12, 31) - timedelta(days=i): 100.0 for i in range(20)}
-    source = AsyncMock()
-    source.name, source.max_codes = "fake", 2
-    source.daily_closes.return_value = {"AAPL": days}
-    found = StandingService(
-        source, TtlCache(ttl_seconds=3600, clock=lambda: clock[0]), now=lambda: NOW
-    )
-    before = (await found.standings(["AAPL"])).items[0]
-    source.daily_closes.side_effect = ProviderError("장애")
-    clock[0] = 3601
-    after, new = (await found.standings(["AAPL", "MSFT"])).items
+    setup = Setup()
+    setup.source.daily.return_value = bars(30)
+    before = (await setup.service.standings(["AAPL"])).items[0]
+    setup.source.daily.side_effect = ProviderError("장애")
+    setup.time = 7201
+    after, new = (await setup.service.standings(["AAPL", "MSFT"])).items
 
     assert (before.failed, after.failed, new.failed) == (False, True, True)
     assert after.standing == before.standing is not None
     assert new.standing is None
 
+    setup.source.daily.side_effect = None
+    setup.time += RETRY_SECONDS + 1
+    assert not (await setup.service.standings(["AAPL"])).items[0].failed
+
+
+async def test_stops_asking_a_broken_provider() -> None:
+    setup = Setup()
+    setup.source.daily.side_effect = ProviderError("장애")
+    found = await setup.service.standings([f"{n:06}.KS" for n in range(40)])
+    assert all(item.failed for item in found.items)
+    assert setup.source.daily.await_count <= MAX_FAILURES + 1  # 함께 부르던 하나
+
 
 async def test_today_is_the_day_of_each_exchange() -> None:
     """서울이 15일째인 때 뉴욕은 아직 14일째다"""
-    days = {date(2026, 12, 17) - timedelta(days=i): 100.0 for i in range(20)}
-    source = AsyncMock()
-    source.daily_closes.return_value = {"005930.KS": days, "AAPL": days}
-    late = service(source)
-    late._now = lambda: datetime(2026, 12, 31, 16, tzinfo=UTC)
-    seoul, new_york = (await late.standings(["005930.KS", "AAPL"])).items
+    setup = Setup(datetime(2026, 12, 31, 16, tzinfo=UTC))
+    setup.source.daily.return_value = bars(30, last=date(2026, 12, 17))
+    seoul, new_york = (await setup.service.standings(["005930.KS", "AAPL"])).items
     assert (seoul.standing is None, new_york.standing is None) == (True, False)

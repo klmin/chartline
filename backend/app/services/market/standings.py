@@ -1,54 +1,78 @@
-"""관심종목의 상태 표: 여러 종목의 RSI, 이동평균과 52주 최고가까지의 거리."""
+"""관심종목의 상태 표: 여러 종목의 RSI, 이동평균과 52주 최고가까지의 거리.
 
+차트와 같은 일봉을 쓴다. 여러 종목을 한 번에 주는 spark 는 국내 종목의 거래일이 종목마다 빠져 온다(ADR 0039)."""
+
+import asyncio
+import time
 from collections.abc import Callable, Sequence
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, Field
 
-from app.analysis.standing import Standing, standing
+from app.analysis.periods import months_before
+from app.analysis.standing import standing
 from app.core.cache import TtlCache
 from app.market.calendar import exchange_today
-from app.market.port import DailyClosesSource
+from app.market.http import ProviderError
+from app.market.port import CandlesNotFoundError, CandleSource
+from app.market.schemas import Candle
 from app.services.batches import Batches, Found
+from app.services.chart.chart import to_year_range
+from app.services.latest import Pause
+
+FETCH_MONTHS = 24  # 52주와, RSI 의 앞부분이 안정될 만큼
+HALTED = timedelta(days=14)  # 이만큼 거래가 없었으면 "지금"을 말할 수 없다. 가장 긴 연휴보다 길다
+MAX_FAILURES = 3  # 잇달아 이만큼 실패하면 제공처 장애로 보고 나머지는 부르지 않는다
+PAUSE_SECONDS = 60.0
 
 
-class StandingOut(BaseModel):
+class Standing(BaseModel):
     """거리는 0.1 = 10% 위. 봉이 모자라면 null"""
-
-    model_config = ConfigDict(from_attributes=True)
 
     as_of: date = Field(description="계산에 쓴 마지막 봉의 날. 장중이면 지금까지의 값이다")
     rsi: float | None = Field(description="RSI(14)")
     from_ma20: float | None
     from_ma60: float | None
     from_high: float | None = Field(
-        description="52주의 가장 높은 종가까지. 상장하거나 거래를 다시 시작한 지 1년이 안 되면 null"
+        description="52주 최고가까지. 상장한 지 1년이 안 되면 상장한 뒤의 최고가"
     )
 
 
 class SymbolStanding(BaseModel):
     code: str
-    standing: StandingOut | None = Field(description="모르거나 오래 거래가 없으면 null")
+    standing: Standing | None = Field(description="모르거나 오래 거래가 없으면 null")
     failed: bool = Field(description="새로 받지 못했다. standing 은 마지막으로 받은 값이다")
 
 
 class Standings(BaseModel):
-    """분할만 반영하고 배당은 반영하지 않은 종가로 계산한다"""
-
     source: str
     items: list[SymbolStanding]
+
+
+def is_halted(candles: Sequence[Candle], today: date) -> bool:
+    """멈춘 종목은 옛 가격에 거래량이 0 인 봉이 이어진다. 환율과 일부 지수는 거래량이 늘 0 이라 날짜만 본다"""
+    traded = [c.t for c in candles if c.v] or [c.t for c in candles]
+    return not traded or today - traded[-1] > HALTED
 
 
 class StandingService:
     def __init__(
         self,
-        source: DailyClosesSource,
+        source: CandleSource,
         cache: TtlCache[str, Found[Standing]],
+        *,
+        concurrency: int,
         now: Callable[[], datetime] = lambda: datetime.now(UTC),
+        clock: Callable[[], float] = time.monotonic,
     ) -> None:
         self._source = source
         self._now = now
-        self._batches = Batches("상태 표", self._load, max_codes=source.max_codes, cache=cache)
+        self._clock = clock
+        self._batches = Batches("상태 표", self._load, max_codes=1, cache=cache)
+        # 제공처의 스레드 풀에서 기다리는 시간은 시한에 든다. 차례가 온 것만 넘긴다
+        self._slots = asyncio.Semaphore(concurrency)
+        self._failures = 0  # 잇달아 실패한 수
+        self._pause = Pause()
 
     async def standings(self, codes: Sequence[str]) -> Standings:
         """codes 는 중복 없는 대문자 코드"""
@@ -56,16 +80,41 @@ class StandingService:
         return Standings(
             source=self._source.name,
             items=[
-                SymbolStanding(
-                    code=code,
-                    standing=item.value and StandingOut.model_validate(item.value),
-                    failed=item.failed,
-                )
+                SymbolStanding(code=code, standing=item.value, failed=item.failed)
                 for code, item in found.items()
             ],
         )
 
     async def _load(self, codes: Sequence[str]) -> dict[str, Standing]:
-        closes, now = await self._source.daily_closes(codes), self._now()
-        found = {code: standing(days, exchange_today(code, now)) for code, days in closes.items()}
-        return {code: item for code, item in found.items() if item}
+        (code,) = codes
+        async with self._slots:
+            if self._pause.error and self._pause.active(self._clock()):
+                raise self._pause.error
+            try:
+                item = await self._standing(code)
+            except ProviderError as error:
+                self._failures += 1
+                if self._failures >= MAX_FAILURES:
+                    self._failures = 0
+                    self._pause.start(self._clock() + PAUSE_SECONDS, error)
+                raise
+        self._failures = 0
+        return {code: item} if item else {}
+
+    async def _standing(self, code: str) -> Standing | None:
+        today = exchange_today(code, self._now())
+        start = months_before(today, FETCH_MONTHS)
+        try:
+            daily = await self._source.daily(code, start, today)
+        except CandlesNotFoundError:
+            return None
+        if is_halted(daily.candles, today):
+            return None
+        found, year = standing([c.c for c in daily.candles]), to_year_range(daily, start)
+        return Standing(
+            as_of=daily.candles[-1].t,
+            rsi=found.rsi,
+            from_ma20=found.from_ma20,
+            from_ma60=found.from_ma60,
+            from_high=year.from_high if year else None,
+        )

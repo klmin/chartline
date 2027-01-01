@@ -4755,7 +4755,7 @@
         "title": "Span",
         "type": "string"
       },
-      "StandingOut": {
+      "Standing": {
         "description": "거리는 0.1 = 10% 위. 봉이 모자라면 null",
         "properties": {
           "as_of": {
@@ -4773,7 +4773,7 @@
                 "type": "null"
               }
             ],
-            "description": "52주의 가장 높은 종가까지. 상장하거나 거래를 다시 시작한 지 1년이 안 되면 null",
+            "description": "52주 최고가까지. 상장한 지 1년이 안 되면 상장한 뒤의 최고가",
             "title": "From High"
           },
           "from_ma20": {
@@ -4818,11 +4818,10 @@
           "from_ma60",
           "from_high"
         ],
-        "title": "StandingOut",
+        "title": "Standing",
         "type": "object"
       },
       "Standings": {
-        "description": "분할만 반영하고 배당은 반영하지 않은 종가로 계산한다",
         "properties": {
           "items": {
             "items": {
@@ -5218,7 +5217,7 @@
           "standing": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/StandingOut"
+                "$ref": "#/components/schemas/Standing"
               },
               {
                 "type": "null"

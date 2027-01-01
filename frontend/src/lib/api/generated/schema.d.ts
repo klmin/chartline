@@ -3017,10 +3017,10 @@ export interface components {
          */
         Span: "1d" | "5d" | "1mo";
         /**
-         * StandingOut
+         * Standing
          * @description 거리는 0.1 = 10% 위. 봉이 모자라면 null
          */
-        StandingOut: {
+        Standing: {
             /**
              * As Of
              * Format: date
@@ -3029,7 +3029,7 @@ export interface components {
             as_of: string;
             /**
              * From High
-             * @description 52주의 가장 높은 종가까지. 상장하거나 거래를 다시 시작한 지 1년이 안 되면 null
+             * @description 52주 최고가까지. 상장한 지 1년이 안 되면 상장한 뒤의 최고가
              */
             from_high: number | null;
             /** From Ma20 */
@@ -3042,10 +3042,7 @@ export interface components {
              */
             rsi: number | null;
         };
-        /**
-         * Standings
-         * @description 분할만 반영하고 배당은 반영하지 않은 종가로 계산한다
-         */
+        /** Standings */
         Standings: {
             /** Items */
             items: components["schemas"]["SymbolStanding"][];
@@ -3210,7 +3207,7 @@ export interface components {
              */
             failed: boolean;
             /** @description 모르거나 오래 거래가 없으면 null */
-            standing: components["schemas"]["StandingOut"] | null;
+            standing: components["schemas"]["Standing"] | null;
         };
         /**
          * Target

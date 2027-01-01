@@ -21,6 +21,7 @@ from app.services.market.sentiment import SentimentService
 from app.services.market.standings import StandingService
 from app.services.market.trends import TrendService
 
+STANDING_CONCURRENCY = 3
 RETRY = RetryPolicy(attempts=2)  # 사용자 요청 안에서 도는 호출이라 재시도를 줄인다
 
 
@@ -53,8 +54,14 @@ def assemble_market(
     app.provide(
         "standing_service",
         lambda: StandingService(
-            app.closing(YahooCloses(timeout_seconds=timeout, max_concurrency=1, retry=RETRY)),
-            TtlCache(ttl_seconds=3600),
+            # 차트의 캐시와 스레드를 쓰지 않게 따로 받는다
+            app.closing(
+                YFinanceCandles(
+                    timeout_seconds=timeout, max_concurrency=STANDING_CONCURRENCY, retry=RETRY
+                )
+            ),
+            TtlCache(ttl_seconds=2 * 3600),
+            concurrency=STANDING_CONCURRENCY,
         ),
     )
     app.provide("etf_service", lambda: build_etfs(app, quote_service))
