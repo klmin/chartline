@@ -1,12 +1,15 @@
 from app.core.assembly import Assembly
 from app.core.cache import TtlCache
-from app.market.http import RetryPolicy
+from app.market.dart import DartFilings
+from app.market.http import ResilientHttp, RetryPolicy
+from app.market.naver_news import NaverNews
 from app.market.yahoo_earnings import YahooEarnings
 from app.market.yfinance_candles import YFinanceCandles
 from app.services.chart.chart import ChartService
 from app.services.company.dividends import DividendService
 from app.services.company.earnings import EarningsService
 from app.services.company.earnings_schedule import RETRY_SECONDS, EarningsScheduleService
+from app.services.company.feeds import FilingService, NewsService
 from app.services.company.trailing_dividends import TrailingDividendService
 
 DIVIDEND_CONCURRENCY = 2
@@ -48,3 +51,22 @@ def assemble_company(app: Assembly, chart: ChartService) -> None:
             concurrency=DIVIDEND_CONCURRENCY,
         ),
     )
+    app.provide("filing_service", lambda: build_filings(app))
+    app.provide("news_service", lambda: build_news(app, chart))
+
+
+def build_filings(app: Assembly) -> FilingService | None:
+    key = app.settings.dart_api_key
+    if not key:
+        return None
+    http = ResilientHttp(app.client, name="opendart", retry=RetryPolicy(attempts=2))
+    return FilingService(app.closing(DartFilings(http, key)), TtlCache(ttl_seconds=600))
+
+
+def build_news(app: Assembly, chart: ChartService) -> NewsService | None:
+    client_id, secret = app.settings.naver_client_id, app.settings.naver_client_secret
+    if not (client_id and secret):
+        return None
+    # 하루 한도가 작아 다시 부르지 않는다
+    http = ResilientHttp(app.client, name="naver", retry=RetryPolicy(attempts=1))
+    return NewsService(NaverNews(http, client_id, secret), chart)

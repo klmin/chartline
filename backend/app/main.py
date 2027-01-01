@@ -17,6 +17,7 @@ from app.services.chart.minutes_router import router as minutes_router
 from app.services.chart.monthly_router import router as monthly_router
 from app.services.company.dividends_router import router as dividends_router
 from app.services.company.earnings_router import router as earnings_router
+from app.services.company.feeds_router import router as feeds_router
 from app.services.economy.economy_router import router as economy_router
 from app.services.economy.rates_router import router as rates_router
 from app.services.market.overview_router import router as overview_router
@@ -60,6 +61,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(monthly_router)
     app.include_router(dividends_router)
     app.include_router(earnings_router)
+    app.include_router(feeds_router)
     app.include_router(auth_router)
     app.include_router(user_data_router)
     app.include_router(visit_router)

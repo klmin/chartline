@@ -400,6 +400,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/feeds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Feeds
+         * @description 켜져 있는 것(ADR 0050)
+         */
+        get: operations["get_feeds_api_feeds_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/formulas": {
         parameters: {
             query?: never;
@@ -838,6 +858,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/symbols/{code}/filings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Filings
+         * @description 국내 종목의 최근 공시
+         */
+        get: operations["get_filings_api_symbols__code__filings_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/symbols/{code}/minutes": {
         parameters: {
             query?: never;
@@ -870,6 +910,26 @@ export interface paths {
          * @description 달마다 앞 달 마지막 종가 대비 수익률. 받을 수 있는 전체 기간이다
          */
         get: operations["get_monthly_returns_api_symbols__code__monthly_returns_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/symbols/{code}/news": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get News
+         * @description 종목 이름으로 찾은 뉴스. 서버에 두지 않고 부를 때마다 제공처에 묻는다
+         */
+        get: operations["get_news_api_symbols__code__news_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1570,6 +1630,53 @@ export interface components {
              */
             schedule_changed_on: string | null;
         };
+        /**
+         * FeedInfo
+         * @description 꺼진 것은 화면에 자리를 만들지 않는다
+         */
+        FeedInfo: {
+            /**
+             * Filings
+             * @description 국내 종목의 공시
+             */
+            filings: boolean;
+            /** News */
+            news: boolean;
+        };
+        /**
+         * Filing
+         * @description 공시 하나(ADR 0050)
+         */
+        Filing: {
+            /**
+             * Day
+             * Format: date
+             * @description 접수한 날
+             */
+            day: string;
+            /**
+             * Filer
+             * @description 낸 곳. 회사이거나 주주다
+             */
+            filer: string;
+            /** Title */
+            title: string;
+            /**
+             * Url
+             * @description 원문
+             */
+            url: string;
+        };
+        /** Filings */
+        Filings: {
+            /**
+             * Items
+             * @description 최근 1년, 최근 것부터. ETF 처럼 공시가 없으면 빈다
+             */
+            items: components["schemas"]["Filing"][];
+            /** Source */
+            source: string;
+        };
         /** FillOut */
         FillOut: {
             /** Price */
@@ -1975,6 +2082,37 @@ export interface components {
              * @enum {integer}
              */
             value: -1 | 0 | 1;
+        };
+        /** News */
+        News: {
+            /**
+             * Items
+             * @description 제공처가 준 차례 그대로. 바꾸거나 빼지 않는다
+             */
+            items: components["schemas"]["NewsItem"][];
+            /**
+             * Query
+             * @description 찾은 말. 같은 이름의 다른 것이 섞일 수 있어 화면에 적는다
+             */
+            query: string;
+            /** Source */
+            source: string;
+        };
+        /**
+         * NewsItem
+         * @description 뉴스 검색 결과 하나(ADR 0050)
+         */
+        NewsItem: {
+            /**
+             * At
+             * Format: date-time
+             * @description 제공처에 올라온 시각
+             */
+            at: string;
+            /** Title */
+            title: string;
+            /** Url */
+            url: string;
         };
         /** NextEarnings */
         NextEarnings: {
@@ -4051,6 +4189,26 @@ export interface operations {
             };
         };
     };
+    get_feeds_api_feeds_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeedInfo"];
+                };
+            };
+        };
+    };
     list_formulas_api_formulas_get: {
         parameters: {
             query?: never;
@@ -4914,6 +5072,52 @@ export interface operations {
             };
         };
     };
+    get_filings_api_symbols__code__filings_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 국내 종목(005930.KS) */
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Filings"];
+                };
+            };
+            /** @description 키가 없어 꺼져 있거나 없는 종목 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description 제공처 장애 */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     get_minutes_api_symbols__code__minutes_get: {
         parameters: {
             query?: {
@@ -5003,6 +5207,52 @@ export interface operations {
                 };
             };
             /** @description 시세 제공처 장애 */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_news_api_symbols__code__news_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 시세 코드(005930.KS, AAPL) */
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["News"];
+                };
+            };
+            /** @description 키가 없어 꺼져 있거나 없는 종목 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description 제공처 장애 */
             502: {
                 headers: {
                     [name: string]: unknown;

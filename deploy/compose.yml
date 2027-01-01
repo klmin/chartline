@@ -10,6 +10,9 @@ services:
       FED_OUTLOOK_ENABLED: ${FED_OUTLOOK_ENABLED:-}
       BLS_API_KEY: ${BLS_API_KEY:-}
       BEA_API_KEY: ${BEA_API_KEY:-}
+      DART_API_KEY: ${DART_API_KEY:-}
+      NAVER_CLIENT_ID: ${NAVER_CLIENT_ID:-}
+      NAVER_CLIENT_SECRET: ${NAVER_CLIENT_SECRET:-}
     mem_limit: 1g
     read_only: true
     tmpfs: /tmp
