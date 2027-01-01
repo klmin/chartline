@@ -76,6 +76,14 @@ async def test_failed_batch_is_empty_and_retried_later() -> None:
     assert len(source.calls) == 3
 
 
+async def test_old_line_is_not_given_when_the_refresh_fails() -> None:
+    source = Source()
+    trends, clock = service(source)
+    await trends.trends(["A"])
+    source.failing, clock.now = {"A"}, 3601
+    assert await closes(trends, "A") == {"A": []}
+
+
 @pytest.mark.parametrize(("codes", "status"), [("aapl,^gspc", 200), ("A&B", 422)])
 def test_api(codes: str, status: int) -> None:
     app = create_app()

@@ -29,7 +29,11 @@ class TrendService:
     async def trends(self, codes: Sequence[str]) -> Trends:
         """codes 는 중복 없는 대문자 코드"""
         found = await self._batches.get(codes)
-        items = [Trend(code=code, closes=item.value or []) for code, item in found.items()]
+        # 비어 있으면 화면이 5분 뒤에 다시 묻는다. 옛 선을 주면 한 시간 동안 묻지 않는다
+        items = [
+            Trend(code=code, closes=[] if item.failed else item.value or [])
+            for code, item in found.items()
+        ]
         return Trends(source=self._source.name, items=items)
 
     async def _load(self, codes: Sequence[str]) -> dict[str, list[float]]:

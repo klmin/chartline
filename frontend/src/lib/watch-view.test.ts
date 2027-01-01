@@ -36,6 +36,8 @@ it("같은 묶음에서 뒤처진 종목만 날짜를 적는다", () => {
     { code: "005930.KS", ...of(50, "2026-12-30"), failed: false },
     { code: "AAPL", ...of(50, "2026-12-31"), failed: false },
     { code: "MSFT", ...of(50, "2026-12-29"), failed: false },
+    { code: "^KS11", ...of(50, "2026-12-30"), failed: false },
+    { code: "^GSPC", ...of(50, "2026-12-31"), failed: false },
     { code: "NOPE", standing: null, failed: false },
   ];
   expect([...lateDays(items)]).toEqual([["MSFT", "2026-12-29"]]);

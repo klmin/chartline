@@ -38,10 +38,13 @@ export function sortByStanding<T extends { code: string }>(
   return items.toSorted((a, b) => rank(a) - rank(b));
 }
 
-/** 같은 묶음의 가장 최근 날짜보다 뒤처진 종목 → 그 날짜. 시장마다 쉬는 날이 달라 묶음 안에서만 견준다 */
+/** 같은 묶음의 가장 최근 날짜보다 뒤처진 종목 → 그 날짜. 시장마다 쉬는 날이 달라 묶음 안에서만 견주고,
+ * 여러 시장이 섞인 "그 밖"은 견주지 않는다 */
 export function lateDays(found: Iterable<WatchStanding>): ReadonlyMap<string, string> {
   const days = [...found].flatMap(({ code, standing }) =>
-    standing ? [{ code, group: groupOf(code), day: standing.as_of }] : [],
+    standing && groupOf(code) !== "etc"
+      ? [{ code, group: groupOf(code), day: standing.as_of }]
+      : [],
   );
   const latest = new Map<string, string>();
   for (const { group, day } of days) if (day > (latest.get(group) ?? "")) latest.set(group, day);

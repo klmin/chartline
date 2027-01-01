@@ -23,12 +23,12 @@ export function WatchTable({ items, group }: { items: Items; group: WatchGroup }
   const [last, setLast] = useState(data);
   if (data && data !== last) setLast(data);
   const found = data ?? last ?? NOTHING;
+  const visible = items.filter(({ code }) => group === "all" || groupOf(code) === group);
   // 데이터 없이 다시 시도하는 동안에도 안내를 유지한다(market-overview.tsx 와 같다)
   const failed =
     error !== null ||
     (!data && errorUpdateCount > 0) ||
-    [...found.values()].some((item) => item.failed);
-  const visible = items.filter(({ code }) => group === "all" || groupOf(code) === group);
+    visible.some(({ code }) => found.get(code)?.failed);
   const late = lateDays(found.values());
   return (
     <div className="watch-table">

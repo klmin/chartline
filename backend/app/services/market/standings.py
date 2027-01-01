@@ -22,7 +22,7 @@ class StandingOut(BaseModel):
     from_ma20: float | None
     from_ma60: float | None
     from_high: float | None = Field(
-        description="52주의 가장 높은 종가까지. 상장한 지 1년이 안 되면 null"
+        description="52주의 가장 높은 종가까지. 상장하거나 거래를 다시 시작한 지 1년이 안 되면 null"
     )
 
 
