@@ -5,7 +5,12 @@ self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim(
 self.addEventListener("push", (event) => {
   const { title = "내 가격 도달", body = "", code = "" } = event.data?.json() ?? {};
   event.waitUntil(
-    self.registration.showNotification(title, { body, icon: "/icon-192.png", data: { code } }),
+    self.registration.showNotification(title, {
+      body,
+      icon: "/icon-192.png",
+      data: { code },
+      tag: `${title}\n${body}`, // 화면이 먼저 띄웠으면 그것을 바꾼다(lib/price-alerts.ts)
+    }),
   );
 });
 
@@ -15,13 +20,10 @@ self.addEventListener("notificationclick", (event) => {
   const url = new URL(code ? `/chart?code=${encodeURIComponent(code)}` : "/", self.location.origin);
   event.waitUntil(
     (async () => {
-      const [open] = await self.clients.matchAll({ type: "window" });
-      try {
-        await open.focus();
-        await open.navigate(url);
-      } catch {
-        await self.clients.openWindow(url); // 열린 창이 없거나 옮기지 못했다
-      }
+      // 다른 화면은 옮기지 않는다. 쓰던 글이 사라질 수 있다
+      const windows = await self.clients.matchAll({ type: "window" });
+      const open = windows.find((window) => window.url === url.href);
+      await (open ? open.focus() : self.clients.openWindow(url));
     })(),
   );
 });

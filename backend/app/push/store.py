@@ -10,10 +10,9 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from app.core.db import transaction
-from app.push.tables import PushSubscription
 from app.push.webpush import Target
 from app.user.schemas import Kind
-from app.user.tables import UserData
+from app.user.tables import PushSubscription, UserData
 
 DEVICES_MAX = 10  # 한 사람이 켤 수 있는 기기. 넘으면 오래 쓰지 않은 것부터 지운다
 UNSEEN = timedelta(days=90)
@@ -39,11 +38,12 @@ class PushStore:
     def __init__(self, engine: AsyncEngine) -> None:
         self._engine = engine
 
-    async def add(self, user_id: UUID, target: Target) -> None:
+    async def add(self, user_id: UUID, sid: str | None, target: Target) -> None:
         """이미 이 사람의 것이면 다녀간 때만 고친다. 다른 사람의 것이었으면 처음부터 다시 기다린다"""
         new = insert(PushSubscription).values(
             endpoint=target.endpoint,
             user_id=user_id,
+            sid=sid,
             p256dh=target.p256dh,
             auth=target.auth,
             waiting=[],
@@ -61,7 +61,8 @@ class PushStore:
             )
             await connection.execute(
                 new.on_conflict_do_update(
-                    index_elements=[PushSubscription.endpoint], set_={"seen_at": func.now()}
+                    index_elements=[PushSubscription.endpoint],
+                    set_={"seen_at": func.now(), "sid": sid},
                 )
             )
             await connection.execute(

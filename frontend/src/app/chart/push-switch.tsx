@@ -10,10 +10,20 @@ import { pushOwner, pushSupport, startPush, stopPush } from "@/lib/push";
 export function PushSwitch() {
   const { data: me } = useQuery({ ...meQuery, staleTime: Infinity });
   if (!me?.login_enabled) return null;
-  return me.user ? (
-    <Switch userId={me.user.id} />
-  ) : (
-    <p className="muted">로그인하면 앱을 꺼도 오는 알림을 켤 수 있습니다.</p>
+  return me.user ? <Switch userId={me.user.id} /> : <SignedOut />;
+}
+
+/** 로그인이 기간이 지나 끝나도 알림은 이어진다. 누구든 이 브라우저에서 끌 수 있어야 한다 */
+function SignedOut() {
+  const { value: owner } = useStoredValue(pushOwner);
+  if (!owner) return <p className="muted">로그인하면 앱을 꺼도 오는 알림을 켤 수 있습니다.</p>;
+  return (
+    <>
+      <p className="muted">로그인은 끝났지만, 앱을 꺼도 오는 알림은 이 브라우저에 켜져 있습니다.</p>
+      <button type="button" onClick={() => void stopPush()}>
+        이 브라우저의 알림 끄기
+      </button>
+    </>
   );
 }
 

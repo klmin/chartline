@@ -15,6 +15,7 @@ def upgrade() -> None:
         "push_subscriptions",
         sa.Column("endpoint", sa.String(), nullable=False),
         sa.Column("user_id", sa.Uuid(), nullable=False),
+        sa.Column("sid", sa.String(), nullable=True),
         sa.Column("p256dh", sa.String(), nullable=False),
         sa.Column("auth", sa.String(), nullable=False),
         sa.Column("waiting", postgresql.JSONB(astext_type=sa.Text()), nullable=False),

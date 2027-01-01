@@ -1,5 +1,6 @@
 """웹 푸시 하나를 암호화해 보낸다(RFC 8030, 8188, 8291, 8292)."""
 
+import asyncio
 import json
 import os
 import re
@@ -31,20 +32,24 @@ PUSH_HOSTS = re.compile(
     r"|([a-z0-9-]+\.)+notify\.windows\.com"
     r"|([a-z0-9-]+\.)*push\.apple\.com"
 )
+PRINTABLE = re.compile(r"[!-~]+")
 CURVE = ec.SECP256R1()
 RECORD_BYTES = 4096
 KEEP_SECONDS = 6 * 3600  # 기기가 꺼져 있으면 푸시 서버가 이만큼 들고 있는다
+SEND_SECONDS = 10.0  # 연결부터 답까지
 TOKEN_SECONDS = 12 * 3600  # 푸시 서버는 24시간까지 받는다
 
 
 def is_push_endpoint(url: str) -> bool:
-    try:
-        parts = urlsplit(url)
-        port = parts.port
-    except ValueError:
+    """보낼 때와 같은 해석으로 본다. 다르면 여기서 본 곳과 실제로 부르는 곳이 어긋날 수 있다"""
+    if not PRINTABLE.fullmatch(url):
         return False
-    plain = parts.scheme == "https" and port is None and "@" not in parts.netloc
-    return plain and PUSH_HOSTS.fullmatch(parts.hostname or "") is not None
+    try:
+        parts = httpx2.URL(url)
+    except httpx2.InvalidURL:
+        return False
+    plain = parts.scheme == "https" and parts.port is None and not parts.userinfo
+    return plain and PUSH_HOSTS.fullmatch(parts.host) is not None
 
 
 def encode(data: bytes) -> str:
@@ -138,19 +143,20 @@ class WebPush:
         """다시 보내지 않는다. 늦게 온 가격 알림은 뜻이 없다"""
         body = encrypt(json.dumps(message, ensure_ascii=False).encode(), target.p256dh, target.auth)
         try:
-            response = await self._http.post(
-                target.endpoint,
-                content=body,
-                headers={
-                    "Authorization": self._key.authorization(target.endpoint, self._clock()),
-                    "Content-Encoding": "aes128gcm",
-                    "Content-Type": "application/octet-stream",
-                    "TTL": str(KEEP_SECONDS),
-                    "Urgency": "high",
-                },
-                follow_redirects=False,
-            )
-        except httpx2.HTTPError:
+            async with asyncio.timeout(SEND_SECONDS):
+                response = await self._http.post(
+                    target.endpoint,
+                    content=body,
+                    headers={
+                        "Authorization": self._key.authorization(target.endpoint, self._clock()),
+                        "Content-Encoding": "aes128gcm",
+                        "Content-Type": "application/octet-stream",
+                        "TTL": str(KEEP_SECONDS),
+                        "Urgency": "high",
+                    },
+                    follow_redirects=False,
+                )
+        except (httpx2.HTTPError, httpx2.InvalidURL, TimeoutError):
             return Sent.FAILED
         if response.status_code in (404, 410):
             return Sent.GONE

@@ -51,17 +51,12 @@ async function register(userId: string): Promise<void> {
   });
 }
 
-/** 누른 순간에 불러야 허락을 물을 수 있다. 허락하지 않으면 false */
-export async function startPush(userId: string): Promise<boolean> {
-  if ((await Notification.requestPermission()) !== "granted") return false;
-  await register(userId);
-  pushOwner.update(() => userId);
-  return true;
-}
+/** 켜기와 끄기가 겹치면 지운 것이 다시 등록된다. 다른 탭까지 한 번에 하나만 한다 */
+const oneAtATime = <T>(work: () => Promise<T>): Promise<T> =>
+  navigator.locks ? (navigator.locks.request("chartline.push", work) as Promise<T>) : work();
 
 /** 서버에 알리지 못해도 이 브라우저에서는 끊는다. 서버는 다음에 보낼 때 알고 지운다 */
-export async function stopPush(): Promise<void> {
-  if (pushOwner.current().value === null) return;
+async function unregister(): Promise<void> {
   try {
     const subscription = await current();
     if (subscription) {
@@ -74,15 +69,34 @@ export async function stopPush(): Promise<void> {
   pushOwner.update(() => null);
 }
 
-/** 로그인한 채로 열 때마다 이어 간다. 다른 사람이 켜 둔 것이거나 브라우저가 지웠으면 끈다 */
-export async function keepPush(userId: string): Promise<void> {
-  const owner = pushOwner.current().value;
-  if (owner === null) return;
-  try {
-    if (owner !== userId || Notification.permission !== "granted" || !(await current()))
-      await stopPush();
-    else await register(userId);
-  } catch {
-    // 연결이 끊겼다. 서버에는 전에 등록한 것이 남아 있고 다음에 열 때 다시 한다
-  }
+/** 누른 순간에 불러야 허락을 물을 수 있다. 허락하지 않으면 false */
+export async function startPush(userId: string): Promise<boolean> {
+  if ((await Notification.requestPermission()) !== "granted") return false;
+  await oneAtATime(async () => {
+    try {
+      await register(userId);
+      pushOwner.update(() => userId);
+    } catch (error) {
+      await unregister(); // 서버는 적었는데 답만 잃었을 수 있다
+      throw error;
+    }
+  });
+  return true;
 }
+
+export const stopPush = () => oneAtATime(unregister);
+
+/** 로그인한 채로 열 때마다 이어 간다. 다른 사람이 켜 둔 것이거나 브라우저가 지웠으면 끈다 */
+export const keepPush = (userId: string) =>
+  oneAtATime(async () => {
+    try {
+      const registered = await current();
+      const owner = pushOwner.current().value;
+      if (!registered && owner === null) return;
+      if (owner !== userId || Notification.permission !== "granted" || !registered)
+        await unregister();
+      else await register(userId);
+    } catch {
+      // 연결이 끊겼다. 서버에는 전에 등록한 것이 남아 있고 다음에 열 때 다시 한다
+    }
+  });

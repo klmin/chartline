@@ -43,5 +43,6 @@ async def open_push(settings: Settings, quotes: QuoteService) -> AsyncIterator[P
             finally:
                 watching.cancel()
                 await asyncio.gather(watching, return_exceptions=True)
+                await watch.finish()
     finally:
         await engine.dispose()

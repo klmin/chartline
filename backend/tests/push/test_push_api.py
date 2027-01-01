@@ -48,6 +48,9 @@ async def test_erasing_my_data_erases_the_browser(store: PushStore, me: AsyncCli
     "changes",
     [
         {"endpoint": "https://10.0.0.1/"},
+        {"endpoint": ENDPOINT + "\x01"},
+        {"endpoint": ENDPOINT + "\x00"},
+        {"endpoint": ENDPOINT + "한글"},
         {"keys": {"p256dh": "BBBB", "auth": AUTH}},
         {"keys": {"p256dh": THEIRS, "auth": "AAAA"}},
         {"keys": {"p256dh": THEIRS, "auth": "한글"}},
@@ -74,3 +77,8 @@ async def test_only_the_signed_in_person_from_this_site(
 async def test_off_without_a_key(app: FastAPI, me: AsyncClient) -> None:
     app.state.push = None
     assert (await me.get(PUSH)).status_code == 404
+
+
+async def test_refuses_a_large_body(store: PushStore, guest: AsyncClient) -> None:
+    for send, path in ((guest.put, PUSH), (guest.post, f"{PUSH}/off")):
+        assert (await send(path, content=b" " * 10_000)).status_code == 413

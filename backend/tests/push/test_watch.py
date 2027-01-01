@@ -12,13 +12,15 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 
 from app.core.db import transaction
 from app.market.http import ProviderError
-from app.push.store import DEVICES_MAX, PushStore
+from app.push.store import DEVICES_MAX, Device, PushStore
 from app.push.watch import QUIET_SECONDS, PriceWatch
 from app.push.webpush import Sent, Target, WebPush
 from app.services.market.overview import OverviewQuote
-from app.services.market.quotes import QuoteService, SymbolQuote, SymbolQuotes
+from app.services.market.quotes import MAX_CODES, QuoteService, SymbolQuote, SymbolQuotes
 from app.user.data import UserDataStore
+from app.user.oidc import LogoutNotice
 from app.user.schemas import Kind
+from app.user.sessions import SessionStore
 from app.user.tables import User
 
 NOW = datetime(2027, 1, 4, 15, tzinfo=UTC)
@@ -30,10 +32,11 @@ class Quotes:
         self.at = NOW
         self.asked: list[str] = []
         self.down = False
+        self.broken: set[str] = set()
 
     async def quotes(self, codes: Sequence[str]) -> SymbolQuotes:
         self.asked += codes
-        if self.down:
+        if self.down or self.broken & set(codes):
             raise ProviderError("막힘")
         return SymbolQuotes(source="x", items=[self._item(code) for code in codes])
 
@@ -49,8 +52,11 @@ class Phone:
     def __init__(self) -> None:
         self.got: list[tuple[str, str]] = []
         self.answer = Sent.OK
+        self.free = asyncio.Event()
+        self.free.set()
 
     async def send(self, target: Target, message: dict[str, Any]) -> Sent:
+        await self.free.wait()
         self.got.append((target.endpoint, message["title"]))
         return self.answer
 
@@ -76,6 +82,7 @@ class World:
     async def minute(self) -> None:
         self.time += 60
         await self.watch.check()
+        await self.watch.finish()
 
     async def join(self, *devices: str) -> UUID:
         user_id = uuid4()
@@ -86,7 +93,7 @@ class World:
                 )
             )
         for device in devices:
-            await self.store.add(user_id, Target(device, "p", "a"))
+            await self.store.add(user_id, "sid", Target(device, "p", "a"))
         return user_id
 
     async def write(self, user_id: UUID, *prices: dict[str, Any], code: str = "AAPL") -> None:
@@ -160,7 +167,9 @@ async def test_two_servers_send_once(world: World) -> None:
     await world.minute()
     world.quotes.prices = {"AAPL": 111}
     world.time += 60
-    await asyncio.gather(*(world.server().check() for _ in range(4)))
+    servers = [world.server() for _ in range(4)]
+    await asyncio.gather(*(server.check() for server in servers))
+    await asyncio.gather(*(server.finish() for server in servers))
     await world.minute()
     assert len(world.phone.got) == 1
 
@@ -210,7 +219,7 @@ async def test_coming_back_keeps_what_it_waits_for(world: World) -> None:
     me = await world.join("phone")
     await world.write(me, price(110))
     await world.minute()
-    await world.store.add(me, Target("phone", "p", "a"))
+    await world.store.add(me, "sid", Target("phone", "p", "a"))
     [person] = await world.store.people()
     assert person.devices[0].waiting == ["AAPL 110"]
 
@@ -224,4 +233,64 @@ async def test_old_and_excess_browsers_are_removed(world: World) -> None:
             text("update push_subscriptions set seen_at = now() - interval '91 days'")
         )
     await world.store.purge()
+    assert await world.store.people() == []
+
+
+async def test_a_slow_push_server_delays_nobody_and_is_waited_for_at_the_end(world: World) -> None:
+    me = await world.join("phone")
+    await world.write(me, price(110), price(120))
+    await world.minute()
+    world.phone.free.clear()
+    for now in (111, 121):
+        world.quotes.prices, world.time = {"AAPL": now}, world.time + 60
+        await asyncio.wait_for(world.watch.check(), 5)
+    assert (await world.alerts(me), world.phone.got) == (["open", "open"], [])
+
+    asyncio.get_running_loop().call_later(0.05, world.phone.free.set)
+    await world.watch.finish()
+    assert len(world.phone.got) == 2
+
+
+async def test_one_broken_person_does_not_stop_the_others(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    people = [await world.join(name) for name in ("a", "b")]
+    for person in people:
+        await world.write(person, price(110))
+    await world.minute()
+    wait_for = world.store.wait_for
+
+    async def broken(device: Device, waiting: list[str]) -> bool:
+        if device.target.endpoint == "a":
+            raise ValueError("잘못된 값")
+        return await wait_for(device, waiting)
+
+    monkeypatch.setattr(world.store, "wait_for", broken)
+    world.quotes.prices = {"AAPL": 111}
+    await world.minute()
+    assert [device for device, _ in world.phone.got] == ["b"]
+
+
+async def test_symbols_that_always_fail_do_not_block_the_rest(world: World) -> None:
+    people = [await world.join(name) for name in ("a", "b")]
+    for person, prefix in zip(people, "AB", strict=True):
+        version = (await world.data.read(person))[Kind.MY_PRICES].version
+        prices = {f"{prefix}{n:02}": [price(110)] for n in range(MAX_CODES)}
+        await world.data.save(person, Kind.MY_PRICES, prices, version)
+    world.quotes.broken = {"A00"}
+    await world.minute()
+    world.quotes.prices = {"B00": 111}
+    for _ in range(3):
+        await world.minute()
+    assert [device for device, _ in world.phone.got] == ["b"]
+
+
+async def test_a_login_ended_by_the_auth_server_ends_its_alerts(world: World) -> None:
+    me = await world.join("phone")
+    await world.store.add(me, "other", Target("pc", "p", "a"))
+    sessions = SessionStore(world.engine)
+    await sessions.revoke(LogoutNotice("i", str(me), "sid"))
+    [person] = await world.store.people()
+    assert [device.target.endpoint for device in person.devices] == ["pc"]
+    await sessions.revoke(LogoutNotice("i", str(me), None))
     assert await world.store.people() == []

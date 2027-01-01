@@ -71,6 +71,8 @@ class Unsubscribe(BaseModel):
     endpoint: str = Field(max_length=1000)
 
 
+BODY_BYTES = 4096
+
 router = APIRouter(
     prefix="/api/me/push",
     tags=["me"],
@@ -88,17 +90,31 @@ async def get_push(push: RequiredPush, _: RequiredUser) -> PushInfo:
     return PushInfo(public_key=push.public_key)
 
 
-@router.put("", status_code=204, dependencies=[Depends(same_origin)], responses=OTHER_SITE)
+@router.put(
+    "",
+    status_code=204,
+    dependencies=[Depends(same_origin)],
+    max_body_size=BODY_BYTES,
+    responses=OTHER_SITE,
+)
 async def put_push(push: RequiredPush, user: RequiredUser, body: Subscribe) -> None:
     """켜거나, 켜 둔 브라우저가 다녀간 것을 알린다"""
     same_user(body.user_id, user)
     try:
-        await push.store.add(user.id, Target(body.endpoint, body.keys.p256dh, body.keys.auth))
+        await push.store.add(
+            user.id, user.sid, Target(body.endpoint, body.keys.p256dh, body.keys.auth)
+        )
     except DbError as error:
         raise unavailable(error) from None
 
 
-@router.post("/off", status_code=204, dependencies=[Depends(same_origin)], responses=OTHER_SITE)
+@router.post(
+    "/off",
+    status_code=204,
+    dependencies=[Depends(same_origin)],
+    max_body_size=BODY_BYTES,
+    responses=OTHER_SITE,
+)
 async def turn_off(push: RequiredPush, user: RequiredUser, body: Unsubscribe) -> None:
     """주소가 길고 그 브라우저를 가리키므로 URL 이 아니라 본문으로 받는다"""
     try:

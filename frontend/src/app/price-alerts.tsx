@@ -8,7 +8,6 @@ import { useEffect, useEffectEvent, useMemo } from "react";
 import { quoteQueries } from "@/lib/api/quotes";
 import { useStoredValue } from "@/lib/hooks/use-stored-value";
 import { useWatchlist } from "@/lib/hooks/use-watchlist";
-import { accountStatus } from "@/lib/account-status";
 import { myPrices } from "@/lib/my-prices";
 import {
   ALERT_CODES_MAX,
@@ -20,7 +19,6 @@ import {
   takeHits,
   waitingCodes,
 } from "@/lib/price-alerts";
-import { pushOwner } from "@/lib/push";
 
 /** 어느 화면에서든 내 가격에 닿았는지 지켜보고 알린다(ADR 0033). 안내는 닫을 때까지 모든 탭에 남는다 */
 export function PriceAlerts() {
@@ -53,8 +51,6 @@ export function PriceAlerts() {
       items.flatMap(({ code, quote }) => (quote ? [[code, quote.price] as const] : [])),
     );
     const hits = await takeHits(current);
-    // 계정에 저장되면 서버가 이 브라우저에도 보낸다. 두 번 띄우지 않는다
-    if (pushOwner.current().value && accountStatus.current().syncing) return;
     showNotification(hits, (code) => router.push(`/chart?code=${encodeURIComponent(code)}`));
   });
   useEffect(() => {

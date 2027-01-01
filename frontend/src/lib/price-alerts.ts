@@ -93,7 +93,7 @@ export function showNotification(hits: readonly Hit[], onOpen: (code: string) =>
   try {
     const title = hits.length === 1 ? hitText(first) : `내 가격 ${hits.length}개 도달`;
     const body = hits.length === 1 ? "" : hits.map(hitText).join("\n");
-    const notification = new Notification(title, { body });
+    const notification = new Notification(title, { body, tag: `${title}\n${body}` }); // sw.js 와 같은 tag. 서버도 보내면 하나로 합쳐진다
     notification.onclick = () => {
       window.focus();
       onOpen(first.code);

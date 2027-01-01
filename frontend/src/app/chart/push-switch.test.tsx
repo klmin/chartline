@@ -119,7 +119,8 @@ it("허락하지 않거나 서버가 받지 않으면 켜지지 않는다", asyn
   show();
   fireEvent.click(await button());
   await screen.findByText(/켜지 못했습니다/);
-  expect(pushOwner.current().value).toBeNull();
+  expect([pushOwner.current().value, subscription]).toEqual([null, null]);
+  expect(sent.map(([, path]) => path)).toEqual(["/api/me/push", "/api/me/push/off"]);
 });
 
 it("로그인하지 않았거나 서버가 보내지 않으면 단추가 없다", async () => {
@@ -131,6 +132,28 @@ it("로그인하지 않았거나 서버가 보내지 않으면 단추가 없다"
   const { container } = show();
   await waitFor(() => expect(fetch).toHaveBeenCalledTimes(3));
   expect(container.innerHTML).toBe("");
+});
+
+it("로그인이 끝나도 이 브라우저에서 끌 수 있다", async () => {
+  server.user = false;
+  pushOwner.update(() => "me");
+  subscription = subscribed(KEY);
+  show();
+  fireEvent.click(await screen.findByRole("button", { name: "이 브라우저의 알림 끄기" }));
+  await screen.findByText(/로그인하면/);
+  expect(subscription).toBeNull();
+});
+
+it("이어 가는 중에 끄면 끈 것으로 끝난다", async () => {
+  let last: Promise<unknown> = Promise.resolve();
+  const request = (_: string, work: () => Promise<unknown>) => (last = last.then(work));
+  Object.defineProperty(navigator, "locks", { configurable: true, value: { request } });
+  pushOwner.update(() => "me");
+  subscription = subscribed(KEY);
+  await Promise.all([keepPush("me"), stopPush()]);
+  expect(sent.map(([, path]) => path)).toEqual(["/api/me/push", "/api/me/push/off"]);
+  expect([subscription, pushOwner.current().value]).toEqual([null, null]);
+  delete (navigator as { locks?: unknown }).locks;
 });
 
 it("아이폰에서는 홈 화면에 추가하라고 알린다", async () => {
