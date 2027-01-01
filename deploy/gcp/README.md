@@ -9,7 +9,7 @@
 
 | 파일 | 하는 일 |
 |---|---|
-| `*.tf` | 로드 밸런서, 버킷, NAT, 방화벽, GitHub 인증, 디스크 백업 |
+| `*.tf` | 로드 밸런서, 버킷, NAT, 방화벽, GitHub 인증, 디스크 백업, 설정을 두는 비밀 |
 | `release.sh`, `slot.sh` | DB 켜기와 마이그레이션, API 블루그린. 앞의 것은 Actions 나 Cloud Shell 에서, 뒤의 것은 서버 안에서 돈다 |
 | `upload-web.sh` | 화면을 압축해 버킷에 올린다 |
 | `test-upload-web.sh` | 확장자 없는 주소로도 화면이 올라가는지 가짜 gcloud 로 확인한다 |
@@ -64,7 +64,7 @@ gcloud compute instances add-metadata chartline --zone=asia-northeast3-a --metad
 ```
 
 ### 4. 처음 배포
-화면은 이미지에 든 것을 꺼내 올린다.
+설정을 먼저 넣는다([docs/deploy.md](../../docs/deploy.md#설정과-키)). 비밀도 서버의 `.env` 도 없으면 시작하지 않는다. 화면은 이미지에 든 것을 꺼내 올린다.
 
 ```bash
 ./release.sh ghcr.io/klmin/chartline:latest
@@ -117,6 +117,8 @@ gcloud compute firewall-rules delete chartline-web default-allow-ssh default-all
 `terraform output github_variables` 의 두 값을 GitHub 저장소의 Settings > Secrets and variables > Actions > **Variables** 에 넣는다. 그다음 Actions 의 Image 를 `main` 에서 한 번 돌리거나 PR 을 머지한다. 비교할 배포가 없어 처음에는 둘 다 배포한다. `GCP_PROJECT` 가 없으면 배포 작업은 건너뛴다. 회사 로고를 보이려면 Logo.dev 의 공개용 키(`pk_`)도 `LOGO_DEV_KEY` 로 넣는다(ADR 0041).
 
 ## 지우기
+**키를 먼저 옮겨 적는다.** Secret Manager 의 `chartline-env` 도 함께 지워진다. 서버의 `.env` 를 지웠다면 이것이 하나뿐인 사본이다.
+
 **DB 에 남길 것이 있으면 먼저 옮긴다**([docs/deploy.md](../../docs/deploy.md#db)). 도메인이 이 로드 밸런서를 가리키지 않는지 먼저 본다.
 
 ```bash

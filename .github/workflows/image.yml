@@ -107,6 +107,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           changed() {
+            # 손으로 돌리면 늘 배포한다. 설정(ADR 0052)만 바꿨을 때 쓴다
+            if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then echo "$1=true"; return; fi
             local deployments="repos/$GITHUB_REPOSITORY/deployments" list id sha state
             list=$(gh api "$deployments?environment=gcp-$1&per_page=30" --jq '.[] | "\(.id) \(.sha)"')
             while read -r id sha; do

@@ -35,6 +35,40 @@ start_db() {
   return 1
 }
 
+# 설정(키 등)을 환경변수로 내보낸다. 셸로 실행하지 않고 이름=값만 읽는다. Actions 의 로그는 누구나 보므로 틀린 줄은 번호만 찍는다
+load_settings() {
+  local text line name value number=0
+  if [ -n "${SETTINGS:-}" ]; then
+    text=$(base64 --decode <<<"$SETTINGS")
+  elif [ -f "${ENV_FILE:=/opt/chartline/deploy/.env}" ]; then
+    text=$(<"$ENV_FILE")
+  else
+    echo "설정이 없다. Secret Manager 의 chartline-env 나 서버의 $ENV_FILE 을 만든다. 넣을 키가 없으면 # 로 시작하는 설명 한 줄만 둔다" >&2
+    return 1
+  fi
+  while IFS= read -r line || [ -n "$line" ]; do
+    number=$((number + 1))
+    line=${line%$'\r'}
+    [[ $line =~ ^[[:space:]]*(#.*)?$ ]] && continue
+    if [[ $line =~ ^[[:space:]]*(export[[:space:]]+)?([A-Z][A-Z0-9_]*)=[[:space:]]*(.*)$ ]]; then
+      name=${BASH_REMATCH[2]} value=${BASH_REMATCH[3]}
+    else
+      echo "설정의 ${number}번째 줄이 이름=값이 아니다" >&2
+      return 1
+    fi
+    if [[ $value =~ ^\"([^\"]*)\"[[:space:]]*(#.*)?$ || $value =~ ^\'([^\']*)\'[[:space:]]*(#.*)?$ ]]; then
+      value=${BASH_REMATCH[1]}
+    elif [[ $value == [\"\']* ]]; then
+      echo "설정의 ${number}번째 줄은 따옴표가 맞지 않는다" >&2
+      return 1
+    else
+      value=${value%%[[:space:]]#*}
+      value=${value%"${value##*[![:space:]]}"}
+    fi
+    export "$name=$value"
+  done <<<"$text"
+}
+
 # 인증 서버에 chartline 임을 보이는 키. 처음 한 번 서버에서 만든다. 공개키는 앱이 /api/auth/jwks 로 준다
 load_auth_key() {
   if [ ! -s "${AUTH_KEY:=/opt/chartline/auth.pem}" ]; then
@@ -47,10 +81,7 @@ load_auth_key() {
 case $1 in
   start)
     port=$3 image=$4
-    set -a
-    # 공공데이터포털 키. 없어도 켜진다
-    if [ -f "${ENV_FILE:=/opt/chartline/deploy/.env}" ]; then . "$ENV_FILE"; fi
-    set +a
+    load_settings
     docker pull --quiet "$image" >/dev/null
     start_db
     load_auth_key

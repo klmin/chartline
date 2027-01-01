@@ -10,7 +10,19 @@ vm=${VM:-chartline}
 export CLOUDSDK_COMPUTE_ZONE=${ZONE:-asia-northeast3-a}
 declare -A ports=([blue]=8001 [green]=8002)
 
-on_vm() { gcloud compute ssh "$vm" --tunnel-through-iap --quiet --ssh-key-expire-after=10m --command "sudo bash -s -- $*" <slot.sh; }
+# 표준입력으로 받은 스크립트를 서버에서 돌린다
+on_vm() { gcloud compute ssh "$vm" --tunnel-through-iap --quiet --ssh-key-expire-after=10m --command "sudo bash -s -- $*"; }
+# Secret Manager 의 설정(ADR 0052)을 slot.sh 앞에 붙여 보낸다. 명령줄과 로그에 남지 않는다. 읽지 못하면 서버의 .env 를 쓴다
+start() {
+  local settings=''
+  if settings=$(gcloud secrets versions access latest --secret=chartline-env 2>/dev/null | base64 --wrap=0) && [ -n "$settings" ]; then
+    echo "설정: Secret Manager 에서 읽었다"
+  else
+    settings=''
+    echo "설정: Secret Manager 에서 읽지 못해 서버의 .env 를 쓴다"
+  fi
+  { echo "SETTINGS=$settings"; cat slot.sh; } | on_vm start "$@"
+}
 neg() { gcloud compute network-endpoint-groups "$@"; }
 endpoint() { neg list-network-endpoints "chartline-$1" --format='value(networkEndpoint.port)'; }
 attach() { neg update "chartline-$1" --add-endpoint "instance=$vm,port=${ports[$1]}"; }
@@ -29,7 +41,7 @@ retire() {
     detach "$1"
     sleep "${DRAIN_SECONDS:-35}"
   fi
-  on_vm stop "$1"
+  on_vm stop "$1" <slot.sh
 }
 
 [[ $image =~ ^[a-z0-9./:_-]+$ ]] || { echo "이미지 이름이 이상하다: $image" >&2; exit 2; }
@@ -50,7 +62,7 @@ if [ "$live" = blue ]; then next=green; else next=blue; fi
 echo "지금: ${live:-없음}, 새로: $next ($image)"
 if [ -n "$blue" ] && [ -n "$green" ]; then retire "$next"; fi
 
-on_vm start "$next" "${ports[$next]}" "$image"
+start "$next" "${ports[$next]}" "$image"
 undo() {
   echo "$1. 새 쪽($next)을 지운다. 지금 쪽(${live:-없음})은 그대로다" >&2
   retire "$next" || true

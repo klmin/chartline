@@ -28,6 +28,7 @@ resource "google_project_service" "this" {
     "iamcredentials",
     "iap",
     "oslogin",
+    "secretmanager",
     "storage",
     "sts",
   ])
