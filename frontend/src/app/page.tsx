@@ -1,6 +1,6 @@
 import { pageMetadata, SITE_NAME, SITE_URL } from "@/lib/site";
 
-import { EarningsSchedule } from "./earnings-schedule";
+import { ComingUp } from "./coming-up";
 import { FedRates } from "./fed-rates";
 import { Holdings } from "./holdings";
 import { MarketOverview } from "./market-overview";
@@ -27,7 +27,7 @@ export default function Home() {
       <h1 className="visually-hidden">시황</h1>
       <PerAccount>
         <Watchlist />
-        <EarningsSchedule />
+        <ComingUp />
         <RecentFilings />
         <Holdings />
         <Sales />

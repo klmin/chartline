@@ -2245,7 +2245,7 @@ main:not(.home) > .symbol-search {
   list-style: none;
 }
 
-.schedule li a {
+.schedule li > :is(a, div) {
   display: flex;
   gap: 12px;
   align-items: center;
@@ -2255,7 +2255,7 @@ main:not(.home) > .symbol-search {
   text-decoration: none;
 }
 
-.schedule li a > :last-child {
+.schedule li > :is(a, div) > :last-child {
   text-align: right;
   white-space: nowrap;
 }
@@ -2263,6 +2263,11 @@ main:not(.home) > .symbol-search {
 .schedule small {
   display: block;
   color: var(--muted);
+}
+
+.coming li {
+  padding-left: 10px;
+  border-left: 3px solid var(--kind);
 }
 
 .reminder {
