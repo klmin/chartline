@@ -20,11 +20,13 @@ const NO_DIVIDENDS: LiveChart["dividends"] = []; // 매번 새로 만들면 차�
 /** 분봉을 일봉과 같은 차트로 그리게 바꾼다. 봉의 시각은 시차를 뗀 거래소의 시계(YYYY-MM-DDTHH:mm)다 */
 export const minuteChart = (
   symbol: MarketSymbol,
-  { source, minutes, bars, indicators = NO_INDICATORS }: MinuteChart,
+  { source, minutes, bars, indicators = NO_INDICATORS, vwap }: MinuteChart,
+  { showVwap }: { showVwap: boolean },
 ): LiveChart => ({
   symbol,
   source,
   indicators,
+  ...(showVwap && vwap && { vwap }),
   interval: `${minutes}m`,
   adjusted: false,
   candles: bars.map((bar) => ({ ...bar, t: bar.t.slice(0, 16) })),

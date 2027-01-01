@@ -26,6 +26,12 @@ describe("indicators", () => {
     expect(basisText(on)).toBe("스토캐스틱 %K 14(평활 3)·%D 3");
   });
 
+  it("당일 평균가는 서버가 늘 주므로 쿼리로 묻지 않는다", () => {
+    const on = { ...DEFAULT_TOGGLES, ma: false, rsi: false, macd: false, vwap: true };
+    expect(indicatorQuery(on)).toEqual({});
+    expect(basisText(on)).toBe("");
+  });
+
   it("null 은 빈 자리로, 길이는 캔들과 같게", () => {
     const candles = [
       { t: "2026-12-11", o: 1, h: 1, l: 1, c: 1, v: 1 },

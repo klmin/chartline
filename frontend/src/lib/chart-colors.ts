@@ -16,6 +16,8 @@ export type ChartColors = {
   lines: readonly string[];
   band: string;
   volumeAverage: string;
+  /** 분봉의 당일 평균가 */
+  vwap: string;
   /** 일목균형표의 다섯 선. 구름은 up·down 으로 칠한다 */
   ichimoku: Record<"conversion" | "base" | "spanA" | "spanB" | "lagging", string>;
   /** 직접 적은 가격 */
@@ -49,6 +51,7 @@ export const CHART_COLORS: Record<Theme, ChartColors> = {
     lines: ["#f08c00", "#2f9e44", "#7048e8", "#1098ad", "#8d5524", "#9c36b5"],
     band: "#868e96",
     volumeAverage: "#fab005",
+    vwap: "#d6336c",
     ichimoku: {
       conversion: "#0b7285",
       base: "#a61e4d",
@@ -78,6 +81,7 @@ export const CHART_COLORS: Record<Theme, ChartColors> = {
     lines: ["#ffa94d", "#51cf66", "#b197fc", "#3bc9db", "#c9a27a", "#c0eb75"],
     band: "#adb5bd",
     volumeAverage: "#ffd43b",
+    vwap: "#faa2c1",
     ichimoku: {
       conversion: "#66d9e8",
       base: "#f06595",

@@ -11,6 +11,8 @@ export function ButtonHelp({ turnover }: { turnover: boolean }) {
           캔들 하나가 담는 기간입니다. 분을 누르면 1분부터 240분까지 고를 수 있습니다. 월이면 한
           달에 하나씩 그립니다.
         </dd>
+        <dt>전일 종가</dt>
+        <dd>분봉에 전날의 종가를 점선으로 긋습니다. 주식·ETF·지수에만 있습니다.</dd>
         {turnover && (
           <>
             <dt>거래대금 막대</dt>

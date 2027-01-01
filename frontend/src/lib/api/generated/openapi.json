@@ -2802,13 +2802,36 @@
           "source": {
             "title": "Source",
             "type": "string"
+          },
+          "vwap": {
+            "anyOf": [
+              {
+                "items": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "장이 열린 때부터 그 봉까지의 거래량 가중 평균가. 30분이 넘는 봉이거나 거래량이 없으면 null, 장 첫 봉의 거래량을 모르는 날은 빈 값",
+            "title": "Vwap"
           }
         },
         "required": [
           "source",
           "minutes",
           "bars",
-          "indicators"
+          "indicators",
+          "vwap"
         ],
         "title": "MinuteChart",
         "type": "object"

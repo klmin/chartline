@@ -2196,6 +2196,11 @@ export interface components {
             minutes: components["schemas"]["Minutes"];
             /** Source */
             source: string;
+            /**
+             * Vwap
+             * @description 장이 열린 때부터 그 봉까지의 거래량 가중 평균가. 30분이 넘는 봉이거나 거래량이 없으면 null, 장 첫 봉의 거래량을 모르는 날은 빈 값
+             */
+            vwap: (number | null)[] | null;
         };
         /**
          * Minutes
