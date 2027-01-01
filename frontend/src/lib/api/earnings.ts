@@ -27,6 +27,7 @@ export const earningsQueries = {
     queryKey: ["earnings", "schedule", ...codes] as const,
     queryFn: ({ signal }: { signal: AbortSignal }) =>
       apiGet<EarningsSchedule>("/api/market/earnings", { codes: codes.join(",") }, signal),
+    networkMode: "always" as const, // PC 앱은 인터넷이 끊겨도 제 서버에 묻는다
     staleTime: scheduleRefreshMs,
     refetchInterval: scheduleRefreshMs,
   }),
