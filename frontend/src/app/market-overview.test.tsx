@@ -9,6 +9,23 @@ import { MarketOverview } from "./market-overview";
 
 vi.mock("@/lib/hooks/use-trends", () => ({ useTrends: () => new Map([["^KS11", [1, 2]]]) }));
 
+vi.mock("@/lib/hooks/use-index-extended", () => ({
+  useIndexExtended: () =>
+    new Map([
+      [
+        "^KS11",
+        {
+          code: "SPY",
+          quote: {
+            price: 723,
+            session: "post",
+            extended: { price: 722, change_rate: 0.0012, at: "2026-12-31T21:12:00Z" },
+          },
+        },
+      ],
+    ]),
+}));
+
 const AT = "2026-12-23T11:05:40Z";
 const OVERVIEW = {
   source: "yahoo-quote",
@@ -28,6 +45,7 @@ const OVERVIEW = {
     },
     {
       name: "환율·금리",
+      note: "마이너스(역전)면 짧은 쪽이 더 높다는 뜻입니다.",
       items: [
         {
           code: "^TNX",
@@ -38,7 +56,7 @@ const OVERVIEW = {
         },
         {
           code: "US10Y-US2Y",
-          name: "10년-2년 금리 차",
+          name: "금리차 10년-2년",
           unit: "spread",
           has_chart: false,
           quote: { price: -0.19, change: 0.02, change_rate: null, at: "2026-12-24" },
@@ -83,6 +101,10 @@ describe("MarketOverview", () => {
 
     expect((fetchMock.mock.calls[0]?.[0] as URL).pathname).toBe("/api/market/overview");
     const domestic = within(screen.getByRole("list", { name: "국내" })).getAllByRole("link");
+    // 시간외에는 그 지수를 따라가는 ETF 의 등락이 붙는다
+    const [extended] = domestic[0]!.getElementsByClassName("extended");
+    expect(extended?.textContent).toContain("애프터마켓 SPY +0.12%");
+    extended?.remove();
     expect(domestic.map(parts)).toEqual([
       ["코스피", "5,223.44", "+0.97%", timeText(AT), ""], // 마지막은 추세선
       ["코스닥", "–", "–"], // 받지 못한 항목도 차트로는 갈 수 있다
@@ -94,9 +116,14 @@ describe("MarketOverview", () => {
     expect(screen.getByText("+0.97%").style.color).toContain("rgb(224, 49, 49)");
     expect(screen.getByText("-5.2bp").style.color).toContain("rgb(28, 126, 214)");
     // 일봉이 없는 항목은 차트로 연결하지 않는다
-    const spread = screen.getByText("10년-2년 금리 차").closest<HTMLElement>(".quote")!;
-    expect(parts(spread)).toEqual(["10년-2년 금리 차", "-0.190%p", "+2.0bp", "12. 24. 하루 한 번"]);
+    const spread = screen.getByText("금리차 10년-2년").closest<HTMLElement>(".quote")!;
+    expect(parts(spread)).toEqual(["금리차 10년-2년", "-0.190%p", "+2.0bp", "12. 24. 하루 한 번"]);
     expect(spread.closest("a")).toBeNull();
+    // 설명은 그 묶음의 제목 곁에 있다
+    const title = screen.getByText(/역전/).closest<HTMLElement>(".info-title")!;
+    expect(within(title).getByRole("heading").textContent).toBe("환율·금리");
+    // 매매 신호가 아니라는 말은 정보 단추를 열지 않아도 보인다
+    expect(screen.getByText(/매매 신호가 아닙니다/).closest(".info")).toBeNull();
     expect(screen.getByText(/비공식 시세/)).toBeTruthy();
     expect(screen.queryByText("불러오는 중…")).toBeNull();
   });

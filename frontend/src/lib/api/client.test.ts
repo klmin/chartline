@@ -2,7 +2,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ApiError, apiGet } from "./client";
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+});
 
 describe("apiGet", () => {
   it("쿼리를 인코딩해 붙이고 undefined 는 뺀다", async () => {
@@ -17,6 +20,17 @@ describe("apiGet", () => {
       ["q", "삼성 전자&x"],
       ["limit", "5"],
     ]);
+  });
+
+  it("백엔드 주소가 / 이면 화면과 같은 주소로 부른다", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response("[]", { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    vi.stubGlobal("location", { href: "https://chart.example.com/chart?code=AAPL" });
+    vi.stubEnv("NEXT_PUBLIC_API_BASE_URL", "/");
+
+    await apiGet("/api/symbols", { q: "a" });
+
+    expect(String(fetchMock.mock.calls[0]?.[0])).toBe("https://chart.example.com/api/symbols?q=a");
   });
 
   it("실패 응답은 상태 코드를 담은 ApiError", async () => {

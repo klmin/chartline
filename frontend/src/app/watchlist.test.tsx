@@ -70,6 +70,23 @@ afterEach(() => {
 });
 
 describe("Watchlist", () => {
+  it("상태 표로 바꾸면 카드와 줄 세우기를 감추고, 고른 것을 기억한다", async () => {
+    store(["005930.KS", "삼성전자"], ["AAPL", "Apple"]);
+    renderList();
+    await settle();
+    fireEvent.click(screen.getByRole("button", { name: "상태 표" }));
+    await settle();
+
+    expect(screen.getByRole("table", { name: "관심종목 상태" })).toBeTruthy();
+    expect(screen.queryByRole("combobox", { name: "보이는 순서" })).toBeNull();
+    expect(localStorage.getItem("chartline.watch-view")).toBe('"table"');
+
+    fireEvent.click(screen.getByRole("button", { name: "미국" }));
+    expect(screen.getAllByRole("link")).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: "상태 표" }));
+    expect(screen.queryByRole("table")).toBeNull();
+  });
+
   it("추가한 순서로 현재값·등락을 보여 주고 차트로 연결한다", async () => {
     store(["005930.KS", "삼성전자"], ["AAPL", "Apple"], ["^TNX", "미 국채 10년"], ["NOPE", "없음"]);
     const fetchMock = renderList();
@@ -84,7 +101,34 @@ describe("Watchlist", () => {
       ["없음", "–", "–"],
     ]);
     expect(screen.getAllByRole("link")[2]!.getAttribute("href")).toBe("/chart?code=%5ETNX");
-    expect(screen.getByText(/지금 쓰는 브라우저나 앱에만 저장됩니다/)).toBeTruthy();
+    expect(screen.getByText(/이 브라우저나 앱에만 저장되고/)).toBeTruthy();
+  });
+
+  it.each([
+    ["pre", "정규장 종가", "프리마켓"],
+    ["post", "정규장 종가", "애프터마켓"],
+    ["regular", "정규장", null],
+    ["closed", "장 마감", null],
+  ])("%s: 현재값과 시간외 가격을 나눠 보인다", async (session, label, extra) => {
+    store(["NVDA", "엔비디아"]);
+    myPrices.update(() => ({ NVDA: [{ price: 90, memo: "" }] }));
+    const extended = extra && { price: 90, change_rate: -0.1, at: "2026-12-23T12:00:00Z" };
+    const nvidia = { ...quote(100, 0.01), session, extended };
+    renderList(
+      vi.fn(async () =>
+        Response.json({ source: "x", items: [{ code: "NVDA", unit: "price", quote: nvidia }] }),
+      ),
+    );
+    await settle();
+
+    const [, price, change, time, ...rest] = cards()[0]!;
+    expect([price, change, time]).toEqual(["100.00", "+1.00%", `${label} · ${timeText(AT)}`]);
+    if (extra) {
+      expect(rest.shift()).toBe(`${extra} 90.00 -10.00% ${timeText("2026-12-23T12:00:00Z")}`);
+    }
+    // 시간외 가격이 닿아도 내 가격까지의 거리는 정규장 값으로 잰다
+    expect(rest).toHaveLength(1);
+    expect(rest[0]).toContain("10.0");
   });
 
   it("직접 적은 가격 중 가장 가까운 것까지 얼마나 남았는지 적는다", async () => {

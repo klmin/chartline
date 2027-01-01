@@ -18,6 +18,12 @@ const ichimoku = {
 const colors = { up: "#ff0000", down: "#0000ff", spanA: "#aa0000", spanB: "#0000aa" };
 
 /** 봉 간격 10, 가격 p 는 y = 100 - p. 캔버스 픽셀은 2배다 */
+function cloud(ichimoku: Parameters<CloudPrimitive["setData"]>[0]) {
+  const primitive = new CloudPrimitive(colors);
+  primitive.setData(ichimoku);
+  return primitive;
+}
+
 function draw(primitive: CloudPrimitive, range = { from: 0, to: 4 }) {
   const chart = {
     timeScale: () => ({
@@ -46,7 +52,7 @@ function draw(primitive: CloudPrimitive, range = { from: 0, to: 4 }) {
 }
 
 it("마지막 봉 뒤까지 칠하고, 선은 마지막 봉부터 잇는다", () => {
-  const primitive = new CloudPrimitive(ichimoku, colors);
+  const primitive = cloud(ichimoku);
   const a = [140, 120, 100, 80].map((y, i) => [20 + i * 20, y]);
   const b = [160, 160, 160, 180].map((y, i) => [20 + i * 20, y]);
   expect(draw(primitive)).toEqual([
@@ -58,7 +64,7 @@ it("마지막 봉 뒤까지 칠하고, 선은 마지막 봉부터 잇는다", ()
 
 it("선행스팬 2 가 아직 없는 봉에서도 선행스팬 1 은 잇는다", () => {
   const young = { ...ichimoku, span_b: [null, null, null], ahead_b: [null, 10] };
-  expect(draw(new CloudPrimitive(young, colors)).slice(-2)).toEqual([
+  expect(draw(cloud(young)).slice(-2)).toEqual([
     [
       "#aa0000",
       [
@@ -72,7 +78,7 @@ it("선행스팬 2 가 아직 없는 봉에서도 선행스팬 1 은 잇는다",
 });
 
 it("가격축은 마지막 봉이 보일 때만 그 뒤의 구름을 넣는다", () => {
-  const primitive = new CloudPrimitive(ichimoku, colors);
+  const primitive = cloud(ichimoku);
   const range = (from: number, to: number) =>
     primitive.autoscaleInfo(from as Logical, to as Logical)?.priceRange;
   expect(range(0, 1)).toEqual({ minValue: 20, maxValue: 30 });

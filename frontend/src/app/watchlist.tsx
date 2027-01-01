@@ -6,6 +6,7 @@ import { useState } from "react";
 import { quoteQueries } from "@/lib/api/quotes";
 import { backupState } from "@/lib/backup-reminder";
 import { holdings } from "@/lib/holdings";
+import { useStorageNote } from "@/lib/hooks/use-storage-note";
 import { useStoredValue } from "@/lib/hooks/use-stored-value";
 import { useTrends } from "@/lib/hooks/use-trends";
 import { useWatchlist } from "@/lib/hooks/use-watchlist";
@@ -13,12 +14,15 @@ import { myPrices, cardNote, NO_PRICES } from "@/lib/my-prices";
 import { firstLine, notes } from "@/lib/notes";
 import { sortByChange, WATCH_ORDERS, type WatchOrder, watchOrder } from "@/lib/watch-order";
 import { groupOf, groupsIn, type WatchGroup, watchGroup } from "@/lib/watch-group";
+import { watchView } from "@/lib/watch-view";
 import { sales } from "@/lib/sales";
 import { moveIn, removeFrom, type Watchlist as Items, watchlist } from "@/lib/watchlist";
 
 import { BackupReminder, LastExport } from "./backup-reminder";
 import { BackupTools } from "./backup-tools";
+import { InfoTitle } from "./info";
 import { QuoteCard } from "./quote-card";
+import { WatchTable } from "./watch-table";
 
 export function Watchlist() {
   const { items, saved } = useWatchlist();
@@ -30,18 +34,33 @@ export function Watchlist() {
   const { saved: backupSaved } = useStoredValue(backupState);
   const { value: order, saved: orderSaved } = useStoredValue(watchOrder);
   const { value: picked, saved: groupSaved } = useStoredValue(watchGroup);
+  const { value: view, saved: viewSaved } = useStoredValue(watchView);
   const [sorting, setSorting] = useState(false);
+  const note = useStorageNote();
   const groups = groupsIn(items ?? []);
   const group = groups.find(({ key }) => key === picked)?.key ?? "all"; // 고른 묶음이 비면 모두 보인다
   const several = (items?.length ?? 0) > 1;
   // 등락순이거나 일부만 보는 동안은 옮길 자리가 보이지 않는다
-  const sortable = several && order === "mine" && group === "all";
+  const table = view === "table";
+  const sortable = several && !table && order === "mine" && group === "all";
   return (
     <section aria-label="관심종목" className="card overview">
       <header>
-        <h2>관심종목</h2>
+        <InfoTitle title="관심종목">
+          <p>
+            {note.account
+              ? "보이는 순서와 묶음은 이 브라우저에만 남습니다."
+              : "다른 PC 나 브라우저에는 보이지 않습니다."}{" "}
+            내보내기는 관심종목, 내 가격선, 보유 종목, 메모, 판 기록을 파일로 저장하고, 가져오기는
+            지금 목록을 둔 채 파일의 것을 더합니다.
+          </p>
+          <p>
+            카드의 시세는 1분마다 받는 야후의 비공식 값이라 늦거나 틀릴 수 있습니다. 시각은 그 값이
+            나온 때입니다. 프리마켓과 애프터마켓의 등락은 바로 앞 정규장 종가 대비입니다.
+          </p>
+        </InfoTitle>
         <div className="tools">
-          {several && order && (
+          {several && !table && order && (
             <select
               aria-label="보이는 순서"
               value={order}
@@ -62,6 +81,16 @@ export function Watchlist() {
               onClick={() => setSorting((on) => !on)}
             >
               순서 바꾸기
+            </button>
+          )}
+          {view && items && items.length > 0 && (
+            <button
+              type="button"
+              className="toggle"
+              aria-pressed={table}
+              onClick={() => watchView.update(() => (table ? "cards" : "table"))}
+            >
+              상태 표
             </button>
           )}
           <BackupTools />
@@ -85,24 +114,34 @@ export function Watchlist() {
       {items?.length === 0 && (
         <p>종목을 검색해 차트를 열고 &quot;관심종목 추가&quot;를 누르면 여기에 모입니다.</p>
       )}
-      {items && items.length > 0 && (
-        <Cards items={items} group={group} order={order ?? "mine"} sorting={sorting && sortable} />
-      )}
+      {items &&
+        items.length > 0 &&
+        (table ? (
+          <WatchTable items={items} group={group} />
+        ) : (
+          <Cards
+            items={items}
+            group={group}
+            order={order ?? "mine"}
+            sorting={sorting && sortable}
+          />
+        ))}
       {!(
         saved &&
         orderSaved &&
         groupSaved &&
+        viewSaved &&
         pricesSaved &&
         holdingsSaved &&
         notesSaved &&
         salesSaved &&
         backupSaved
-      ) && <p role="status">브라우저에 저장하지 못했습니다. 이 탭에서만 유지됩니다.</p>}
+      ) && <p role="status">{note.unsaved}</p>}
       <p>
         <small>
-          지금 쓰는 브라우저나 앱에만 저장됩니다. 다른 PC 나 브라우저에는 보이지 않고, 인터넷 사용
-          기록을 지우면 사라질 수 있습니다. 내보내기는 관심종목, 내 가격선, 보유 종목, 메모, 판
-          기록을 파일로 저장하고, 가져오기는 지금 목록을 둔 채 파일의 것을 더합니다.
+          {note.account
+            ? note.kept
+            : "이 브라우저나 앱에만 저장되고, 인터넷 사용 기록을 지우면 사라질 수 있습니다."}
           <LastExport />
         </small>
       </p>

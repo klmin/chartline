@@ -27,11 +27,11 @@ import { Correlations } from "./correlations";
 import { CompareChart } from "./compare-chart";
 import { QuickPicks } from "./quick-picks";
 
-/** 고른 종목은 주소(?codes=)에 둔다. 기간은 종목 차트와 함께 쓴다 */
+/** 고른 종목은 주소(?codes=)에 둔다. 기간은 종목 차트와 따로 기억한다 */
 export function CompareView() {
   const codes = parseCodes(useSearchParams().get("codes"));
   const [today, setToday] = useState(() => new Date());
-  const [{ range }, setSettings] = useChartSettings();
+  const [{ compareRange: range }, setSettings] = useChartSettings();
   const from = range === "all" ? FIRST_DAY : rangeFor(range, today).from;
   const { data, error, isFetching } = useQuery({
     ...compareQueries.returns(codes, { from, to: isoDate(today) }),
@@ -59,7 +59,7 @@ export function CompareView() {
                 aria-pressed={key === range}
                 onClick={() => {
                   setToday(new Date());
-                  setSettings((s) => ({ ...s, range: key }));
+                  setSettings((s) => ({ ...s, compareRange: key }));
                 }}
               >
                 {label}

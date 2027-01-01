@@ -95,6 +95,20 @@ def test_to_daily_reports_empty_trading_days() -> None:
     assert daily.missing == [date(2026, 12, 18), date(2026, 12, 21), date(2026, 12, 22)]
 
 
+def test_to_daily_skips_a_bar_with_only_a_close() -> None:
+    """선물의 오늘 봉은 시가·고가·저가가 0 으로 온다. 봉으로 쓰면 52주 최저가 0 이 된다"""
+    index = pd.DatetimeIndex(["2026-12-30", "2026-12-31"]).tz_localize("America/New_York")
+    data = pd.DataFrame(
+        {"Open": [5.0, 0], "High": [6.0, 0], "Low": [4.0, 0], "Close": [5.0, 5.5], "Volume": 0},
+        index=index,
+    )
+
+    daily = to_daily(data)
+
+    assert [c.t for c in daily.candles] == [date(2026, 12, 30)]
+    assert daily.missing == [date(2026, 12, 31)]
+
+
 def raw(close: list[float], adjusted: list[float]) -> pd.DataFrame:
     """auto_adjust=False 의 표. 시가·고가·저가는 종가에서 1 씩 다르다"""
     index = pd.bdate_range("2026-12-01", periods=len(close)).tz_localize("Asia/Seoul")
@@ -361,3 +375,20 @@ async def test_crypto_volume_becomes_coins_and_weekend_gaps_are_reported() -> No
     assert coin.amounts == [1000.0, 1000.0]
     assert coin.missing == [date(2026, 12, 26)]  # 토요일
     assert ([c.v for c in stock.candles], stock.missing) == ([1000.0, 1000.0], [])
+
+
+async def test_yen_candles_are_per_hundred_like_the_quote() -> None:
+    source = YFinanceCandles(timeout_seconds=1, retry=NO_WAIT, fetch=lambda *_: frame())
+
+    yen = await source.daily("JPYKRW=X", date(2026, 12, 11), date(2026, 12, 14))
+    dollar = await source.daily("KRW=X", date(2026, 12, 11), date(2026, 12, 14))
+
+    first = yen.candles[0]
+    assert (first.o, first.h, first.l, first.c, first.v) == (10_000, 11_000, 9_000, 10_500, 1000)
+    assert dollar.candles[0].c == 105
+    assert yen.missing == dollar.missing
+
+
+async def test_yen_without_bars_is_empty() -> None:
+    source = YFinanceCandles(timeout_seconds=1, retry=NO_WAIT, fetch=lambda *_: pd.DataFrame())
+    assert await source.daily("JPYKRW=X", date(2026, 12, 12), date(2026, 12, 13)) == DailyCandles()

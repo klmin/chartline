@@ -1,16 +1,22 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import "pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css";
 import "./globals.css";
 
+import { SITE_NAME, SITE_URL } from "@/lib/site";
 import { THEME_SCRIPT } from "@/lib/theme";
 
+import { AccountNotices } from "./account";
 import { PriceAlerts } from "./price-alerts";
 import { Providers } from "./providers";
 import { TopBar } from "./top-bar";
+import { VisitSignal } from "./visit-signal";
 
 export const metadata: Metadata = {
-  title: "chartline",
-  description: "차트 기반 금액선(지지·저항·분할매수) 분석",
+  metadataBase: new URL(SITE_URL),
+  title: { default: SITE_NAME, template: `%s | ${SITE_NAME}` },
+  description: "지지선, 저항선, 분할매수 가격을 그려 주는 주식 차트",
+  appleWebApp: { title: SITE_NAME }, // 아이폰의 홈 화면에 적힐 이름
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
@@ -23,8 +29,27 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       <body>
         <Providers>
           <TopBar />
+          <AccountNotices />
           <PriceAlerts />
           {children}
+          <footer className="site-note">
+            시세는 Yahoo Finance 에서 받으며 늦거나 빠질 수 있습니다. 규칙으로 계산한 참고값이며
+            투자 권유가 아닙니다. <Link href="/about">chartline 소개</Link>
+            {" · "}
+            <Link href="/privacy">개인정보 처리방침</Link>
+            {/* 라이선스가 요구하는 NOTICE 원문과 링크. 차트 안의 로고를 끈 대신 늘 보인다 */}
+            <br />
+            TradingView Lightweight Charts™ Copyright (c) 2025 TradingView, Inc.{" "}
+            <a href="https://www.tradingview.com/">https://www.tradingview.com/</a>
+            {/* Logo.dev 가 이 링크를 확인한다. noreferrer 를 붙이면 인정하지 않는다(ADR 0041) */}
+            {process.env.NEXT_PUBLIC_LOGO_DEV_KEY && (
+              <>
+                <br />
+                회사 로고: <a href="https://logo.dev">Logo.dev</a>
+              </>
+            )}
+          </footer>
+          <VisitSignal />
         </Providers>
       </body>
     </html>

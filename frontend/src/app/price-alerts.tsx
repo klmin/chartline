@@ -51,7 +51,7 @@ export function PriceAlerts() {
       items.flatMap(({ code, quote }) => (quote ? [[code, quote.price] as const] : [])),
     );
     const hits = await takeHits(current);
-    showNotification(hits, (code) => router.push(`/chart?code=${encodeURIComponent(code)}`));
+    await showNotification(hits, (code) => router.push(`/chart?code=${encodeURIComponent(code)}`));
   });
   useEffect(() => {
     if (data) void check(data.items);

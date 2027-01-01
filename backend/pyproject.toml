@@ -4,11 +4,17 @@ version = "0.1.0"
 description = "chartline backend: 시세 수집, 지표·금액선 계산, API"
 requires-python = ">=3.13"
 dependencies = [
+    "alembic>=1.16",
+    "cryptography>=51.0.1",
     "fastapi>=0.168.1",
     "httpx2>=2.18.1",
+    "joserfc>=1.8",
     "numpy>=2.5.5",
     "pandas>=3.1.2",
+    "psycopg[binary]>=3.2",
     "pydantic-settings>=2.16.4",
+    "python-multipart>=0.0.20",
+    "sqlalchemy[asyncio]>=2.0",
     "ta-lib>=0.8.4",
     "uvicorn[standard]>=0.57.0",
     "yfinance>=1.8.0",
@@ -30,6 +36,11 @@ desktop-build = [
     "playwright>=1.66.1",
     "pyinstaller>=6.22.3",
 ]
+
+# 배포 때 새 앱을 띄우기 전에 돌린다(deploy/gcp/slot.sh). 바로 앞 버전의 앱도 돌 수 있게 바꾼다(ADR 0038)
+[tool.alembic]
+script_location = "%(here)s/app/migrations"
+prepend_sys_path = ["."]
 
 [tool.ruff]
 line-length = 100

@@ -1,0 +1,8 @@
+[Unit]
+Description=chartline 새 이미지 확인
+Wants=network-online.target
+After=docker.service network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/chartline/deploy/update.sh

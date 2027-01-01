@@ -1,6 +1,6 @@
 import type { Chart } from "@/lib/api/chart";
 import { INTERVALS, VIEW_RANGES, type ViewRangeKey } from "@/lib/chart-data";
-import { DEFAULT_TOGGLES, type Toggles } from "@/lib/indicators";
+import { DEFAULT_TOGGLES, INDICATORS, type IndicatorParams, type Toggles } from "@/lib/indicators";
 import {
   DEFAULT_LINE_TOGGLES,
   LINE_SETS,
@@ -13,7 +13,9 @@ import { createStoredValue } from "@/lib/stored-value";
 /** 브라우저에 기억하는 차트 화면 설정. 모든 종목에 함께 쓴다 */
 export type ChartSettings = {
   range: ViewRangeKey;
-  /** 봉: 일·주·월 */
+  /** 종목 비교의 기간. 상관관계에 주봉이 20개 넘게 있어야 해서 차트보다 길게 시작한다 */
+  compareRange: ViewRangeKey;
+  /** 봉: 일·주·월·년 */
   interval: Chart["interval"];
   /** 가격축을 로그 눈금으로 */
   log: boolean;
@@ -26,13 +28,16 @@ export type ChartSettings = {
   /** 실적 발표일을 점으로 찍는다 */
   earnings: boolean;
   toggles: Toggles;
+  /** 바꾼 지표 기간. lineParams 처럼 기본값과 다른 것만 둔다 */
+  indicatorParams: IndicatorParams;
   lineToggles: LineToggles;
   /** 기본값과 다른 파라미터만 둔다. 서버의 기본값이 바뀌면 나머지는 새 기본값을 따른다 */
   lineParams: LineSetParams;
 };
 
 export const DEFAULT_SETTINGS: ChartSettings = {
-  range: "1y",
+  range: "3m",
+  compareRange: "1y",
   interval: "1d",
   log: false,
   turnover: false,
@@ -40,6 +45,7 @@ export const DEFAULT_SETTINGS: ChartSettings = {
   dividends: false,
   earnings: false,
   toggles: DEFAULT_TOGGLES,
+  indicatorParams: {},
   lineToggles: DEFAULT_LINE_TOGGLES,
   lineParams: {},
 };
@@ -49,10 +55,14 @@ export const chartSettings = createStoredValue("chartline.chart-settings", parse
 /** 다른 버전이 남긴 값일 수 있어 아는 항목 중 형식이 맞는 것만 받는다. 파라미터 범위는 서버가 검사한다 */
 export function parseSettings(stored: unknown): ChartSettings {
   const own = record(stored);
-  const { range, interval, log, turnover, cost, dividends, earnings, toggles, lineToggles } = own;
+  // 두 기간을 나누기 전에는 고르지 않은 기본 기간(1년)도 저장했다. 그 값은 비교에만 이어 쓴다
+  const split = "compareRange" in own;
+  const { interval, log, turnover, cost, dividends, earnings, toggles, lineToggles } = own;
   const params = record(own.lineParams);
+  const periods = record(own.indicatorParams);
   return {
-    range: VIEW_RANGES.find(({ key }) => key === range)?.key ?? DEFAULT_SETTINGS.range,
+    range: parseRange(split || own.range !== "1y" ? own.range : undefined, DEFAULT_SETTINGS.range),
+    compareRange: parseRange(split ? own.compareRange : own.range, DEFAULT_SETTINGS.compareRange),
     interval: INTERVALS.find(({ key }) => key === interval)?.key ?? DEFAULT_SETTINGS.interval,
     log: log === true,
     turnover: turnover === true,
@@ -60,6 +70,12 @@ export function parseSettings(stored: unknown): ChartSettings {
     dividends: dividends === true,
     earnings: earnings === true,
     toggles: mergeToggles(DEFAULT_TOGGLES, toggles),
+    indicatorParams: Object.fromEntries(
+      INDICATORS.flatMap(({ key }) => {
+        const value = periods[key];
+        return typeof value === "string" && /^[\d.,]{1,40}$/.test(value) ? [[key, value]] : [];
+      }),
+    ),
     lineToggles: mergeToggles(DEFAULT_LINE_TOGGLES, lineToggles),
     lineParams: Object.fromEntries(
       LINE_SETS.map(({ key }) => [key, parseParams(params[key])] as const).filter(
@@ -67,6 +83,10 @@ export function parseSettings(stored: unknown): ChartSettings {
       ),
     ),
   };
+}
+
+function parseRange(value: unknown, fallback: ViewRangeKey): ViewRangeKey {
+  return VIEW_RANGES.find(({ key }) => key === value)?.key ?? fallback;
 }
 
 function record(value: unknown): Record<string, unknown> {

@@ -26,11 +26,10 @@ function draw(primitive: VolumeBarsPrimitive) {
 describe("VolumeBarsPrimitive", () => {
   const primitive = new VolumeBarsPrimitive(
     [
-      { low: 80, high: 105, length: 0.5, zone: "rest" },
+      { low: -20, high: 5, length: 0.5, zone: "rest" },
       { low: 200, high: 210, length: 1, zone: "poc" },
       { low: 210, high: 211, length: 0.5, zone: "area" },
     ],
-    0.8,
     "#827717",
   );
 
@@ -38,13 +37,13 @@ describe("VolumeBarsPrimitive", () => {
     expect(draw(primitive)).toEqual([]);
   });
 
-  it("봉 뒤에, 오른쪽 끝에서 창 폭의 25% 까지, 거래량 자리 위까지만 그린다", () => {
+  it("봉 뒤에, 오른쪽 끝에서 창 폭의 25% 까지까지만 그린다", () => {
     const series = { priceToCoordinate: (price: number) => 500 - price };
     primitive.attached({ series } as unknown as SeriesAttachedParameter<Time>);
 
     expect(primitive.paneViews().map((v) => v.zOrder?.())).toEqual(["bottom"]);
     expect(draw(primitive)).toEqual([
-      ["#8277172e", 2100, 790, 300, 8], // 800 에서 잘리고 아래 2픽셀은 틈
+      ["#8277172e", 2100, 990, 300, 8], // 창 끝(1000)에서 잘리고 아래 2픽셀은 틈
       ["#827717bf", 1800, 580, 600, 18],
       ["#82771761", 2100, 578, 300, 2], // 얇은 막대는 틈이 없다
     ]);

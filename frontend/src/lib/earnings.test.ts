@@ -6,7 +6,8 @@ import {
   dayText,
   daysLeftText,
   earningsByBar,
-  nextEarningsText,
+  koreaDay,
+  koreaDaysLeft,
   upcomingEarnings,
 } from "./earnings";
 
@@ -31,13 +32,16 @@ describe("earningsByBar", () => {
     ]);
   });
 
-  it("첫 주봉·월봉은 봉의 날짜보다 앞선 발표도 그 기간이면 둔다", () => {
+  it("첫 주봉·월봉·연봉은 봉의 날짜보다 앞선 발표도 그 기간이면 둔다", () => {
     const first = bars("2026-10-30"); // 금요일
     expect(marksOf("1w")(first, "2026-10-25", "2026-10-26")).toEqual([
       ["2026-10-30", "2026-10-26"],
     ]);
     expect(marksOf("1mo")(first, "2026-09-30", "2026-10-01")).toEqual([
       ["2026-10-30", "2026-10-01"],
+    ]);
+    expect(marksOf("1y")(first, "2025-12-31", "2026-01-02")).toEqual([
+      ["2026-10-30", "2026-01-02"],
     ]);
     // 일요일은 그 주의 끝이다
     expect(marksOf("1w")(bars("2026-11-01"), "2026-10-26")).toHaveLength(1);
@@ -47,16 +51,6 @@ describe("earningsByBar", () => {
     const daily = bars("2026-10-29", "2026-10-30");
     expect(marks(daily, "2026-07-30", "2026-10-31")).toEqual([]);
     expect(marks([], "2026-07-30")).toEqual([]);
-  });
-});
-
-describe("nextEarningsText", () => {
-  it("확정하지 않은 날은 예상이라고 적는다", () => {
-    const text = (next: { date: string; estimated: boolean } | null) =>
-      nextEarningsText({ source: "x", days: [], next: next && { ...next, days_left: 1 } });
-    expect(text({ date: "2027-01-28", estimated: true })).toBe("다음 실적 발표 2027-01-28(예상)");
-    expect(text({ date: "2027-01-14", estimated: false })).toBe("다음 실적 발표 2027-01-14");
-    expect(text(null)).toBeUndefined();
   });
 });
 
@@ -88,4 +82,11 @@ describe("upcomingEarnings", () => {
     expect(dayText("2027-01-28")).toBe("1월 28일 (목)");
     expect([0, 1, 30].map(daysLeftText)).toEqual(["오늘", "내일", "30일 뒤"]);
   });
+});
+
+it("남은 날은 한국 날짜로 센다", () => {
+  const at = "2027-01-27T19:00:00Z"; // 한국은 28일 04시
+  const left = (now: string) => koreaDaysLeft(at, koreaDay(new Date(now)));
+  expect(left("2027-01-27T14:00:00Z")).toBe(1); // 한국 27일 23시
+  expect(left("2027-01-27T15:00:00Z")).toBe(0); // 한국 28일 0시
 });

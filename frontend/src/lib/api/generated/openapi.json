@@ -1,6 +1,32 @@
 {
   "components": {
     "schemas": {
+      "Account": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "nickname": {
+            "title": "Nickname",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "nickname"
+        ],
+        "title": "Account",
+        "type": "object"
+      },
+      "Agency": {
+        "enum": [
+          "bls",
+          "bea"
+        ],
+        "type": "string"
+      },
       "AnyDayOut": {
         "description": "매수 규칙 없이 보유하지 않은 날마다 시가에 사고 같은 폭의 손절·목표에 팔았을 때(ADR 0024 5항)",
         "properties": {
@@ -54,6 +80,34 @@
           "values"
         ],
         "title": "Atr",
+        "type": "object"
+      },
+      "Author": {
+        "properties": {
+          "hues": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "integer"
+              }
+            ],
+            "title": "Hues",
+            "type": "array"
+          },
+          "nickname": {
+            "title": "Nickname",
+            "type": "string"
+          }
+        },
+        "required": [
+          "nickname",
+          "hues"
+        ],
+        "title": "Author",
         "type": "object"
       },
       "Backtest": {
@@ -242,6 +296,44 @@
         "title": "BacktestSummary",
         "type": "object"
       },
+      "Ban": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "nickname": {
+            "title": "Nickname",
+            "type": "string"
+          },
+          "user_id": {
+            "format": "uuid",
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id",
+          "nickname",
+          "created_at"
+        ],
+        "title": "Ban",
+        "type": "object"
+      },
+      "Body_backchannel_logout_api_auth_backchannel_logout_post": {
+        "properties": {
+          "logout_token": {
+            "title": "Logout Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "logout_token"
+        ],
+        "title": "Body_backchannel_logout_api_auth_backchannel_logout_post",
+        "type": "object"
+      },
       "BollingerBands": {
         "properties": {
           "k": {
@@ -303,6 +395,104 @@
           "lower"
         ],
         "title": "BollingerBands",
+        "type": "object"
+      },
+      "Breadth": {
+        "description": "매매 신호가 아닌 참고값이다. 분할만 반영하고 배당은 반영하지 않은 종가로 계산한다",
+        "properties": {
+          "above_20": {
+            "$ref": "#/components/schemas/Share"
+          },
+          "above_200": {
+            "$ref": "#/components/schemas/Share"
+          },
+          "above_50": {
+            "$ref": "#/components/schemas/Share"
+          },
+          "advancing": {
+            "title": "Advancing",
+            "type": "integer"
+          },
+          "as_of": {
+            "description": "계산에 쓴 마지막 거래일(확정된 봉만 쓴다)",
+            "format": "date",
+            "title": "As Of",
+            "type": "string"
+          },
+          "counted": {
+            "title": "Counted",
+            "type": "integer"
+          },
+          "declining": {
+            "title": "Declining",
+            "type": "integer"
+          },
+          "missing": {
+            "description": "시세를 받지 못해 뺀 종목 수",
+            "title": "Missing",
+            "type": "integer"
+          },
+          "new_high": {
+            "$ref": "#/components/schemas/Share",
+            "description": "종가가 앞선 52주의 어느 종가보다 높은 종목"
+          },
+          "new_low": {
+            "$ref": "#/components/schemas/Share"
+          },
+          "overbought": {
+            "$ref": "#/components/schemas/Share",
+            "description": "RSI(14) 70 이상"
+          },
+          "oversold": {
+            "$ref": "#/components/schemas/Share",
+            "description": "RSI(14) 30 이하"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "as_of",
+          "counted",
+          "missing",
+          "advancing",
+          "declining",
+          "above_20",
+          "above_50",
+          "above_200",
+          "new_high",
+          "new_low",
+          "overbought",
+          "oversold"
+        ],
+        "title": "Breadth",
+        "type": "object"
+      },
+      "BreadthReport": {
+        "description": "breadth 가 null 이면 아직 계산하지 못했다. failed 면 마지막 시도가 실패했고 breadth 는 전에 계산한 값이다",
+        "properties": {
+          "breadth": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Breadth"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "failed": {
+            "title": "Failed",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "breadth",
+          "failed"
+        ],
+        "title": "BreadthReport",
         "type": "object"
       },
       "BuyStepOut": {
@@ -385,6 +575,32 @@
         "title": "Candle",
         "type": "object"
       },
+      "Change": {
+        "additionalProperties": false,
+        "properties": {
+          "user_id": {
+            "format": "uuid",
+            "title": "User Id",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value"
+          },
+          "version": {
+            "maximum": 2147483647.0,
+            "minimum": 0.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "user_id",
+          "value",
+          "version"
+        ],
+        "title": "Change",
+        "type": "object"
+      },
       "Chart": {
         "properties": {
           "adjusted": {
@@ -413,7 +629,8 @@
             "enum": [
               "1d",
               "1w",
-              "1mo"
+              "1mo",
+              "1y"
             ],
             "title": "Interval",
             "type": "string"
@@ -479,6 +696,104 @@
           "lines"
         ],
         "title": "Chart",
+        "type": "object"
+      },
+      "CommentItem": {
+        "properties": {
+          "author": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Author"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "body": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Body"
+          },
+          "can_delete": {
+            "title": "Can Delete",
+            "type": "boolean"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "mine": {
+            "title": "Mine",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "author",
+          "body",
+          "created_at",
+          "mine",
+          "can_delete"
+        ],
+        "title": "CommentItem",
+        "type": "object"
+      },
+      "CommentPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CommentItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_after": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next After"
+          }
+        },
+        "required": [
+          "items",
+          "next_after"
+        ],
+        "title": "CommentPage",
+        "type": "object"
+      },
+      "CommunityInfo": {
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "writable": {
+            "title": "Writable",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled",
+          "writable"
+        ],
+        "title": "CommunityInfo",
         "type": "object"
       },
       "ComparedSymbol": {
@@ -564,6 +879,19 @@
           "unavailable"
         ],
         "title": "Comparison",
+        "type": "object"
+      },
+      "Created": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "title": "Created",
         "type": "object"
       },
       "Dividend": {
@@ -728,6 +1056,55 @@
         "title": "EarningsSchedule",
         "type": "object"
       },
+      "EconomicCalendar": {
+        "properties": {
+          "bea_dates_missing": {
+            "description": "GDP·PCE 발표일을 받지 못해 events 에 없다",
+            "title": "Bea Dates Missing",
+            "type": "boolean"
+          },
+          "bls_dates_checked_on": {
+            "format": "date",
+            "title": "Bls Dates Checked On",
+            "type": "string"
+          },
+          "decision": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RateDecision"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "events": {
+            "description": "앞으로 75일, 가까운 순",
+            "items": {
+              "$ref": "#/components/schemas/ReleaseDate"
+            },
+            "title": "Events",
+            "type": "array"
+          },
+          "indicators": {
+            "description": "API 키가 없는 기관의 지표는 들어 있지 않다",
+            "items": {
+              "$ref": "#/components/schemas/Indicator"
+            },
+            "title": "Indicators",
+            "type": "array"
+          }
+        },
+        "required": [
+          "events",
+          "bea_dates_missing",
+          "bls_dates_checked_on",
+          "indicators",
+          "decision"
+        ],
+        "title": "EconomicCalendar",
+        "type": "object"
+      },
       "EntryOut": {
         "description": "매매 방식 계산식의 매수가 근거(ADR 0021~0023). basis 가 ma 면 period 봉 이동평균, high 면 최근 period 봉의 최고가,\nrsi 면 RSI(period)가 과매도 기준(formula.params 의 level)을 다시 넘는 가격이다",
         "properties": {
@@ -750,6 +1127,552 @@
           "period"
         ],
         "title": "EntryOut",
+        "type": "object"
+      },
+      "Entry_Any_": {
+        "properties": {
+          "value": {
+            "title": "Value"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "value",
+          "version"
+        ],
+        "title": "Entry[Any]",
+        "type": "object"
+      },
+      "Entry_Holdings_": {
+        "properties": {
+          "value": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Holdings"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "value",
+          "version"
+        ],
+        "title": "Entry[Holdings]",
+        "type": "object"
+      },
+      "Entry_MyPrices_": {
+        "properties": {
+          "value": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MyPrices"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "value",
+          "version"
+        ],
+        "title": "Entry[MyPrices]",
+        "type": "object"
+      },
+      "Entry_Notes_": {
+        "properties": {
+          "value": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Notes"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "value",
+          "version"
+        ],
+        "title": "Entry[Notes]",
+        "type": "object"
+      },
+      "Entry_Sales_": {
+        "properties": {
+          "value": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Sales"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "value",
+          "version"
+        ],
+        "title": "Entry[Sales]",
+        "type": "object"
+      },
+      "Entry_Watchlist_": {
+        "properties": {
+          "value": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Watchlist"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "value",
+          "version"
+        ],
+        "title": "Entry[Watchlist]",
+        "type": "object"
+      },
+      "Etf": {
+        "description": "비율은 0.01 = 1%. change_rate 말고는 as_of 까지의 수정주가(분할·배당 반영) 종가로 계산한다.\n아직 받지 못했거나 봉이 모자라면 null",
+        "properties": {
+          "as_of": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "묶음의 as_of 와 다르면 이 ETF 만 늦은 것이다",
+            "title": "As Of"
+          },
+          "change_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "지금 값의 전 거래일 종가 대비",
+            "title": "Change Rate"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "from_average": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "50일 이동평균에서 떨어진 비율",
+            "title": "From Average"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "return_20": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "20거래일 수익률. base 가 있으면 그 수익률을 뺀 것",
+            "title": "Return 20"
+          },
+          "return_60": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Return 60"
+          },
+          "rsi": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "RSI(14)",
+            "title": "Rsi"
+          }
+        },
+        "required": [
+          "code",
+          "name",
+          "change_rate",
+          "as_of",
+          "return_20",
+          "return_60",
+          "rsi",
+          "from_average"
+        ],
+        "title": "Etf",
+        "type": "object"
+      },
+      "EtfGroup": {
+        "description": "매매 신호가 아닌 참고값이다. return_20 이 높은 순",
+        "properties": {
+          "as_of": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "가장 많은 ETF 의 as_of",
+            "title": "As Of"
+          },
+          "base": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "수익률을 견준 ETF",
+            "title": "Base"
+          },
+          "base_change_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base Change Rate"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Etf"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "pending": {
+            "description": "뒤에서 일봉을 받는 중이다. 곧 다시 물으면 채워진다",
+            "title": "Pending",
+            "type": "boolean"
+          },
+          "quoted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "change_rate 가운데 가장 최근 시각",
+            "title": "Quoted At"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "base",
+          "base_change_rate",
+          "as_of",
+          "quoted_at",
+          "pending",
+          "items"
+        ],
+        "title": "EtfGroup",
+        "type": "object"
+      },
+      "ExtendedQuote": {
+        "description": "프리마켓이나 애프터마켓의 마지막 가격. change_rate 는 바로 앞 정규장 종가 대비 비율, at 은 그 5분봉의 시각(UTC)",
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "change_rate": {
+            "title": "Change Rate",
+            "type": "number"
+          },
+          "price": {
+            "title": "Price",
+            "type": "number"
+          }
+        },
+        "required": [
+          "price",
+          "change_rate",
+          "at"
+        ],
+        "title": "ExtendedQuote",
+        "type": "object"
+      },
+      "FedMeeting": {
+        "properties": {
+          "decides": {
+            "description": "거짓이면 금리를 정하지 않는 회의다",
+            "title": "Decides",
+            "type": "boolean"
+          },
+          "end": {
+            "format": "date",
+            "title": "End",
+            "type": "string"
+          },
+          "ends_at": {
+            "description": "결정을 발표하는 시각",
+            "format": "date-time",
+            "title": "Ends At",
+            "type": "string"
+          },
+          "start": {
+            "description": "미국 동부 날짜",
+            "format": "date",
+            "title": "Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "start",
+          "end",
+          "decides",
+          "ends_at"
+        ],
+        "title": "FedMeeting",
+        "type": "object"
+      },
+      "FedRates": {
+        "description": "제공처마다 따로 받는다. 받지 못한 것은 null 이다",
+        "properties": {
+          "bea_dates_missing": {
+            "description": "GDP·PCE 발표일을 받지 못해 releases 에 없다",
+            "title": "Bea Dates Missing",
+            "type": "boolean"
+          },
+          "meetings": {
+            "description": "끝나지 않은 회의, 가까운 순",
+            "items": {
+              "$ref": "#/components/schemas/FedMeeting"
+            },
+            "title": "Meetings",
+            "type": "array"
+          },
+          "news": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/PressRelease"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "News"
+          },
+          "outlook": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RateOutlook"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "outlook_missing": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "outlook 이 없는 까닭. 설정으로 껐으면 둘 다 null",
+            "title": "Outlook Missing"
+          },
+          "rate": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PolicyRate"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "releases": {
+            "description": "지표마다 다음 발표 하나, 가까운 순",
+            "items": {
+              "$ref": "#/components/schemas/ReleaseDate"
+            },
+            "title": "Releases",
+            "type": "array"
+          },
+          "schedule_changed_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "meetings 를 확인한 뒤에 연준이 새 일정을 낸 날",
+            "title": "Schedule Changed On"
+          }
+        },
+        "required": [
+          "rate",
+          "meetings",
+          "schedule_changed_on",
+          "outlook",
+          "outlook_missing",
+          "releases",
+          "bea_dates_missing",
+          "news"
+        ],
+        "title": "FedRates",
+        "type": "object"
+      },
+      "FeedInfo": {
+        "description": "꺼진 것은 화면에 자리를 만들지 않는다",
+        "properties": {
+          "filings": {
+            "description": "국내 종목의 공시",
+            "title": "Filings",
+            "type": "boolean"
+          },
+          "news": {
+            "title": "News",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "filings",
+          "news"
+        ],
+        "title": "FeedInfo",
+        "type": "object"
+      },
+      "Filing": {
+        "description": "공시 하나(ADR 0050)",
+        "properties": {
+          "day": {
+            "description": "접수한 날",
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "filer": {
+            "description": "낸 곳. 회사이거나 주주다",
+            "title": "Filer",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "url": {
+            "description": "원문",
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "day",
+          "title",
+          "filer",
+          "url"
+        ],
+        "title": "Filing",
+        "type": "object"
+      },
+      "Filings": {
+        "properties": {
+          "items": {
+            "description": "최근 1년, 최근 것부터. ETF 처럼 공시가 없으면 빈다",
+            "items": {
+              "$ref": "#/components/schemas/Filing"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "items"
+        ],
+        "title": "Filings",
         "type": "object"
       },
       "FillOut": {
@@ -779,6 +1702,135 @@
           "weight"
         ],
         "title": "FillOut",
+        "type": "object"
+      },
+      "Financials": {
+        "description": "모르는 값은 null 이다",
+        "properties": {
+          "consolidated": {
+            "description": "거짓이면 자회사를 합치지 않은 값",
+            "title": "Consolidated",
+            "type": "boolean"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "debt_ratio": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "부채 ÷ 자본. 1 = 100%",
+            "title": "Debt Ratio"
+          },
+          "latest": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/app__services__market__financials__Period"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "사업보고서 뒤에 나온 분기·반기보고서"
+          },
+          "pbr": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pbr"
+          },
+          "per": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "최근 12개월 순이익 기준. 적자면 null",
+            "title": "Per"
+          },
+          "price_day": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "PER 과 PBR 에 쓴 시가총액의 날짜",
+            "title": "Price Day"
+          },
+          "roe": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "최근 12개월 순이익 ÷ 자본. 0.1 = 10%",
+            "title": "Roe"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "trailing": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Results"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "최근 12개월"
+          },
+          "url": {
+            "description": "가장 최근 정기보고서의 원문",
+            "title": "Url",
+            "type": "string"
+          },
+          "years": {
+            "description": "최근 해부터 3년까지. 연결 여부나 통화가 최근 보고서와 다르면 빈다",
+            "items": {
+              "$ref": "#/components/schemas/app__services__market__financials__Period"
+            },
+            "title": "Years",
+            "type": "array"
+          }
+        },
+        "required": [
+          "source",
+          "url",
+          "currency",
+          "consolidated",
+          "latest",
+          "years",
+          "trailing",
+          "per",
+          "pbr",
+          "roe",
+          "debt_ratio",
+          "price_day"
+        ],
+        "title": "Financials",
         "type": "object"
       },
       "FormulaOut": {
@@ -909,6 +1961,46 @@
         "title": "Health",
         "type": "object"
       },
+      "Holding": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "pattern": "^[A-Z0-9.\\-=^]{1,20}$",
+            "title": "Code",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 200,
+            "title": "Name",
+            "type": "string"
+          },
+          "price": {
+            "exclusiveMinimum": 0.0,
+            "title": "Price",
+            "type": "number"
+          },
+          "quantity": {
+            "exclusiveMinimum": 0.0,
+            "title": "Quantity",
+            "type": "number"
+          }
+        },
+        "required": [
+          "code",
+          "name",
+          "quantity",
+          "price"
+        ],
+        "title": "Holding",
+        "type": "object"
+      },
+      "Holdings": {
+        "items": {
+          "$ref": "#/components/schemas/Holding"
+        },
+        "maxItems": 40,
+        "type": "array"
+      },
       "IchimokuLines": {
         "description": "일목균형표(ADR 0030). periods 는 전환선·기준선·선행스팬 2 의 기간이다.\n\nspan_a·span_b 는 displacement 봉 전에 계산한 값을 옮긴 자리에 맞춘 것이고, ahead_a·ahead_b 는 마지막 봉 뒤로\n이어지는 displacement 개다. 후행스팬은 종가를 displacement 봉 앞 자리에 그리면 된다",
         "properties": {
@@ -1029,6 +2121,89 @@
           "ahead_b"
         ],
         "title": "IchimokuLines",
+        "type": "object"
+      },
+      "Indicator": {
+        "description": "제공처에서 한 번도 받지 못했으면 latest, previous, received_at 이 모두 null 이다",
+        "properties": {
+          "agency": {
+            "$ref": "#/components/schemas/Agency"
+          },
+          "basis": {
+            "title": "Basis",
+            "type": "string"
+          },
+          "failed": {
+            "description": "마지막 시도가 실패했다. 값은 전에 받은 것이다",
+            "title": "Failed",
+            "type": "boolean"
+          },
+          "latest": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Reading"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "meaning": {
+            "title": "Meaning",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "period": {
+            "$ref": "#/components/schemas/app__services__economy__economy__Period"
+          },
+          "previous": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Reading"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "바로 앞 달이나 분기. 뒤에 고친 값이다"
+          },
+          "received_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Received At"
+          },
+          "unit": {
+            "enum": [
+              "percent",
+              "thousand"
+            ],
+            "title": "Unit",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "basis",
+          "meaning",
+          "unit",
+          "period",
+          "agency",
+          "latest",
+          "previous",
+          "received_at",
+          "failed"
+        ],
+        "title": "Indicator",
         "type": "object"
       },
       "Indicators": {
@@ -1160,6 +2335,198 @@
         "title": "Indicators",
         "type": "object"
       },
+      "Keys": {
+        "additionalProperties": false,
+        "properties": {
+          "auth": {
+            "maxLength": 30,
+            "title": "Auth",
+            "type": "string"
+          },
+          "p256dh": {
+            "maxLength": 100,
+            "title": "P256Dh",
+            "type": "string"
+          }
+        },
+        "required": [
+          "p256dh",
+          "auth"
+        ],
+        "title": "Keys",
+        "type": "object"
+      },
+      "Kind-Input": {
+        "enum": [
+          "watchlist",
+          "my_prices",
+          "holdings",
+          "notes",
+          "sales"
+        ],
+        "title": "Kind",
+        "type": "string"
+      },
+      "Kind-Output": {
+        "enum": [
+          "source",
+          "path",
+          "symbol",
+          "country",
+          "device",
+          "browser"
+        ],
+        "title": "Kind",
+        "type": "string"
+      },
+      "KoreaBreadth": {
+        "properties": {
+          "as_of": {
+            "format": "date",
+            "title": "As Of",
+            "type": "string"
+          },
+          "markets": {
+            "items": {
+              "$ref": "#/components/schemas/MarketMoves"
+            },
+            "title": "Markets",
+            "type": "array"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "stale": {
+            "description": "새로 받지 못해 마지막으로 받은 값을 준다",
+            "title": "Stale",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "source",
+          "as_of",
+          "stale",
+          "markets"
+        ],
+        "title": "KoreaBreadth",
+        "type": "object"
+      },
+      "Leverage": {
+        "properties": {
+          "quoted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quoted At"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/LeverageRow"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "quoted_at",
+          "rows"
+        ],
+        "title": "Leverage",
+        "type": "object"
+      },
+      "LeverageEtf": {
+        "properties": {
+          "change_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Change Rate"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "change_rate"
+        ],
+        "title": "LeverageEtf",
+        "type": "object"
+      },
+      "LeverageRow": {
+        "description": "etfs 는 1배, 2배, 3배, 인버스, 인버스 2배, 인버스 3배 순서다. 상품이 없으면 null",
+        "properties": {
+          "etfs": {
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/LeverageEtf"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "maxItems": 6,
+            "minItems": 6,
+            "title": "Etfs",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "required": [
+          "name",
+          "note",
+          "etfs"
+        ],
+        "title": "LeverageRow",
+        "type": "object"
+      },
+      "LoggedOut": {
+        "properties": {
+          "redirect_to": {
+            "title": "Redirect To",
+            "type": "string"
+          }
+        },
+        "required": [
+          "redirect_to"
+        ],
+        "title": "LoggedOut",
+        "type": "object"
+      },
       "MacdLines": {
         "properties": {
           "fast": {
@@ -1228,6 +2595,56 @@
         "title": "MacdLines",
         "type": "object"
       },
+      "MarketMoves": {
+        "properties": {
+          "advancing": {
+            "title": "Advancing",
+            "type": "integer"
+          },
+          "declining": {
+            "title": "Declining",
+            "type": "integer"
+          },
+          "market": {
+            "enum": [
+              "KOSPI",
+              "KOSDAQ"
+            ],
+            "title": "Market",
+            "type": "string"
+          },
+          "plunged": {
+            "description": "29% 이상 내린 종목",
+            "title": "Plunged",
+            "type": "integer"
+          },
+          "surged": {
+            "description": "29% 이상 오른 종목. 상한가와, 제한이 없는 상장 첫날·정리매매가 여기에 든다",
+            "title": "Surged",
+            "type": "integer"
+          },
+          "turnover": {
+            "description": "거래대금(원)",
+            "title": "Turnover",
+            "type": "number"
+          },
+          "unchanged": {
+            "title": "Unchanged",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "market",
+          "advancing",
+          "declining",
+          "unchanged",
+          "surged",
+          "plunged",
+          "turnover"
+        ],
+        "title": "MarketMoves",
+        "type": "object"
+      },
       "MarketOverview": {
         "properties": {
           "groups": {
@@ -1291,6 +2708,107 @@
           "factors"
         ],
         "title": "MarketSentiment",
+        "type": "object"
+      },
+      "Me": {
+        "properties": {
+          "login_enabled": {
+            "title": "Login Enabled",
+            "type": "boolean"
+          },
+          "user": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Account"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "login_enabled",
+          "user"
+        ],
+        "title": "Me",
+        "type": "object"
+      },
+      "MinuteBar": {
+        "description": "분봉 하나(ADR 0051)",
+        "properties": {
+          "c": {
+            "title": "C",
+            "type": "number"
+          },
+          "h": {
+            "title": "H",
+            "type": "number"
+          },
+          "l": {
+            "title": "L",
+            "type": "number"
+          },
+          "o": {
+            "title": "O",
+            "type": "number"
+          },
+          "t": {
+            "description": "봉이 시작한 시각. 거래소의 시차가 붙어 있다",
+            "format": "date-time",
+            "title": "T",
+            "type": "string"
+          },
+          "v": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "모르면 null",
+            "title": "V"
+          }
+        },
+        "required": [
+          "t",
+          "o",
+          "h",
+          "l",
+          "c",
+          "v"
+        ],
+        "title": "MinuteBar",
+        "type": "object"
+      },
+      "MinuteChart": {
+        "properties": {
+          "bars": {
+            "description": "오래된 것부터. 정규장만 있고 배당은 반영하지 않았다. 최근 거래가 없으면 빈다",
+            "items": {
+              "$ref": "#/components/schemas/MinuteBar"
+            },
+            "title": "Bars",
+            "type": "array"
+          },
+          "minutes": {
+            "description": "봉 하나의 길이(분)",
+            "title": "Minutes",
+            "type": "integer"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "minutes",
+          "bars"
+        ],
+        "title": "MinuteChart",
         "type": "object"
       },
       "MonthSummary": {
@@ -1385,6 +2903,259 @@
         "title": "MonthlyReturns",
         "type": "object"
       },
+      "MyPrice": {
+        "additionalProperties": false,
+        "properties": {
+          "alert": {
+            "anyOf": [
+              {
+                "enum": [
+                  "open",
+                  "closed"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Alert"
+          },
+          "from": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From"
+          },
+          "memo": {
+            "maxLength": 20,
+            "title": "Memo",
+            "type": "string"
+          },
+          "price": {
+            "exclusiveMinimum": 0.0,
+            "title": "Price",
+            "type": "number"
+          }
+        },
+        "required": [
+          "price",
+          "memo"
+        ],
+        "title": "MyPrice",
+        "type": "object"
+      },
+      "MyPrices": {
+        "maxProperties": 1000,
+        "patternProperties": {
+          "^[A-Z0-9.\\-=^]{1,20}$": {
+            "items": {
+              "$ref": "#/components/schemas/MyPrice"
+            },
+            "maxItems": 10,
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "NewComment": {
+        "additionalProperties": false,
+        "properties": {
+          "body": {
+            "title": "Body",
+            "type": "string"
+          },
+          "user_id": {
+            "format": "uuid",
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id",
+          "body"
+        ],
+        "title": "NewComment",
+        "type": "object"
+      },
+      "NewPost": {
+        "additionalProperties": false,
+        "properties": {
+          "body": {
+            "title": "Body",
+            "type": "string"
+          },
+          "symbol": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Za-z0-9.\\-=^]{1,20}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Symbol"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "user_id": {
+            "format": "uuid",
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id",
+          "title",
+          "body"
+        ],
+        "title": "NewPost",
+        "type": "object"
+      },
+      "NewReport": {
+        "additionalProperties": false,
+        "properties": {
+          "reason": {
+            "$ref": "#/components/schemas/Reason"
+          },
+          "user_id": {
+            "format": "uuid",
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id",
+          "reason"
+        ],
+        "title": "NewReport",
+        "type": "object"
+      },
+      "NewVisit": {
+        "additionalProperties": false,
+        "description": "화면(frontend/src/lib/visits.ts)이 보낸다. 유입은 호스트나 utm_source 만 받는다",
+        "properties": {
+          "path": {
+            "$ref": "#/components/schemas/Page"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "pattern": "^[a-z0-9._-]{1,100}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          },
+          "symbol": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Za-z0-9.\\-=^]{1,20}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Symbol"
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "title": "NewVisit",
+        "type": "object"
+      },
+      "NewVote": {
+        "additionalProperties": false,
+        "properties": {
+          "user_id": {
+            "format": "uuid",
+            "title": "User Id",
+            "type": "string"
+          },
+          "value": {
+            "enum": [
+              -1,
+              0,
+              1
+            ],
+            "title": "Value",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "user_id",
+          "value"
+        ],
+        "title": "NewVote",
+        "type": "object"
+      },
+      "News": {
+        "properties": {
+          "items": {
+            "description": "제공처가 준 차례 그대로. 바꾸거나 빼지 않는다",
+            "items": {
+              "$ref": "#/components/schemas/NewsItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "query": {
+            "description": "찾은 말. 같은 이름의 다른 것이 섞일 수 있어 화면에 적는다",
+            "title": "Query",
+            "type": "string"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "query",
+          "items"
+        ],
+        "title": "News",
+        "type": "object"
+      },
+      "NewsItem": {
+        "description": "뉴스 검색 결과 하나(ADR 0050)",
+        "properties": {
+          "at": {
+            "description": "제공처에 올라온 시각",
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "url",
+          "at"
+        ],
+        "title": "NewsItem",
+        "type": "object"
+      },
       "NextEarnings": {
         "properties": {
           "date": {
@@ -1411,6 +3182,16 @@
         "title": "NextEarnings",
         "type": "object"
       },
+      "Notes": {
+        "maxProperties": 200,
+        "patternProperties": {
+          "^[A-Z0-9.\\-=^]{1,20}$": {
+            "maxLength": 500,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "OverviewGroup": {
         "properties": {
           "items": {
@@ -1423,11 +3204,24 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "처음 보는 사람을 위한 설명",
+            "title": "Note"
           }
         },
         "required": [
           "name",
-          "items"
+          "items",
+          "note"
         ],
         "title": "OverviewGroup",
         "type": "object"
@@ -1478,7 +3272,7 @@
         "type": "object"
       },
       "OverviewQuote": {
-        "description": "change 는 전 거래일 종가 대비 등락폭(등락률에서 계산), change_rate 는 비율(0.01 = 1%). 등락을 모르면 둘 다 null.\n금리는 등락률이 뜻이 없어 change 만 있을 수 있다. at 이 날짜뿐이면 하루 한 번 나오는 값이다",
+        "description": "change 는 전 거래일 종가 대비 등락폭(등락률에서 계산), change_rate 는 비율(0.01 = 1%). 등락을 모르면 둘 다 null.\n금리는 등락률이 뜻이 없어 change 만 있을 수 있다. at 이 날짜뿐이면 하루 한 번 나오는 값이다.\nsession 과 extended 의 뜻은 Quote 와 같다",
         "properties": {
           "at": {
             "anyOf": [
@@ -1515,9 +3309,36 @@
             ],
             "title": "Change Rate"
           },
+          "extended": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExtendedQuote"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "price": {
             "title": "Price",
             "type": "number"
+          },
+          "session": {
+            "anyOf": [
+              {
+                "enum": [
+                  "pre",
+                  "regular",
+                  "post",
+                  "closed"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Session"
           }
         },
         "required": [
@@ -1528,6 +3349,26 @@
         ],
         "title": "OverviewQuote",
         "type": "object"
+      },
+      "Page": {
+        "description": "세는 화면. 화면을 더하고 여기에 빠뜨리면 frontend/src/app/admin/names.test.ts 가 실패한다",
+        "enum": [
+          "/",
+          "/chart",
+          "/compare",
+          "/sectors",
+          "/ranking",
+          "/calendar",
+          "/risk",
+          "/community",
+          "/community/post",
+          "/community/write",
+          "/about",
+          "/privacy",
+          "기타"
+        ],
+        "title": "Page",
+        "type": "string"
       },
       "PairCorrelation": {
         "properties": {
@@ -1725,6 +3566,197 @@
         "title": "PivotPeriodOut",
         "type": "object"
       },
+      "PolicyRate": {
+        "description": "하루의 연방기금 목표 범위(low~high)와 실제로 거래된 실효금리. 모두 %(ADR 0040)",
+        "properties": {
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "effective": {
+            "title": "Effective",
+            "type": "number"
+          },
+          "high": {
+            "title": "High",
+            "type": "number"
+          },
+          "low": {
+            "title": "Low",
+            "type": "number"
+          }
+        },
+        "required": [
+          "day",
+          "low",
+          "high",
+          "effective"
+        ],
+        "title": "PolicyRate",
+        "type": "object"
+      },
+      "PostDetail": {
+        "properties": {
+          "body": {
+            "title": "Body",
+            "type": "string"
+          },
+          "can_delete": {
+            "title": "Can Delete",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "mine": {
+            "title": "Mine",
+            "type": "boolean"
+          },
+          "my_vote": {
+            "title": "My Vote",
+            "type": "integer"
+          },
+          "post": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PostSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "state": {
+            "$ref": "#/components/schemas/State"
+          }
+        },
+        "required": [
+          "id",
+          "state",
+          "post",
+          "body",
+          "my_vote",
+          "mine",
+          "can_delete"
+        ],
+        "title": "PostDetail",
+        "type": "object"
+      },
+      "PostPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PostSummary"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "PostPage",
+        "type": "object"
+      },
+      "PostSummary": {
+        "properties": {
+          "author": {
+            "$ref": "#/components/schemas/Author"
+          },
+          "comments": {
+            "title": "Comments",
+            "type": "integer"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "dislikes": {
+            "title": "Dislikes",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "likes": {
+            "title": "Likes",
+            "type": "integer"
+          },
+          "symbol": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Symbol"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "views": {
+            "title": "Views",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "symbol",
+          "author",
+          "created_at",
+          "likes",
+          "dislikes",
+          "comments",
+          "views"
+        ],
+        "title": "PostSummary",
+        "type": "object"
+      },
+      "PressRelease": {
+        "description": "연준 보도자료. title 은 영어 원문이다",
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "url",
+          "at"
+        ],
+        "title": "PressRelease",
+        "type": "object"
+      },
       "PriceLineOut": {
         "description": "금액선 하나(수평선). 날짜는 거래소 현지 날짜다. 종류에 해당하지 않는 값은 null 이다.\n\nas_of 는 계산 기준 봉(장중인 오늘 봉은 빼고 확정된 마지막 봉), valid_from 은 반응이 min_touches 번 쌓인 것이 확정된 봉이다.\n가격은 as_of 까지 묶인 반응 전체의 평균이라 valid_from 날의 선 가격과 다를 수 있다(ADR 0009).\n매수(buy)·손절(stop)선 중 지지선에서 오지 않은 것은 반응 정보가 null 이고 valid_from 이 as_of 와 같다(ADR 0011).\n되돌림(fibonacci)선은 반응 정보가 null 이고 valid_from 이 구간의 도착점 날짜다. 새 고점·저점이 나오면 다시 그린다(ADR 0015).\n피벗 포인트(pivot_point)도 반응 정보가 null 이고, valid_from 은 그 주·달이 끝난 것을 알게 된 날이다(ADR 0016).\n매물대(volume_profile)도 반응 정보가 null 이고, 날마다 다시 계산해 valid_from 이 as_of 와 같다(ADR 0017).\n눌림목(pullback)·돌파(breakout)·과매도 반등(oversold)의 매수·손절·목표(target)선도 반응 정보가 null 이고 valid_from 이 as_of 와 같다(ADR 0021~0023).\nloss_rate 는 손절선의 산 가격(분할매수는 모두 산 평균단가) 대비 손실률(0.08 = 8%), gain_rate 는 목표선의 수익률이다",
         "properties": {
@@ -1906,6 +3938,520 @@
         "title": "PriceLineOut",
         "type": "object"
       },
+      "PushInfo": {
+        "properties": {
+          "public_key": {
+            "description": "브라우저가 등록할 때 쓰는 서버의 공개키",
+            "title": "Public Key",
+            "type": "string"
+          }
+        },
+        "required": [
+          "public_key"
+        ],
+        "title": "PushInfo",
+        "type": "object"
+      },
+      "RankedStock": {
+        "properties": {
+          "change_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "전 거래일 종가 대비. 0.01 = 1%",
+            "title": "Change Rate"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "others": {
+            "description": "시가총액 순위에서 한 줄로 합친 같은 회사의 다른 종목",
+            "items": {
+              "type": "string"
+            },
+            "title": "Others",
+            "type": "array"
+          },
+          "price": {
+            "title": "Price",
+            "type": "number"
+          },
+          "rank": {
+            "title": "Rank",
+            "type": "integer"
+          },
+          "value": {
+            "description": "순위를 매긴 값: 주, 또는 그 시장의 통화로 된 금액",
+            "title": "Value",
+            "type": "number"
+          }
+        },
+        "required": [
+          "rank",
+          "code",
+          "name",
+          "price",
+          "change_rate",
+          "value",
+          "others"
+        ],
+        "title": "RankedStock",
+        "type": "object"
+      },
+      "Ranking": {
+        "properties": {
+          "at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "format": "date",
+                "type": "string"
+              }
+            ],
+            "description": "가장 최근 시세의 시각. 날짜뿐이면 하루 한 번 나오는 값",
+            "title": "At"
+          },
+          "by": {
+            "enum": [
+              "volume",
+              "turnover",
+              "market_cap"
+            ],
+            "title": "By",
+            "type": "string"
+          },
+          "currency": {
+            "enum": [
+              "USD",
+              "KRW"
+            ],
+            "title": "Currency",
+            "type": "string"
+          },
+          "items": {
+            "description": "100위까지",
+            "items": {
+              "$ref": "#/components/schemas/RankedStock"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "market": {
+            "enum": [
+              "us",
+              "kr"
+            ],
+            "title": "Market",
+            "type": "string"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "stale": {
+            "description": "새로 받지 못해 마지막으로 받은 값을 준다",
+            "title": "Stale",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "market",
+          "by",
+          "source",
+          "currency",
+          "at",
+          "stale",
+          "items"
+        ],
+        "title": "Ranking",
+        "type": "object"
+      },
+      "RateDecision": {
+        "description": "목표 범위(low~high)와 change_bp 는 결정이 실효금리 자료에 나온 뒤에 안다. 0 은 동결, 양수는 인상",
+        "properties": {
+          "change_bp": {
+            "title": "Change Bp",
+            "type": "integer"
+          },
+          "decided_on": {
+            "description": "미국 동부 날짜",
+            "format": "date",
+            "title": "Decided On",
+            "type": "string"
+          },
+          "high": {
+            "title": "High",
+            "type": "number"
+          },
+          "low": {
+            "title": "Low",
+            "type": "number"
+          },
+          "previous_high": {
+            "title": "Previous High",
+            "type": "number"
+          },
+          "previous_low": {
+            "title": "Previous Low",
+            "type": "number"
+          }
+        },
+        "required": [
+          "decided_on",
+          "low",
+          "high",
+          "previous_low",
+          "previous_high",
+          "change_bp"
+        ],
+        "title": "RateDecision",
+        "type": "object"
+      },
+      "RateOutcome": {
+        "properties": {
+          "change_bp": {
+            "description": "0 은 동결, 양수는 인상",
+            "title": "Change Bp",
+            "type": "integer"
+          },
+          "probability": {
+            "description": "0.05 단위로 반올림했다. 1 은 확실하다는 뜻이 아니다",
+            "title": "Probability",
+            "type": "number"
+          }
+        },
+        "required": [
+          "change_bp",
+          "probability"
+        ],
+        "title": "RateOutcome",
+        "type": "object"
+      },
+      "RateOutlook": {
+        "description": "다음 금리 결정의 어림 확률. 선물 가격으로 직접 계산한 참고값이고 CME FedWatch 가 아니다",
+        "properties": {
+          "after": {
+            "description": "선물이 가리키는 회의 뒤 평균 금리(%)",
+            "title": "After",
+            "type": "number"
+          },
+          "at": {
+            "description": "쓴 선물 시세 가운데 가장 이른 시각",
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "before": {
+            "description": "회의 전 금리(%)",
+            "title": "Before",
+            "type": "number"
+          },
+          "contracts": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Contracts",
+            "type": "array"
+          },
+          "outcomes": {
+            "items": {
+              "$ref": "#/components/schemas/RateOutcome"
+            },
+            "title": "Outcomes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "before",
+          "after",
+          "at",
+          "contracts",
+          "outcomes"
+        ],
+        "title": "RateOutlook",
+        "type": "object"
+      },
+      "Reading": {
+        "properties": {
+          "period": {
+            "description": "기준 달이나 분기의 첫날",
+            "format": "date",
+            "title": "Period",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "견줄 기간의 값이 없으면 null",
+            "title": "Value"
+          }
+        },
+        "required": [
+          "period",
+          "value"
+        ],
+        "title": "Reading",
+        "type": "object"
+      },
+      "Reason": {
+        "enum": [
+          "spam",
+          "abuse",
+          "manipulation",
+          "privacy",
+          "other"
+        ],
+        "title": "Reason",
+        "type": "string"
+      },
+      "RecentFiling": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "count": {
+            "description": "지분 보고처럼 여러 사람이 같은 제목으로 내는 것을 묶은 수",
+            "title": "Count",
+            "type": "integer"
+          },
+          "filing": {
+            "$ref": "#/components/schemas/Filing",
+            "description": "묶은 것 가운데 마지막에 낸 것"
+          }
+        },
+        "required": [
+          "code",
+          "filing",
+          "count"
+        ],
+        "title": "RecentFiling",
+        "type": "object"
+      },
+      "RecentFilings": {
+        "properties": {
+          "days": {
+            "description": "오늘부터 며칠 전까지인지",
+            "title": "Days",
+            "type": "integer"
+          },
+          "failed": {
+            "description": "받지 못한 종목의 수",
+            "title": "Failed",
+            "type": "integer"
+          },
+          "items": {
+            "description": "최근 것부터",
+            "items": {
+              "$ref": "#/components/schemas/RecentFiling"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "days",
+          "items",
+          "failed"
+        ],
+        "title": "RecentFilings",
+        "type": "object"
+      },
+      "Refusal": {
+        "enum": [
+          "read_only",
+          "too_new",
+          "banned",
+          "too_fast",
+          "own",
+          "not_yours"
+        ],
+        "title": "Refusal",
+        "type": "string"
+      },
+      "RefusalAnswer": {
+        "properties": {
+          "detail": {
+            "$ref": "#/components/schemas/Refusal"
+          }
+        },
+        "required": [
+          "detail"
+        ],
+        "title": "RefusalAnswer",
+        "type": "object"
+      },
+      "ReleaseDate": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "at"
+        ],
+        "title": "ReleaseDate",
+        "type": "object"
+      },
+      "ReportedItem": {
+        "properties": {
+          "banned": {
+            "title": "Banned",
+            "type": "boolean"
+          },
+          "body": {
+            "title": "Body",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "hidden": {
+            "title": "Hidden",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "nickname": {
+            "title": "Nickname",
+            "type": "string"
+          },
+          "post_id": {
+            "title": "Post Id",
+            "type": "integer"
+          },
+          "reasons": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "propertyNames": {
+              "$ref": "#/components/schemas/Reason"
+            },
+            "title": "Reasons",
+            "type": "object"
+          },
+          "target": {
+            "$ref": "#/components/schemas/Target"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "target",
+          "id",
+          "post_id",
+          "title",
+          "body",
+          "nickname",
+          "created_at",
+          "hidden",
+          "banned",
+          "reasons"
+        ],
+        "title": "ReportedItem",
+        "type": "object"
+      },
+      "Resolution": {
+        "additionalProperties": false,
+        "properties": {
+          "ban": {
+            "default": false,
+            "title": "Ban",
+            "type": "boolean"
+          },
+          "remove": {
+            "title": "Remove",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "remove"
+        ],
+        "title": "Resolution",
+        "type": "object"
+      },
+      "Results": {
+        "description": "한 기간에 번 것. 모르는 값은 None. 은행과 보험처럼 매출이 없는 회사도 있다",
+        "properties": {
+          "net": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Net"
+          },
+          "operating": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Operating"
+          },
+          "revenue": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revenue"
+          }
+        },
+        "required": [
+          "revenue",
+          "operating",
+          "net"
+        ],
+        "title": "Results",
+        "type": "object"
+      },
       "ReturnPoint": {
         "properties": {
           "t": {
@@ -1989,6 +4535,65 @@
         "title": "RulesOut",
         "type": "object"
       },
+      "Sale": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "pattern": "^[A-Z0-9.\\-=^]{1,20}$",
+            "title": "Code",
+            "type": "string"
+          },
+          "cost": {
+            "exclusiveMinimum": 0.0,
+            "title": "Cost",
+            "type": "number"
+          },
+          "date": {
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+            "title": "Date",
+            "type": "string"
+          },
+          "id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 200,
+            "title": "Name",
+            "type": "string"
+          },
+          "price": {
+            "exclusiveMinimum": 0.0,
+            "title": "Price",
+            "type": "number"
+          },
+          "quantity": {
+            "exclusiveMinimum": 0.0,
+            "title": "Quantity",
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "name",
+          "date",
+          "quantity",
+          "cost",
+          "price"
+        ],
+        "title": "Sale",
+        "type": "object"
+      },
+      "Sales": {
+        "items": {
+          "$ref": "#/components/schemas/Sale"
+        },
+        "maxItems": 1000,
+        "type": "array"
+      },
       "ScheduledEarnings": {
         "properties": {
           "code": {
@@ -2018,6 +4623,68 @@
           "failed"
         ],
         "title": "ScheduledEarnings",
+        "type": "object"
+      },
+      "SectorIndex": {
+        "properties": {
+          "change_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "전 거래일 종가 대비(0.01 = 1%). 모르면 null",
+            "title": "Change Rate"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "change_rate"
+        ],
+        "title": "SectorIndex",
+        "type": "object"
+      },
+      "SectorIndexes": {
+        "description": "S&P 500 의 11개 업종지수. 많이 오른 순",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SectorIndex"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "quoted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "change_rate 가운데 가장 최근 시각",
+            "title": "Quoted At"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "quoted_at",
+          "items"
+        ],
+        "title": "SectorIndexes",
         "type": "object"
       },
       "SentimentFactor": {
@@ -2050,6 +4717,139 @@
         ],
         "title": "SentimentFactor",
         "type": "object"
+      },
+      "Share": {
+        "description": "total 은 계산할 수 있던 종목 수. 상장한 지 얼마 안 된 종목은 빠진다",
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "count",
+          "total"
+        ],
+        "title": "Share",
+        "type": "object"
+      },
+      "Sort": {
+        "enum": [
+          "latest",
+          "likes",
+          "views"
+        ],
+        "title": "Sort",
+        "type": "string"
+      },
+      "Span": {
+        "enum": [
+          "1d",
+          "5d",
+          "1mo"
+        ],
+        "title": "Span",
+        "type": "string"
+      },
+      "Standing": {
+        "description": "거리는 0.1 = 10% 위. 봉이 모자라면 null",
+        "properties": {
+          "as_of": {
+            "description": "계산에 쓴 마지막 봉의 날. 장중이면 지금까지의 값이다",
+            "format": "date",
+            "title": "As Of",
+            "type": "string"
+          },
+          "from_high": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "52주 최고가까지. 상장한 지 1년이 안 되면 상장한 뒤의 최고가",
+            "title": "From High"
+          },
+          "from_ma20": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From Ma20"
+          },
+          "from_ma60": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From Ma60"
+          },
+          "rsi": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "RSI(14)",
+            "title": "Rsi"
+          }
+        },
+        "required": [
+          "as_of",
+          "rsi",
+          "from_ma20",
+          "from_ma60",
+          "from_high"
+        ],
+        "title": "Standing",
+        "type": "object"
+      },
+      "Standings": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SymbolStanding"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "items"
+        ],
+        "title": "Standings",
+        "type": "object"
+      },
+      "State": {
+        "enum": [
+          "visible",
+          "hidden",
+          "deleted"
+        ],
+        "title": "State",
+        "type": "string"
       },
       "StochasticLines": {
         "description": "Slow 스토캐스틱. period 는 %K 창, smooth 는 %K 평활, signal 은 %D 기간",
@@ -2103,6 +4903,33 @@
           "d"
         ],
         "title": "StochasticLines",
+        "type": "object"
+      },
+      "Subscribe": {
+        "additionalProperties": false,
+        "description": "PushSubscription.toJSON() 의 endpoint 와 keys",
+        "properties": {
+          "endpoint": {
+            "maxLength": 1000,
+            "title": "Endpoint",
+            "type": "string"
+          },
+          "keys": {
+            "$ref": "#/components/schemas/Keys"
+          },
+          "user_id": {
+            "description": "화면이 아는 사람",
+            "format": "uuid",
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id",
+          "endpoint",
+          "keys"
+        ],
+        "title": "Subscribe",
         "type": "object"
       },
       "SwingOut": {
@@ -2183,12 +5010,148 @@
         "title": "Symbol",
         "type": "object"
       },
+      "SymbolProfile": {
+        "description": "모르는 값은 null 이다",
+        "properties": {
+          "at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "format": "date",
+                "type": "string"
+              }
+            ],
+            "title": "At"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "currency": {
+            "enum": [
+              "USD",
+              "KRW"
+            ],
+            "title": "Currency",
+            "type": "string"
+          },
+          "market_cap": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Market Cap"
+          },
+          "market_cap_rank": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "미국은 회사, 국내는 종목마다 센다",
+            "title": "Market Cap Rank"
+          },
+          "outside": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "이 순위 밖이다. 순위를 모르면 둘 다 null",
+            "title": "Outside"
+          },
+          "pbr": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pbr"
+          },
+          "per": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "최근 12개월 이익 기준. 적자면 null",
+            "title": "Per"
+          },
+          "shares": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "그 종목의 상장주식수",
+            "title": "Shares"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "stale": {
+            "title": "Stale",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "code",
+          "source",
+          "currency",
+          "at",
+          "stale",
+          "market_cap",
+          "market_cap_rank",
+          "outside",
+          "per",
+          "pbr",
+          "shares"
+        ],
+        "title": "SymbolProfile",
+        "type": "object"
+      },
       "SymbolQuote": {
         "description": "quote 가 null 이면 없는 종목이거나 이번에 받지 못했다",
         "properties": {
           "code": {
             "title": "Code",
             "type": "string"
+          },
+          "day": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "그 값의 거래소 현지 날짜. 일봉의 날짜와 견준다",
+            "title": "Day"
           },
           "quote": {
             "anyOf": [
@@ -2213,7 +5176,8 @@
         "required": [
           "code",
           "unit",
-          "quote"
+          "quote",
+          "day"
         ],
         "title": "SymbolQuote",
         "type": "object"
@@ -2238,6 +5202,45 @@
         ],
         "title": "SymbolQuotes",
         "type": "object"
+      },
+      "SymbolStanding": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "failed": {
+            "description": "새로 받지 못했다. standing 은 마지막으로 받은 값이다",
+            "title": "Failed",
+            "type": "boolean"
+          },
+          "standing": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Standing"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "모르거나 오래 거래가 없으면 null"
+          }
+        },
+        "required": [
+          "code",
+          "standing",
+          "failed"
+        ],
+        "title": "SymbolStanding",
+        "type": "object"
+      },
+      "Target": {
+        "enum": [
+          "post",
+          "comment"
+        ],
+        "title": "Target",
+        "type": "string"
       },
       "TradeOut": {
         "description": "묶음 하나. reason: take 익절, stop 손절, time 기간 만료, null 보유 중(end_date 의 종가로 평가)\n\nreturn_rate 는 준비한 돈 전체 대비 수익률(비용 포함)이라, 1차만 체결된 묶음은 가격 변동보다 작다",
@@ -2417,6 +5420,49 @@
         "title": "Turnover",
         "type": "object"
       },
+      "Unsubscribe": {
+        "additionalProperties": false,
+        "properties": {
+          "endpoint": {
+            "maxLength": 1000,
+            "title": "Endpoint",
+            "type": "string"
+          }
+        },
+        "required": [
+          "endpoint"
+        ],
+        "title": "Unsubscribe",
+        "type": "object"
+      },
+      "UserDataEntries": {
+        "properties": {
+          "holdings": {
+            "$ref": "#/components/schemas/Entry_Holdings_"
+          },
+          "my_prices": {
+            "$ref": "#/components/schemas/Entry_MyPrices_"
+          },
+          "notes": {
+            "$ref": "#/components/schemas/Entry_Notes_"
+          },
+          "sales": {
+            "$ref": "#/components/schemas/Entry_Sales_"
+          },
+          "watchlist": {
+            "$ref": "#/components/schemas/Entry_Watchlist_"
+          }
+        },
+        "required": [
+          "watchlist",
+          "my_prices",
+          "holdings",
+          "notes",
+          "sales"
+        ],
+        "title": "UserDataEntries",
+        "type": "object"
+      },
       "ValidationError": {
         "properties": {
           "ctx": {
@@ -2455,6 +5501,178 @@
           "type"
         ],
         "title": "ValidationError",
+        "type": "object"
+      },
+      "VisitCount": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "count"
+        ],
+        "title": "VisitCount",
+        "type": "object"
+      },
+      "VisitDayCount": {
+        "properties": {
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "views": {
+            "title": "Views",
+            "type": "integer"
+          },
+          "visitors": {
+            "title": "Visitors",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "day",
+          "visitors",
+          "views"
+        ],
+        "title": "VisitDayCount",
+        "type": "object"
+      },
+      "VisitLogEntry": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "browser": {
+            "title": "Browser",
+            "type": "string"
+          },
+          "country": {
+            "title": "Country",
+            "type": "string"
+          },
+          "device": {
+            "title": "Device",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "ip": {
+            "format": "ipvanyaddress",
+            "title": "Ip",
+            "type": "string"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          }
+        },
+        "required": [
+          "id",
+          "at",
+          "ip",
+          "path",
+          "source",
+          "country",
+          "device",
+          "browser"
+        ],
+        "title": "VisitLogEntry",
+        "type": "object"
+      },
+      "VisitLogPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/VisitLogEntry"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_before": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Before"
+          }
+        },
+        "required": [
+          "items",
+          "next_before"
+        ],
+        "title": "VisitLogPage",
+        "type": "object"
+      },
+      "VisitStats": {
+        "properties": {
+          "daily_limit": {
+            "title": "Daily Limit",
+            "type": "integer"
+          },
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/VisitDayCount"
+            },
+            "title": "Days",
+            "type": "array"
+          },
+          "top": {
+            "additionalProperties": {
+              "items": {
+                "$ref": "#/components/schemas/VisitCount"
+              },
+              "type": "array"
+            },
+            "propertyNames": {
+              "$ref": "#/components/schemas/Kind-Output"
+            },
+            "title": "Top",
+            "type": "object"
+          },
+          "views": {
+            "title": "Views",
+            "type": "integer"
+          },
+          "visitors": {
+            "title": "Visitors",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "visitors",
+          "views",
+          "daily_limit",
+          "days",
+          "top"
+        ],
+        "title": "VisitStats",
         "type": "object"
       },
       "VolumeProfileOut": {
@@ -2504,6 +5722,57 @@
         ],
         "title": "VolumeProfileOut",
         "type": "object"
+      },
+      "Votes": {
+        "properties": {
+          "dislikes": {
+            "title": "Dislikes",
+            "type": "integer"
+          },
+          "likes": {
+            "title": "Likes",
+            "type": "integer"
+          },
+          "my_vote": {
+            "title": "My Vote",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "likes",
+          "dislikes",
+          "my_vote"
+        ],
+        "title": "Votes",
+        "type": "object"
+      },
+      "WatchItem": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "pattern": "^[A-Z0-9.\\-=^]{1,20}$",
+            "title": "Code",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 200,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "name"
+        ],
+        "title": "WatchItem",
+        "type": "object"
+      },
+      "Watchlist": {
+        "items": {
+          "$ref": "#/components/schemas/WatchItem"
+        },
+        "maxItems": 40,
+        "type": "array"
       },
       "YearDividends": {
         "properties": {
@@ -2624,6 +5893,47 @@
         ],
         "title": "YearReturns",
         "type": "object"
+      },
+      "app__services__economy__economy__Period": {
+        "enum": [
+          "month",
+          "quarter"
+        ],
+        "type": "string"
+      },
+      "app__services__market__financials__Period": {
+        "description": "한 해, 또는 그해 첫날부터 그 분기까지",
+        "properties": {
+          "growth": {
+            "$ref": "#/components/schemas/Results",
+            "description": "1년 전 같은 기간보다 늘어난 비율. 0.1 = 10%. 그때 적자였으면 null"
+          },
+          "kind": {
+            "enum": [
+              "q1",
+              "half",
+              "q3",
+              "year"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "results": {
+            "$ref": "#/components/schemas/Results"
+          },
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "year",
+          "kind",
+          "results",
+          "growth"
+        ],
+        "title": "Period",
+        "type": "object"
       }
     }
   },
@@ -2633,6 +5943,1322 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/admin/community/bans": {
+      "get": {
+        "operationId": "get_bans_api_admin_community_bans_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Ban"
+                  },
+                  "title": "Response Get Bans Api Admin Community Bans Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Bans",
+        "tags": [
+          "community-admin"
+        ]
+      }
+    },
+    "/api/admin/community/bans/{user_id}": {
+      "delete": {
+        "operationId": "unban_api_admin_community_bans__user_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "User Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "origin",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Origin"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "로그인하지 않음"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefusalAnswer"
+                }
+              }
+            },
+            "description": "쓸 수 없음"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefusalAnswer"
+                }
+              }
+            },
+            "description": "너무 자주 씀"
+          }
+        },
+        "summary": "Unban",
+        "tags": [
+          "community-admin"
+        ]
+      }
+    },
+    "/api/admin/community/reports": {
+      "get": {
+        "operationId": "get_reports_api_admin_community_reports_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ReportedItem"
+                  },
+                  "title": "Response Get Reports Api Admin Community Reports Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Reports",
+        "tags": [
+          "community-admin"
+        ]
+      }
+    },
+    "/api/admin/community/{target}s/{target_id}": {
+      "post": {
+        "operationId": "resolve_api_admin_community__target_s__target_id__post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "target",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Target"
+            }
+          },
+          {
+            "in": "path",
+            "name": "target_id",
+            "required": true,
+            "schema": {
+              "maximum": 9223372036854775807,
+              "minimum": 1,
+              "title": "Target Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "origin",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Origin"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Resolution"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "로그인하지 않음"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefusalAnswer"
+                }
+              }
+            },
+            "description": "쓸 수 없음"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefusalAnswer"
+                }
+              }
+            },
+            "description": "너무 자주 씀"
+          }
+        },
+        "summary": "Resolve",
+        "tags": [
+          "community-admin"
+        ]
+      }
+    },
+    "/api/admin/visit-logs": {
+      "get": {
+        "description": "접속 기록을 최근 것부터",
+        "operationId": "get_visit_logs_api_admin_visit_logs_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "before",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "exclusiveMaximum": 9223372036854775808,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Before"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VisitLogPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Visit Logs",
+        "tags": [
+          "visits"
+        ]
+      }
+    },
+    "/api/admin/visits": {
+      "get": {
+        "description": "오늘까지 days 일의 방문. 하루는 한국 시간으로 나눈다",
+        "operationId": "get_visit_stats_api_admin_visits_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "default": 7,
+              "maximum": 90,
+              "minimum": 1,
+              "title": "Days",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VisitStats"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Visit Stats",
+        "tags": [
+          "visits"
+        ]
+      }
+    },
+    "/api/auth/backchannel-logout": {
+      "post": {
+        "description": "인증 서버가 다른 곳에서 끝난 로그인을 알린다. 쿠키가 아니라 서명으로 확인한다",
+        "operationId": "backchannel_logout_api_auth_backchannel_logout_post",
+        "requestBody": {
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_backchannel_logout_api_auth_backchannel_logout_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "description": "믿을 수 없는 알림"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Backchannel Logout",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/auth/callback": {
+      "get": {
+        "description": "인증 서버가 로그인한 사람을 돌려보내는 곳",
+        "operationId": "callback_api_auth_callback_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "code",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Code",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "state",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "State",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "303": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Callback",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/auth/jwks": {
+      "get": {
+        "description": "chartline 의 공개키. 인증 서버가 chartline 의 서명을 확인할 때 읽는다",
+        "operationId": "get_jwks_api_auth_jwks_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Get Jwks Api Auth Jwks Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Jwks",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/auth/login": {
+      "get": {
+        "description": "인증 서버의 로그인 화면으로 보낸다",
+        "operationId": "login_api_auth_login_get",
+        "responses": {
+          "303": {
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Login",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/auth/logout": {
+      "post": {
+        "operationId": "logout_api_auth_logout_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "origin",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Origin"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoggedOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Logout",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/auth/me": {
+      "get": {
+        "description": "로그인한 사람",
+        "operationId": "get_me_api_auth_me_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Me"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "DB 장애"
+          }
+        },
+        "summary": "Get Me",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/community": {
+      "get": {
+        "operationId": "get_community_api_community_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommunityInfo"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "없음"
+          },
+          "503": {
+            "description": "DB 장애"
+          }
+        },
+        "summary": "Get Community",
+        "tags": [
+          "community"
+        ]
+      }
+    },
+    "/api/community/posts": {
+      "get": {
+        "description": "좋아요와 조회수는 최근 7일의 글만 견준다",
+        "operationId": "get_posts_api_community_posts_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Sort",
+              "default": "latest"
+            }
+          },
+          {
+            "in": "query",
+            "name": "symbol",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^[A-Za-z0-9.\\-=^]{1,20}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Symbol"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^\\d{1,18}\\.\\d{1,18}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PostPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "없음"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "DB 장애"
+          }
+        },
+        "summary": "Get Posts",
+        "tags": [
+          "community"
+        ]
+      },
+      "post": {
+        "operationId": "write_post_api_community_posts_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "origin",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Origin"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewPost"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Created"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "로그인하지 않음"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefusalAnswer"
+                }
+              }
+            },
+            "description": "쓸 수 없음"
+          },
+          "404": {
+            "description": "없음"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefusalAnswer"
+                }
+              }
+            },
+            "description": "너무 자주 씀"
+          },
+          "503": {
+            "description": "DB 장애"
+          }
+        },
+        "summary": "Write Post",
+        "tags": [
+          "community"
+        ]
+      }
+    },
+    "/api/community/posts/{post_id}": {
+      "get": {
+        "operationId": "get_post_api_community_posts__post_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "post_id",
+            "required": true,
+            "schema": {
+              "maximum": 9223372036854775807,
+              "minimum": 1,
+              "title": "Post Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PostDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "없음"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "DB 장애"
+          }
+        },
+        "summary": "Get Post",
+        "tags": [
+          "community"
+        ]
+      }
+    },
+    "/api/community/posts/{post_id}/comments": {
+      "get": {
+        "operationId": "get_comments_api_community_posts__post_id__comments_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "post_id",
+            "required": true,
+            "schema": {
+              "maximum": 9223372036854775807,
+              "minimum": 1,
+              "title": "Post Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "after",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "maximum": 9223372036854775807,
+              "minimum": 0,
+              "title": "After",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommentPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "없음"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "DB 장애"
+          }
+        },
+        "summary": "Get Comments",
+        "tags": [
+          "community"
+        ]
+      },
+      "post": {
+        "operationId": "write_comment_api_community_posts__post_id__comments_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "post_id",
+            "required": true,
+            "schema": {
+              "maximum": 9223372036854775807,
+              "minimum": 1,
+              "title": "Post Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "origin",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Origin"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewComment"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Created"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "로그인하지 않음"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefusalAnswer"
+                }
+              }
+            },
+            "description": "쓸 수 없음"
+          },
+          "404": {
+            "description": "없음"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefusalAnswer"
+                }
+              }
+            },
+            "description": "너무 자주 씀"
+          },
+          "503": {
+            "description": "DB 장애"
+          }
+        },
+        "summary": "Write Comment",
+        "tags": [
+          "community"
+        ]
+      }
+    },
+    "/api/community/posts/{post_id}/view": {
+      "post": {
+        "description": "글을 열었다. 같은 IP 는 하루 한 번만 센다",
+        "operationId": "view_post_api_community_posts__post_id__view_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "post_id",
+            "required": true,
+            "schema": {
+              "maximum": 9223372036854775807,
+              "minimum": 1,
+              "title": "Post Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "origin",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Origin"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "없음"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "DB 장애"
+          }
+        },
+        "summary": "View Post",
+        "tags": [
+          "community"
+        ]
+      }
+    },
+    "/api/community/posts/{post_id}/vote": {
+      "put": {
+        "operationId": "vote_api_community_posts__post_id__vote_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "post_id",
+            "required": true,
+            "schema": {
+              "maximum": 9223372036854775807,
+              "minimum": 1,
+              "title": "Post Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "origin",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Origin"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewVote"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Votes"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "로그인하지 않음"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefusalAnswer"
+                }
+              }
+            },
+            "description": "쓸 수 없음"
+          },
+          "404": {
+            "description": "없음"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefusalAnswer"
+                }
+              }
+            },
+            "description": "너무 자주 씀"
+          },
+          "503": {
+            "description": "DB 장애"
+          }
+        },
+        "summary": "Vote",
+        "tags": [
+          "community"
+        ]
+      }
+    },
+    "/api/community/{target}s/{target_id}": {
+      "delete": {
+        "description": "쓴 사람과 관리자만 지운다. user_id 는 화면에 보이던 사람",
+        "operationId": "remove_api_community__target_s__target_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "target",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Target"
+            }
+          },
+          {
+            "in": "path",
+            "name": "target_id",
+            "required": true,
+            "schema": {
+              "maximum": 9223372036854775807,
+              "minimum": 1,
+              "title": "Target Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "User Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "origin",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Origin"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "로그인하지 않음"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefusalAnswer"
+                }
+              }
+            },
+            "description": "쓸 수 없음"
+          },
+          "404": {
+            "description": "없음"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefusalAnswer"
+                }
+              }
+            },
+            "description": "너무 자주 씀"
+          },
+          "503": {
+            "description": "DB 장애"
+          }
+        },
+        "summary": "Remove",
+        "tags": [
+          "community"
+        ]
+      }
+    },
+    "/api/community/{target}s/{target_id}/reports": {
+      "post": {
+        "description": "읽기만 될 때도 신고는 받는다",
+        "operationId": "report_api_community__target_s__target_id__reports_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "target",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Target"
+            }
+          },
+          {
+            "in": "path",
+            "name": "target_id",
+            "required": true,
+            "schema": {
+              "maximum": 9223372036854775807,
+              "minimum": 1,
+              "title": "Target Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "origin",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Origin"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewReport"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "로그인하지 않음"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefusalAnswer"
+                }
+              }
+            },
+            "description": "쓸 수 없음"
+          },
+          "404": {
+            "description": "없음"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefusalAnswer"
+                }
+              }
+            },
+            "description": "너무 자주 씀"
+          },
+          "503": {
+            "description": "DB 장애"
+          }
+        },
+        "summary": "Report",
+        "tags": [
+          "community"
+        ]
+      }
+    },
     "/api/compare": {
       "get": {
         "description": "종목마다 기준일(base_date) 종가 대비 수익률. 기준일은 모든 종목에 봉이 생긴 첫날이다.\n수정주가라 배당을 다시 투자한 것과 같고, 환율은 반영하지 않는다",
@@ -2720,6 +7346,28 @@
         ]
       }
     },
+    "/api/feeds": {
+      "get": {
+        "description": "켜져 있는 것(ADR 0050)",
+        "operationId": "get_feeds_api_feeds_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedInfo"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Feeds",
+        "tags": [
+          "market"
+        ]
+      }
+    },
     "/api/formulas": {
       "get": {
         "operationId": "list_formulas_api_formulas_get",
@@ -2742,6 +7390,50 @@
         "summary": "List Formulas",
         "tags": [
           "formulas"
+        ]
+      }
+    },
+    "/api/market/breadth": {
+      "get": {
+        "description": "S&P 500 의 시장 폭(ADR 0039). 기다리지 않고 지금 있는 값을 준다",
+        "operationId": "get_breadth_api_market_breadth_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BreadthReport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Breadth",
+        "tags": [
+          "market"
+        ]
+      }
+    },
+    "/api/market/calendar": {
+      "get": {
+        "description": "미국 경제 지표의 발표 일정과 최근 값(ADR 0043). 시장 예상치는 없다",
+        "operationId": "get_calendar_api_market_calendar_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EconomicCalendar"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Calendar",
+        "tags": [
+          "market"
         ]
       }
     },
@@ -2837,6 +7529,162 @@
         ]
       }
     },
+    "/api/market/etfs": {
+      "get": {
+        "description": "대표 ETF 한 묶음(ADR 0039). 일봉은 기다리지 않는다. 받지 못한 값은 null 이다",
+        "operationId": "get_etfs_api_market_etfs_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "group",
+            "required": true,
+            "schema": {
+              "enum": [
+                "index",
+                "sector",
+                "industry",
+                "theme",
+                "dividend",
+                "bond",
+                "commodity",
+                "country",
+                "domestic"
+              ],
+              "title": "Group",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EtfGroup"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Etfs",
+        "tags": [
+          "market"
+        ]
+      }
+    },
+    "/api/market/filings": {
+      "get": {
+        "description": "여러 종목의 최근 7일 공시. 국내 종목만 본다",
+        "operationId": "get_recent_filings_api_market_filings_get",
+        "parameters": [
+          {
+            "description": "쉼표로 이은 종목 코드",
+            "in": "query",
+            "name": "codes",
+            "required": true,
+            "schema": {
+              "description": "쉼표로 이은 종목 코드",
+              "maxLength": 1000,
+              "title": "Codes",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecentFilings"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "키가 없어 꺼져 있거나 없는 종목"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Recent Filings",
+        "tags": [
+          "market"
+        ]
+      }
+    },
+    "/api/market/korea-breadth": {
+      "get": {
+        "description": "국내에서 하루에 오른 종목과 내린 종목의 수. 하루 한 번, 다음 영업일 오후에 바뀐다",
+        "operationId": "get_korea_breadth_api_market_korea_breadth_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KoreaBreadth"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "502": {
+            "description": "시세 제공처 장애"
+          },
+          "503": {
+            "description": "국내 자료를 받을 인증키가 없다"
+          }
+        },
+        "summary": "Get Korea Breadth",
+        "tags": [
+          "market"
+        ]
+      }
+    },
+    "/api/market/leverage": {
+      "get": {
+        "description": "업종·지수마다 배수별 ETF 와 오늘 등락(ADR 0039)",
+        "operationId": "get_leverage_api_market_leverage_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Leverage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "502": {
+            "description": "시세 제공처 장애"
+          }
+        },
+        "summary": "Get Leverage",
+        "tags": [
+          "market"
+        ]
+      }
+    },
     "/api/market/overview": {
       "get": {
         "description": "글로벌 시황판. 등락은 제공처가 준 전 거래일 대비 등락률이다(ADR 0012)",
@@ -2911,10 +7759,140 @@
         ]
       }
     },
+    "/api/market/ranking": {
+      "get": {
+        "description": "거래량·거래대금·시가총액 상위 100개(ADR 0042). 미국은 지연 시세이고 거래대금은 어림이다",
+        "operationId": "get_ranking_api_market_ranking_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "market",
+            "required": true,
+            "schema": {
+              "enum": [
+                "us",
+                "kr"
+              ],
+              "title": "Market",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "by",
+            "required": true,
+            "schema": {
+              "enum": [
+                "volume",
+                "turnover",
+                "market_cap"
+              ],
+              "title": "By",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ranking"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "502": {
+            "description": "시세 제공처 장애"
+          },
+          "503": {
+            "description": "국내 자료를 받을 인증키가 없다"
+          }
+        },
+        "summary": "Get Ranking",
+        "tags": [
+          "market"
+        ]
+      }
+    },
+    "/api/market/rates": {
+      "get": {
+        "description": "미국 기준금리와 연준 일정(ADR 0040). 확률은 선물 가격으로 직접 계산한 참고값이고 매매 신호가 아니다",
+        "operationId": "get_rates_api_market_rates_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FedRates"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Rates",
+        "tags": [
+          "market"
+        ]
+      }
+    },
+    "/api/market/sectors": {
+      "get": {
+        "description": "S&P 500 업종지수 11개의 오늘 등락(ADR 0039)",
+        "operationId": "get_sectors_api_market_sectors_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SectorIndexes"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "502": {
+            "description": "시세 제공처 장애"
+          }
+        },
+        "summary": "Get Sectors",
+        "tags": [
+          "market"
+        ]
+      }
+    },
     "/api/market/sentiment": {
       "get": {
-        "description": "미국 시장 심리 게이지(ADR 0029). 직접 만든 참고값이고 매매 신호가 아니다",
+        "description": "미국(us)과 한국(kr)의 시장 심리 게이지(ADR 0029, 0047). 직접 만든 참고값이고 매매 신호가 아니다",
         "operationId": "get_sentiment_api_market_sentiment_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "market",
+            "required": false,
+            "schema": {
+              "default": "us",
+              "enum": [
+                "us",
+                "kr"
+              ],
+              "title": "Market",
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -2926,11 +7904,67 @@
             },
             "description": "Successful Response"
           },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
           "502": {
             "description": "시세 제공처 장애"
           }
         },
         "summary": "Get Sentiment",
+        "tags": [
+          "market"
+        ]
+      }
+    },
+    "/api/market/standings": {
+      "get": {
+        "description": "고른 종목들의 RSI 와 이동평균·52주 최고가까지의 거리. 받지 못한 종목은 null 이다. 응답은 요청한 순서다",
+        "operationId": "get_standings_api_market_standings_get",
+        "parameters": [
+          {
+            "description": "시세 코드를 쉼표로. 40개까지",
+            "in": "query",
+            "name": "codes",
+            "required": true,
+            "schema": {
+              "description": "시세 코드를 쉼표로. 40개까지",
+              "maxLength": 2000,
+              "title": "Codes",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Standings"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Standings",
         "tags": [
           "market"
         ]
@@ -2979,6 +8013,357 @@
         "summary": "Get Trends",
         "tags": [
           "market"
+        ]
+      }
+    },
+    "/api/me": {
+      "delete": {
+        "description": "chartline 에 둔 것을 모두 지운다. 인증 서버의 계정은 그대로다",
+        "operationId": "delete_me_api_me_delete",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "User Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "origin",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Origin"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "로그인하지 않음"
+          },
+          "403": {
+            "description": "다른 사이트에서 보낸 요청"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "DB 장애"
+          }
+        },
+        "summary": "Delete Me",
+        "tags": [
+          "me"
+        ]
+      }
+    },
+    "/api/me/data": {
+      "get": {
+        "description": "적어 둔 것 모두",
+        "operationId": "get_data_api_me_data_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserDataEntries"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "로그인하지 않음"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "DB 장애"
+          }
+        },
+        "summary": "Get Data",
+        "tags": [
+          "me"
+        ]
+      }
+    },
+    "/api/me/data/{kind}": {
+      "put": {
+        "description": "읽었던 version 이 그대로일 때만 바꾼다",
+        "operationId": "put_data_api_me_data__kind__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Kind-Input"
+            }
+          },
+          {
+            "in": "header",
+            "name": "origin",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Origin"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Change"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Entry_Any_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "로그인하지 않음"
+          },
+          "403": {
+            "description": "다른 사이트에서 보낸 요청"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Entry_Any_"
+                }
+              }
+            },
+            "description": "다른 기기가 먼저 바꿨다. 지금 서버의 값"
+          },
+          "413": {
+            "description": "너무 큼"
+          },
+          "422": {
+            "description": "모양이 틀림"
+          },
+          "503": {
+            "description": "DB 장애"
+          }
+        },
+        "summary": "Put Data",
+        "tags": [
+          "me"
+        ]
+      }
+    },
+    "/api/me/push": {
+      "get": {
+        "operationId": "get_push_api_me_push_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PushInfo"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "로그인하지 않음"
+          },
+          "404": {
+            "description": "이 서버는 알림을 보내지 않는다"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "DB 장애"
+          }
+        },
+        "summary": "Get Push",
+        "tags": [
+          "me"
+        ]
+      },
+      "put": {
+        "description": "켜거나, 켜 둔 브라우저가 다녀간 것을 알린다",
+        "operationId": "put_push_api_me_push_put",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "origin",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Origin"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Subscribe"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "로그인하지 않음"
+          },
+          "403": {
+            "description": "다른 사이트에서 보낸 요청"
+          },
+          "404": {
+            "description": "이 서버는 알림을 보내지 않는다"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "DB 장애"
+          }
+        },
+        "summary": "Put Push",
+        "tags": [
+          "me"
+        ]
+      }
+    },
+    "/api/me/push/off": {
+      "post": {
+        "description": "주소가 길고 그 브라우저를 가리키므로 URL 이 아니라 본문으로 받는다",
+        "operationId": "turn_off_api_me_push_off_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "origin",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Origin"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Unsubscribe"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "로그인하지 않음"
+          },
+          "403": {
+            "description": "다른 사이트에서 보낸 요청"
+          },
+          "404": {
+            "description": "이 서버는 알림을 보내지 않는다"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "DB 장애"
+          }
+        },
+        "summary": "Turn Off",
+        "tags": [
+          "me"
         ]
       }
     },
@@ -3221,7 +8606,7 @@
     },
     "/api/symbols/{code}/chart": {
       "get": {
-        "description": "일봉(또는 일봉을 묶은 주봉·월봉, 수정주가)과 요청한 지표·금액선. 지표 배열은 candles 와 같은 길이·인덱스이고 앞부분(워밍업 전)은 null.\n지표는 고른 봉으로, 금액선은 늘 일봉으로 계산한다.\n금액선(sr·buy·fib·pivot_week·pivot_month·vp·pullback·breakout·oversold)은 끝일 기준, 장중인 오늘 봉을 뺀 확정된 마지막 봉 시점이다(ADR 0009·0011·0015·0016·0017·0021~0023)",
+        "description": "일봉(또는 일봉을 묶은 주봉·월봉·연봉, 수정주가)과 요청한 지표·금액선. 지표 배열은 candles 와 같은 길이·인덱스이고 앞부분(워밍업 전)은 null.\n지표는 고른 봉으로, 금액선은 늘 일봉으로 계산한다.\n금액선(sr·buy·fib·pivot_week·pivot_month·vp·pullback·breakout·oversold)은 끝일 기준, 장중인 오늘 봉을 뺀 확정된 마지막 봉 시점이다(ADR 0009·0011·0015·0016·0017·0021~0023)",
         "operationId": "get_chart_api_symbols__code__chart_get",
         "parameters": [
           {
@@ -3275,17 +8660,18 @@
             }
           },
           {
-            "description": "봉: 1d 일, 1w 주(월요일부터), 1mo 월. 주·월봉의 날짜는 마지막 거래일",
+            "description": "봉: 1d 일, 1w 주(월요일부터), 1mo 월, 1y 년. 주·월·연봉의 날짜는 마지막 거래일",
             "in": "query",
             "name": "interval",
             "required": false,
             "schema": {
               "default": "1d",
-              "description": "봉: 1d 일, 1w 주(월요일부터), 1mo 월. 주·월봉의 날짜는 마지막 거래일",
+              "description": "봉: 1d 일, 1w 주(월요일부터), 1mo 월, 1y 년. 주·월·연봉의 날짜는 마지막 거래일",
               "enum": [
                 "1d",
                 "1w",
-                "1mo"
+                "1mo",
+                "1y"
               ],
               "title": "Interval",
               "type": "string"
@@ -3855,6 +9241,171 @@
         ]
       }
     },
+    "/api/symbols/{code}/filings": {
+      "get": {
+        "description": "국내 종목의 최근 공시",
+        "operationId": "get_filings_api_symbols__code__filings_get",
+        "parameters": [
+          {
+            "description": "국내 종목(005930.KS)",
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "description": "국내 종목(005930.KS)",
+              "pattern": "^[0-9][0-9A-Z]{5}\\.K[SQ]$",
+              "title": "Code",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Filings"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "키가 없어 꺼져 있거나 없는 종목"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "502": {
+            "description": "제공처 장애"
+          }
+        },
+        "summary": "Get Filings",
+        "tags": [
+          "market"
+        ]
+      }
+    },
+    "/api/symbols/{code}/financials": {
+      "get": {
+        "description": "국내 회사의 매출·영업이익·순이익과 PER·PBR·ROE(ADR 0054)",
+        "operationId": "get_financials_api_symbols__code__financials_get",
+        "parameters": [
+          {
+            "description": "국내 종목(005930.KS)",
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "description": "국내 종목(005930.KS)",
+              "pattern": "^[0-9][0-9A-Z]{5}\\.K[SQ]$",
+              "title": "Code",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Financials"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "키가 없어 꺼져 있거나 없는 종목"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "502": {
+            "description": "제공처 장애"
+          }
+        },
+        "summary": "Get Financials",
+        "tags": [
+          "market"
+        ]
+      }
+    },
+    "/api/symbols/{code}/minutes": {
+      "get": {
+        "description": "최근 하루는 5분봉, 5일은 15분봉, 한 달은 60분봉(ADR 0051)",
+        "operationId": "get_minutes_api_symbols__code__minutes_get",
+        "parameters": [
+          {
+            "description": "시세 코드(005930.KS, AAPL)",
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "description": "시세 코드(005930.KS, AAPL)",
+              "pattern": "^[A-Za-z0-9.\\-=^]{1,20}$",
+              "title": "Code",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "span",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Span",
+              "default": "1d"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MinuteChart"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "없는 종목"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "502": {
+            "description": "시세 제공처 장애"
+          }
+        },
+        "summary": "Get Minutes",
+        "tags": [
+          "chart"
+        ]
+      }
+    },
     "/api/symbols/{code}/monthly-returns": {
       "get": {
         "description": "달마다 앞 달 마지막 종가 대비 수익률. 받을 수 있는 전체 기간이다",
@@ -3923,6 +9474,172 @@
         "summary": "Get Monthly Returns",
         "tags": [
           "market"
+        ]
+      }
+    },
+    "/api/symbols/{code}/news": {
+      "get": {
+        "description": "종목 이름으로 찾은 뉴스. 서버에 두지 않고 부를 때마다 제공처에 묻는다",
+        "operationId": "get_news_api_symbols__code__news_get",
+        "parameters": [
+          {
+            "description": "시세 코드(005930.KS, AAPL)",
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "description": "시세 코드(005930.KS, AAPL)",
+              "pattern": "^[A-Za-z0-9.\\-=^]{1,20}$",
+              "title": "Code",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/News"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "키가 없어 꺼져 있거나 없는 종목"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "502": {
+            "description": "제공처 장애"
+          }
+        },
+        "summary": "Get News",
+        "tags": [
+          "market"
+        ]
+      }
+    },
+    "/api/symbols/{code}/profile": {
+      "get": {
+        "description": "시가총액과 순위, PER, PBR, 상장주식수(ADR 0042). 국내는 PER 과 PBR 이 없다",
+        "operationId": "get_profile_api_symbols__code__profile_get",
+        "parameters": [
+          {
+            "description": "시세 코드(005930.KS, AAPL)",
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "description": "시세 코드(005930.KS, AAPL)",
+              "pattern": "^[A-Za-z0-9.\\-=^]{1,20}$",
+              "title": "Code",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SymbolProfile"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "국내와 미국의 주식이 아니거나 없는 종목"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "502": {
+            "description": "시세 제공처 장애"
+          },
+          "503": {
+            "description": "국내 자료를 받을 인증키가 없다"
+          }
+        },
+        "summary": "Get Profile",
+        "tags": [
+          "market"
+        ]
+      }
+    },
+    "/api/visits": {
+      "post": {
+        "description": "화면을 열었다. 봇과 관리자는 세지 않는다",
+        "operationId": "post_visit_api_visits_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "origin",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Origin"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewVisit"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "다른 사이트에서 보낸 요청"
+          },
+          "413": {
+            "description": "너무 큼"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Post Visit",
+        "tags": [
+          "visits"
         ]
       }
     },

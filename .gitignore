@@ -41,3 +41,11 @@ out/
 out-desktop/
 *.tsbuildinfo
 next-env.d.ts
+
+# 배포 서버의 상태 파일
+deploy/.failed-image
+
+# Terraform
+.terraform/
+*.tfstate*
+*.tfvars

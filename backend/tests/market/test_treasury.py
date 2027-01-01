@@ -8,7 +8,7 @@ from app.market.treasury import TreasuryYields, to_curves
 
 from .fakes import http_with
 
-HEADER = 'Date,"1 Mo","2 Yr","5 Yr","10 Yr","20 Yr","30 Yr"\n'
+HEADER = 'Date,"3 Mo","2 Yr","5 Yr","10 Yr","20 Yr","30 Yr"\n'
 DEC_24 = "12/24/2026,4.35,4.85,4.86,5.04,5.46,5.43\n"
 DEC_23 = "12/23/2026,4.35,4.86,4.87,5.03,5.45,5.42\n"
 DEC_22 = "12/22/2026,4.35,4.80,4.87,5.03,5.45,5.42\n"
@@ -37,8 +37,8 @@ def test_to_curves_sorts_and_leaves_blank_maturities_out() -> None:
     curves = to_curves(HEADER + DEC_23 + "12/22/2026,4.3,,4.8,5.0,N/A,5.4\n,,,\n" + DEC_24)
 
     assert [c.day for c in curves] == [date(2026, 12, day) for day in (24, 23, 22)]
-    assert curves[0].rates == {2: 4.85, 10: 5.04, 20: 5.46}
-    assert curves[2].rates == {10: 5.0}
+    assert curves[0].rates == {0.25: 4.35, 2: 4.85, 10: 5.04, 20: 5.46}
+    assert curves[2].rates == {0.25: 4.3, 10: 5.0}
 
 
 @pytest.mark.parametrize("body", ["<html></html>", "<html>\r점검\r</html>", "x" * 200_000])
@@ -54,7 +54,7 @@ async def test_latest_two_days_from_this_year() -> None:
 
 
 async def test_blank_day_is_kept_as_previous_but_not_as_latest() -> None:
-    blank = "12/{}/2026,4.35,,,,,\n"
+    blank = "12/{}/2026,,,,,,\n"
     yields, _ = source({2026: HEADER + DEC_24 + blank.format(23) + DEC_22}, date(2026, 12, 27))
     latest, previous = await yields.latest()
     assert (latest.day.day, previous.day.day, previous.rates) == (24, 23, {})

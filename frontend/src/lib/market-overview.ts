@@ -4,11 +4,12 @@ import type { ThemeColor } from "@/lib/theme";
 
 export type OverviewItem = MarketOverview["groups"][number]["items"][number];
 export type OverviewQuote = NonNullable<OverviewItem["quote"]>;
+type Change = Pick<OverviewQuote, "change" | "change_rate">;
 export type Trend = "up" | "down" | "flat";
 
 /** 국내 관례: 상승 빨강, 하락 파랑 */
 export const TREND_COLORS: Record<Trend, ThemeColor | undefined> = {
-  up: { light: "#e03131", dark: "#ff8787" },
+  up: { light: "#e03131", dark: "#fa5252" },
   down: { light: "#1c7ed6", dark: "#4dabf7" },
   flat: undefined,
 };
@@ -17,7 +18,7 @@ const UNITS: Record<
   OverviewItem["unit"],
   {
     price: (value: number, precision: number) => string;
-    change: (quote: OverviewQuote) => number | null;
+    change: (quote: Change) => number | null;
     suffix: string;
     digits: number;
   }
@@ -49,10 +50,32 @@ export function priceText(unit: OverviewItem["unit"], quote: OverviewQuote, prec
   return UNITS[unit].price(quote.price, precision);
 }
 
+/** 국내와 미국 주식·ETF 의 장 구분. 실제로는 늦게 오는 시세라 "실시간"이라고 적지 않고 시각을 함께 적는다 */
+export const SESSIONS: Record<NonNullable<OverviewQuote["session"]>, string> = {
+  pre: "프리마켓",
+  regular: "정규장",
+  post: "애프터마켓",
+  closed: "장 마감",
+};
+
+/** 현재값이 언제의 값인지. 시간외 가격을 따로 보이는 동안 현재값은 정규장 종가다 */
+export const sessionText = ({ session, extended }: OverviewQuote) =>
+  extended ? "정규장 종가" : session ? SESSIONS[session] : undefined;
+
+const LATE_MS = 5 * 60_000; // 캐시와 갱신 간격(1분씩)보다 넉넉하다
+
+/** 장이 열려 있는데 늦게 온 값이면 얼마나 늦었는지: "약 20분 지연" */
+export function delayText({ session, at }: OverviewQuote, receivedAt: number): string | undefined {
+  const late = receivedAt - Date.parse(at);
+  return session === "regular" && late >= LATE_MS
+    ? `약 ${Math.round(late / 60_000)}분 지연`
+    : undefined;
+}
+
 /** 부호를 붙인 등락. 방향은 반올림한 값으로 정한다(0.00% 는 보합). 등락을 모르면 null */
 export function changeText(
   unit: OverviewItem["unit"],
-  quote: OverviewQuote,
+  quote: Change,
 ): { text: string; trend: Trend } | null {
   const { change, suffix, digits } = UNITS[unit];
   const value = change(quote);

@@ -1,0 +1,11 @@
+# 이미지에 필요한 것만 보낸다(.env 와 로컬 결과물이 들어가지 않게)
+*
+!backend/app
+!backend/pyproject.toml
+!backend/uv.lock
+!frontend
+frontend/.env*
+frontend/.next
+frontend/node_modules
+frontend/out*
+**/__pycache__

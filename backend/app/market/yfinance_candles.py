@@ -11,6 +11,7 @@ import yfinance as yf
 from numpy.typing import NDArray
 
 from app.market.calendar import is_crypto
+from app.market.fixed import PRICE_SCALE
 from app.market.http import DEFAULT_RETRY, ProviderError, RetryPolicy
 from app.market.port import CandlesNotFoundError
 from app.market.schemas import Candle, DailyCandles, Dividend
@@ -85,6 +86,13 @@ def to_coins(frame: pd.DataFrame) -> pd.DataFrame:
     return frame.assign(Amount=frame["Volume"], Volume=frame["Volume"] / price)
 
 
+def scaled(frame: pd.DataFrame, scale: int) -> pd.DataFrame:
+    """가격의 단위를 바꾼다(PRICE_SCALE). 거래량이 있는 종목에는 쓰지 않는다 — 거래대금은 그대로 둔다"""
+    if frame.empty:
+        return frame
+    return frame.assign(**{name: frame[name] * scale for name in ("Open", "High", "Low", "Close")})
+
+
 def steady(ratio: NDArray[np.float64]) -> NDArray[np.float64]:
     """이웃한 값의 차이가 RATIO_NOISE 이하로 이어지는 구간을 중앙값 하나로 바꾼다. 빈 값(NaN)은 그대로 둔다"""
     result = ratio.copy()
@@ -116,8 +124,8 @@ def to_dividends(frame: pd.DataFrame) -> list[Dividend]:
 
 
 def to_daily(frame: pd.DataFrame, *, weekends: bool = False) -> DailyCandles:
-    """인덱스는 거래소 시간대의 자정이라 .date 가 곧 현지 거래일이다. OHLC 가 비거나 무한대이거나 모두 0 인 행은
-    봉으로 쓰지 않고(NaN 을 응답에 넣지 않는다) missing 에 날짜만 남긴다. 주말의 빈 행은 거래일이 아니라 뺀다(달러인덱스는 일요일마다 온다). 쉬지 않는 코인은 weekends 로 남긴다.
+    """인덱스는 거래소 시간대의 자정이라 .date 가 곧 현지 거래일이다. OHLC 에 빈 값, 무한대, 0 이 있는 행은
+    봉으로 쓰지 않고(NaN 을 응답에 넣지 않는다) missing 에 날짜만 남긴다(선물의 오늘 봉은 종가만 있고 나머지가 0 으로 온다). 주말의 빈 행은 거래일이 아니라 뺀다(달러인덱스는 일요일마다 온다). 쉬지 않는 코인은 weekends 로 남긴다.
     같은 날짜가 겹치면(yfinance 가 장중 마지막 봉을 한 번 더 붙이는 경우) 값이 있는 마지막 행만 남긴다"""
     if frame.empty:
         return DailyCandles()
@@ -137,7 +145,7 @@ def to_daily(frame: pd.DataFrame, *, weekends: bool = False) -> DailyCandles:
         strict=True,
     ):
         o, h, l, c = (_number(x) for x in ohlc)  # noqa: E741
-        if o is None or h is None or l is None or c is None or not (o or h or l or c):
+        if not (o and h and l and c):
             empty.add(day)
             continue
         v = None if volume is None else _number(volume)
@@ -187,6 +195,8 @@ class YFinanceCandles:
             return DailyCandles()
         if is_crypto(code):
             return to_daily(to_coins(frame), weekends=True)
+        if scale := PRICE_SCALE.get(code):
+            frame = scaled(frame, scale)
         return to_daily(frame)
 
     def close(self) -> None:

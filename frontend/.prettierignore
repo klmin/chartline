@@ -6,3 +6,5 @@ pnpm-lock.yaml
 next-env.d.ts
 AGENTS.md
 src/lib/api/generated/
+# 네이버가 준 그대로 두어야 하는 확인 파일
+public/naver*.html

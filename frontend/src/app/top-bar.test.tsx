@@ -45,6 +45,16 @@ it("지금 화면을 메뉴에 표시하고, 첫 화면에서만 검색에 초�
   expect(document.activeElement).not.toBe(search());
 });
 
+it("메뉴로 화면을 옮겨도 누른 메뉴에 초점이 남는다", () => {
+  const go = renderAt("/sectors");
+  expect(current().map((link) => link.textContent)).toEqual(["업종"]);
+  const home = screen.getByRole("link", { name: "시황" });
+  home.focus();
+  go("/");
+  expect(current()).toEqual([home]);
+  expect(document.activeElement).toBe(home);
+});
+
 it("비교 화면에는 검색을 두지 않는다. 비교에 넣을 종목을 찾는 칸이 따로 있다", () => {
   renderAt("/compare");
   expect(current().map((link) => link.textContent)).toEqual(["종목 비교"]);

@@ -4,6 +4,381 @@
  */
 
 export interface paths {
+    "/api/admin/community/bans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Bans */
+        get: operations["get_bans_api_admin_community_bans_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/community/bans/{user_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Unban */
+        delete: operations["unban_api_admin_community_bans__user_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/community/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Reports */
+        get: operations["get_reports_api_admin_community_reports_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/community/{target}s/{target_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Resolve */
+        post: operations["resolve_api_admin_community__target_s__target_id__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/visit-logs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Visit Logs
+         * @description 접속 기록을 최근 것부터
+         */
+        get: operations["get_visit_logs_api_admin_visit_logs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/visits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Visit Stats
+         * @description 오늘까지 days 일의 방문. 하루는 한국 시간으로 나눈다
+         */
+        get: operations["get_visit_stats_api_admin_visits_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/backchannel-logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Backchannel Logout
+         * @description 인증 서버가 다른 곳에서 끝난 로그인을 알린다. 쿠키가 아니라 서명으로 확인한다
+         */
+        post: operations["backchannel_logout_api_auth_backchannel_logout_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/callback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Callback
+         * @description 인증 서버가 로그인한 사람을 돌려보내는 곳
+         */
+        get: operations["callback_api_auth_callback_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/jwks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Jwks
+         * @description chartline 의 공개키. 인증 서버가 chartline 의 서명을 확인할 때 읽는다
+         */
+        get: operations["get_jwks_api_auth_jwks_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Login
+         * @description 인증 서버의 로그인 화면으로 보낸다
+         */
+        get: operations["login_api_auth_login_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Logout */
+        post: operations["logout_api_auth_logout_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Me
+         * @description 로그인한 사람
+         */
+        get: operations["get_me_api_auth_me_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/community": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Community */
+        get: operations["get_community_api_community_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/community/posts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Posts
+         * @description 좋아요와 조회수는 최근 7일의 글만 견준다
+         */
+        get: operations["get_posts_api_community_posts_get"];
+        put?: never;
+        /** Write Post */
+        post: operations["write_post_api_community_posts_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/community/posts/{post_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Post */
+        get: operations["get_post_api_community_posts__post_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/community/posts/{post_id}/comments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Comments */
+        get: operations["get_comments_api_community_posts__post_id__comments_get"];
+        put?: never;
+        /** Write Comment */
+        post: operations["write_comment_api_community_posts__post_id__comments_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/community/posts/{post_id}/view": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * View Post
+         * @description 글을 열었다. 같은 IP 는 하루 한 번만 센다
+         */
+        post: operations["view_post_api_community_posts__post_id__view_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/community/posts/{post_id}/vote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Vote */
+        put: operations["vote_api_community_posts__post_id__vote_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/community/{target}s/{target_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove
+         * @description 쓴 사람과 관리자만 지운다. user_id 는 화면에 보이던 사람
+         */
+        delete: operations["remove_api_community__target_s__target_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/community/{target}s/{target_id}/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Report
+         * @description 읽기만 될 때도 신고는 받는다
+         */
+        post: operations["report_api_community__target_s__target_id__reports_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/compare": {
         parameters: {
             query?: never;
@@ -25,6 +400,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/feeds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Feeds
+         * @description 켜져 있는 것(ADR 0050)
+         */
+        get: operations["get_feeds_api_feeds_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/formulas": {
         parameters: {
             query?: never;
@@ -34,6 +429,46 @@ export interface paths {
         };
         /** List Formulas */
         get: operations["list_formulas_api_formulas_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/market/breadth": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Breadth
+         * @description S&P 500 의 시장 폭(ADR 0039). 기다리지 않고 지금 있는 값을 준다
+         */
+        get: operations["get_breadth_api_market_breadth_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/market/calendar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Calendar
+         * @description 미국 경제 지표의 발표 일정과 최근 값(ADR 0043). 시장 예상치는 없다
+         */
+        get: operations["get_calendar_api_market_calendar_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -82,6 +517,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/market/etfs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Etfs
+         * @description 대표 ETF 한 묶음(ADR 0039). 일봉은 기다리지 않는다. 받지 못한 값은 null 이다
+         */
+        get: operations["get_etfs_api_market_etfs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/market/filings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Recent Filings
+         * @description 여러 종목의 최근 7일 공시. 국내 종목만 본다
+         */
+        get: operations["get_recent_filings_api_market_filings_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/market/korea-breadth": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Korea Breadth
+         * @description 국내에서 하루에 오른 종목과 내린 종목의 수. 하루 한 번, 다음 영업일 오후에 바뀐다
+         */
+        get: operations["get_korea_breadth_api_market_korea_breadth_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/market/leverage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Leverage
+         * @description 업종·지수마다 배수별 ETF 와 오늘 등락(ADR 0039)
+         */
+        get: operations["get_leverage_api_market_leverage_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/market/overview": {
         parameters: {
             query?: never;
@@ -122,6 +637,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/market/ranking": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Ranking
+         * @description 거래량·거래대금·시가총액 상위 100개(ADR 0042). 미국은 지연 시세이고 거래대금은 어림이다
+         */
+        get: operations["get_ranking_api_market_ranking_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/market/rates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Rates
+         * @description 미국 기준금리와 연준 일정(ADR 0040). 확률은 선물 가격으로 직접 계산한 참고값이고 매매 신호가 아니다
+         */
+        get: operations["get_rates_api_market_rates_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/market/sectors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Sectors
+         * @description S&P 500 업종지수 11개의 오늘 등락(ADR 0039)
+         */
+        get: operations["get_sectors_api_market_sectors_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/market/sentiment": {
         parameters: {
             query?: never;
@@ -131,9 +706,29 @@ export interface paths {
         };
         /**
          * Get Sentiment
-         * @description 미국 시장 심리 게이지(ADR 0029). 직접 만든 참고값이고 매매 신호가 아니다
+         * @description 미국(us)과 한국(kr)의 시장 심리 게이지(ADR 0029, 0047). 직접 만든 참고값이고 매매 신호가 아니다
          */
         get: operations["get_sentiment_api_market_sentiment_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/market/standings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Standings
+         * @description 고른 종목들의 RSI 와 이동평균·52주 최고가까지의 거리. 받지 못한 종목은 null 이다. 응답은 요청한 순서다
+         */
+        get: operations["get_standings_api_market_standings_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -156,6 +751,107 @@ export interface paths {
         get: operations["get_trends_api_market_trends_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete Me
+         * @description chartline 에 둔 것을 모두 지운다. 인증 서버의 계정은 그대로다
+         */
+        delete: operations["delete_me_api_me_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/data": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Data
+         * @description 적어 둔 것 모두
+         */
+        get: operations["get_data_api_me_data_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/data/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Put Data
+         * @description 읽었던 version 이 그대로일 때만 바꾼다
+         */
+        put: operations["put_data_api_me_data__kind__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/push": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Push */
+        get: operations["get_push_api_me_push_get"];
+        /**
+         * Put Push
+         * @description 켜거나, 켜 둔 브라우저가 다녀간 것을 알린다
+         */
+        put: operations["put_push_api_me_push_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/push/off": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Turn Off
+         * @description 주소가 길고 그 브라우저를 가리키므로 URL 이 아니라 본문으로 받는다
+         */
+        post: operations["turn_off_api_me_push_off_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -210,7 +906,7 @@ export interface paths {
         };
         /**
          * Get Chart
-         * @description 일봉(또는 일봉을 묶은 주봉·월봉, 수정주가)과 요청한 지표·금액선. 지표 배열은 candles 와 같은 길이·인덱스이고 앞부분(워밍업 전)은 null.
+         * @description 일봉(또는 일봉을 묶은 주봉·월봉·연봉, 수정주가)과 요청한 지표·금액선. 지표 배열은 candles 와 같은 길이·인덱스이고 앞부분(워밍업 전)은 null.
          *     지표는 고른 봉으로, 금액선은 늘 일봉으로 계산한다.
          *     금액선(sr·buy·fib·pivot_week·pivot_month·vp·pullback·breakout·oversold)은 끝일 기준, 장중인 오늘 봉을 뺀 확정된 마지막 봉 시점이다(ADR 0009·0011·0015·0016·0017·0021~0023)
          */
@@ -263,6 +959,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/symbols/{code}/filings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Filings
+         * @description 국내 종목의 최근 공시
+         */
+        get: operations["get_filings_api_symbols__code__filings_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/symbols/{code}/financials": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Financials
+         * @description 국내 회사의 매출·영업이익·순이익과 PER·PBR·ROE(ADR 0054)
+         */
+        get: operations["get_financials_api_symbols__code__financials_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/symbols/{code}/minutes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Minutes
+         * @description 최근 하루는 5분봉, 5일은 15분봉, 한 달은 60분봉(ADR 0051)
+         */
+        get: operations["get_minutes_api_symbols__code__minutes_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/symbols/{code}/monthly-returns": {
         parameters: {
             query?: never;
@@ -277,6 +1033,66 @@ export interface paths {
         get: operations["get_monthly_returns_api_symbols__code__monthly_returns_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/symbols/{code}/news": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get News
+         * @description 종목 이름으로 찾은 뉴스. 서버에 두지 않고 부를 때마다 제공처에 묻는다
+         */
+        get: operations["get_news_api_symbols__code__news_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/symbols/{code}/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Profile
+         * @description 시가총액과 순위, PER, PBR, 상장주식수(ADR 0042). 국내는 PER 과 PBR 이 없다
+         */
+        get: operations["get_profile_api_symbols__code__profile_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/visits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Visit
+         * @description 화면을 열었다. 봇과 관리자는 세지 않는다
+         */
+        post: operations["post_visit_api_visits_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -304,6 +1120,18 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** Account */
+        Account: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Nickname */
+            nickname: string;
+        };
+        /** @enum {string} */
+        Agency: "bls" | "bea";
         /**
          * AnyDayOut
          * @description 매수 규칙 없이 보유하지 않은 날마다 시가에 사고 같은 폭의 손절·목표에 팔았을 때(ADR 0024 5항)
@@ -323,6 +1151,16 @@ export interface components {
             period: number;
             /** Values */
             values: (number | null)[];
+        };
+        /** Author */
+        Author: {
+            /** Hues */
+            hues: [
+                number,
+                number
+            ];
+            /** Nickname */
+            nickname: string;
         };
         /**
          * Backtest
@@ -381,6 +1219,26 @@ export interface components {
             /** Win Rate */
             win_rate: number | null;
         };
+        /** Ban */
+        Ban: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Nickname */
+            nickname: string;
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
+        };
+        /** Body_backchannel_logout_api_auth_backchannel_logout_post */
+        Body_backchannel_logout_api_auth_backchannel_logout_post: {
+            /** Logout Token */
+            logout_token: string;
+        };
         /** BollingerBands */
         BollingerBands: {
             /** K */
@@ -393,6 +1251,50 @@ export interface components {
             period: number;
             /** Upper */
             upper: (number | null)[];
+        };
+        /**
+         * Breadth
+         * @description 매매 신호가 아닌 참고값이다. 분할만 반영하고 배당은 반영하지 않은 종가로 계산한다
+         */
+        Breadth: {
+            above_20: components["schemas"]["Share"];
+            above_200: components["schemas"]["Share"];
+            above_50: components["schemas"]["Share"];
+            /** Advancing */
+            advancing: number;
+            /**
+             * As Of
+             * Format: date
+             * @description 계산에 쓴 마지막 거래일(확정된 봉만 쓴다)
+             */
+            as_of: string;
+            /** Counted */
+            counted: number;
+            /** Declining */
+            declining: number;
+            /**
+             * Missing
+             * @description 시세를 받지 못해 뺀 종목 수
+             */
+            missing: number;
+            /** @description 종가가 앞선 52주의 어느 종가보다 높은 종목 */
+            new_high: components["schemas"]["Share"];
+            new_low: components["schemas"]["Share"];
+            /** @description RSI(14) 70 이상 */
+            overbought: components["schemas"]["Share"];
+            /** @description RSI(14) 30 이하 */
+            oversold: components["schemas"]["Share"];
+            /** Source */
+            source: string;
+        };
+        /**
+         * BreadthReport
+         * @description breadth 가 null 이면 아직 계산하지 못했다. failed 면 마지막 시도가 실패했고 breadth 는 전에 계산한 값이다
+         */
+        BreadthReport: {
+            breadth: components["schemas"]["Breadth"] | null;
+            /** Failed */
+            failed: boolean;
         };
         /**
          * BuyStepOut
@@ -435,6 +1337,18 @@ export interface components {
             /** V */
             v: number | null;
         };
+        /** Change */
+        Change: {
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
+            /** Value */
+            value: unknown;
+            /** Version */
+            version: number;
+        };
         /** Chart */
         Chart: {
             /** Adjusted */
@@ -451,7 +1365,7 @@ export interface components {
              * Interval
              * @enum {string}
              */
-            interval: "1d" | "1w" | "1mo";
+            interval: "1d" | "1w" | "1mo" | "1y";
             /**
              * Lines
              * @description 금액선. 끄면 빈 목록
@@ -469,6 +1383,37 @@ export interface components {
             turnover: components["schemas"]["Turnover"] | null;
             /** @description 52주 최고·최저. 봉 종류와 상관없이 일봉으로 구한다. 받은 봉이 52주를 덮지 못하면 null */
             year_range: components["schemas"]["YearRange"] | null;
+        };
+        /** CommentItem */
+        CommentItem: {
+            author: components["schemas"]["Author"] | null;
+            /** Body */
+            body: string | null;
+            /** Can Delete */
+            can_delete: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Id */
+            id: number;
+            /** Mine */
+            mine: boolean;
+        };
+        /** CommentPage */
+        CommentPage: {
+            /** Items */
+            items: components["schemas"]["CommentItem"][];
+            /** Next After */
+            next_after: number | null;
+        };
+        /** CommunityInfo */
+        CommunityInfo: {
+            /** Enabled */
+            enabled: boolean;
+            /** Writable */
+            writable: boolean;
         };
         /** ComparedSymbol */
         ComparedSymbol: {
@@ -507,6 +1452,11 @@ export interface components {
             source: string;
             /** Unavailable */
             unavailable: string[];
+        };
+        /** Created */
+        Created: {
+            /** Id */
+            id: number;
         };
         /**
          * Dividend
@@ -581,6 +1531,30 @@ export interface components {
             /** Source */
             source: string;
         };
+        /** EconomicCalendar */
+        EconomicCalendar: {
+            /**
+             * Bea Dates Missing
+             * @description GDP·PCE 발표일을 받지 못해 events 에 없다
+             */
+            bea_dates_missing: boolean;
+            /**
+             * Bls Dates Checked On
+             * Format: date
+             */
+            bls_dates_checked_on: string;
+            decision: components["schemas"]["RateDecision"] | null;
+            /**
+             * Events
+             * @description 앞으로 75일, 가까운 순
+             */
+            events: components["schemas"]["ReleaseDate"][];
+            /**
+             * Indicators
+             * @description API 키가 없는 기관의 지표는 들어 있지 않다
+             */
+            indicators: components["schemas"]["Indicator"][];
+        };
         /**
          * EntryOut
          * @description 매매 방식 계산식의 매수가 근거(ADR 0021~0023). basis 가 ma 면 period 봉 이동평균, high 면 최근 period 봉의 최고가,
@@ -595,6 +1569,235 @@ export interface components {
             /** Period */
             period: number;
         };
+        /** Entry[Any] */
+        Entry_Any_: {
+            /** Value */
+            value: unknown;
+            /** Version */
+            version: number;
+        };
+        /** Entry[Holdings] */
+        Entry_Holdings_: {
+            value: components["schemas"]["Holdings"] | null;
+            /** Version */
+            version: number;
+        };
+        /** Entry[MyPrices] */
+        Entry_MyPrices_: {
+            value: components["schemas"]["MyPrices"] | null;
+            /** Version */
+            version: number;
+        };
+        /** Entry[Notes] */
+        Entry_Notes_: {
+            value: components["schemas"]["Notes"] | null;
+            /** Version */
+            version: number;
+        };
+        /** Entry[Sales] */
+        Entry_Sales_: {
+            value: components["schemas"]["Sales"] | null;
+            /** Version */
+            version: number;
+        };
+        /** Entry[Watchlist] */
+        Entry_Watchlist_: {
+            value: components["schemas"]["Watchlist"] | null;
+            /** Version */
+            version: number;
+        };
+        /**
+         * Etf
+         * @description 비율은 0.01 = 1%. change_rate 말고는 as_of 까지의 수정주가(분할·배당 반영) 종가로 계산한다.
+         *     아직 받지 못했거나 봉이 모자라면 null
+         */
+        Etf: {
+            /**
+             * As Of
+             * @description 묶음의 as_of 와 다르면 이 ETF 만 늦은 것이다
+             */
+            as_of: string | null;
+            /**
+             * Change Rate
+             * @description 지금 값의 전 거래일 종가 대비
+             */
+            change_rate: number | null;
+            /** Code */
+            code: string;
+            /**
+             * From Average
+             * @description 50일 이동평균에서 떨어진 비율
+             */
+            from_average: number | null;
+            /** Name */
+            name: string;
+            /**
+             * Return 20
+             * @description 20거래일 수익률. base 가 있으면 그 수익률을 뺀 것
+             */
+            return_20: number | null;
+            /** Return 60 */
+            return_60: number | null;
+            /**
+             * Rsi
+             * @description RSI(14)
+             */
+            rsi: number | null;
+        };
+        /**
+         * EtfGroup
+         * @description 매매 신호가 아닌 참고값이다. return_20 이 높은 순
+         */
+        EtfGroup: {
+            /**
+             * As Of
+             * @description 가장 많은 ETF 의 as_of
+             */
+            as_of: string | null;
+            /**
+             * Base
+             * @description 수익률을 견준 ETF
+             */
+            base: string | null;
+            /** Base Change Rate */
+            base_change_rate: number | null;
+            /** Items */
+            items: components["schemas"]["Etf"][];
+            /**
+             * Pending
+             * @description 뒤에서 일봉을 받는 중이다. 곧 다시 물으면 채워진다
+             */
+            pending: boolean;
+            /**
+             * Quoted At
+             * @description change_rate 가운데 가장 최근 시각
+             */
+            quoted_at: string | null;
+            /** Source */
+            source: string;
+        };
+        /**
+         * ExtendedQuote
+         * @description 프리마켓이나 애프터마켓의 마지막 가격. change_rate 는 바로 앞 정규장 종가 대비 비율, at 은 그 5분봉의 시각(UTC)
+         */
+        ExtendedQuote: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Change Rate */
+            change_rate: number;
+            /** Price */
+            price: number;
+        };
+        /** FedMeeting */
+        FedMeeting: {
+            /**
+             * Decides
+             * @description 거짓이면 금리를 정하지 않는 회의다
+             */
+            decides: boolean;
+            /**
+             * End
+             * Format: date
+             */
+            end: string;
+            /**
+             * Ends At
+             * Format: date-time
+             * @description 결정을 발표하는 시각
+             */
+            ends_at: string;
+            /**
+             * Start
+             * Format: date
+             * @description 미국 동부 날짜
+             */
+            start: string;
+        };
+        /**
+         * FedRates
+         * @description 제공처마다 따로 받는다. 받지 못한 것은 null 이다
+         */
+        FedRates: {
+            /**
+             * Bea Dates Missing
+             * @description GDP·PCE 발표일을 받지 못해 releases 에 없다
+             */
+            bea_dates_missing: boolean;
+            /**
+             * Meetings
+             * @description 끝나지 않은 회의, 가까운 순
+             */
+            meetings: components["schemas"]["FedMeeting"][];
+            /** News */
+            news: components["schemas"]["PressRelease"][] | null;
+            outlook: components["schemas"]["RateOutlook"] | null;
+            /**
+             * Outlook Missing
+             * @description outlook 이 없는 까닭. 설정으로 껐으면 둘 다 null
+             */
+            outlook_missing: string | null;
+            rate: components["schemas"]["PolicyRate"] | null;
+            /**
+             * Releases
+             * @description 지표마다 다음 발표 하나, 가까운 순
+             */
+            releases: components["schemas"]["ReleaseDate"][];
+            /**
+             * Schedule Changed On
+             * @description meetings 를 확인한 뒤에 연준이 새 일정을 낸 날
+             */
+            schedule_changed_on: string | null;
+        };
+        /**
+         * FeedInfo
+         * @description 꺼진 것은 화면에 자리를 만들지 않는다
+         */
+        FeedInfo: {
+            /**
+             * Filings
+             * @description 국내 종목의 공시
+             */
+            filings: boolean;
+            /** News */
+            news: boolean;
+        };
+        /**
+         * Filing
+         * @description 공시 하나(ADR 0050)
+         */
+        Filing: {
+            /**
+             * Day
+             * Format: date
+             * @description 접수한 날
+             */
+            day: string;
+            /**
+             * Filer
+             * @description 낸 곳. 회사이거나 주주다
+             */
+            filer: string;
+            /** Title */
+            title: string;
+            /**
+             * Url
+             * @description 원문
+             */
+            url: string;
+        };
+        /** Filings */
+        Filings: {
+            /**
+             * Items
+             * @description 최근 1년, 최근 것부터. ETF 처럼 공시가 없으면 빈다
+             */
+            items: components["schemas"]["Filing"][];
+            /** Source */
+            source: string;
+        };
         /** FillOut */
         FillOut: {
             /** Price */
@@ -608,6 +1811,57 @@ export interface components {
             t: string;
             /** Weight */
             weight: number;
+        };
+        /**
+         * Financials
+         * @description 모르는 값은 null 이다
+         */
+        Financials: {
+            /**
+             * Consolidated
+             * @description 거짓이면 자회사를 합치지 않은 값
+             */
+            consolidated: boolean;
+            /** Currency */
+            currency: string;
+            /**
+             * Debt Ratio
+             * @description 부채 ÷ 자본. 1 = 100%
+             */
+            debt_ratio: number | null;
+            /** @description 사업보고서 뒤에 나온 분기·반기보고서 */
+            latest: components["schemas"]["app__services__market__financials__Period"] | null;
+            /** Pbr */
+            pbr: number | null;
+            /**
+             * Per
+             * @description 최근 12개월 순이익 기준. 적자면 null
+             */
+            per: number | null;
+            /**
+             * Price Day
+             * @description PER 과 PBR 에 쓴 시가총액의 날짜
+             */
+            price_day: string | null;
+            /**
+             * Roe
+             * @description 최근 12개월 순이익 ÷ 자본. 0.1 = 10%
+             */
+            roe: number | null;
+            /** Source */
+            source: string;
+            /** @description 최근 12개월 */
+            trailing: components["schemas"]["Results"] | null;
+            /**
+             * Url
+             * @description 가장 최근 정기보고서의 원문
+             */
+            url: string;
+            /**
+             * Years
+             * @description 최근 해부터 3년까지. 연결 여부나 통화가 최근 보고서와 다르면 빈다
+             */
+            years: components["schemas"]["app__services__market__financials__Period"][];
         };
         /** FormulaOut */
         FormulaOut: {
@@ -664,6 +1918,18 @@ export interface components {
             /** Status */
             status: string;
         };
+        /** Holding */
+        Holding: {
+            /** Code */
+            code: string;
+            /** Name */
+            name: string;
+            /** Price */
+            price: number;
+            /** Quantity */
+            quantity: number;
+        };
+        Holdings: components["schemas"]["Holding"][];
         /**
          * IchimokuLines
          * @description 일목균형표(ADR 0030). periods 는 전환선·기준선·선행스팬 2 의 기간이다.
@@ -694,6 +1960,35 @@ export interface components {
             span_b: (number | null)[];
         };
         /**
+         * Indicator
+         * @description 제공처에서 한 번도 받지 못했으면 latest, previous, received_at 이 모두 null 이다
+         */
+        Indicator: {
+            agency: components["schemas"]["Agency"];
+            /** Basis */
+            basis: string;
+            /**
+             * Failed
+             * @description 마지막 시도가 실패했다. 값은 전에 받은 것이다
+             */
+            failed: boolean;
+            latest: components["schemas"]["Reading"] | null;
+            /** Meaning */
+            meaning: string;
+            /** Name */
+            name: string;
+            period: components["schemas"]["app__services__economy__economy__Period"];
+            /** @description 바로 앞 달이나 분기. 뒤에 고친 값이다 */
+            previous: components["schemas"]["Reading"] | null;
+            /** Received At */
+            received_at: string | null;
+            /**
+             * Unit
+             * @enum {string}
+             */
+            unit: "percent" | "thousand";
+        };
+        /**
          * Indicators
          * @description 키는 기간(문자열): ma["20"] 은 20일 이동평균. 끈 지표는 빈 객체·null
          */
@@ -717,6 +2012,73 @@ export interface components {
                 [key: string]: (number | null)[];
             };
         };
+        /** Keys */
+        Keys: {
+            /** Auth */
+            auth: string;
+            /** P256Dh */
+            p256dh: string;
+        };
+        /**
+         * Kind
+         * @enum {string}
+         */
+        "Kind-Input": "watchlist" | "my_prices" | "holdings" | "notes" | "sales";
+        /**
+         * Kind
+         * @enum {string}
+         */
+        "Kind-Output": "source" | "path" | "symbol" | "country" | "device" | "browser";
+        /** KoreaBreadth */
+        KoreaBreadth: {
+            /**
+             * As Of
+             * Format: date
+             */
+            as_of: string;
+            /** Markets */
+            markets: components["schemas"]["MarketMoves"][];
+            /** Source */
+            source: string;
+            /**
+             * Stale
+             * @description 새로 받지 못해 마지막으로 받은 값을 준다
+             */
+            stale: boolean;
+        };
+        /** Leverage */
+        Leverage: {
+            /** Quoted At */
+            quoted_at: string | null;
+            /** Rows */
+            rows: components["schemas"]["LeverageRow"][];
+            /** Source */
+            source: string;
+        };
+        /** LeverageEtf */
+        LeverageEtf: {
+            /** Change Rate */
+            change_rate: number | null;
+            /** Code */
+            code: string;
+        };
+        /**
+         * LeverageRow
+         * @description etfs 는 1배, 2배, 3배, 인버스, 인버스 2배, 인버스 3배 순서다. 상품이 없으면 null
+         */
+        LeverageRow: {
+            /** Etfs */
+            etfs: (components["schemas"]["LeverageEtf"] | null)[];
+            /** Name */
+            name: string;
+            /** Note */
+            note: string | null;
+        };
+        /** LoggedOut */
+        LoggedOut: {
+            /** Redirect To */
+            redirect_to: string;
+        };
         /** MacdLines */
         MacdLines: {
             /** Fast */
@@ -731,6 +2093,35 @@ export interface components {
             signal_line: (number | null)[];
             /** Slow */
             slow: number;
+        };
+        /** MarketMoves */
+        MarketMoves: {
+            /** Advancing */
+            advancing: number;
+            /** Declining */
+            declining: number;
+            /**
+             * Market
+             * @enum {string}
+             */
+            market: "KOSPI" | "KOSDAQ";
+            /**
+             * Plunged
+             * @description 29% 이상 내린 종목
+             */
+            plunged: number;
+            /**
+             * Surged
+             * @description 29% 이상 오른 종목. 상한가와, 제한이 없는 상장 첫날·정리매매가 여기에 든다
+             */
+            surged: number;
+            /**
+             * Turnover
+             * @description 거래대금(원)
+             */
+            turnover: number;
+            /** Unchanged */
+            unchanged: number;
         };
         /** MarketOverview */
         MarketOverview: {
@@ -762,6 +2153,52 @@ export interface components {
             source: string;
             /** Week Ago */
             week_ago: number;
+        };
+        /** Me */
+        Me: {
+            /** Login Enabled */
+            login_enabled: boolean;
+            user: components["schemas"]["Account"] | null;
+        };
+        /**
+         * MinuteBar
+         * @description 분봉 하나(ADR 0051)
+         */
+        MinuteBar: {
+            /** C */
+            c: number;
+            /** H */
+            h: number;
+            /** L */
+            l: number;
+            /** O */
+            o: number;
+            /**
+             * T
+             * Format: date-time
+             * @description 봉이 시작한 시각. 거래소의 시차가 붙어 있다
+             */
+            t: string;
+            /**
+             * V
+             * @description 모르면 null
+             */
+            v: number | null;
+        };
+        /** MinuteChart */
+        MinuteChart: {
+            /**
+             * Bars
+             * @description 오래된 것부터. 정규장만 있고 배당은 반영하지 않았다. 최근 거래가 없으면 빈다
+             */
+            bars: components["schemas"]["MinuteBar"][];
+            /**
+             * Minutes
+             * @description 봉 하나의 길이(분)
+             */
+            minutes: number;
+            /** Source */
+            source: string;
         };
         /**
          * MonthSummary
@@ -800,6 +2237,108 @@ export interface components {
              */
             years: components["schemas"]["YearReturns"][];
         };
+        /** MyPrice */
+        MyPrice: {
+            /** Alert */
+            alert?: ("open" | "closed") | null;
+            /** From */
+            from?: number | null;
+            /** Memo */
+            memo: string;
+            /** Price */
+            price: number;
+        };
+        MyPrices: {
+            [key: string]: components["schemas"]["MyPrice"][];
+        };
+        /** NewComment */
+        NewComment: {
+            /** Body */
+            body: string;
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
+        };
+        /** NewPost */
+        NewPost: {
+            /** Body */
+            body: string;
+            /** Symbol */
+            symbol?: string | null;
+            /** Title */
+            title: string;
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
+        };
+        /** NewReport */
+        NewReport: {
+            reason: components["schemas"]["Reason"];
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
+        };
+        /**
+         * NewVisit
+         * @description 화면(frontend/src/lib/visits.ts)이 보낸다. 유입은 호스트나 utm_source 만 받는다
+         */
+        NewVisit: {
+            path: components["schemas"]["Page"];
+            /** Source */
+            source?: string | null;
+            /** Symbol */
+            symbol?: string | null;
+        };
+        /** NewVote */
+        NewVote: {
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
+            /**
+             * Value
+             * @enum {integer}
+             */
+            value: -1 | 0 | 1;
+        };
+        /** News */
+        News: {
+            /**
+             * Items
+             * @description 제공처가 준 차례 그대로. 바꾸거나 빼지 않는다
+             */
+            items: components["schemas"]["NewsItem"][];
+            /**
+             * Query
+             * @description 찾은 말. 같은 이름의 다른 것이 섞일 수 있어 화면에 적는다
+             */
+            query: string;
+            /** Source */
+            source: string;
+        };
+        /**
+         * NewsItem
+         * @description 뉴스 검색 결과 하나(ADR 0050)
+         */
+        NewsItem: {
+            /**
+             * At
+             * Format: date-time
+             * @description 제공처에 올라온 시각
+             */
+            at: string;
+            /** Title */
+            title: string;
+            /** Url */
+            url: string;
+        };
         /** NextEarnings */
         NextEarnings: {
             /**
@@ -818,12 +2357,20 @@ export interface components {
              */
             estimated: boolean;
         };
+        Notes: {
+            [key: string]: string;
+        };
         /** OverviewGroup */
         OverviewGroup: {
             /** Items */
             items: components["schemas"]["OverviewItem"][];
             /** Name */
             name: string;
+            /**
+             * Note
+             * @description 처음 보는 사람을 위한 설명
+             */
+            note: string | null;
         };
         /**
          * OverviewItem
@@ -846,7 +2393,8 @@ export interface components {
         /**
          * OverviewQuote
          * @description change 는 전 거래일 종가 대비 등락폭(등락률에서 계산), change_rate 는 비율(0.01 = 1%). 등락을 모르면 둘 다 null.
-         *     금리는 등락률이 뜻이 없어 change 만 있을 수 있다. at 이 날짜뿐이면 하루 한 번 나오는 값이다
+         *     금리는 등락률이 뜻이 없어 change 만 있을 수 있다. at 이 날짜뿐이면 하루 한 번 나오는 값이다.
+         *     session 과 extended 의 뜻은 Quote 와 같다
          */
         OverviewQuote: {
             /** At */
@@ -855,9 +2403,18 @@ export interface components {
             change: number | null;
             /** Change Rate */
             change_rate: number | null;
+            extended?: components["schemas"]["ExtendedQuote"] | null;
             /** Price */
             price: number;
+            /** Session */
+            session?: ("pre" | "regular" | "post" | "closed") | null;
         };
+        /**
+         * Page
+         * @description 세는 화면. 화면을 더하고 여기에 빠뜨리면 frontend/src/app/admin/names.test.ts 가 실패한다
+         * @enum {string}
+         */
+        Page: "/" | "/chart" | "/compare" | "/sectors" | "/ranking" | "/calendar" | "/risk" | "/community" | "/community/post" | "/community/write" | "/about" | "/privacy" | "기타";
         /** PairCorrelation */
         PairCorrelation: {
             /** A */
@@ -950,6 +2507,83 @@ export interface components {
             start_date: string;
         };
         /**
+         * PolicyRate
+         * @description 하루의 연방기금 목표 범위(low~high)와 실제로 거래된 실효금리. 모두 %(ADR 0040)
+         */
+        PolicyRate: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Effective */
+            effective: number;
+            /** High */
+            high: number;
+            /** Low */
+            low: number;
+        };
+        /** PostDetail */
+        PostDetail: {
+            /** Body */
+            body: string;
+            /** Can Delete */
+            can_delete: boolean;
+            /** Id */
+            id: number;
+            /** Mine */
+            mine: boolean;
+            /** My Vote */
+            my_vote: number;
+            post: components["schemas"]["PostSummary"] | null;
+            state: components["schemas"]["State"];
+        };
+        /** PostPage */
+        PostPage: {
+            /** Items */
+            items: components["schemas"]["PostSummary"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
+        /** PostSummary */
+        PostSummary: {
+            author: components["schemas"]["Author"];
+            /** Comments */
+            comments: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Dislikes */
+            dislikes: number;
+            /** Id */
+            id: number;
+            /** Likes */
+            likes: number;
+            /** Symbol */
+            symbol: string | null;
+            /** Title */
+            title: string;
+            /** Views */
+            views: number;
+        };
+        /**
+         * PressRelease
+         * @description 연준 보도자료. title 은 영어 원문이다
+         */
+        PressRelease: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Title */
+            title: string;
+            /** Url */
+            url: string;
+        };
+        /**
          * PriceLineOut
          * @description 금액선 하나(수평선). 날짜는 거래소 현지 날짜다. 종류에 해당하지 않는 값은 null 이다.
          *
@@ -1007,6 +2641,255 @@ export interface components {
              */
             valid_from: string;
         };
+        /** PushInfo */
+        PushInfo: {
+            /**
+             * Public Key
+             * @description 브라우저가 등록할 때 쓰는 서버의 공개키
+             */
+            public_key: string;
+        };
+        /** RankedStock */
+        RankedStock: {
+            /**
+             * Change Rate
+             * @description 전 거래일 종가 대비. 0.01 = 1%
+             */
+            change_rate: number | null;
+            /** Code */
+            code: string;
+            /** Name */
+            name: string;
+            /**
+             * Others
+             * @description 시가총액 순위에서 한 줄로 합친 같은 회사의 다른 종목
+             */
+            others: string[];
+            /** Price */
+            price: number;
+            /** Rank */
+            rank: number;
+            /**
+             * Value
+             * @description 순위를 매긴 값: 주, 또는 그 시장의 통화로 된 금액
+             */
+            value: number;
+        };
+        /** Ranking */
+        Ranking: {
+            /**
+             * At
+             * @description 가장 최근 시세의 시각. 날짜뿐이면 하루 한 번 나오는 값
+             */
+            at: string;
+            /**
+             * By
+             * @enum {string}
+             */
+            by: "volume" | "turnover" | "market_cap";
+            /**
+             * Currency
+             * @enum {string}
+             */
+            currency: "USD" | "KRW";
+            /**
+             * Items
+             * @description 100위까지
+             */
+            items: components["schemas"]["RankedStock"][];
+            /**
+             * Market
+             * @enum {string}
+             */
+            market: "us" | "kr";
+            /** Source */
+            source: string;
+            /**
+             * Stale
+             * @description 새로 받지 못해 마지막으로 받은 값을 준다
+             */
+            stale: boolean;
+        };
+        /**
+         * RateDecision
+         * @description 목표 범위(low~high)와 change_bp 는 결정이 실효금리 자료에 나온 뒤에 안다. 0 은 동결, 양수는 인상
+         */
+        RateDecision: {
+            /** Change Bp */
+            change_bp: number;
+            /**
+             * Decided On
+             * Format: date
+             * @description 미국 동부 날짜
+             */
+            decided_on: string;
+            /** High */
+            high: number;
+            /** Low */
+            low: number;
+            /** Previous High */
+            previous_high: number;
+            /** Previous Low */
+            previous_low: number;
+        };
+        /** RateOutcome */
+        RateOutcome: {
+            /**
+             * Change Bp
+             * @description 0 은 동결, 양수는 인상
+             */
+            change_bp: number;
+            /**
+             * Probability
+             * @description 0.05 단위로 반올림했다. 1 은 확실하다는 뜻이 아니다
+             */
+            probability: number;
+        };
+        /**
+         * RateOutlook
+         * @description 다음 금리 결정의 어림 확률. 선물 가격으로 직접 계산한 참고값이고 CME FedWatch 가 아니다
+         */
+        RateOutlook: {
+            /**
+             * After
+             * @description 선물이 가리키는 회의 뒤 평균 금리(%)
+             */
+            after: number;
+            /**
+             * At
+             * Format: date-time
+             * @description 쓴 선물 시세 가운데 가장 이른 시각
+             */
+            at: string;
+            /**
+             * Before
+             * @description 회의 전 금리(%)
+             */
+            before: number;
+            /** Contracts */
+            contracts: string[];
+            /** Outcomes */
+            outcomes: components["schemas"]["RateOutcome"][];
+        };
+        /** Reading */
+        Reading: {
+            /**
+             * Period
+             * Format: date
+             * @description 기준 달이나 분기의 첫날
+             */
+            period: string;
+            /**
+             * Value
+             * @description 견줄 기간의 값이 없으면 null
+             */
+            value: number | null;
+        };
+        /**
+         * Reason
+         * @enum {string}
+         */
+        Reason: "spam" | "abuse" | "manipulation" | "privacy" | "other";
+        /** RecentFiling */
+        RecentFiling: {
+            /** Code */
+            code: string;
+            /**
+             * Count
+             * @description 지분 보고처럼 여러 사람이 같은 제목으로 내는 것을 묶은 수
+             */
+            count: number;
+            /** @description 묶은 것 가운데 마지막에 낸 것 */
+            filing: components["schemas"]["Filing"];
+        };
+        /** RecentFilings */
+        RecentFilings: {
+            /**
+             * Days
+             * @description 오늘부터 며칠 전까지인지
+             */
+            days: number;
+            /**
+             * Failed
+             * @description 받지 못한 종목의 수
+             */
+            failed: number;
+            /**
+             * Items
+             * @description 최근 것부터
+             */
+            items: components["schemas"]["RecentFiling"][];
+            /** Source */
+            source: string;
+        };
+        /**
+         * Refusal
+         * @enum {string}
+         */
+        Refusal: "read_only" | "too_new" | "banned" | "too_fast" | "own" | "not_yours";
+        /** RefusalAnswer */
+        RefusalAnswer: {
+            detail: components["schemas"]["Refusal"];
+        };
+        /** ReleaseDate */
+        ReleaseDate: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Name */
+            name: string;
+        };
+        /** ReportedItem */
+        ReportedItem: {
+            /** Banned */
+            banned: boolean;
+            /** Body */
+            body: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Hidden */
+            hidden: boolean;
+            /** Id */
+            id: number;
+            /** Nickname */
+            nickname: string;
+            /** Post Id */
+            post_id: number;
+            /** Reasons */
+            reasons: {
+                [key: string]: number;
+            };
+            target: components["schemas"]["Target"];
+            /** Title */
+            title: string;
+        };
+        /** Resolution */
+        Resolution: {
+            /**
+             * Ban
+             * @default false
+             */
+            ban: boolean;
+            /** Remove */
+            remove: boolean;
+        };
+        /**
+         * Results
+         * @description 한 기간에 번 것. 모르는 값은 None. 은행과 보험처럼 매출이 없는 회사도 있다
+         */
+        Results: {
+            /** Net */
+            net: number | null;
+            /** Operating */
+            operating: number | null;
+            /** Revenue */
+            revenue: number | null;
+        };
         /** ReturnPoint */
         ReturnPoint: {
             /**
@@ -1038,6 +2921,24 @@ export interface components {
             /** Version */
             version: number;
         };
+        /** Sale */
+        Sale: {
+            /** Code */
+            code: string;
+            /** Cost */
+            cost: number;
+            /** Date */
+            date: string;
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Price */
+            price: number;
+            /** Quantity */
+            quantity: number;
+        };
+        Sales: components["schemas"]["Sale"][];
         /** ScheduledEarnings */
         ScheduledEarnings: {
             /** Code */
@@ -1049,6 +2950,31 @@ export interface components {
             failed: boolean;
             /** @description 발표일이 없거나 받지 못했으면 null */
             next: components["schemas"]["NextEarnings"] | null;
+        };
+        /** SectorIndex */
+        SectorIndex: {
+            /**
+             * Change Rate
+             * @description 전 거래일 종가 대비(0.01 = 1%). 모르면 null
+             */
+            change_rate: number | null;
+            /** Name */
+            name: string;
+        };
+        /**
+         * SectorIndexes
+         * @description S&P 500 의 11개 업종지수. 많이 오른 순
+         */
+        SectorIndexes: {
+            /** Items */
+            items: components["schemas"]["SectorIndex"][];
+            /**
+             * Quoted At
+             * @description change_rate 가운데 가장 최근 시각
+             */
+            quoted_at: string | null;
+            /** Source */
+            source: string;
         };
         /** SentimentFactor */
         SentimentFactor: {
@@ -1071,6 +2997,64 @@ export interface components {
             value: number;
         };
         /**
+         * Share
+         * @description total 은 계산할 수 있던 종목 수. 상장한 지 얼마 안 된 종목은 빠진다
+         */
+        Share: {
+            /** Count */
+            count: number;
+            /** Total */
+            total: number;
+        };
+        /**
+         * Sort
+         * @enum {string}
+         */
+        Sort: "latest" | "likes" | "views";
+        /**
+         * Span
+         * @enum {string}
+         */
+        Span: "1d" | "5d" | "1mo";
+        /**
+         * Standing
+         * @description 거리는 0.1 = 10% 위. 봉이 모자라면 null
+         */
+        Standing: {
+            /**
+             * As Of
+             * Format: date
+             * @description 계산에 쓴 마지막 봉의 날. 장중이면 지금까지의 값이다
+             */
+            as_of: string;
+            /**
+             * From High
+             * @description 52주 최고가까지. 상장한 지 1년이 안 되면 상장한 뒤의 최고가
+             */
+            from_high: number | null;
+            /** From Ma20 */
+            from_ma20: number | null;
+            /** From Ma60 */
+            from_ma60: number | null;
+            /**
+             * Rsi
+             * @description RSI(14)
+             */
+            rsi: number | null;
+        };
+        /** Standings */
+        Standings: {
+            /** Items */
+            items: components["schemas"]["SymbolStanding"][];
+            /** Source */
+            source: string;
+        };
+        /**
+         * State
+         * @enum {string}
+         */
+        State: "visible" | "hidden" | "deleted";
+        /**
          * StochasticLines
          * @description Slow 스토캐스틱. period 는 %K 창, smooth 는 %K 평활, signal 은 %D 기간
          */
@@ -1085,6 +3069,21 @@ export interface components {
             signal: number;
             /** Smooth */
             smooth: number;
+        };
+        /**
+         * Subscribe
+         * @description PushSubscription.toJSON() 의 endpoint 와 keys
+         */
+        Subscribe: {
+            /** Endpoint */
+            endpoint: string;
+            keys: components["schemas"]["Keys"];
+            /**
+             * User Id
+             * Format: uuid
+             * @description 화면이 아는 사람
+             */
+            user_id: string;
         };
         /**
          * SwingOut
@@ -1130,12 +3129,60 @@ export interface components {
             name: string;
         };
         /**
+         * SymbolProfile
+         * @description 모르는 값은 null 이다
+         */
+        SymbolProfile: {
+            /** At */
+            at: string;
+            /** Code */
+            code: string;
+            /**
+             * Currency
+             * @enum {string}
+             */
+            currency: "USD" | "KRW";
+            /** Market Cap */
+            market_cap: number | null;
+            /**
+             * Market Cap Rank
+             * @description 미국은 회사, 국내는 종목마다 센다
+             */
+            market_cap_rank: number | null;
+            /**
+             * Outside
+             * @description 이 순위 밖이다. 순위를 모르면 둘 다 null
+             */
+            outside: number | null;
+            /** Pbr */
+            pbr: number | null;
+            /**
+             * Per
+             * @description 최근 12개월 이익 기준. 적자면 null
+             */
+            per: number | null;
+            /**
+             * Shares
+             * @description 그 종목의 상장주식수
+             */
+            shares: number | null;
+            /** Source */
+            source: string;
+            /** Stale */
+            stale: boolean;
+        };
+        /**
          * SymbolQuote
          * @description quote 가 null 이면 없는 종목이거나 이번에 받지 못했다
          */
         SymbolQuote: {
             /** Code */
             code: string;
+            /**
+             * Day
+             * @description 그 값의 거래소 현지 날짜. 일봉의 날짜와 견준다
+             */
+            day: string | null;
             quote: components["schemas"]["OverviewQuote"] | null;
             /**
              * Unit
@@ -1150,6 +3197,23 @@ export interface components {
             /** Source */
             source: string;
         };
+        /** SymbolStanding */
+        SymbolStanding: {
+            /** Code */
+            code: string;
+            /**
+             * Failed
+             * @description 새로 받지 못했다. standing 은 마지막으로 받은 값이다
+             */
+            failed: boolean;
+            /** @description 모르거나 오래 거래가 없으면 null */
+            standing: components["schemas"]["Standing"] | null;
+        };
+        /**
+         * Target
+         * @enum {string}
+         */
+        Target: "post" | "comment";
         /**
          * TradeOut
          * @description 묶음 하나. reason: take 익절, stop 손절, time 기간 만료, null 보유 중(end_date 의 종가로 평가)
@@ -1220,6 +3284,19 @@ export interface components {
             /** Values */
             values: (number | null)[];
         };
+        /** Unsubscribe */
+        Unsubscribe: {
+            /** Endpoint */
+            endpoint: string;
+        };
+        /** UserDataEntries */
+        UserDataEntries: {
+            holdings: components["schemas"]["Entry_Holdings_"];
+            my_prices: components["schemas"]["Entry_MyPrices_"];
+            notes: components["schemas"]["Entry_Notes_"];
+            sales: components["schemas"]["Entry_Sales_"];
+            watchlist: components["schemas"]["Entry_Watchlist_"];
+        };
         /** ValidationError */
         ValidationError: {
             /** Context */
@@ -1232,6 +3309,72 @@ export interface components {
             msg: string;
             /** Error Type */
             type: string;
+        };
+        /** VisitCount */
+        VisitCount: {
+            /** Count */
+            count: number;
+            /** Key */
+            key: string;
+        };
+        /** VisitDayCount */
+        VisitDayCount: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Views */
+            views: number;
+            /** Visitors */
+            visitors: number;
+        };
+        /** VisitLogEntry */
+        VisitLogEntry: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Browser */
+            browser: string;
+            /** Country */
+            country: string;
+            /** Device */
+            device: string;
+            /** Id */
+            id: number;
+            /**
+             * Ip
+             * Format: ipvanyaddress
+             */
+            ip: string;
+            /** Path */
+            path: string;
+            /** Source */
+            source: string | null;
+        };
+        /** VisitLogPage */
+        VisitLogPage: {
+            /** Items */
+            items: components["schemas"]["VisitLogEntry"][];
+            /** Next Before */
+            next_before: number | null;
+        };
+        /** VisitStats */
+        VisitStats: {
+            /** Daily Limit */
+            daily_limit: number;
+            /** Days */
+            days: components["schemas"]["VisitDayCount"][];
+            /** Top */
+            top: {
+                [key: string]: components["schemas"]["VisitCount"][];
+            };
+            /** Views */
+            views: number;
+            /** Visitors */
+            visitors: number;
         };
         /**
          * VolumeProfileOut
@@ -1262,6 +3405,23 @@ export interface components {
             /** Value Area Share */
             value_area_share: number;
         };
+        /** Votes */
+        Votes: {
+            /** Dislikes */
+            dislikes: number;
+            /** Likes */
+            likes: number;
+            /** My Vote */
+            my_vote: number;
+        };
+        /** WatchItem */
+        WatchItem: {
+            /** Code */
+            code: string;
+            /** Name */
+            name: string;
+        };
+        Watchlist: components["schemas"]["WatchItem"][];
         /** YearDividends */
         YearDividends: {
             /** Amount */
@@ -1311,6 +3471,24 @@ export interface components {
             /** Year */
             year: number;
         };
+        /** @enum {string} */
+        app__services__economy__economy__Period: "month" | "quarter";
+        /**
+         * Period
+         * @description 한 해, 또는 그해 첫날부터 그 분기까지
+         */
+        app__services__market__financials__Period: {
+            /** @description 1년 전 같은 기간보다 늘어난 비율. 0.1 = 10%. 그때 적자였으면 null */
+            growth: components["schemas"]["Results"];
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "q1" | "half" | "q3" | "year";
+            results: components["schemas"]["Results"];
+            /** Year */
+            year: number;
+        };
     };
     responses: never;
     parameters: never;
@@ -1320,6 +3498,1012 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    get_bans_api_admin_community_bans_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ban"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unban_api_admin_community_bans__user_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                origin?: string | null;
+            };
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 로그인하지 않음 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 쓸 수 없음 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RefusalAnswer"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description 너무 자주 씀 */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RefusalAnswer"];
+                };
+            };
+        };
+    };
+    get_reports_api_admin_community_reports_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportedItem"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    resolve_api_admin_community__target_s__target_id__post: {
+        parameters: {
+            query?: never;
+            header?: {
+                origin?: string | null;
+            };
+            path: {
+                target: components["schemas"]["Target"];
+                target_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Resolution"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 로그인하지 않음 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 쓸 수 없음 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RefusalAnswer"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description 너무 자주 씀 */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RefusalAnswer"];
+                };
+            };
+        };
+    };
+    get_visit_logs_api_admin_visit_logs_get: {
+        parameters: {
+            query?: {
+                before?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VisitLogPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_visit_stats_api_admin_visits_get: {
+        parameters: {
+            query?: {
+                days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VisitStats"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    backchannel_logout_api_auth_backchannel_logout_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/x-www-form-urlencoded": components["schemas"]["Body_backchannel_logout_api_auth_backchannel_logout_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description 믿을 수 없는 알림 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    callback_api_auth_callback_get: {
+        parameters: {
+            query?: {
+                code?: string;
+                state?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            303: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_jwks_api_auth_jwks_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    login_api_auth_login_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            303: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    logout_api_auth_logout_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                origin?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoggedOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_me_api_auth_me_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Me"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description DB 장애 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_community_api_community_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommunityInfo"];
+                };
+            };
+            /** @description 없음 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description DB 장애 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_posts_api_community_posts_get: {
+        parameters: {
+            query?: {
+                sort?: components["schemas"]["Sort"];
+                symbol?: string | null;
+                cursor?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PostPage"];
+                };
+            };
+            /** @description 없음 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description DB 장애 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    write_post_api_community_posts_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                origin?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewPost"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Created"];
+                };
+            };
+            /** @description 로그인하지 않음 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 쓸 수 없음 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RefusalAnswer"];
+                };
+            };
+            /** @description 없음 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description 너무 자주 씀 */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RefusalAnswer"];
+                };
+            };
+            /** @description DB 장애 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_post_api_community_posts__post_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                post_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PostDetail"];
+                };
+            };
+            /** @description 없음 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description DB 장애 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_comments_api_community_posts__post_id__comments_get: {
+        parameters: {
+            query?: {
+                after?: number;
+            };
+            header?: never;
+            path: {
+                post_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommentPage"];
+                };
+            };
+            /** @description 없음 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description DB 장애 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    write_comment_api_community_posts__post_id__comments_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                origin?: string | null;
+            };
+            path: {
+                post_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewComment"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Created"];
+                };
+            };
+            /** @description 로그인하지 않음 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 쓸 수 없음 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RefusalAnswer"];
+                };
+            };
+            /** @description 없음 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description 너무 자주 씀 */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RefusalAnswer"];
+                };
+            };
+            /** @description DB 장애 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    view_post_api_community_posts__post_id__view_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                origin?: string | null;
+            };
+            path: {
+                post_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 없음 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description DB 장애 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    vote_api_community_posts__post_id__vote_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                origin?: string | null;
+            };
+            path: {
+                post_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewVote"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Votes"];
+                };
+            };
+            /** @description 로그인하지 않음 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 쓸 수 없음 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RefusalAnswer"];
+                };
+            };
+            /** @description 없음 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description 너무 자주 씀 */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RefusalAnswer"];
+                };
+            };
+            /** @description DB 장애 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    remove_api_community__target_s__target_id__delete: {
+        parameters: {
+            query: {
+                user_id: string;
+            };
+            header?: {
+                origin?: string | null;
+            };
+            path: {
+                target: components["schemas"]["Target"];
+                target_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 로그인하지 않음 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 쓸 수 없음 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RefusalAnswer"];
+                };
+            };
+            /** @description 없음 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description 너무 자주 씀 */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RefusalAnswer"];
+                };
+            };
+            /** @description DB 장애 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    report_api_community__target_s__target_id__reports_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                origin?: string | null;
+            };
+            path: {
+                target: components["schemas"]["Target"];
+                target_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewReport"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 로그인하지 않음 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 쓸 수 없음 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RefusalAnswer"];
+                };
+            };
+            /** @description 없음 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description 너무 자주 씀 */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RefusalAnswer"];
+                };
+            };
+            /** @description DB 장애 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     get_comparison_api_compare_get: {
         parameters: {
             query: {
@@ -1363,6 +4547,26 @@ export interface operations {
             };
         };
     };
+    get_feeds_api_feeds_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeedInfo"];
+                };
+            };
+        };
+    };
     list_formulas_api_formulas_get: {
         parameters: {
             query?: never;
@@ -1379,6 +4583,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FormulaOut"][];
+                };
+            };
+        };
+    };
+    get_breadth_api_market_breadth_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BreadthReport"];
+                };
+            };
+        };
+    };
+    get_calendar_api_market_calendar_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EconomicCalendar"];
                 };
             };
         };
@@ -1444,6 +4688,137 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+        };
+    };
+    get_etfs_api_market_etfs_get: {
+        parameters: {
+            query: {
+                group: "index" | "sector" | "industry" | "theme" | "dividend" | "bond" | "commodity" | "country" | "domestic";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EtfGroup"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_recent_filings_api_market_filings_get: {
+        parameters: {
+            query: {
+                /** @description 쉼표로 이은 종목 코드 */
+                codes: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecentFilings"];
+                };
+            };
+            /** @description 키가 없어 꺼져 있거나 없는 종목 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_korea_breadth_api_market_korea_breadth_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KoreaBreadth"];
+                };
+            };
+            /** @description 시세 제공처 장애 */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 국내 자료를 받을 인증키가 없다 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_leverage_api_market_leverage_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Leverage"];
+                };
+            };
+            /** @description 시세 제공처 장애 */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -1513,9 +4888,104 @@ export interface operations {
             };
         };
     };
-    get_sentiment_api_market_sentiment_get: {
+    get_ranking_api_market_ranking_get: {
+        parameters: {
+            query: {
+                market: "us" | "kr";
+                by: "volume" | "turnover" | "market_cap";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ranking"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description 시세 제공처 장애 */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 국내 자료를 받을 인증키가 없다 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_rates_api_market_rates_get: {
         parameters: {
             query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FedRates"];
+                };
+            };
+        };
+    };
+    get_sectors_api_market_sectors_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SectorIndexes"];
+                };
+            };
+            /** @description 시세 제공처 장애 */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_sentiment_api_market_sentiment_get: {
+        parameters: {
+            query?: {
+                market?: "us" | "kr";
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -1531,12 +5001,53 @@ export interface operations {
                     "application/json": components["schemas"]["MarketSentiment"];
                 };
             };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
             /** @description 시세 제공처 장애 */
             502: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    get_standings_api_market_standings_get: {
+        parameters: {
+            query: {
+                /** @description 시세 코드를 쉼표로. 40개까지 */
+                codes: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Standings"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
     };
@@ -1569,6 +5080,345 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+        };
+    };
+    delete_me_api_me_delete: {
+        parameters: {
+            query: {
+                user_id: string;
+            };
+            header?: {
+                origin?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 로그인하지 않음 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 다른 사이트에서 보낸 요청 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description DB 장애 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_data_api_me_data_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserDataEntries"];
+                };
+            };
+            /** @description 로그인하지 않음 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description DB 장애 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    put_data_api_me_data__kind__put: {
+        parameters: {
+            query?: never;
+            header?: {
+                origin?: string | null;
+            };
+            path: {
+                kind: components["schemas"]["Kind-Input"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Change"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Entry_Any_"];
+                };
+            };
+            /** @description 로그인하지 않음 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 다른 사이트에서 보낸 요청 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 다른 기기가 먼저 바꿨다. 지금 서버의 값 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Entry_Any_"];
+                };
+            };
+            /** @description 너무 큼 */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 모양이 틀림 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description DB 장애 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_push_api_me_push_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PushInfo"];
+                };
+            };
+            /** @description 로그인하지 않음 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 이 서버는 알림을 보내지 않는다 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description DB 장애 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    put_push_api_me_push_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                origin?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Subscribe"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 로그인하지 않음 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 다른 사이트에서 보낸 요청 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 이 서버는 알림을 보내지 않는다 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description DB 장애 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    turn_off_api_me_push_off_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                origin?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Unsubscribe"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 로그인하지 않음 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 다른 사이트에서 보낸 요청 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 이 서버는 알림을 보내지 않는다 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description DB 장애 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -1673,8 +5523,8 @@ export interface operations {
                 from?: string | null;
                 /** @description 끝일(포함). 기본: 오늘 */
                 to?: string | null;
-                /** @description 봉: 1d 일, 1w 주(월요일부터), 1mo 월. 주·월봉의 날짜는 마지막 거래일 */
-                interval?: "1d" | "1w" | "1mo";
+                /** @description 봉: 1d 일, 1w 주(월요일부터), 1mo 월, 1y 년. 주·월·연봉의 날짜는 마지막 거래일 */
+                interval?: "1d" | "1w" | "1mo" | "1y";
                 /** @description 이동평균 기간들(5,20,60,120) */
                 ma?: string | null;
                 /** @description 지수이동평균 기간들(12,26) */
@@ -1857,6 +5707,146 @@ export interface operations {
             };
         };
     };
+    get_filings_api_symbols__code__filings_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 국내 종목(005930.KS) */
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Filings"];
+                };
+            };
+            /** @description 키가 없어 꺼져 있거나 없는 종목 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description 제공처 장애 */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_financials_api_symbols__code__financials_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 국내 종목(005930.KS) */
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Financials"];
+                };
+            };
+            /** @description 키가 없어 꺼져 있거나 없는 종목 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description 제공처 장애 */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_minutes_api_symbols__code__minutes_get: {
+        parameters: {
+            query?: {
+                span?: components["schemas"]["Span"];
+            };
+            header?: never;
+            path: {
+                /** @description 시세 코드(005930.KS, AAPL) */
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MinuteChart"];
+                };
+            };
+            /** @description 없는 종목 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description 시세 제공처 장애 */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     get_monthly_returns_api_symbols__code__monthly_returns_get: {
         parameters: {
             query?: {
@@ -1903,6 +5893,152 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    get_news_api_symbols__code__news_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 시세 코드(005930.KS, AAPL) */
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["News"];
+                };
+            };
+            /** @description 키가 없어 꺼져 있거나 없는 종목 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description 제공처 장애 */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_profile_api_symbols__code__profile_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 시세 코드(005930.KS, AAPL) */
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SymbolProfile"];
+                };
+            };
+            /** @description 국내와 미국의 주식이 아니거나 없는 종목 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description 시세 제공처 장애 */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 국내 자료를 받을 인증키가 없다 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    post_visit_api_visits_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                origin?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewVisit"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 다른 사이트에서 보낸 요청 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 너무 큼 */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
     };

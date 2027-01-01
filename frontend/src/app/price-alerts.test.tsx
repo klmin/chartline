@@ -10,6 +10,7 @@ import { AlertSwitch } from "./chart/alert-switch";
 import { PriceAlerts } from "./price-alerts";
 
 const push = vi.fn();
+vi.mock("./chart/push-switch", () => ({ PushSwitch: () => null })); // push-switch.test.tsx 가 본다
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
 
 let price = 340;

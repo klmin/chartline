@@ -6,11 +6,12 @@ from typing import Any, ClassVar
 import pytest
 
 from app.market.http import ProviderError
-from app.market.yahoo_quotes import MAX_CODES, YahooQuotes, fetch_quotes, to_quotes
+from app.market.yahoo_quotes import MAX_CODES, YahooQuotes, fetch_extended, fetch_quotes, to_quotes
 from app.market.yahoo_session import YahooResponseError
-from app.services.overview import CODES
+from app.services.market.overview import CODES
 
 from .fakes import NO_WAIT
+from .test_session import at, us_meta
 
 
 def row(symbol: str = "^GSPC", **fields: Any) -> dict[str, Any]:
@@ -218,6 +219,162 @@ async def test_month_closes_skips_blank_days_and_broken_rows() -> None:
     source = YahooQuotes(timeout_seconds=1, retry=NO_WAIT, fetch=fetch)
     assert await source.month_closes(["A", "B", "NEW", "C"]) == {"A": [1.0, 2.5], "C": []}
     assert periods == ["1mo"]
+
+
+async def test_yen_is_priced_per_hundred_in_quotes_and_closes() -> None:
+    """등락률은 단위와 상관없다. 다른 환율은 그대로다"""
+
+    def fetch(codes: tuple[str, ...], timeout: float, period: str) -> Any:
+        if period == "1mo":
+            return body(closes("JPYKRW=X", 8.176, 8.141), closes("JPY=X", 162.8))
+        price = {"regularMarketPrice": 8.141, "regularMarketChangePercent": -0.6833}
+        return body(row("JPYKRW=X", **price), row("JPY=X", **price))
+
+    source = YahooQuotes(timeout_seconds=1, retry=NO_WAIT, fetch=fetch)
+    codes = ["JPYKRW=X", "JPY=X"]
+    quotes = await source.quotes(codes)
+
+    assert [quotes[code].price for code in codes] == [814.1, 8.141]
+    assert quotes["JPYKRW=X"].change_rate == pytest.approx(-0.006833)
+    assert await source.month_closes(codes) == {"JPYKRW=X": [817.6, 814.1], "JPY=X": [162.8]}
+
+
+def stock(code: str, traded: str, **fields: Any) -> dict[str, Any]:
+    """2026-12-31 의 구간. traded 는 마지막 정규장 시세의 뉴욕 시각"""
+    fields = {"regularMarketPrice": 100.0, "regularMarketChangePercent": 1.0, **fields}
+    return row(code, **us_meta("2026-12-31"), regularMarketTime=at(traded), **fields)
+
+
+def bars(code: str, *trades: tuple[str, Any]) -> dict[str, Any]:
+    times, closes = [at(time) for time, _ in trades], [price for _, price in trades]
+    quote = {"timestamp": times, "indicators": {"quote": [{"close": closes}]}}
+    return {"symbol": code, "response": [quote]}
+
+
+class Hours:
+    """시각을 정해 두고 시세를 받는다. asked 는 시간외 가격을 물은 종목"""
+
+    def __init__(self, now: str, rows: list[Any], extended: Any = None) -> None:
+        self.asked: list[tuple[str, ...]] = []
+
+        def fetch_extended(codes: tuple[str, ...], timeout: float) -> Any:
+            self.asked.append(codes)
+            if isinstance(extended, Exception):
+                raise extended
+            return extended
+
+        self.codes = [r["symbol"] for r in rows]
+        self.source = YahooQuotes(
+            timeout_seconds=1,
+            retry=NO_WAIT,
+            fetch=lambda codes, timeout, period: body(*rows),
+            fetch_extended=fetch_extended,
+            now=lambda: datetime.fromtimestamp(at(now), UTC),
+        )
+
+    async def quotes(self) -> dict[str, Any]:
+        quotes = await self.source.quotes(self.codes)
+        assert all((q.price, q.change_rate) == (100.0, 0.01) for q in quotes.values())
+        return {
+            code: (q.session, q.extended and (q.extended.price, q.extended.change_rate))
+            for code, q in quotes.items()
+        }
+
+
+YESTERDAY, TODAY = "2026-12-30 16:00:01", "2026-12-31 16:00:01"
+
+
+async def test_pre_market_price_is_kept_apart_from_regular_close() -> None:
+    trades = bars(
+        "NVDA",
+        ("2026-12-30 19:55", 90.0),  # 어제의 애프터마켓
+        ("2026-12-31 04:00", 101.0),
+        ("2026-12-31 08:00", 102.5),
+        ("2026-12-31 08:05", None),
+    )
+    hours = Hours("2026-12-31 08:07", [stock("NVDA", YESTERDAY), row("^GSPC")], body(trades))
+    quote = (await hours.source.quotes(["NVDA", "^GSPC"]))["NVDA"]
+
+    assert hours.asked == [("NVDA",)]  # 지수는 묻지 않는다
+    assert (quote.price, quote.change_rate, quote.session) == (100.0, 0.01, "pre")
+    assert quote.extended is not None
+    assert (quote.extended.price, quote.extended.change_rate) == (102.5, 0.025)
+    assert quote.extended.at.timestamp() == at("2026-12-31 08:00")
+
+
+async def test_after_market_ignores_regular_bars() -> None:
+    trades = bars("NVDA", ("2026-12-31 15:55", 100.2), ("2026-12-31 16:00", 99.0))
+    hours = Hours("2026-12-31 16:03", [stock("NVDA", TODAY)], body(trades))
+    assert await hours.quotes() == {"NVDA": ("post", (99.0, -0.01))}
+
+
+@pytest.mark.parametrize(
+    ("now", "traded", "expected"),
+    [
+        ("2026-12-31 12:00", "2026-12-31 11:59", "regular"),
+        ("2026-12-31 12:00", YESTERDAY, "closed"),  # 휴장일에도 구간은 온다(ADR 0026)
+        ("2026-12-31 20:00", TODAY, "closed"),
+        ("2026-12-31 03:59", YESTERDAY, "closed"),
+    ],
+)
+async def test_no_extended_request_outside_extended_hours(
+    now: str, traded: str, expected: str
+) -> None:
+    hours = Hours(now, [stock("NVDA", traded)])
+    assert await hours.quotes() == {"NVDA": (expected, None)}
+    assert hours.asked == []
+
+
+async def test_no_extended_trade_is_closed() -> None:
+    """휴장일의 프리마켓 시각이거나 거래가 없는 종목. 응답에 없으면 모른다"""
+    rows = [stock("NVDA", YESTERDAY), stock("SPY", YESTERDAY), stock("TLT", YESTERDAY)]
+    no_bars = {"symbol": "SPY", "response": [{"indicators": {"quote": [{}]}}]}
+    received = body(bars("NVDA", ("2026-12-30 16:00", 99.0)), no_bars, None)
+    hours = Hours("2026-12-31 08:00", rows, received)
+    assert await hours.quotes() == {
+        "NVDA": ("closed", None),
+        "SPY": ("closed", None),
+        "TLT": (None, None),
+    }
+
+
+@pytest.mark.parametrize("failure", [YahooResponseError("503"), ProviderError("404"), {}])
+async def test_failed_extended_request_keeps_quotes(failure: Any) -> None:
+    hours = Hours("2026-12-31 08:00", [stock("NVDA", YESTERDAY)], failure)
+    assert await hours.quotes() == {"NVDA": (None, None)}
+
+
+@pytest.mark.parametrize(
+    ("now", "traded"),
+    [
+        ("2026-12-31 08:00", "2026-12-31 07:59"),
+        ("2026-12-31 18:00", "2026-12-31 17:59"),
+    ],
+)
+async def test_current_price_from_extended_hours_is_not_called_a_close(
+    now: str, traded: str
+) -> None:
+    hours = Hours(now, [stock("NVDA", traded)], body(bars("NVDA", (traded, 99.0))))
+    assert await hours.quotes() == {"NVDA": (None, None)}
+    assert hours.asked == []
+
+
+def test_fetch_extended_asks_for_five_minute_bars(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("app.market.yahoo_session.YfData", FakeYfData)
+    monkeypatch.setattr(FakeSession, "seen", [])
+    fetch_extended(("NVDA", "SPY"), 7.0)
+    params = {"symbols": "NVDA,SPY", "range": "1d", "interval": "5m", "includePrePost": "true"}
+    assert [kwargs["params"] for _, kwargs in FakeSession.seen] == [params]
+
+
+@pytest.mark.live
+async def test_live_extended_bars_and_sessions() -> None:
+    """장 구분은 부른 때에 따라 다르다. 봉의 모양과, 국내와 미국 주식에만 구분이 붙는지만 본다"""
+    rows = fetch_extended(("NVDA",), 10)["spark"]["result"]
+    assert rows[0]["response"][0]["meta"]["hasPrePostMarketData"] is True
+    source = YahooQuotes(timeout_seconds=10)
+    quotes = await source.quotes(["NVDA", "005930.KS", "NQ=F", "ES=F", "BTC-USD"])
+    assert {code for code, quote in quotes.items() if quote.session} == {"NVDA", "005930.KS"}
 
 
 @pytest.mark.live

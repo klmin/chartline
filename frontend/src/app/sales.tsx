@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRef, useState } from "react";
 
 import { currencyOf, unitPriceText } from "@/lib/holdings";
+import { useStorageNote } from "@/lib/hooks/use-storage-note";
 import { useStoredValue } from "@/lib/hooks/use-stored-value";
 import {
   addSale,
@@ -17,6 +18,7 @@ import {
 } from "@/lib/sales";
 
 import { Gain } from "./gain";
+import { InfoTitle } from "./info";
 import { SymbolName } from "./symbol-name";
 
 const SHOWN = 10; // 먼저 보이는 수
@@ -28,6 +30,7 @@ export function Sales() {
   const [picked, setPicked] = useState<string>();
   const [all, setAll] = useState(false);
   const title = useRef<HTMLHeadingElement>(null);
+  const note = useStorageNote();
   const list = value ?? [];
   if (list.length === 0 && !removed) return null; // 마지막 것을 지워도 되돌릴 수 있어야 한다
 
@@ -41,9 +44,10 @@ export function Sales() {
   };
   return (
     <section aria-label="판 기록" className="card holdings">
-      <h2 ref={title} tabIndex={-1}>
-        판 기록
-      </h2>
+      <InfoTitle title="판 기록" titleRef={title}>
+        종목 차트의 &quot;보유&quot;에서 &quot;팔았어요&quot;를 누르면 남습니다. {note.kept} 손익은
+        산 평균 가격으로 세고 수수료·세금·배당은 넣지 않아, 세금 신고에 쓸 금액과 다릅니다.
+      </InfoTitle>
       {year && (
         <>
           <label>
@@ -136,16 +140,13 @@ export function Sales() {
         </p>
       )}
       {!saved && (
-        <p role="alert">판 기록을 저장하지 못했습니다. 이 탭을 닫으면 바뀐 것이 사라집니다.</p>
+        <p role="alert">
+          판 기록을 저장하지 못했습니다. 이 탭을 닫으면 바뀐 것이 사라질 수 있습니다.
+        </p>
       )}
       {items.some(({ code }) => !currencyOf(code)) && (
         <p>통화를 알 수 없는 종목은 합계에 넣지 않았습니다.</p>
       )}
-      <p className="muted">
-        종목 차트의 &quot;보유&quot;에서 &quot;팔았어요&quot;를 누르면 남습니다. 지금 쓰는
-        브라우저나 앱에만 저장하고 서버로 보내지 않습니다. 손익은 산 평균 가격으로 세고
-        수수료·세금·배당은 넣지 않아, 세금 신고에 쓸 금액과 다릅니다.
-      </p>
     </section>
   );
 }
