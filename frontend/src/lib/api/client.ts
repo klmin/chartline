@@ -4,6 +4,8 @@ export class ApiError extends Error {
   constructor(
     readonly status: number,
     message: string,
+    /** 서버가 적은 까닭. 화면에 그대로 보이지 않고 갈래를 나누는 데만 쓴다 */
+    readonly detail?: unknown,
   ) {
     super(message);
     this.name = "ApiError";
@@ -23,8 +25,8 @@ export async function apiGet<T>(path: string, query: Query = {}, signal?: AbortS
   return (await response.json()) as T;
 }
 
-const failed = ({ status }: Response) =>
-  new ApiError(status, `요청이 실패했습니다(HTTP ${status})`);
+const failed = ({ status }: Response, detail?: unknown) =>
+  new ApiError(status, `요청이 실패했습니다(HTTP ${status})`, detail);
 
 async function request(url: string | URL, init: RequestInit): Promise<Response> {
   try {
@@ -49,7 +51,10 @@ export async function apiSend<T>(
     headers: { Accept: "application/json", "Content-Type": "application/json" },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
-  if (!response.ok && response.status !== accept) throw failed(response);
+  if (!response.ok && response.status !== accept) {
+    const answer: unknown = await response.json().catch(() => undefined);
+    throw failed(response, (answer as { detail?: unknown } | undefined)?.detail);
+  }
   const text = await response.text().catch(() => {
     throw new ApiError(0, "서버의 답을 끝까지 받지 못했습니다");
   });

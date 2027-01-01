@@ -351,7 +351,7 @@ export interface paths {
         post?: never;
         /**
          * Remove
-         * @description 쓴 사람과 관리자만 지운다
+         * @description 쓴 사람과 관리자만 지운다. user_id 는 화면에 보이던 사람
          */
         delete: operations["remove_api_community__target_s__target_id__delete"];
         options?: never;
@@ -1886,6 +1886,11 @@ export interface components {
         /** NewReport */
         NewReport: {
             reason: components["schemas"]["Reason"];
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
         };
         /**
          * NewVisit
@@ -1900,6 +1905,11 @@ export interface components {
         };
         /** NewVote */
         NewVote: {
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
             /**
              * Value
              * @enum {integer}
@@ -1981,7 +1991,7 @@ export interface components {
          * @description 세는 화면. 화면을 더하고 여기에 빠뜨리면 frontend/src/app/admin/names.test.ts 가 실패한다
          * @enum {string}
          */
-        Page: "/" | "/chart" | "/compare" | "/sectors" | "/ranking" | "/calendar" | "/risk" | "/about" | "/privacy" | "기타";
+        Page: "/" | "/chart" | "/compare" | "/sectors" | "/ranking" | "/calendar" | "/risk" | "/community" | "/community/post" | "/community/write" | "/about" | "/privacy" | "기타";
         /** PairCorrelation */
         PairCorrelation: {
             /** A */
@@ -3787,7 +3797,9 @@ export interface operations {
     };
     remove_api_community__target_s__target_id__delete: {
         parameters: {
-            query?: never;
+            query: {
+                user_id: string;
+            };
             header?: {
                 origin?: string | null;
             };
