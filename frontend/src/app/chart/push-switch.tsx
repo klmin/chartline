@@ -4,13 +4,34 @@ import { useState } from "react";
 import { meQuery } from "@/lib/api/account";
 import { pushQuery } from "@/lib/api/push";
 import { useStoredValue } from "@/lib/hooks/use-stored-value";
-import { pushOwner, pushSupport, startPush, stopPush } from "@/lib/push";
+import {
+  pushOwner,
+  pushSupport,
+  type PushTopic,
+  pushTopics,
+  startPush,
+  stopPush,
+  stopTopic,
+} from "@/lib/push";
 
-/** 앱을 꺼도 오는 알림을 이 기기에서 켜고 끈다(ADR 0053). 로그인을 쓰지 않는 서버에서는 보이지 않는다 */
-export function PushSwitch() {
+const TOPICS: Record<PushTopic, { label: string; meaning: string }> = {
+  prices: {
+    label: "꺼 놔도 알리기",
+    meaning:
+      "앱을 닫아도 이 기기로 알립니다. 서버가 1분마다, 장이 끝난 동안에는 5분마다 확인하며 시세가 늦은 만큼 알림도 늦습니다. 잠깐 닿았다 돌아온 것은 놓칠 수 있습니다. 로그아웃하면 꺼집니다.",
+  },
+  schedule: {
+    label: "내 종목 일정 미리 알리기",
+    meaning:
+      "관심종목과 보유 종목의 실적 발표와 배당락일을 그 전 거래일 아침 8시 30분쯤 이 기기로 알립니다. 배당락일은 알림이 온 날 장이 끝나기 전까지 사면 배당을 받습니다(미국은 그날 밤 장). 국내 종목의 배당락일은 미리 알 수 없을 때가 많아 빠질 수 있고, 한국과 미국이 아닌 종목은 실적 발표만 알립니다. 로그아웃하면 꺼집니다.",
+  },
+};
+
+/** 앱을 꺼도 오는 알림을 이 기기에서 켜고 끈다(ADR 0053, 0061). 로그인을 쓰지 않는 서버에서는 보이지 않는다 */
+export function PushSwitch({ topic }: { topic: PushTopic }) {
   const { data: me } = useQuery({ ...meQuery, staleTime: Infinity });
   if (!me?.login_enabled) return null;
-  return me.user ? <Switch userId={me.user.id} /> : <SignedOut />;
+  return me.user ? <Switch userId={me.user.id} topic={topic} /> : <SignedOut />;
 }
 
 /** 로그인이 기간이 지나 끝나도 알림은 이어진다. 누구든 이 브라우저에서 끌 수 있어야 한다 */
@@ -29,12 +50,14 @@ function SignedOut() {
   );
 }
 
-function Switch({ userId }: { userId: string }) {
+function Switch({ userId, topic }: { userId: string; topic: PushTopic }) {
   const { data: info } = useQuery(pushQuery(userId));
   const { value: owner } = useStoredValue(pushOwner);
+  const { value: topics } = useStoredValue(pushTopics);
+  const { label, meaning } = TOPICS[topic];
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string>();
-  const on = owner === userId;
+  const on = owner === userId && topics?.[topic] === true;
   const support = pushSupport();
   if (!info || support === "no") return null;
   if (support === "install")
@@ -49,8 +72,8 @@ function Switch({ userId }: { userId: string }) {
     setBusy(true);
     setProblem(undefined);
     try {
-      if (on) await stopPush();
-      else if (!(await startPush(userId)))
+      if (on) await stopTopic(userId, topic);
+      else if (!(await startPush(userId, topic)))
         setProblem("알림을 허락하지 않아 켜지 못했습니다. 브라우저 설정에서 허락해 주세요.");
     } catch {
       setProblem(`알림을 ${on ? "끄지" : "켜지"} 못했습니다. 잠시 뒤 다시 시도하세요.`);
@@ -67,15 +90,9 @@ function Switch({ userId }: { userId: string }) {
         disabled={busy}
         onClick={() => void toggle()}
       >
-        꺼 놔도 알리기
+        {label}
       </button>
-      {on && (
-        <p className="muted">
-          앱을 닫아도 이 기기로 알립니다. 서버가 1분마다, 장이 끝난 동안에는 5분마다 확인하며 시세가
-          늦은 만큼 알림도 늦습니다. 잠깐 닿았다 돌아온 것은 놓칠 수 있습니다. 로그아웃하면
-          꺼집니다.
-        </p>
-      )}
+      {on && <p className="muted">{meaning}</p>}
       {problem && <p role="alert">{problem}</p>}
     </>
   );

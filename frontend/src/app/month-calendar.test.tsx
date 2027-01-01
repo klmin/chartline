@@ -193,3 +193,15 @@ it("고른 날의 일정을 내 캘린더에 담고, 지난 날과 빈 날에는
   }
   handed.mockRestore();
 });
+
+it("관심종목이 없어도 일정 알림을 켜고 끄는 곳이 있다", async () => {
+  // 로그인한 사람을 물으면 로그인하지 않았다고 답한다
+  const codes = vi.mocked(fetch).getMockImplementation()!;
+  vi.mocked(fetch).mockImplementation(async (input, init) =>
+    String(input).endsWith("/api/auth/me")
+      ? Response.json({ login_enabled: true, user: null })
+      : codes(input, init),
+  );
+  show();
+  await screen.findByText(/로그인하면 앱을 꺼도 오는 알림/);
+});

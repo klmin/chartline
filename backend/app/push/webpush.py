@@ -35,7 +35,7 @@ PUSH_HOSTS = re.compile(
 PRINTABLE = re.compile(r"[!-~]+")
 CURVE = ec.SECP256R1()
 RECORD_BYTES = 4096
-KEEP_SECONDS = 6 * 3600  # 기기가 꺼져 있으면 푸시 서버가 이만큼 들고 있는다
+KEEP_SECONDS = 6 * 3600  # 더 늦게 온 가격 알림은 뜻이 없다
 SEND_SECONDS = 10.0  # 연결부터 답까지
 TOKEN_SECONDS = 12 * 3600  # 푸시 서버는 24시간까지 받는다
 
@@ -124,7 +124,8 @@ class Target:
 class Sent(Enum):
     OK = auto()
     GONE = auto()  # 사용자가 껐거나 브라우저를 지웠다
-    FAILED = auto()
+    FAILED = auto()  # 잠깐의 일이라 다시 보내 볼 만하다
+    REFUSED = auto()  # 키나 내용이 틀렸다. 다시 보내도 같다
 
 
 class WebPush:
@@ -139,8 +140,8 @@ class WebPush:
     def public_key(self) -> str:
         return self._key.public
 
-    async def send(self, target: Target, message: dict[str, Any]) -> Sent:
-        """다시 보내지 않는다. 늦게 온 가격 알림은 뜻이 없다"""
+    async def send(self, target: Target, message: dict[str, Any], keep: int = KEEP_SECONDS) -> Sent:
+        """다시 보내지 않는다. 기기가 꺼져 있으면 푸시 서버가 keep 초 동안 들고 있는다"""
         body = encrypt(json.dumps(message, ensure_ascii=False).encode(), target.p256dh, target.auth)
         try:
             async with asyncio.timeout(SEND_SECONDS):
@@ -151,7 +152,7 @@ class WebPush:
                         "Authorization": self._key.authorization(target.endpoint, self._clock()),
                         "Content-Encoding": "aes128gcm",
                         "Content-Type": "application/octet-stream",
-                        "TTL": str(KEEP_SECONDS),
+                        "TTL": str(keep),
                         "Urgency": "high",
                     },
                     follow_redirects=False,
@@ -160,4 +161,7 @@ class WebPush:
             return Sent.FAILED
         if response.status_code in (404, 410):
             return Sent.GONE
-        return Sent.OK if response.is_success else Sent.FAILED
+        if response.is_success:
+            return Sent.OK
+        again = response.is_server_error or response.status_code == 429
+        return Sent.FAILED if again else Sent.REFUSED

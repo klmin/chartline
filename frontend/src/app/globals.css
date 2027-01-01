@@ -1777,6 +1777,10 @@ main:not(.home) > .symbol-search {
   --kind: light-dark(#c76a00, #ffd43b);
 }
 
+.schedule-push {
+  margin-top: 16px;
+}
+
 .month-bar {
   display: flex;
   flex-wrap: wrap;

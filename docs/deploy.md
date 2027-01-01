@@ -81,6 +81,12 @@ gcloud compute backend-services get-health chartline-api --global
 cd ~/chartline/deploy/gcp && git pull && ./release.sh ghcr.io/klmin/chartline:<커밋>
 ```
 
+일정 알림(ADR 0061)보다 앞의 커밋으로 되돌리면 옛 API 가 일정만 켠 기기에도 가격 알림을 보낸다. API 를 되돌린 바로 뒤에 그 기기를 지우고 화면도 되돌린다. 일정만 켰던 사람이 다시 열면 가격 알림으로 켜진다
+
+```bash
+gcloud compute ssh chartline --zone=asia-northeast3-a --tunnel-through-iap --command='sudo docker exec chartline-db psql -U chartline -c "delete from push_subscriptions where not prices"'
+```
+
 **화면 되돌리기.** 되돌리는 PR 을 머지한다
 
 **금리 확률 끄기.** [설정](#설정과-키)에 `FED_OUTLOOK_ENABLED=false` 를 넣는다. 다음 회의의 확률만 빠지고 선물 시세를 받지 않는다(ADR 0040)
@@ -147,11 +153,11 @@ curl -s https://chart.klmin.dev/api/auth/me
 gcloud compute ssh chartline --zone=asia-northeast3-a --tunnel-through-iap --command='sudo docker exec chartline-db psql -U chartline -c "delete from sessions"'
 ```
 
-## 가격 알림
+## 가격과 일정 알림
 
 앱을 꺼도 오는 알림(ADR 0053)은 로그인이 켜져 있으면 저절로 켜진다. 푸시 서버에 보이는 키는 처음 배포할 때 서버의 `/opt/chartline/push.pem` 에 만든다. 지우면 새로 만들어지고, 사람들이 사이트를 다시 열 때까지 그 기기로 알림이 가지 않는다.
 
-**끄기.** 설정에 `PUSH_ALERTS_ENABLED=false` 를 넣는다. 켠 사람이 있으면 화면을 보는 사람이 없어도 1분마다 야후를 부르므로, 야후가 막으면 먼저 끈다
+**끄기.** 설정에 `PUSH_ALERTS_ENABLED=false` 를 넣는다. 켠 사람이 있으면 화면을 보는 사람이 없어도 1분마다 야후를 부르므로, 야후가 막으면 먼저 끈다. 일정 알림(ADR 0061)도 함께 꺼진다. 일정은 평일 오전 8시 30분부터 정오까지 10분마다 본다
 
 **켠 기기 수**
 

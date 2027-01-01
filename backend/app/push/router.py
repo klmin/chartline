@@ -1,4 +1,4 @@
-"""이 브라우저로 가격 알림을 받고 끊는다(ADR 0053)."""
+"""이 브라우저로 알림을 받고 끊는다(ADR 0053, 0061)."""
 
 from typing import Annotated
 from uuid import UUID
@@ -8,6 +8,7 @@ from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 
 from app.core.db import DbError
 from app.push.push import Push
+from app.push.store import Topics
 from app.push.webpush import Target, decode, is_push_endpoint, read_public_key
 from app.user.auth_router import same_origin, unavailable
 from app.user.data_router import OTHER_SITE, RequiredUser, same_user
@@ -55,6 +56,13 @@ class Keys(BaseModel):
     auth: Annotated[str, Field(max_length=30), AfterValidator(_secret)]
 
 
+class Chosen(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    prices: bool
+    schedule: bool
+
+
 class Subscribe(BaseModel):
     """PushSubscription.toJSON() 의 endpoint 와 keys"""
 
@@ -63,6 +71,9 @@ class Subscribe(BaseModel):
     user_id: UUID = Field(description="화면이 아는 사람")
     endpoint: Endpoint
     keys: Keys
+    topics: Chosen | None = Field(
+        None, description="이 기기로 받을 것. 없으면 전에 고른 것을 두고, 처음이면 가격만"
+    )
 
 
 class Unsubscribe(BaseModel):
@@ -102,7 +113,10 @@ async def put_push(push: RequiredPush, user: RequiredUser, body: Subscribe) -> N
     same_user(body.user_id, user)
     try:
         added = await push.store.add(
-            user.id, user.sid, Target(body.endpoint, body.keys.p256dh, body.keys.auth)
+            user.id,
+            user.sid,
+            Target(body.endpoint, body.keys.p256dh, body.keys.auth),
+            Topics(**body.topics.model_dump()) if body.topics else None,
         )
     except DbError as error:
         raise unavailable(error) from None

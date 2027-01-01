@@ -37,7 +37,7 @@ export function AlertSwitch() {
             : " 이 브라우저에서 알림을 허락하지 않아 윈도우 알림은 뜨지 않습니다."}
         </p>
       )}
-      <PushSwitch />
+      <PushSwitch topic="prices" />
       {left > 0 && (
         <p>
           {ALERT_CODES_MAX}종목까지 지켜봅니다. 관심종목을 먼저 보고 {left}종목은 보지 못합니다.

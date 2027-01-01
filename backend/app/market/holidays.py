@@ -5,7 +5,7 @@
 다음 해를 더할 때는 두 나라를 함께 더한다."""
 
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, timedelta
 from typing import Literal
 
 type Country = Literal["KR", "US"]
@@ -64,3 +64,22 @@ HOLIDAYS = (
     ),
     *_year(2027, "US", (11, 26, "추수감사절 다음 날"), early_close=True),
 )
+
+_CLOSED = {(holiday.country, holiday.day) for holiday in HOLIDAYS if not holiday.early_close}
+
+
+def holiday_country(code: str) -> Country | None:
+    """쉬는 날을 아는 시장. 모르면 None"""
+    _, dot, suffix = code.upper().partition(".")
+    if not dot:
+        return "US"  # 점이 없으면 미국이다. 런던(.L)처럼 모르는 점은 미국으로 보지 않는다
+    return "KR" if suffix in ("KS", "KQ") else None
+
+
+def previous_trading_day(code: str, day: date) -> date:
+    """day 앞의 마지막 거래일. 휴장일을 모르는 나라는 주말만 건너뛴다"""
+    country = holiday_country(code)
+    before = day - timedelta(days=1)
+    while before.weekday() >= 5 or (country, before) in _CLOSED:
+        before -= timedelta(days=1)
+    return before

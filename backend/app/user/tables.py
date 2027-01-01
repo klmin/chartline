@@ -4,7 +4,7 @@ from datetime import datetime
 from typing import Any, ClassVar
 from uuid import UUID
 
-from sqlalchemy import DateTime, ForeignKey, MetaData, UniqueConstraint, func
+from sqlalchemy import DateTime, ForeignKey, MetaData, UniqueConstraint, func, text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
@@ -77,4 +77,8 @@ class PushSubscription(Base):
     p256dh: Mapped[str]
     auth: Mapped[str]
     waiting: Mapped[list[Any]]  # 아직 닿지 않은 가격의 이름표. 여기 있던 것이 닿으면 보낸다
+    # 이 기기로 받을 것(ADR 0061). 배포하는 동안 옛 앱이 적어도 되게 DB 가 기본값을 준다
+    prices: Mapped[bool] = mapped_column(server_default=text("true"))
+    schedule: Mapped[bool] = mapped_column(server_default=text("false"))
+    told: Mapped[list[Any]] = mapped_column(server_default=text("'[]'"))  # 이미 알린 일정의 이름표
     seen_at: Mapped[datetime] = mapped_column(server_default=func.now())  # 마지막으로 연 때
