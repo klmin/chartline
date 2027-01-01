@@ -86,10 +86,10 @@ jwks=$(auth 8001 jwks)
 [ -z "$(docker port chartline-db)" ]
 sql "insert into users (id, issuer, subject, nickname) values (gen_random_uuid(), 'i', 's', 'n')"
 echo "== 바꾸기: 쓰지 않는 옛 이미지를 지우고 받는다"
-docker tag "$image:bad" "$image:unused"
+docker pull --quiet "$image:bad" >/dev/null
 ./release.sh "$image:good"
 only green
-[ -z "$(docker images --quiet "$image:unused")" ]
+[ -z "$(docker images --quiet "$image:bad")" ]
 [ "$(auth 8002 jwks)" = "$jwks" ] # 배포해도 키가 바뀌지 않는다
 echo "== 설정은 Secret Manager 의 것을 먼저 쓴다"
 setting() { docker exec "chartline-$1" printenv "$2"; }
