@@ -26,6 +26,7 @@ CODES_PER_ROUND = 400
 QUIET = timedelta(minutes=30)  # 이만큼 값이 그대로면 장이 끝난 것으로 본다
 QUIET_SECONDS = 300.0
 PURGE_SECONDS = 3600.0
+QUOTE_SECONDS = 10.0  # 시세를 받는 동안 화면의 요청이 기다린다. 야후가 느리면 이번은 넘긴다
 SENDS_AT_ONCE = 10
 FINISH_SECONDS = 5.0
 
@@ -154,9 +155,10 @@ class PriceWatch:
         for batch in batched(turn, MAX_CODES, strict=False):
             self._due.update(dict.fromkeys(batch, now))  # 실패해도 다음에는 다른 종목이 먼저다
             try:
-                items = (await self._quotes.quotes(batch)).items
-            except ProviderError as error:
-                log.warning("알림에 쓸 시세를 받지 못했다: %s", error)
+                async with asyncio.timeout(QUOTE_SECONDS):
+                    items = (await self._quotes.quotes(batch)).items
+            except (ProviderError, TimeoutError) as error:
+                log.warning("알림에 쓸 시세를 받지 못했다: %s", str(error) or "늦다")
                 break  # 막혔을 때 나머지를 더 부르지 않는다
             for item in items:
                 self._due[item.code] = now + (

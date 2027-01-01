@@ -33,9 +33,12 @@ class Quotes:
         self.asked: list[str] = []
         self.down = False
         self.broken: set[str] = set()
+        self.hangs = False
 
     async def quotes(self, codes: Sequence[str]) -> SymbolQuotes:
         self.asked += codes
+        if self.hangs:
+            await asyncio.Event().wait()
         if self.down or self.broken & set(codes):
             raise ProviderError("막힘")
         return SymbolQuotes(source="x", items=[self._item(code) for code in codes])
@@ -294,3 +297,14 @@ async def test_a_login_ended_by_the_auth_server_ends_its_alerts(world: World) ->
     assert [device.target.endpoint for device in person.devices] == ["pc"]
     await sessions.revoke(LogoutNotice("i", str(me), None))
     assert await world.store.people() == []
+
+
+async def test_gives_up_on_slow_quotes(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("app.push.watch.QUOTE_SECONDS", 0.01)
+    me = await world.join("phone")
+    await world.write(me, price(110))
+    world.quotes.hangs = True
+    await asyncio.wait_for(world.minute(), 5)
+    world.quotes.hangs, world.quotes.prices = False, {"AAPL": 111}
+    await world.minute()
+    assert len(world.phone.got) == 1
