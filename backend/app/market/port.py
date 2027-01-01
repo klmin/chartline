@@ -11,6 +11,8 @@ from app.market.schemas import (
     PolicyRate,
     PressRelease,
     Quote,
+    ReportKind,
+    Statement,
     Stock,
     Symbol,
     YieldCurve,
@@ -97,6 +99,14 @@ class FilingSource(Protocol):
     name: str
 
     async def filings(self, stock_code: str, since: date, limit: int) -> list[Filing]: ...
+
+
+class StatementSource(Protocol):
+    """국내 회사의 정기보고서 재무제표(ADR 0054). 그 보고서가 없거나 공시하는 회사가 아니면 None, 장애면 ProviderError."""
+
+    name: str
+
+    async def statement(self, stock_code: str, year: int, kind: ReportKind) -> Statement | None: ...
 
 
 class NewsSource(Protocol):

@@ -959,6 +959,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/symbols/{code}/financials": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Financials
+         * @description 국내 회사의 매출·영업이익·순이익과 PER·PBR·ROE(ADR 0054)
+         */
+        get: operations["get_financials_api_symbols__code__financials_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/symbols/{code}/minutes": {
         parameters: {
             query?: never;
@@ -1772,6 +1792,57 @@ export interface components {
             /** Weight */
             weight: number;
         };
+        /**
+         * Financials
+         * @description 모르는 값은 null 이다
+         */
+        Financials: {
+            /**
+             * Consolidated
+             * @description 거짓이면 자회사를 합치지 않은 값
+             */
+            consolidated: boolean;
+            /** Currency */
+            currency: string;
+            /**
+             * Debt Ratio
+             * @description 부채 ÷ 자본. 1 = 100%
+             */
+            debt_ratio: number | null;
+            /** @description 사업보고서 뒤에 나온 분기·반기보고서 */
+            latest: components["schemas"]["app__services__market__financials__Period"] | null;
+            /** Pbr */
+            pbr: number | null;
+            /**
+             * Per
+             * @description 최근 12개월 순이익 기준. 적자면 null
+             */
+            per: number | null;
+            /**
+             * Price Day
+             * @description PER 과 PBR 에 쓴 시가총액의 날짜
+             */
+            price_day: string | null;
+            /**
+             * Roe
+             * @description 최근 12개월 순이익 ÷ 자본. 0.1 = 10%
+             */
+            roe: number | null;
+            /** Source */
+            source: string;
+            /** @description 최근 12개월 */
+            trailing: components["schemas"]["Results"] | null;
+            /**
+             * Url
+             * @description 가장 최근 정기보고서의 원문
+             */
+            url: string;
+            /**
+             * Years
+             * @description 최근 해부터 3년까지
+             */
+            years: components["schemas"]["app__services__market__financials__Period"][];
+        };
         /** FormulaOut */
         FormulaOut: {
             /** Name */
@@ -1886,7 +1957,7 @@ export interface components {
             meaning: string;
             /** Name */
             name: string;
-            period: components["schemas"]["Period"];
+            period: components["schemas"]["app__services__economy__economy__Period"];
             /** @description 바로 앞 달이나 분기. 뒤에 고친 값이다 */
             previous: components["schemas"]["Reading"] | null;
             /** Received At */
@@ -2351,8 +2422,6 @@ export interface components {
             /** Total Return */
             total_return: number;
         };
-        /** @enum {string} */
-        Period: "month" | "quarter";
         /**
          * PeriodReturns
          * @description 마지막 봉에서 거슬러 잰 수익률. 그만큼의 시세가 없으면 값이 모두 null
@@ -2788,6 +2857,18 @@ export interface components {
             ban: boolean;
             /** Remove */
             remove: boolean;
+        };
+        /**
+         * Results
+         * @description 한 기간에 번 것. 모르는 값은 None. 은행과 보험처럼 매출이 없는 회사도 있다
+         */
+        Results: {
+            /** Net */
+            net: number | null;
+            /** Operating */
+            operating: number | null;
+            /** Revenue */
+            revenue: number | null;
         };
         /** ReturnPoint */
         ReturnPoint: {
@@ -3322,6 +3403,24 @@ export interface components {
              * @description 지난해 12월 마지막 종가 대비. 없으면(상장한 해) null
              */
             total: number | null;
+            /** Year */
+            year: number;
+        };
+        /** @enum {string} */
+        app__services__economy__economy__Period: "month" | "quarter";
+        /**
+         * Period
+         * @description 한 해, 또는 그해 첫날부터 그 분기까지
+         */
+        app__services__market__financials__Period: {
+            /** @description 1년 전 같은 기간보다 늘어난 비율. 0.1 = 10%. 그때 적자였으면 null */
+            growth: components["schemas"]["Results"];
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "q1" | "half" | "q3" | "year";
+            results: components["schemas"]["Results"];
             /** Year */
             year: number;
         };
@@ -5530,6 +5629,52 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Filings"];
+                };
+            };
+            /** @description 키가 없어 꺼져 있거나 없는 종목 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description 제공처 장애 */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_financials_api_symbols__code__financials_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 국내 종목(005930.KS) */
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Financials"];
                 };
             };
             /** @description 키가 없어 꺼져 있거나 없는 종목 */

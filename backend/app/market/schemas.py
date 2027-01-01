@@ -118,6 +118,37 @@ class Filing(BaseModel):
     url: str = Field(description="원문")
 
 
+ReportKind = Literal["q1", "half", "q3", "year"]
+
+
+class Results(BaseModel):
+    """한 기간에 번 것. 모르는 값은 None. 은행과 보험처럼 매출이 없는 회사도 있다"""
+
+    model_config = ConfigDict(frozen=True, json_schema_serialization_defaults_required=True)
+
+    revenue: FiniteFloat | None = None
+    operating: FiniteFloat | None = None
+    net: FiniteFloat | None = None  # 지배주주의 몫. 자회사의 다른 주주 몫을 뺀 것이다
+
+
+class Statement(BaseModel):
+    """정기보고서 하나의 재무제표(ADR 0054). 분기와 반기의 results 는 그해 첫날부터 더한 값이다"""
+
+    model_config = ConfigDict(frozen=True)
+
+    year: int
+    kind: ReportKind
+    consolidated: bool  # 거짓이면 자회사가 없는 회사의 별도 재무제표
+    currency: str
+    url: str
+    results: Results
+    year_ago: Results
+    two_years_ago: Results  # 사업보고서에만 있다
+    equity: FiniteFloat | None  # 지배주주의 몫
+    total_equity: FiniteFloat | None
+    liabilities: FiniteFloat | None
+
+
 class NewsItem(BaseModel):
     """뉴스 검색 결과 하나(ADR 0050)"""
 

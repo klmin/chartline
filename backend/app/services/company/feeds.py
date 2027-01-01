@@ -28,9 +28,9 @@ RECENT_TTL_SECONDS = 1800.0
 RECENT_RETRY_SECONDS = 600.0  # 받지 못한 종목은 이만큼 다시 부르지 않는다
 RECENT_CONCURRENCY = 2
 MAX_FAILURES = 3  # 잇달아 이만큼 실패하면 제공처 장애로 보고 나머지는 부르지 않는다
-# 제공처의 한도는 하루 20,000번이다. 종목 40개를 30분마다 보면 하루 1,920번이다
+# 제공처의 한도는 하루 20,000번이고 재무제표(financials.py)와 나눠 쓴다. 종목 40개를 30분마다 보면 하루 1,920번이다
 FILINGS_PER_IP = 2_500
-FILINGS_PER_DAY = 18_000
+FILINGS_PER_DAY = 15_000
 NEWS_SHOWN = 10
 NEWS_PER_IP = 200
 NEWS_PER_DAY = 4_500  # 제공처의 한도는 하루 5,000번이다. 배포하면 다시 세므로 조금 남긴다
