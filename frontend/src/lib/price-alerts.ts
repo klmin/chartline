@@ -85,15 +85,32 @@ export function nameOf(code: string): string {
 export const hitText = ({ code, item }: Hit) =>
   `${nameOf(code)} ${myPriceTitle(item)} ${myPriceText(item, code)} 도달`;
 
+/** 서버의 알림과 같은 값(backend/app/push/prices.py). 같으면 브라우저가 하나로 합친다 */
+function tagOf(hits: readonly Hit[]): string {
+  const keys = hits.map(({ code, item }) => `${code} ${myPriceText(item, code)}`).toSorted();
+  return `${keys[0]} ${keys.length}`;
+}
+
 /** 브라우저 알림을 띄운다. 한꺼번에 닿은 것은 하나로 모은다. 띄우지 못해도 화면의 안내가 남는다 */
-export function showNotification(hits: readonly Hit[], onOpen: (code: string) => void): void {
+export async function showNotification(
+  hits: readonly Hit[],
+  onOpen: (code: string) => void,
+): Promise<void> {
   const [first] = hits;
   if (!first || typeof Notification === "undefined" || Notification.permission !== "granted")
     return;
   try {
     const title = hits.length === 1 ? hitText(first) : `내 가격 ${hits.length}개 도달`;
-    const body = hits.length === 1 ? "" : hits.map(hitText).join("\n");
-    const notification = new Notification(title, { body, tag: `${title}\n${body}` }); // sw.js 와 같은 tag. 서버도 보내면 하나로 합쳐진다
+    const options = {
+      body: hits.length === 1 ? "" : hits.map(hitText).join("\n"),
+      icon: "/icon-192.png",
+      tag: tagOf(hits),
+      data: { code: first.code },
+    };
+    // 푸시를 켠 브라우저에서는 서비스 워커로 띄운다. 크롬은 같은 방법으로 띄운 것만 합친다
+    const worker = await navigator.serviceWorker?.getRegistration();
+    if (worker) return await worker.showNotification(title, options);
+    const notification = new Notification(title, options);
     notification.onclick = () => {
       window.focus();
       onOpen(first.code);

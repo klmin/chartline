@@ -21,7 +21,7 @@ from app.user.data import UserDataStore
 from app.user.oidc import LogoutNotice
 from app.user.schemas import Kind
 from app.user.sessions import SessionStore
-from app.user.tables import User
+from app.user.tables import Session, User, UserData
 
 NOW = datetime(2027, 1, 4, 15, tzinfo=UTC)
 
@@ -95,8 +95,18 @@ class World:
                     id=user_id, issuer="i", subject=str(user_id), nickname="n"
                 )
             )
+            for sid in ("sid", "other"):
+                await connection.execute(
+                    Session.__table__.insert().values(
+                        token_hash=uuid4().bytes,
+                        user_id=user_id,
+                        sid=sid,
+                        id_token="t",
+                        expires_at=NOW + timedelta(days=7),
+                    )
+                )
         for device in devices:
-            await self.store.add(user_id, "sid", Target(device, "p", "a"))
+            assert await self.store.add(user_id, "sid", Target(device, "p", "a"))
         return user_id
 
     async def write(self, user_id: UUID, *prices: dict[str, Any], code: str = "AAPL") -> None:
@@ -295,6 +305,7 @@ async def test_a_login_ended_by_the_auth_server_ends_its_alerts(world: World) ->
     await sessions.revoke(LogoutNotice("i", str(me), "sid"))
     [person] = await world.store.people()
     assert [device.target.endpoint for device in person.devices] == ["pc"]
+    assert not await world.store.add(me, "sid", Target("late", "p", "a"))
     await sessions.revoke(LogoutNotice("i", str(me), None))
     assert await world.store.people() == []
 
@@ -308,3 +319,19 @@ async def test_gives_up_on_slow_quotes(world: World, monkeypatch: pytest.MonkeyP
     world.quotes.hangs, world.quotes.prices = False, {"AAPL": 111}
     await world.minute()
     assert len(world.phone.got) == 1
+
+
+async def test_a_broken_saved_value_does_not_stop_the_others(world: World) -> None:
+    people = [await world.join(name) for name in ("a", "b")]
+    for person in people:
+        await world.write(person, price(110))
+    await world.minute()
+    async with transaction(world.engine) as connection:
+        await connection.execute(
+            UserData.__table__.update()
+            .where(UserData.user_id == people[0], UserData.kind == Kind.MY_PRICES)
+            .values(value=[1])
+        )
+    world.quotes.prices = {"AAPL": 111}
+    await world.minute()
+    assert [device for device, _ in world.phone.got] == ["b"]

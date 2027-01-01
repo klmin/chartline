@@ -80,8 +80,10 @@ def test_message_names_the_stock_and_gathers_many() -> None:
         "title": "삼성전자 목표 80,000 도달",
         "body": "",
         "code": "005930.KS",
+        "tag": "005930.KS 80,000 1",
     }
     many = message(person, [target, ("AAPL", item(300))])
+    assert many["tag"] == "005930.KS 80,000 2"
     assert many["title"] == "내 가격 2개 도달"
     assert many["body"].splitlines()[1] == "AAPL 내 가격 300.00 도달"
 

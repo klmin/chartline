@@ -101,11 +101,13 @@ async def put_push(push: RequiredPush, user: RequiredUser, body: Subscribe) -> N
     """켜거나, 켜 둔 브라우저가 다녀간 것을 알린다"""
     same_user(body.user_id, user)
     try:
-        await push.store.add(
+        added = await push.store.add(
             user.id, user.sid, Target(body.endpoint, body.keys.p256dh, body.keys.auth)
         )
     except DbError as error:
         raise unavailable(error) from None
+    if not added:
+        raise HTTPException(401, "로그인이 끝났다")
 
 
 @router.post(

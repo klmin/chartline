@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 from app.core.db import transaction
 from app.push.webpush import Target
 from app.user.schemas import Kind
-from app.user.tables import PushSubscription, UserData
+from app.user.tables import PushSubscription, Session, UserData
 
 DEVICES_MAX = 10  # 한 사람이 켤 수 있는 기기. 넘으면 오래 쓰지 않은 것부터 지운다
 UNSEEN = timedelta(days=90)
@@ -38,8 +38,8 @@ class PushStore:
     def __init__(self, engine: AsyncEngine) -> None:
         self._engine = engine
 
-    async def add(self, user_id: UUID, sid: str | None, target: Target) -> None:
-        """이미 이 사람의 것이면 다녀간 때만 고친다. 다른 사람의 것이었으면 처음부터 다시 기다린다"""
+    async def add(self, user_id: UUID, sid: str | None, target: Target) -> bool:
+        """그사이 로그인이 끝났으면 False. 이미 이 사람의 것이면 다녀간 때만 고친다. 다른 사람의 것이었으면 처음부터 다시 기다린다"""
         new = insert(PushSubscription).values(
             endpoint=target.endpoint,
             user_id=user_id,
@@ -55,7 +55,16 @@ class PushStore:
             .order_by(PushSubscription.seen_at.desc())
             .limit(DEVICES_MAX)
         )
+        # 잠가 두면 인증 서버의 로그아웃(SessionStore.revoke)이 기다렸다가 이 등록까지 지운다
+        signed_in = (
+            select(Session.user_id)
+            .where(Session.user_id == user_id, Session.sid.is_not_distinct_from(sid))
+            .limit(1)
+            .with_for_update(read=True)
+        )
         async with transaction(self._engine) as connection:
+            if await connection.scalar(signed_in) is None:
+                return False
             await connection.execute(
                 delete(PushSubscription).where(PushSubscription.endpoint == target.endpoint, ~mine)
             )
@@ -70,6 +79,7 @@ class PushStore:
                     PushSubscription.user_id == user_id, PushSubscription.endpoint.not_in(kept)
                 )
             )
+        return True
 
     async def remove(self, endpoint: str, user_id: UUID | None = None) -> None:
         query = delete(PushSubscription).where(PushSubscription.endpoint == endpoint)

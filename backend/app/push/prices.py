@@ -85,10 +85,11 @@ def message(person: Person, hits: Iterable[tuple[str, Item]]) -> dict[str, str]:
         f"{names.get(code, code)} {item.get('memo') or '내 가격'} {price_text(code, item['price'])} 도달"
         for code, item in found
     ]
-    if len(lines) == 1:
-        return {"title": lines[0], "body": "", "code": found[0][0]}
+    alone = len(lines) == 1
+    first = min(f"{code} {price_text(code, item['price'])}" for code, item in found)
     return {
-        "title": f"내 가격 {len(lines)}개 도달",
-        "body": _shorten(lines),
+        "title": lines[0] if alone else f"내 가격 {len(lines)}개 도달",
+        "body": "" if alone else _shorten(lines),
         "code": found[0][0],
+        "tag": f"{first} {len(lines)}",  # 화면도 같은 값으로 띄워 하나로 합쳐진다
     }

@@ -88,11 +88,15 @@ class PriceWatch:
         people = await self._store.people()
         # 방금 적은 가격은 다음에 본다. 시세가 1분 캐시라 적기 전의 값일 수 있다
         known = {p.id: {key for device in p.devices for key in device.waiting} for p in people}
+        codes: set[str] = set()
+        sound: list[Person] = []
         for person in people:
             with _one_person():
                 await self._deliver(person)
-        prices = await self._prices({code for person in people for code in watched(person)})
-        for person in people:
+                codes.update(watched(person))
+                sound.append(person)
+        prices = await self._prices(codes)
+        for person in sound:
             with _one_person():
                 await self._mark(person, known[person.id], prices)
 

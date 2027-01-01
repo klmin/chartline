@@ -3,13 +3,13 @@ self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));
 
 self.addEventListener("push", (event) => {
-  const { title = "내 가격 도달", body = "", code = "" } = event.data?.json() ?? {};
+  const { title = "내 가격 도달", body = "", code = "", tag = "" } = event.data?.json() ?? {};
   event.waitUntil(
     self.registration.showNotification(title, {
       body,
       icon: "/icon-192.png",
       data: { code },
-      tag: `${title}\n${body}`, // 화면이 먼저 띄웠으면 그것을 바꾼다(lib/price-alerts.ts)
+      tag, // 화면이 먼저 띄웠으면 그것을 바꾼다(lib/price-alerts.ts)
     }),
   );
 });

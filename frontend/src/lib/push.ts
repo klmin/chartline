@@ -29,20 +29,28 @@ async function current(): Promise<PushSubscription | null> {
   return (await registration?.pushManager?.getSubscription()) ?? null;
 }
 
+const STEP_MS = 10_000;
+
+/** 브라우저의 등록은 푸시 서버가 막힌 망에서 끝나지 않는다. 기다리는 로그아웃까지 멈추지 않게 끊는다 */
+const inTime = <T>(work: Promise<T>): Promise<T> =>
+  Promise.race([
+    work,
+    new Promise<never>((_, reject) => setTimeout(() => reject(new Error("늦다")), STEP_MS)),
+  ]);
+
 /** 이 브라우저를 등록하고 서버에 알린다. 서버의 키가 바뀌었으면 새로 등록한다 */
 async function register(userId: string): Promise<void> {
-  const { public_key } = await pushInfo();
-  await navigator.serviceWorker.register("/sw.js");
-  const { pushManager } = await navigator.serviceWorker.ready;
+  const { public_key } = await inTime(pushInfo());
+  await inTime(navigator.serviceWorker.register("/sw.js"));
+  const { pushManager } = await inTime(navigator.serviceWorker.ready);
   let subscription = await pushManager.getSubscription();
   if (subscription && toText(subscription.options.applicationServerKey) !== public_key) {
     await subscription.unsubscribe();
     subscription = null;
   }
-  subscription ??= await pushManager.subscribe({
-    userVisibleOnly: true,
-    applicationServerKey: public_key,
-  });
+  subscription ??= await inTime(
+    pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: public_key }),
+  );
   const { endpoint, keys } = subscription.toJSON();
   await putPush({
     user_id: userId,

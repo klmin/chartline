@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-import { keepPush, pushOwner, stopPush } from "@/lib/push";
+import { keepPush, pushOwner, startPush, stopPush } from "@/lib/push";
 
 import { PushSwitch } from "./push-switch";
 
@@ -169,6 +169,16 @@ it("이어 가는 중에 끄면 끈 것으로 끝난다", async () => {
   expect(sent.map(([, path]) => path)).toEqual(["/api/me/push", "/api/me/push/off"]);
   expect([subscription, pushOwner.current().value]).toEqual([null, null]);
   delete (navigator as { locks?: unknown }).locks;
+});
+
+it("푸시 서버가 답하지 않으면 기다리다 그만둔다", async () => {
+  vi.useFakeTimers();
+  subscribe.mockReturnValueOnce(new Promise(() => {}));
+  const started = expect(startPush("me")).rejects.toThrow();
+  await vi.advanceTimersByTimeAsync(10_000);
+  await started;
+  vi.useRealTimers();
+  expect(pushOwner.current().value).toBeNull();
 });
 
 it("아이폰에서는 홈 화면에 추가하라고 알린다", async () => {

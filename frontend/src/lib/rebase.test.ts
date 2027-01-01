@@ -66,10 +66,12 @@ it("순서를 바꾼 기기가 다른 기기에서 더한 종목을 밀어내지
   expect(dropped).toEqual(["내 것"]);
 });
 
-it("가격을 다시 적으면 그 전에 서버가 남긴 알림 표시는 따라오지 않는다", () => {
+it("가격을 다시 적으면 어느 쪽이 적었든 그 전의 알림 표시는 따라오지 않는다", () => {
   const price = (from: number, alert?: "open") => ({
     A: [{ price: 110, memo: "", from, ...(alert && { alert }) }],
   });
+  const theirs = rebase(pricesShape, price(100), price(100, "open"), price(120)).value.A![0]!;
+  expect([theirs.from, theirs.alert]).toEqual([120, undefined]);
   const merged = (mine: number) =>
     rebase(pricesShape, price(100), price(mine), price(100, "open")).value.A![0]!;
   expect(merged(105)).toMatchObject({ from: 105 });

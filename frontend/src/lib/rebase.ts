@@ -146,12 +146,16 @@ export function rebase<T, E extends string | object>(
       if (kept === undefined) next.delete(key);
       continue;
     }
-    // 저절로 바뀐 필드는 어느 쪽 내용이 남든 바꾼 쪽의 것을 쓴다
-    // 가격을 다시 적으면 from 이 바뀐다. 그 전에 서버가 남긴 alert 는 옛것이라 함께 버린다
-    const changed = (field: keyof E) =>
-      now === undefined ||
-      auto.slice(0, auto.indexOf(field) + 1).some((one) => !same(old?.[one], own[one]));
-    next.set(key, withAuto(kept, changed, own, now));
+    // 저절로 바뀐 필드는 어느 쪽 내용이 남든 바꾼 쪽의 것을 쓴다.
+    // 가격을 다시 적으면 from 이 바뀌고 옛 alert 는 뜻을 잃는다. 먼저 바뀐 필드의 주인 것을 모두 쓴다
+    const first = auto.find(
+      (field) => !same(old?.[field], own[field]) || !same(old?.[field], now?.[field]),
+    );
+    const owns = now === undefined || (first !== undefined && !same(old?.[first], own[first]));
+    next.set(
+      key,
+      withAuto(kept, () => owns, own, now),
+    );
   }
 
   // 자리는 서버에 있던 것이 먼저 갖는다. 순서는 그 뒤에 맞춘다
