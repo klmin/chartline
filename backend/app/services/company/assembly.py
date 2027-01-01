@@ -61,7 +61,7 @@ def build_filings(app: Assembly) -> FilingService | None:
         return None
     http = ResilientHttp(app.client, name="opendart", retry=RetryPolicy(attempts=2))
     return FilingService(
-        app.closing(DartFilings(http, key)), TtlCache(ttl_seconds=1800, max_entries=8192)
+        app.closing(DartFilings(http, key)), TtlCache(ttl_seconds=600, max_entries=8192)
     )
 
 

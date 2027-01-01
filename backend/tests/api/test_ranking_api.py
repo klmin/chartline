@@ -41,6 +41,7 @@ def test_failures() -> None:
     assert api.get("/api/market/ranking?market=us&by=volume").status_code == 502
     assert api.get("/api/market/ranking?market=kr&by=volume").status_code == 503
     assert api.get("/api/market/ranking?market=us&by=price").status_code == 422
+    assert api.get("/api/market/korea-breadth").status_code == 503
     assert api.get("/api/symbols/005930.KS/profile").status_code == 503
     assert api.get("/api/symbols/CL=F/profile").status_code == 404
 

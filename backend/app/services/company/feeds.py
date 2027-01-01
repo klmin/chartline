@@ -5,6 +5,7 @@ import logging
 from collections import Counter
 from collections.abc import Callable, Sequence
 from datetime import UTC, date, datetime, timedelta
+from weakref import WeakValueDictionary
 from zoneinfo import ZoneInfo
 
 from pydantic import BaseModel, Field
@@ -23,6 +24,7 @@ FILINGS_SINCE = timedelta(days=365)
 RECENT = timedelta(days=7)
 HOLDING_REPORT = "상황보고서"  # 임원·주요주주의 소유상황보고서, 대량보유상황보고서
 RECENT_LIMIT = 100  # 한 번에 받을 수 있는 수. 큰 회사는 임원의 지분 보고만 하루에 여러 건이다
+RECENT_TTL_SECONDS = 1800.0
 RECENT_RETRY_SECONDS = 600.0  # 받지 못한 종목은 이만큼 다시 부르지 않는다
 RECENT_CONCURRENCY = 2
 MAX_FAILURES = 3  # 잇달아 이만큼 실패하면 제공처 장애로 보고 나머지는 부르지 않는다
@@ -102,6 +104,7 @@ class FilingService:
         self._cache = cache
         self._now = now
         self._limit = DailyLimit(FILINGS_PER_IP, FILINGS_PER_DAY, now)
+        self._loading: WeakValueDictionary[tuple[str, int], asyncio.Lock] = WeakValueDictionary()
         self._failed: TtlCache[str, bool] = TtlCache(ttl_seconds=RECENT_RETRY_SECONDS)
         # 모아 보는 사람이 많아도 차트에서 부르는 것을 막지 않는다
         self._slots = asyncio.Semaphore(RECENT_CONCURRENCY)
@@ -111,15 +114,18 @@ class FilingService:
         items = await self._load(code, FILINGS_SINCE, FILINGS_SHOWN, ip)
         return Filings(source=self._source.name, items=items)
 
-    async def _load(self, code: str, span: timedelta, limit: int, ip: str) -> list[Filing]:
+    async def _load(
+        self, code: str, span: timedelta, limit: int, ip: str, ttl_seconds: float | None = None
+    ) -> list[Filing]:
         key = (code, span.days)
-        items = self._cache.get(key)
-        if items is None:
-            self._limit.spend(ip)
-            since = exchange_today(code, self._now()) - span
-            items = await self._source.filings(code.partition(".")[0], since, limit)
-            self._cache.set(key, items)
-        return items
+        async with self._loading.setdefault(key, asyncio.Lock()):  # 함께 온 요청은 한 번만 부른다
+            items = self._cache.get(key)
+            if items is None:
+                self._limit.spend(ip)
+                since = exchange_today(code, self._now()) - span
+                items = await self._source.filings(code.partition(".")[0], since, limit)
+                self._cache.set(key, items, ttl_seconds)
+            return items
 
     async def recent(self, codes: Sequence[str], ip: str) -> RecentFilings:
         """여러 국내 종목의 최근 공시. 받지 못한 종목은 수만 알리고 나머지를 준다"""
@@ -131,7 +137,7 @@ class FilingService:
                 if failures >= MAX_FAILURES or self._failed.get(code):
                     return None
                 try:
-                    found = await self._load(code, RECENT, RECENT_LIMIT, ip)
+                    found = await self._load(code, RECENT, RECENT_LIMIT, ip, RECENT_TTL_SECONDS)
                 except DailyLimitError:
                     return None
                 except ProviderError as error:

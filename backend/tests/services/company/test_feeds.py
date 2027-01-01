@@ -111,6 +111,8 @@ async def test_recent_filings_share_one_call_and_remember_failures() -> None:
     await asyncio.gather(*(service.recent(["000001.KS", "000002.KS"], "1") for _ in range(5)))
 
     assert source.filings.await_count == 2
+    await asyncio.gather(*(service.recent(["000003.KS"], "1") for _ in range(5)))
+    assert source.filings.await_count == 3
 
 
 async def test_filings_stop_at_the_daily_limit(monkeypatch: pytest.MonkeyPatch) -> None:
