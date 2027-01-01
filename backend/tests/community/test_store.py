@@ -124,6 +124,7 @@ async def test_turns_pages_without_gaps(
         after = (page[-1].rank, page[-1].id)
 
     assert seen == ids[::-1]
+    assert len(await store.posts(sort, 9, None, (10**18 - 1, 1))) == 7
     assert [row.id for row in await store.posts(sort, 9, "AAPL", None)] == ids[1::2][::-1]
 
 

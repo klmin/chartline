@@ -200,7 +200,7 @@ def test_list_has_no_member_number(site: Site) -> None:
 
     first, second = response.json()["items"]
     assert first["author"]["nickname"] == second["author"]["nickname"]
-    assert first["author"]["hue"] != second["author"]["hue"]
+    assert first["author"]["hues"] != second["author"]["hues"]
     assert ME not in response.text
     assert "author_id" not in response.text
     assert response.json()["next_cursor"] is None

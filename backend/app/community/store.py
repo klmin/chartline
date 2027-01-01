@@ -6,7 +6,7 @@ from enum import StrEnum
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import Row, Select, delete, func, select, true, tuple_, update
+from sqlalchemy import BigInteger, Row, Select, cast, delete, func, select, true, tuple_, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
@@ -25,7 +25,12 @@ class Sort(StrEnum):
     VIEWS = "views"
 
 
-SORT_COLUMN = {Sort.LATEST: Post.id, Sort.LIKES: Post.likes, Sort.VIEWS: Post.views}
+# 지어낸 cursor 의 큰 수와도 견줄 수 있게 번호와 같은 형으로 맞춘다
+SORT_COLUMN = {
+    Sort.LATEST: cast(Post.id, BigInteger),
+    Sort.LIKES: cast(Post.likes, BigInteger),
+    Sort.VIEWS: cast(Post.views, BigInteger),
+}
 
 
 class Target(StrEnum):
