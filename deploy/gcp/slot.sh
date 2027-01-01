@@ -78,10 +78,19 @@ load_auth_key() {
   export AUTH_PRIVATE_KEY
 }
 
+# 쓰지 않는 옛 이미지를 지워 새 이미지를 받을 자리를 만든다. DB 도 같은 디스크라 차면 저장까지 멈춘다.
+# 컨테이너가 쓰는 것은 docker 가 지우지 않는다. 되돌릴 때는 다시 받는다
+make_room() {
+  docker images --format '{{.Repository}}:{{.Tag}}' "${1%:*}" | grep --invert-match '<none>' |
+    xargs --no-run-if-empty docker rmi >/dev/null 2>&1 || true
+  docker image prune --force >/dev/null
+}
+
 case $1 in
   start)
     port=$3 image=$4
     load_settings
+    make_room "$image"
     docker pull --quiet "$image" >/dev/null
     start_db
     load_auth_key
