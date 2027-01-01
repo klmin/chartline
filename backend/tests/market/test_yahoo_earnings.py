@@ -6,13 +6,12 @@ import pytest
 
 from app.market import yahoo_earnings
 from app.market.http import ProviderError
-from app.market.schemas import EarningsDates
-from app.market.yahoo_earnings import YahooEarnings, fetch_page, to_confirmed, to_days
+from app.market.schemas import NextEvents
+from app.market.yahoo_earnings import YahooEarnings, fetch_page, to_days, to_next_events
 from app.market.yahoo_session import YahooResponseError
 
 from .fakes import NO_WAIT
 
-NOW = datetime(2026, 12, 29, tzinfo=UTC)
 # 2026-12-29 실제 응답(SPY, 상장폐지·없는 종목도 같다)
 EMPTY = '<p class="primary yf-te3rzo centerText">We couldn\'t find any results.</p>'
 
@@ -32,9 +31,7 @@ JAN_14 = int(datetime(2027, 1, 14, 13, tzinfo=UTC).timestamp())
 
 
 def source(page: Any, summary: Any = None) -> YahooEarnings:
-    return YahooEarnings(
-        timeout_seconds=8, retry=NO_WAIT, page=page, summary=summary, now=lambda: NOW
-    )
+    return YahooEarnings(timeout_seconds=8, retry=NO_WAIT, page=page, summary=summary)
 
 
 def test_days_are_in_exchange_zone() -> None:
@@ -58,7 +55,15 @@ def test_no_days_only_if_yahoo_says_so() -> None:
 
 @pytest.mark.parametrize(("estimate", "count"), [(False, 1), (True, 0), (None, 0)])
 def test_only_dates_the_company_confirmed(estimate: bool | None, count: int) -> None:
-    assert to_confirmed(summary(estimate, JAN_14)) == [date(2027, 1, 14)][:count]
+    assert to_next_events(summary(estimate, JAN_14)).confirmed == [date(2027, 1, 14)][:count]
+
+
+def test_ex_dividend_is_a_utc_day() -> None:
+    """2027-01-01 실제 응답(MSFT). 배당이 없는 TSLA 에는 이 항목이 없다"""
+    body = summary(True, JAN_14)
+    assert to_next_events(body).ex_dividend is None
+    body["quoteSummary"]["result"][0]["calendarEvents"]["exDividendDate"] = 1802908800
+    assert to_next_events(body).ex_dividend == date(2027, 2, 18)
 
 
 @pytest.mark.parametrize("status", [404, 429, 503])
@@ -69,31 +74,35 @@ def test_error_page_is_not_an_empty_calendar(monkeypatch: pytest.MonkeyPatch, st
         fetch_page("AAPL", 1)
 
 
-async def test_asks_about_next_only_if_there_is_one() -> None:
-    asked: list[tuple[str, float]] = []
-
-    def ask(code: str, timeout: float) -> Any:
-        asked.append((code, timeout))
-        return summary(False, JAN_14)
-
-    for past in (EMPTY, page("July 30, 2026 at 4 PM EDT")):
-        await source(lambda *_, past=past: past, ask).dates("JPM")
-    assert asked == []
-
-    found = await source(lambda *_: page("January 14, 2027 at 8 AM EST"), ask).dates("JPM")
-    assert found == EarningsDates(days=[date(2027, 1, 14)], confirmed=[date(2027, 1, 14)])
-    assert asked == [("JPM", 2)]
+def test_one_odd_part_does_not_hide_the_other() -> None:
+    body = summary(False, JAN_14)
+    events = body["quoteSummary"]["result"][0]["calendarEvents"]
+    events |= {"earnings": {}, "exDividendDate": 1802908800}
+    assert to_next_events(body) == NextEvents(ex_dividend=date(2027, 2, 18))
+    events["exDividendDate"] = {}
+    with pytest.raises(YahooResponseError):  # 배당이 없는 종목으로 여기지 않는다
+        to_next_events(body)
+    with pytest.raises(YahooResponseError):
+        to_next_events({"quoteSummary": {"result": None}})
 
 
-@pytest.mark.parametrize("error", [ProviderError("HTTP 401", status=401), RuntimeError("x"), None])
-async def test_next_is_estimated_if_unknown(error: Exception | None) -> None:
+async def test_next_events_are_asked_once_and_briefly() -> None:
+    asked: list[float] = []
+
+    def ask(_: str, timeout: float) -> Any:
+        asked.append(timeout)
+        raise ProviderError("HTTP 401", status=401)
+
+    with pytest.raises(ProviderError):
+        await source(None, ask).next_events("JPM")
+    assert asked == [2]
+
+
+async def test_delisted_company_has_no_next_events() -> None:
     def ask(*_: Any) -> Any:
-        if error:
-            raise error
-        return {"quoteSummary": {"result": None}}
+        raise ProviderError("HTTP 404", status=404)
 
-    found = await source(lambda *_: page("January 14, 2027 at 8 AM EST"), ask).dates("JPM")
-    assert found == EarningsDates(days=[date(2027, 1, 14)])
+    assert await source(None, ask).next_events("WBA") == NextEvents()
 
 
 async def test_retries_then_fails() -> None:
@@ -104,10 +113,10 @@ async def test_retries_then_fails() -> None:
         timeouts.append(timeout)
         return answers.pop(0)
 
-    assert (await source(load).dates("AAPL")).days == [date(2026, 7, 30)]
+    assert await source(load).days("AAPL") == [date(2026, 7, 30)]
     assert timeouts == [8, 8]
     with pytest.raises(ProviderError):
-        await source(lambda *_: "").dates("AAPL")
+        await source(lambda *_: "").days("AAPL")
 
 
 @pytest.mark.live
@@ -116,8 +125,8 @@ async def test_live_earnings() -> None:
     earnings = YahooEarnings(timeout_seconds=10)
     try:
         for code in ("AAPL", "005930.KS", "005935.KS"):
-            assert len((await earnings.dates(code)).days) > 12
+            assert len(await earnings.days(code)) > 12
         for code in ("SPY", "069500.KS"):
-            assert (await earnings.dates(code)).days == []
+            assert await earnings.days(code) == []
     finally:
         earnings.close()

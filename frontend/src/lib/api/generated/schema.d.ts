@@ -1521,6 +1521,16 @@ export interface components {
              * @description 오늘까지의 발표일. 거래소 현지 날짜, 오름차순
              */
             days: string[];
+            /**
+             * Ex Dividend
+             * @description 제공처가 아는 마지막 배당락일(ADR 0058). 지난 날일 수도 있다. 없거나 모르면 null
+             */
+            ex_dividend: string | null;
+            /**
+             * Ex Dividend Failed
+             * @description 배당락일을 받지 못했다
+             */
+            ex_dividend_failed: boolean;
             /** @description 오늘이나 그 뒤의 첫 발표일 */
             next: components["schemas"]["NextEarnings"] | null;
             /** Source */
@@ -2980,6 +2990,17 @@ export interface components {
         ScheduledEarnings: {
             /** Code */
             code: string;
+            /**
+             * Ex Dividend
+             * @description 제공처가 아는 마지막 배당락일(ADR 0058). 지난 날일 수도 있다. 없거나 모르면 null
+             */
+            ex_dividend: string | null;
+            /**
+             * Ex Dividend Failed
+             * @description 배당락일만 받지 못했다
+             * @default false
+             */
+            ex_dividend_failed: boolean;
             /**
              * Failed
              * @description 받지 못했다. 발표일이 없는 종목과 구별한다

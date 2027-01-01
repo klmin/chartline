@@ -100,12 +100,16 @@ class MinuteBar(BaseModel):
     v: FiniteFloat | None = Field(description="모르면 null")
 
 
-class EarningsDates(BaseModel):
-    """실적 발표일(ADR 0032). 앞으로의 날짜도 들어 있고, confirmed 에 없으면 예상이다"""
+class NextEvents(BaseModel):
+    """회사의 다음 일정(ADR 0032, 0058)"""
 
-    days: list[date] = Field(default_factory=list, description="날짜 오름차순. 겹치지 않는다")
+    model_config = ConfigDict(frozen=True)
+
     confirmed: list[date] = Field(
-        default_factory=list, description="회사가 확정한 다음 발표일. UTC 날짜다"
+        default_factory=list, description="회사가 확정한 다음 실적 발표일. UTC 날짜다"
+    )
+    ex_dividend: date | None = Field(
+        default=None, description="제공처가 아는 마지막 배당락일. 지난 날일 수도 있다"
     )
 
 

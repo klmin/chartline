@@ -4,10 +4,10 @@ from typing import Protocol
 
 from app.market.schemas import (
     DailyCandles,
-    EarningsDates,
     Filing,
     MinuteBar,
     NewsItem,
+    NextEvents,
     PolicyRate,
     PressRelease,
     Quote,
@@ -90,7 +90,11 @@ class EarningsSource(Protocol):
 
     name: str
 
-    async def dates(self, code: str) -> EarningsDates: ...
+    async def days(self, code: str) -> list[date]:
+        """오름차순. 앞으로의 날짜도 들어 있다"""
+        ...
+
+    async def next_events(self, code: str) -> NextEvents: ...
 
 
 class FilingSource(Protocol):

@@ -19,13 +19,13 @@ const SCHEDULE = {
   ],
 };
 const asked: string[] = [];
-const answer = { status: 200, failed: false, wait: Promise.resolve() };
+const answer = { status: 200, failed: false, ex: {}, wait: Promise.resolve() };
 const button = (name: string | RegExp) => screen.getByRole("button", { name });
 const calendar = () => screen.getByRole("region", { name: "월 달력" });
 
 beforeEach(() => {
   asked.length = 0;
-  Object.assign(answer, { status: 200, failed: false, wait: Promise.resolve() });
+  Object.assign(answer, { status: 200, failed: false, ex: {}, wait: Promise.resolve() });
   localStorage.clear();
   vi.useFakeTimers({ toFake: ["Date"], now: new Date("2027-01-01T03:00:00Z") });
   vi.stubGlobal(
@@ -38,7 +38,7 @@ beforeEach(() => {
       if (answer.status !== 200) return new Response(null, { status: answer.status });
       return Response.json({
         source: "yfinance",
-        items: codes.map((code) => ({ code, next, failed: answer.failed })),
+        items: codes.map((code) => ({ code, next, failed: answer.failed, ...answer.ex })),
       });
     }),
   );
@@ -144,4 +144,18 @@ it("켜 둔 채 달이 바뀌면 새 달로 넘어간다", () => {
 it("GDP와 PCE 발표일이 빠졌으면 알린다", () => {
   show({ bea_dates_missing: true });
   expect(calendar().textContent).toContain("GDP와 PCE 발표일을 받지 못해");
+});
+
+it("배당락일을 함께 보이고, 그것만 받지 못하면 따로 알린다", async () => {
+  store("chartline.watchlist", [{ code: "AAPL", name: "애플" }]);
+  answer.ex = { ex_dividend: "2027-01-08", ex_dividend_failed: false };
+  show();
+  fireEvent.click(await screen.findByRole("button", { name: "1월 8일 (금) 일정 2개" }));
+  expect(calendar().textContent).toContain("배당락일");
+  cleanup();
+
+  answer.ex = { ex_dividend: null, ex_dividend_failed: true };
+  show();
+  expect(await screen.findByText(/배당락일을 받지 못했습니다/)).toBeTruthy();
+  expect(button("1월 28일 (목) 일정 2개")).toBeTruthy();
 });

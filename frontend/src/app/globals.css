@@ -1773,6 +1773,10 @@ main:not(.home) > .symbol-search {
   --kind: light-dark(#087f5b, #63e6be);
 }
 
+[data-kind="dividend"] {
+  --kind: light-dark(#c76a00, #ffd43b);
+}
+
 .month-bar {
   display: flex;
   flex-wrap: wrap;
@@ -1920,7 +1924,8 @@ main:not(.home) > .symbol-search {
   .month td small,
   .month td [data-kind="holiday"] ~ [data-kind="holiday"],
   .month td [data-kind="release"] ~ [data-kind="release"],
-  .month td [data-kind="earnings"] ~ [data-kind="earnings"] {
+  .month td [data-kind="earnings"] ~ [data-kind="earnings"],
+  .month td [data-kind="dividend"] ~ [data-kind="dividend"] {
     display: none;
   }
 

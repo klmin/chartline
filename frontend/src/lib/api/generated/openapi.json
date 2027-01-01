@@ -1018,6 +1018,24 @@
             "title": "Days",
             "type": "array"
           },
+          "ex_dividend": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "제공처가 아는 마지막 배당락일(ADR 0058). 지난 날일 수도 있다. 없거나 모르면 null",
+            "title": "Ex Dividend"
+          },
+          "ex_dividend_failed": {
+            "description": "배당락일을 받지 못했다",
+            "title": "Ex Dividend Failed",
+            "type": "boolean"
+          },
           "next": {
             "anyOf": [
               {
@@ -1037,7 +1055,9 @@
         "required": [
           "source",
           "days",
-          "next"
+          "next",
+          "ex_dividend",
+          "ex_dividend_failed"
         ],
         "title": "Earnings",
         "type": "object"
@@ -4695,6 +4715,25 @@
             "title": "Code",
             "type": "string"
           },
+          "ex_dividend": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "제공처가 아는 마지막 배당락일(ADR 0058). 지난 날일 수도 있다. 없거나 모르면 null",
+            "title": "Ex Dividend"
+          },
+          "ex_dividend_failed": {
+            "default": false,
+            "description": "배당락일만 받지 못했다",
+            "title": "Ex Dividend Failed",
+            "type": "boolean"
+          },
           "failed": {
             "description": "받지 못했다. 발표일이 없는 종목과 구별한다",
             "title": "Failed",
@@ -4715,7 +4754,9 @@
         "required": [
           "code",
           "next",
-          "failed"
+          "failed",
+          "ex_dividend",
+          "ex_dividend_failed"
         ],
         "title": "ScheduledEarnings",
         "type": "object"

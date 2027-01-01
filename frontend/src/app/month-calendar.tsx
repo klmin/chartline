@@ -24,28 +24,30 @@ const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
 
 type Schedule = Pick<EconomicCalendar, "releases" | "holidays" | "bea_dates_missing">;
 
-/** 지표, 실적, 휴장일을 모은 월 달력과 고른 날의 일정(ADR 0057) */
+/** 지표, 실적, 배당락일, 휴장일을 모은 월 달력과 고른 날의 일정(ADR 0057) */
 export function MonthCalendar(schedule: Schedule) {
   const today = useKoreaToday();
   return today && <Month {...schedule} today={today} />;
 }
 
 function Month({ releases, holidays, bea_dates_missing, today }: Schedule & { today: string }) {
-  const { earnings, loading, failed, empty } = useMyEarnings();
+  const { earnings, dividends, loading, failed, dividendFailed, empty } = useMyEarnings();
   const [chosen, setChosen] = useState<{ month: string; day?: string }>();
   const first = today.slice(0, 7);
   const last = [first, ...holidays.map(({ day }) => day.slice(0, 7))].toSorted().at(-1)!;
   // 화면을 켜 둔 채 달이 바뀌면 지난달에 머물지 않는다
   const { month, day } = chosen && chosen.month >= first ? chosen : { month: first };
-  const entries = calendarEntries({ releases, holidays }, earnings);
+  const entries = calendarEntries({ releases, holidays }, earnings, dividends);
   const shown = day ?? (month === first ? today : undefined);
   const move = (count: number) => setChosen({ month: addMonths(month, count) });
   return (
     <section aria-label="월 달력" className="card month">
       <InfoTitle title="달력">
-        지표와 금리 결정은 한국 시간의 날짜에, 휴장일과 실적 발표일은 현지 날짜에 적습니다. 실적은
-        관심종목과 보유 종목의 다음 발표일이고, 국내 종목의 잠정 실적은 들어 있지 않습니다. 한국
-        휴장일은 공휴일로 계산한 것이라 임시공휴일이 생기면 다를 수 있습니다.
+        지표와 금리 결정은 한국 시간의 날짜에, 나머지는 현지 날짜에 적습니다. 실적과 배당락일은
+        관심종목과 보유 종목의 것입니다. 배당을 받으려면 배당락일의 전 거래일까지 사야 합니다. 국내
+        종목의 배당락일은 지난 뒤에야 들어올 수 있어, 비어 있어도 없다는 뜻이 아닙니다. ETF 의
+        배당락일과 국내 종목의 잠정 실적은 들어 있지 않습니다. 한국 휴장일은 공휴일로 계산한 것이라
+        임시공휴일이 생기면 다를 수 있습니다.
       </InfoTitle>
       <div className="month-bar">
         <MoveButton name="이전 달" end={month <= first} onMove={() => move(-1)}>
@@ -97,12 +99,17 @@ function Month({ releases, holidays, bea_dates_missing, today }: Schedule & { to
       </table>
       <Chosen day={shown} entries={entries} />
       {bea_dates_missing && <p role="status">GDP와 PCE 발표일을 받지 못해 달력에 없습니다.</p>}
-      {loading && <p role="status">실적 발표일을 받는 중…</p>}
+      {loading && <p role="status">실적 발표일과 배당락일을 받는 중…</p>}
       {failed && (
         <p role="status">일부 종목의 실적 발표일을 받지 못했습니다. 5분 뒤 다시 시도합니다.</p>
       )}
+      {dividendFailed && (
+        <p role="status">일부 종목의 배당락일을 받지 못했습니다. 1시간쯤 뒤 다시 시도합니다.</p>
+      )}
       {empty && (
-        <p className="muted">관심종목이나 보유 종목을 넣으면 실적 발표일도 함께 보입니다.</p>
+        <p className="muted">
+          관심종목이나 보유 종목을 넣으면 실적 발표일과 배당락일도 함께 보입니다.
+        </p>
       )}
     </section>
   );
@@ -174,7 +181,7 @@ function Chosen({ day, entries }: { day: string | undefined; entries: Entries })
         </p>
       )}
       <ul>
-        {items.map(({ kind, name, at, code, estimated }) => (
+        {items.map(({ kind, name, at, code, note }) => (
           <li key={kind + (code ?? name)} data-kind={kind}>
             {code ? (
               <Link href={{ pathname: "/chart", query: { code } }}>
@@ -184,7 +191,7 @@ function Chosen({ day, entries }: { day: string | undefined; entries: Entries })
               name
             )}
             {at && <time dateTime={at}>{koreaTimeText(at).slice(-5)}</time>}
-            {code && <span>실적 발표{estimated && " 예상"}</span>}
+            {note && <span>{note}</span>}
           </li>
         ))}
       </ul>

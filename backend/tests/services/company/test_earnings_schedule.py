@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 from app.core.cache import TtlCache
 from app.main import create_app
 from app.market.http import ProviderError
-from app.market.schemas import EarningsDates
+from app.market.schemas import NextEvents
 from app.services.company.earnings import EarningsService
 from app.services.company.earnings_schedule import (
     MAX_FAILURES,
@@ -15,6 +15,7 @@ from app.services.company.earnings_schedule import (
     EarningsScheduleService,
 )
 
+EX_DIVIDEND = date(2026, 12, 30)
 NOW = datetime(2026, 12, 15, 12, tzinfo=UTC)
 
 
@@ -22,12 +23,13 @@ class Source:
     name = "fake"
 
     def __init__(self, down: set[str] | None = None, **days: int) -> None:
-        self.days = days  # 종목 → 며칠 뒤에 발표하는지. 없으면 발표일이 없는 종목이다
+        self.after = days  # 종목 → 며칠 뒤에 발표하는지. 없으면 발표일이 없는 종목이다
         self.down = down or set()
+        self.events_down = False
         self.calls: list[str] = []
         self.running = self.most = 0
 
-    async def dates(self, code: str) -> EarningsDates:
+    async def days(self, code: str) -> list[date]:
         self.calls.append(code)
         self.running += 1
         self.most = max(self.most, self.running)
@@ -35,9 +37,13 @@ class Source:
         self.running -= 1
         if code in self.down:
             raise ProviderError("secret")
-        after = self.days.get(code)
-        days = [] if after is None else [date(2026, 12, 15) + timedelta(days=after)]
-        return EarningsDates(days=days)
+        after = self.after.get(code)
+        return [] if after is None else [date(2026, 12, 15) + timedelta(days=after)]
+
+    async def next_events(self, code: str) -> NextEvents:
+        if self.events_down:
+            raise ProviderError("secret")
+        return NextEvents(ex_dividend=EX_DIVIDEND)
 
 
 class Clock:
@@ -50,7 +56,10 @@ def service(
     clock = clock or Clock()
     return EarningsScheduleService(
         EarningsService(
-            source, TtlCache(ttl_seconds=3600, clock=lambda: clock.now), now=lambda: NOW
+            source,
+            TtlCache(ttl_seconds=3600, clock=lambda: clock.now),
+            TtlCache(ttl_seconds=3600, clock=lambda: clock.now),
+            now=lambda: NOW,
         ),
         TtlCache(ttl_seconds=RETRY_SECONDS, clock=lambda: clock.now),
         concurrency=concurrency,
@@ -119,12 +128,33 @@ async def test_received_ones_do_not_hide_an_outage() -> None:
 
 async def test_uses_what_the_chart_received() -> None:
     source = Source({"AAPL"}, AAPL=3)
-    earnings = EarningsService(source, TtlCache(ttl_seconds=60), now=lambda: NOW)
+    earnings = EarningsService(source, TtlCache(60), TtlCache(60), now=lambda: NOW)
     schedule = EarningsScheduleService(earnings, TtlCache(ttl_seconds=600), concurrency=1)
     assert await left(schedule, "AAPL") == ["failed"]
     source.down = set()
     await earnings.earnings("AAPL")
     assert await left(schedule, "AAPL") == [3]
+
+
+async def test_page_outage_does_not_hide_known_days() -> None:
+    """발표일은 받았고 다음 일정만 다시 물을 때가 된 종목"""
+    source, clock = Source(AAPL=5), Clock()
+    source.events_down = True
+    schedule = EarningsScheduleService(
+        EarningsService(
+            source,
+            TtlCache(12 * 3600, clock=lambda: clock.now),
+            TtlCache(12 * 3600, clock=lambda: clock.now),
+            now=lambda: NOW,
+        ),
+        TtlCache(RETRY_SECONDS, clock=lambda: clock.now),
+        concurrency=1,
+    )
+    assert await left(schedule, "AAPL") == [5]
+    clock.now = 3601
+    down = [f"A{i}" for i in range(MAX_FAILURES)]
+    source.down = set(down)
+    assert await left(schedule, *down, "AAPL") == ["failed"] * MAX_FAILURES + [5]
 
 
 async def test_scattered_failures_do_not_stop() -> None:
@@ -143,10 +173,12 @@ def test_api(codes: str, status: int) -> None:
     assert response.status_code == status
     if status == 200:
         following = {"date": "2027-01-14", "days_left": 30, "estimated": True}
+        none = {"ex_dividend": None, "ex_dividend_failed": False}
+        known = {"ex_dividend": "2026-12-30", "ex_dividend_failed": False}
         assert response.json() == {
             "source": "fake",
             "items": [
-                {"code": "AAPL", "next": following, "failed": False},
-                {"code": "DOWN", "next": None, "failed": True},
+                {"code": "AAPL", "next": following, "failed": False, **known},
+                {"code": "DOWN", "next": None, "failed": True, **none},
             ],
         }
