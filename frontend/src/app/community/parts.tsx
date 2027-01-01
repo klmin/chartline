@@ -50,9 +50,10 @@ export function LoginToWrite({ what }: { what: string }) {
 export function AuthorName({ author }: { author: PostAuthor }) {
   return (
     <span className={styles.author}>
-      <i aria-hidden="true" style={
-          { "--hue": author.hues[0], "--hue2": author.hues[1] } as React.CSSProperties
-        } />
+      <i
+        aria-hidden="true"
+        style={{ "--hue": author.hues[0], "--hue2": author.hues[1] } as React.CSSProperties}
+      />
       {author.nickname}
     </span>
   );

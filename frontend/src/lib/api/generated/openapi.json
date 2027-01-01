@@ -84,9 +84,19 @@
       },
       "Author": {
         "properties": {
-          "hue": {
-            "title": "Hue",
-            "type": "integer"
+          "hues": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "integer"
+              }
+            ],
+            "title": "Hues",
+            "type": "array"
           },
           "nickname": {
             "title": "Nickname",
@@ -95,7 +105,7 @@
         },
         "required": [
           "nickname",
-          "hue"
+          "hues"
         ],
         "title": "Author",
         "type": "object"
