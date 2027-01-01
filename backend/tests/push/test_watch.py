@@ -155,11 +155,12 @@ async def test_a_new_price_waits_for_a_fresh_quote(world: World) -> None:
     assert len(world.phone.got) == 1
 
 
-async def test_hit_found_by_another_screen_reaches_the_phone(world: World) -> None:
+@pytest.mark.parametrize("mark", ["open", "closed"])
+async def test_hit_found_by_another_screen_reaches_the_phone(world: World, mark: str) -> None:
     me = await world.join("phone")
     await world.write(me, price(110))
     await world.minute()
-    await world.write(me, price(110, alert="open"))
+    await world.write(me, price(110, alert=mark))
     await world.minute()
     await world.minute()
     assert len(world.phone.got) == 1

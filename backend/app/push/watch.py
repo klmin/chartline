@@ -112,11 +112,11 @@ class PriceWatch:
     async def _deliver(self, person: Person) -> None:
         """기기마다 기다리던 가격에 표시가 생겼으면 보내고, 지금 기다리는 것을 적는다"""
         waiting = sorted(key_of(code, i) for code, items in watched(person).items() for i in items)
-        opened = {
+        reached = {
             key_of(code, item): (code, item)
             for code, items in person.prices.items()
             for item in items
-            if item.get("alert") == "open"
+            if item.get("alert")  # 다른 화면이 먼저 찾고 벌써 닫았어도 이 기기에는 전한다
         }
         devices = []
         for device in person.devices:
@@ -126,7 +126,7 @@ class PriceWatch:
             if not await self._store.wait_for(device, waiting):
                 continue  # 다른 앱이 가져갔거나 껐다
             devices.append(Device(device.target, waiting))
-            hits = [opened[key] for key in device.waiting if key in opened]
+            hits = [reached[key] for key in device.waiting if key in reached]
             if hits:
                 self._start(self._send(device, message(person, hits)))
         person.devices = devices
