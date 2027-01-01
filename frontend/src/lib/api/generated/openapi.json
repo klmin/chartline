@@ -1704,6 +1704,135 @@
         "title": "FillOut",
         "type": "object"
       },
+      "Financials": {
+        "description": "모르는 값은 null 이다",
+        "properties": {
+          "consolidated": {
+            "description": "거짓이면 자회사를 합치지 않은 값",
+            "title": "Consolidated",
+            "type": "boolean"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "debt_ratio": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "부채 ÷ 자본. 1 = 100%",
+            "title": "Debt Ratio"
+          },
+          "latest": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/app__services__market__financials__Period"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "사업보고서 뒤에 나온 분기·반기보고서"
+          },
+          "pbr": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pbr"
+          },
+          "per": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "최근 12개월 순이익 기준. 적자면 null",
+            "title": "Per"
+          },
+          "price_day": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "PER 과 PBR 에 쓴 시가총액의 날짜",
+            "title": "Price Day"
+          },
+          "roe": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "최근 12개월 순이익 ÷ 자본. 0.1 = 10%",
+            "title": "Roe"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "trailing": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Results"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "최근 12개월"
+          },
+          "url": {
+            "description": "가장 최근 정기보고서의 원문",
+            "title": "Url",
+            "type": "string"
+          },
+          "years": {
+            "description": "최근 해부터 3년까지. 연결 여부나 통화가 최근 보고서와 다르면 빈다",
+            "items": {
+              "$ref": "#/components/schemas/app__services__market__financials__Period"
+            },
+            "title": "Years",
+            "type": "array"
+          }
+        },
+        "required": [
+          "source",
+          "url",
+          "currency",
+          "consolidated",
+          "latest",
+          "years",
+          "trailing",
+          "per",
+          "pbr",
+          "roe",
+          "debt_ratio",
+          "price_day"
+        ],
+        "title": "Financials",
+        "type": "object"
+      },
       "FormulaOut": {
         "properties": {
           "name": {
@@ -2028,7 +2157,7 @@
             "type": "string"
           },
           "period": {
-            "$ref": "#/components/schemas/Period"
+            "$ref": "#/components/schemas/app__services__economy__economy__Period"
           },
           "previous": {
             "anyOf": [
@@ -3297,13 +3426,6 @@
         "title": "PerformanceOut",
         "type": "object"
       },
-      "Period": {
-        "enum": [
-          "month",
-          "quarter"
-        ],
-        "type": "string"
-      },
       "PeriodReturns": {
         "description": "마지막 봉에서 거슬러 잰 수익률. 그만큼의 시세가 없으면 값이 모두 null",
         "properties": {
@@ -4285,6 +4407,51 @@
         "title": "Resolution",
         "type": "object"
       },
+      "Results": {
+        "description": "한 기간에 번 것. 모르는 값은 None. 은행과 보험처럼 매출이 없는 회사도 있다",
+        "properties": {
+          "net": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Net"
+          },
+          "operating": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Operating"
+          },
+          "revenue": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revenue"
+          }
+        },
+        "required": [
+          "revenue",
+          "operating",
+          "net"
+        ],
+        "title": "Results",
+        "type": "object"
+      },
       "ReturnPoint": {
         "properties": {
           "t": {
@@ -4587,6 +4754,93 @@
         ],
         "title": "Span",
         "type": "string"
+      },
+      "Standing": {
+        "description": "거리는 0.1 = 10% 위. 봉이 모자라면 null",
+        "properties": {
+          "as_of": {
+            "description": "계산에 쓴 마지막 봉의 날. 장중이면 지금까지의 값이다",
+            "format": "date",
+            "title": "As Of",
+            "type": "string"
+          },
+          "from_high": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "52주 최고가까지. 상장한 지 1년이 안 되면 상장한 뒤의 최고가",
+            "title": "From High"
+          },
+          "from_ma20": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From Ma20"
+          },
+          "from_ma60": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From Ma60"
+          },
+          "rsi": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "RSI(14)",
+            "title": "Rsi"
+          }
+        },
+        "required": [
+          "as_of",
+          "rsi",
+          "from_ma20",
+          "from_ma60",
+          "from_high"
+        ],
+        "title": "Standing",
+        "type": "object"
+      },
+      "Standings": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SymbolStanding"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "items"
+        ],
+        "title": "Standings",
+        "type": "object"
       },
       "State": {
         "enum": [
@@ -4947,6 +5201,37 @@
           "items"
         ],
         "title": "SymbolQuotes",
+        "type": "object"
+      },
+      "SymbolStanding": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "failed": {
+            "description": "새로 받지 못했다. standing 은 마지막으로 받은 값이다",
+            "title": "Failed",
+            "type": "boolean"
+          },
+          "standing": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Standing"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "모르거나 오래 거래가 없으면 null"
+          }
+        },
+        "required": [
+          "code",
+          "standing",
+          "failed"
+        ],
+        "title": "SymbolStanding",
         "type": "object"
       },
       "Target": {
@@ -5607,6 +5892,47 @@
           "total"
         ],
         "title": "YearReturns",
+        "type": "object"
+      },
+      "app__services__economy__economy__Period": {
+        "enum": [
+          "month",
+          "quarter"
+        ],
+        "type": "string"
+      },
+      "app__services__market__financials__Period": {
+        "description": "한 해, 또는 그해 첫날부터 그 분기까지",
+        "properties": {
+          "growth": {
+            "$ref": "#/components/schemas/Results",
+            "description": "1년 전 같은 기간보다 늘어난 비율. 0.1 = 10%. 그때 적자였으면 null"
+          },
+          "kind": {
+            "enum": [
+              "q1",
+              "half",
+              "q3",
+              "year"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "results": {
+            "$ref": "#/components/schemas/Results"
+          },
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "year",
+          "kind",
+          "results",
+          "growth"
+        ],
+        "title": "Period",
         "type": "object"
       }
     }
@@ -7598,6 +7924,52 @@
         ]
       }
     },
+    "/api/market/standings": {
+      "get": {
+        "description": "고른 종목들의 RSI 와 이동평균·52주 최고가까지의 거리. 받지 못한 종목은 null 이다. 응답은 요청한 순서다",
+        "operationId": "get_standings_api_market_standings_get",
+        "parameters": [
+          {
+            "description": "시세 코드를 쉼표로. 40개까지",
+            "in": "query",
+            "name": "codes",
+            "required": true,
+            "schema": {
+              "description": "시세 코드를 쉼표로. 40개까지",
+              "maxLength": 2000,
+              "title": "Codes",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Standings"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Standings",
+        "tags": [
+          "market"
+        ]
+      }
+    },
     "/api/market/trends": {
       "get": {
         "description": "고른 종목들의 최근 한 달 종가(작은 추세선). 받지 못한 종목은 비어 있다. 응답은 요청한 순서다",
@@ -8916,6 +9288,58 @@
           }
         },
         "summary": "Get Filings",
+        "tags": [
+          "market"
+        ]
+      }
+    },
+    "/api/symbols/{code}/financials": {
+      "get": {
+        "description": "국내 회사의 매출·영업이익·순이익과 PER·PBR·ROE(ADR 0054)",
+        "operationId": "get_financials_api_symbols__code__financials_get",
+        "parameters": [
+          {
+            "description": "국내 종목(005930.KS)",
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "description": "국내 종목(005930.KS)",
+              "pattern": "^[0-9][0-9A-Z]{5}\\.K[SQ]$",
+              "title": "Code",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Financials"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "키가 없어 꺼져 있거나 없는 종목"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "502": {
+            "description": "제공처 장애"
+          }
+        },
+        "summary": "Get Financials",
         "tags": [
           "market"
         ]

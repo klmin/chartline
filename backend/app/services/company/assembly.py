@@ -10,13 +10,14 @@ from app.services.company.dividends import DividendService
 from app.services.company.earnings import EarningsService
 from app.services.company.earnings_schedule import RETRY_SECONDS, EarningsScheduleService
 from app.services.company.feeds import FilingService, NewsService
+from app.services.company.financials import StatementService
 from app.services.company.trailing_dividends import TrailingDividendService
 
 DIVIDEND_CONCURRENCY = 2
 SCHEDULE_CONCURRENCY = 2
 
 
-def assemble_company(app: Assembly, chart: ChartService) -> None:
+def assemble_company(app: Assembly, chart: ChartService) -> StatementService | None:
     timeout, retry = app.settings.http_timeout_seconds, RetryPolicy(attempts=2)
     app.provide("dividend_service", lambda: DividendService(chart))
     earnings = app.provide(
@@ -51,18 +52,29 @@ def assemble_company(app: Assembly, chart: ChartService) -> None:
             concurrency=DIVIDEND_CONCURRENCY,
         ),
     )
-    app.provide("filing_service", lambda: build_filings(app))
+    dart = build_dart(app)
+    app.provide(
+        "filing_service",
+        lambda: FilingService(dart, TtlCache(ttl_seconds=600, max_entries=8192)) if dart else None,
+    )
+    statements = app.provide(
+        "statement_service",
+        lambda: (
+            StatementService(dart, TtlCache(ttl_seconds=12 * 3600, max_entries=8192))
+            if dart
+            else None
+        ),
+    )
     app.provide("news_service", lambda: build_news(app, chart))
+    return statements
 
 
-def build_filings(app: Assembly) -> FilingService | None:
+def build_dart(app: Assembly) -> DartFilings | None:
     key = app.settings.dart_api_key
     if not key:
         return None
     http = ResilientHttp(app.client, name="opendart", retry=RetryPolicy(attempts=2))
-    return FilingService(
-        app.closing(DartFilings(http, key)), TtlCache(ttl_seconds=600, max_entries=8192)
-    )
+    return app.closing(DartFilings(http, key))
 
 
 def build_news(app: Assembly, chart: ChartService) -> NewsService | None:

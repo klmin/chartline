@@ -6,6 +6,7 @@ from app.market.http import ProviderError
 from app.services.company.earnings_schedule import EarningsSchedule, EarningsScheduleService
 from app.services.company.trailing_dividends import TrailingDividends, TrailingDividendService
 from app.services.market.quotes import MAX_CODES, QuoteService, SymbolQuotes
+from app.services.market.standings import Standings, StandingService
 from app.services.market.trends import Trends, TrendService
 from app.services.params import parse_codes
 
@@ -34,6 +35,13 @@ async def get_trends(request: Request, codes: Codes) -> Trends:
     """고른 종목들의 최근 한 달 종가(작은 추세선). 받지 못한 종목은 비어 있다. 응답은 요청한 순서다"""
     service: TrendService = request.app.state.trend_service
     return await service.trends(parse_codes(codes, MAX_CODES))
+
+
+@router.get("/standings", response_model=Standings)
+async def get_standings(request: Request, codes: Codes) -> Standings:
+    """고른 종목들의 RSI 와 이동평균·52주 최고가까지의 거리. 받지 못한 종목은 null 이다. 응답은 요청한 순서다"""
+    service: StandingService = request.app.state.standing_service
+    return await service.standings(parse_codes(codes, MAX_CODES))
 
 
 @router.get("/dividends", response_model=TrailingDividends)

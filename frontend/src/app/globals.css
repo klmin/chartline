@@ -2145,6 +2145,76 @@ main:not(.home) > .symbol-search {
   font-weight: 600;
 }
 
+.watch-table {
+  overflow-x: auto; /* 아주 좁은 화면 */
+}
+
+.watch-table table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.watch-table th,
+.watch-table td {
+  padding: 6px 0 6px 8px;
+  border-top: 1px solid var(--border);
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.watch-table tr > :first-child {
+  padding-left: 0;
+  text-align: left;
+  white-space: normal;
+}
+
+.watch-table thead th {
+  border-top: 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.watch-table thead button {
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+
+.watch-table td small {
+  display: block;
+  color: var(--muted);
+}
+
+.watch-table tbody a {
+  color: inherit;
+  text-decoration: none;
+}
+
+@media (max-width: 600px) {
+  .watch-table table {
+    font-size: 12px;
+    letter-spacing: -0.02em;
+  }
+
+  .watch-table thead th {
+    white-space: normal;
+    vertical-align: bottom;
+  }
+
+  .watch-table thead button {
+    text-align: inherit;
+  }
+
+  /* 이름과 숫자에 자리를 내준다 */
+  .watch-table .symbol-name > :first-child {
+    display: none;
+  }
+}
+
 .ranking table {
   width: 100%;
   margin-bottom: 8px;
@@ -2230,19 +2300,53 @@ main:not(.home) > .symbol-search {
   color: var(--muted);
 }
 
-.symbol-info dl {
+.financials table {
+  width: 100%;
+  margin-top: 8px;
+}
+
+.financials th,
+.financials td {
+  padding: 4px 0 4px 8px;
+  font-size: 13px;
+  text-align: right;
+  vertical-align: top;
+  font-variant-numeric: tabular-nums;
+}
+
+.financials th:first-child {
+  padding-left: 0;
+  text-align: left;
+}
+
+.financials th {
+  font-weight: normal;
+}
+
+.financials td {
+  white-space: nowrap;
+}
+
+.financials td small {
+  display: block;
+}
+
+.symbol-info dl,
+.financials dl {
   display: flex;
   flex-wrap: wrap;
   gap: 6px 28px;
   margin: 0;
 }
 
-.symbol-info dt {
+.symbol-info dt,
+.financials dt {
   color: var(--muted);
   font-size: 12px;
 }
 
-.symbol-info dd {
+.symbol-info dd,
+.financials dd {
   margin: 0;
   font-weight: 600;
   font-variant-numeric: tabular-nums;

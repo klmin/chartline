@@ -7,7 +7,8 @@ from fastapi.testclient import TestClient
 from app.core.cache import TtlCache
 from app.main import create_app
 from app.market.http import ProviderError
-from app.services.market.trends import RETRY_SECONDS, TrendService
+from app.services.batches import RETRY_SECONDS
+from app.services.market.trends import TrendService
 
 
 class Source:
@@ -73,6 +74,14 @@ async def test_failed_batch_is_empty_and_retried_later() -> None:
     clock.now = RETRY_SECONDS + 1
     assert await closes(trends, "A") == {"A": [1, 2]}
     assert len(source.calls) == 3
+
+
+async def test_old_line_is_not_given_when_the_refresh_fails() -> None:
+    source = Source()
+    trends, clock = service(source)
+    await trends.trends(["A"])
+    source.failing, clock.now = {"A"}, 3601
+    assert await closes(trends, "A") == {"A": []}
 
 
 @pytest.mark.parametrize(("codes", "status"), [("aapl,^gspc", 200), ("A&B", 422)])

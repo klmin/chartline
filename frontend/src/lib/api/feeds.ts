@@ -1,11 +1,12 @@
 import type { components } from "@/lib/api/generated/schema";
 
-import { apiGet } from "./client";
+import { ApiError, apiGet } from "./client";
 
 type Schemas = components["schemas"];
 export type FeedInfo = Schemas["FeedInfo"];
 export type Filings = Schemas["Filings"];
 export type RecentFilings = Schemas["RecentFilings"];
+export type Financials = Schemas["Financials"];
 export type News = Schemas["News"];
 
 /** 30분마다. 받지 못한 종목이 있으면 5분 뒤에 */
@@ -31,6 +32,17 @@ export const feedQueries = {
     queryKey: ["feeds", "filings", code] as const,
     queryFn: ({ signal }: Signal) => apiGet<Filings>(`${symbolPath(code)}/filings`, {}, signal),
     staleTime: 600_000,
+  }),
+  /** 정기보고서를 내지 않는 종목이면 null */
+  financials: (code: string) => ({
+    queryKey: ["feeds", "financials", code] as const,
+    queryFn: ({ signal }: Signal) =>
+      apiGet<Financials>(`${symbolPath(code)}/financials`, {}, signal).catch((error: unknown) => {
+        if (error instanceof ApiError && error.status === 404) return null;
+        throw error;
+      }),
+    staleTime: 3_600_000,
+    retry: 1,
   }),
   /** 여러 국내 종목의 최근 공시 */
   recentFilings: (codes: readonly string[]) => ({
