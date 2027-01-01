@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
+import * as download from "@/lib/download";
 import { watchlist } from "@/lib/watchlist";
 
 import { MonthCalendar } from "./month-calendar";
@@ -96,7 +97,7 @@ it("관심종목과 보유 종목의 실적 발표일을 한 번씩만 물어 �
   show();
   fireEvent.click(await screen.findByRole("button", { name: "1월 28일 (목) 일정 3개" }));
   expect(asked.toSorted()).toEqual(["005930.KS", "AAPL"]);
-  const links = within(calendar()).getAllByRole("link");
+  const links = within(calendar()).getAllByRole("link", { name: /^(?!.*구글)/ });
   expect(links.map((link) => link.getAttribute("href"))).toEqual([
     "/chart?code=AAPL",
     "/chart?code=005930.KS",
@@ -158,4 +159,37 @@ it("배당락일을 함께 보이고, 그것만 받지 못하면 따로 알린�
   show();
   expect(await screen.findByText(/배당락일을 받지 못했습니다/)).toBeTruthy();
   expect(button("1월 28일 (목) 일정 2개")).toBeTruthy();
+});
+
+it("고른 날의 일정을 내 캘린더에 담고, 지난 날과 빈 날에는 두지 않는다", async () => {
+  vi.setSystemTime(new Date("2027-01-08T03:00:00Z")); // 오늘의 일정도 담는다
+  const handed = vi.spyOn(download, "handOver").mockResolvedValue();
+  store("chartline.watchlist", [{ code: "AAPL", name: "애플" }]);
+  answer.ex = { ex_dividend: "2027-01-08", ex_dividend_failed: false };
+  show();
+  fireEvent.click(await screen.findByRole("button", { name: "1월 8일 (금) 일정 2개" }));
+  const link = screen.getByRole("link", { name: "고용 구글 캘린더에 추가" });
+  expect(link.getAttribute("href")).toContain("dates=20270108T133000Z");
+  expect(screen.getByRole("link", { name: "애플 배당락일 구글 캘린더에 추가" })).toBeTruthy();
+  fireEvent.click(button("캘린더 파일 받기(.ics)"));
+  const file = handed.mock.calls[0]![0];
+  expect([file.name, file.type]).toEqual([
+    "chartline-2027-01-08.ics",
+    "text/calendar;charset=utf-8",
+  ]);
+  const text = await new Promise((resolve) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.readAsText(file);
+  });
+  expect(String(text).match(/SUMMARY:.*/g)).toEqual([
+    "SUMMARY:미국 고용 발표",
+    "SUMMARY:애플(AAPL) 배당락일",
+  ]);
+  for (const day of [/1월 1일/, /1월 12일/]) {
+    fireEvent.click(button(day));
+    expect(calendar().textContent).not.toContain("캘린더 파일");
+    expect(screen.queryByRole("link", { name: /구글/ })).toBeNull();
+  }
+  handed.mockRestore();
 });

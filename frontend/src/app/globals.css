@@ -1899,18 +1899,45 @@ main:not(.home) > .symbol-search {
 }
 
 .month .chosen li {
+  position: relative;
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   align-items: center;
+  padding-left: 16px;
 }
 
+/* 이름이 길어 줄이 바뀌어도 점이 혼자 남지 않게 첫 줄에 고정한다 */
 .month .chosen li::before {
-  flex: none;
-  margin-right: 0;
+  position: absolute;
+  top: 9px;
+  left: 0;
+}
+
+/* 종목은 아이콘이 있어 첫 줄이 높다 */
+.month .chosen li:is([data-kind="earnings"], [data-kind="dividend"])::before {
+  top: 13px;
 }
 
 .month .chosen li > :is(time, span) {
   color: var(--muted);
+  white-space: nowrap;
+}
+
+.month .chosen li > a[target] {
+  flex: none;
+  margin-left: auto;
+  padding: 4px 0;
+  font-size: 12px;
+}
+
+.month .export {
+  margin-top: 12px;
+}
+
+.month .export p {
+  margin: 4px 0 0;
+  font-size: 12px;
 }
 
 @media (min-width: 641px) {

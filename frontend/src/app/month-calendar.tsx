@@ -4,6 +4,8 @@ import Link from "next/link";
 import { type ReactNode, useState } from "react";
 
 import type { EconomicCalendar } from "@/lib/api/economy";
+import { googleCalendarUrl, icsFile } from "@/lib/calendar-export";
+import { handOver } from "@/lib/download";
 import { dayText } from "@/lib/earnings";
 import { koreaTimeText } from "@/lib/fed-rates";
 import { useMyEarnings } from "@/lib/hooks/use-my-earnings";
@@ -11,7 +13,6 @@ import { useKoreaToday } from "@/lib/hooks/use-today";
 import {
   addMonths,
   calendarEntries,
-  type Entries,
   type Entry,
   KIND_NAMES,
   monthWeeks,
@@ -39,6 +40,8 @@ function Month({ releases, holidays, bea_dates_missing, today }: Schedule & { to
   const { month, day } = chosen && chosen.month >= first ? chosen : { month: first };
   const entries = calendarEntries({ releases, holidays }, earnings, dividends);
   const shown = day ?? (month === first ? today : undefined);
+  const items = (shown && entries.get(shown)) || [];
+  const upcoming = !!shown && shown >= today;
   const move = (count: number) => setChosen({ month: addMonths(month, count) });
   return (
     <section aria-label="월 달력" className="card month">
@@ -97,7 +100,8 @@ function Month({ releases, holidays, bea_dates_missing, today }: Schedule & { to
           ))}
         </tbody>
       </table>
-      <Chosen day={shown} entries={entries} />
+      <Chosen day={shown} items={items} exported={upcoming} />
+      {shown && upcoming && items.length > 0 && <Export day={shown} items={items} />}
       {bea_dates_missing && <p role="status">GDP와 PCE 발표일을 받지 못해 달력에 없습니다.</p>}
       {loading && <p role="status">실적 발표일과 배당락일을 받는 중…</p>}
       {failed && (
@@ -170,8 +174,15 @@ function Day({
   );
 }
 
-function Chosen({ day, entries }: { day: string | undefined; entries: Entries }) {
-  const items = (day && entries.get(day)) || [];
+function Chosen({
+  day,
+  items,
+  exported,
+}: {
+  day: string | undefined;
+  items: readonly Entry[];
+  exported: boolean;
+}) {
   return (
     <div className="chosen" aria-live="polite">
       {day && <h3>{dayText(day)}</h3>}
@@ -181,20 +192,53 @@ function Chosen({ day, entries }: { day: string | undefined; entries: Entries })
         </p>
       )}
       <ul>
-        {items.map(({ kind, name, at, code, note }) => (
-          <li key={kind + (code ?? name)} data-kind={kind}>
-            {code ? (
-              <Link href={{ pathname: "/chart", query: { code } }}>
-                <SymbolName code={code} name={name} />
-              </Link>
-            ) : (
-              name
-            )}
-            {at && <time dateTime={at}>{koreaTimeText(at).slice(-5)}</time>}
-            {note && <span>{note}</span>}
-          </li>
-        ))}
+        {items.map((entry) => {
+          const { kind, name, at, code, note } = entry;
+          return (
+            <li key={kind + (code ?? name)} data-kind={kind}>
+              {code ? (
+                <Link href={{ pathname: "/chart", query: { code } }}>
+                  <SymbolName code={code} name={name} />
+                </Link>
+              ) : (
+                name
+              )}
+              {at && <time dateTime={at}>{koreaTimeText(at).slice(-5)}</time>}
+              {note && <span>{note}</span>}
+              {day && exported && (
+                <a
+                  href={googleCalendarUrl(day, entry)}
+                  target="_blank"
+                  rel="noreferrer"
+                  aria-label={`${name}${note ? ` ${note}` : ""} 구글 캘린더에 추가`}
+                >
+                  구글 캘린더
+                </a>
+              )}
+            </li>
+          );
+        })}
       </ul>
+    </div>
+  );
+}
+
+function Export({ day, items }: { day: string; items: readonly Entry[] }) {
+  const save = () =>
+    handOver(
+      new File([icsFile(day, items)], `chartline-${day}.ics`, {
+        type: "text/calendar;charset=utf-8",
+      }),
+    );
+  return (
+    <div className="export">
+      <button type="button" onClick={() => void save()}>
+        캘린더 파일 받기(.ics)
+      </button>
+      <p className="muted">
+        애플 캘린더나 아웃룩을 쓰면 파일을 열어 이날 일정을 추가합니다. 미리 알림은 파일에만 들어
+        있습니다. 나중에 날짜가 바뀌면 추가한 일정은 직접 고쳐야 합니다.
+      </p>
     </div>
   );
 }
