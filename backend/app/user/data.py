@@ -7,7 +7,7 @@ from sqlalchemy import delete, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from app.core.db import transaction
+from app.core.db import DeadlockError, transaction
 from app.user.schemas import Entry, Kind
 from app.user.tables import User, UserData
 
@@ -57,6 +57,12 @@ class UserDataStore:
         return False, Entry(value=row.value, version=row.version) if row else NOTHING
 
     async def delete_user(self, user_id: UUID) -> None:
-        """세션과 적어 둔 것도 함께 지워진다(ON DELETE CASCADE)"""
+        """세션과 적어 둔 것, 쓴 글도 함께 지워진다(ON DELETE CASCADE)"""
+        try:
+            await self._delete_user(user_id)
+        except DeadlockError:  # 함께 누른 글이 많은 두 사람이 동시에 지웠다. 이제 상대가 끝났다
+            await self._delete_user(user_id)
+
+    async def _delete_user(self, user_id: UUID) -> None:
         async with transaction(self._engine) as connection:
             await connection.execute(delete(User).where(User.id == user_id))

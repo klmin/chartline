@@ -261,7 +261,16 @@ def test_admin_deletes_anything(site: Site) -> None:
     ]
 
 
+def test_a_missing_post_takes_no_room(site: Site) -> None:
+    site.store.add_view.return_value = False
+
+    site.browser().post("/api/community/posts/999/view")
+
+    assert site.app.state.community.views._seen == set()
+
+
 def test_counts_views_once(site: Site) -> None:
+    site.store.add_view.return_value = True
     browser = site.browser()
 
     assert [browser.post("/api/community/posts/7/view").status_code for _ in range(2)] == [204, 204]

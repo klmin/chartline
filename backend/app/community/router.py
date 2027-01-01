@@ -21,6 +21,7 @@ from app.community.rules import (
     Refusal,
     RefusedError,
     Title,
+    shown_name,
 )
 from app.community.store import Sort, Target
 from app.core.client_ip import ClientIp
@@ -202,7 +203,7 @@ def answering() -> Iterator[None]:
 def _author(row: Row[Any]) -> Author:
     digest = hashlib.sha256(b"community" + row.author_id.bytes).digest()
     hues = int.from_bytes(digest[:4]) % 360, int.from_bytes(digest[4:8]) % 360
-    return Author(nickname=row.nickname, hues=hues)
+    return Author(nickname=shown_name(row.nickname), hues=hues)
 
 
 def _summary(row: Row[Any]) -> PostSummary:
@@ -319,9 +320,15 @@ async def vote(post_id: Id, new: NewVote, community: Writable, user: RequiredUse
 @router.post("/posts/{post_id}/view", status_code=204, dependencies=[Depends(same_origin)])
 async def view_post(post_id: Id, community: Open, ip: ClientIp) -> None:
     """글을 열었다. 같은 IP 는 하루 한 번만 센다"""
-    if ip is not None and community.views.is_new(ip, post_id):
+    if ip is None or not community.views.is_new(ip, post_id):
+        return
+    counted = False
+    try:
         with answering():
-            await community.store.add_view(post_id)
+            counted = await community.store.add_view(post_id)
+    finally:
+        if not counted:
+            community.views.forget(ip, post_id)
 
 
 @router.post("/{target}s/{target_id}/reports", status_code=204, **WRITE)

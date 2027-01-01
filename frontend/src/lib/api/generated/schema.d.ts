@@ -953,8 +953,11 @@ export interface components {
         };
         /** Author */
         Author: {
-            /** Hue */
-            hue: number;
+            /** Hues */
+            hues: [
+                number,
+                number
+            ];
             /** Nickname */
             nickname: string;
         };

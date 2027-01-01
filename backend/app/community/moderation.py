@@ -10,7 +10,7 @@ from sqlalchemy import Row, delete, func, literal, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from app.community.store import REPORTED, TABLE, Target, erase, lock
+from app.community.store import REPORTED, TABLE, Target, close_reports, erase, lock
 from app.community.tables import Comment, Post, Report, WriteBan
 from app.core.db import transaction
 from app.user.tables import User
@@ -80,7 +80,7 @@ class Moderation:
 
     async def resolve(self, target: Target, target_id: int, *, remove: bool, ban: bool) -> None:
         """지우거나 되돌린다. ban 이면 쓴 사람의 쓰기도 막는다"""
-        table, reported = TABLE[target], REPORTED[target]
+        table = TABLE[target]
         now = self._clock()
         async with transaction(self._engine) as connection:
             author = await lock(connection, target, target_id)
@@ -88,17 +88,13 @@ class Moderation:
                 await connection.execute(
                     insert(WriteBan).values(user_id=author).on_conflict_do_nothing()
                 )
-            await connection.execute(
-                update(Report)
-                .where(reported == target_id, Report.handled_at.is_(None))
-                .values(handled_at=now)
-            )
             if remove:
                 await erase(connection, target, target_id, now)
             else:
                 await connection.execute(
                     update(table).where(table.id == target_id).values(hidden=False)
                 )
+                await close_reports(connection, target, target_id, now)
 
     async def bans(self) -> Sequence[Row[UUID, datetime, str]]:
         query = (

@@ -271,3 +271,31 @@ async def test_hidden_stays_for_the_admin_when_reporters_leave(
     await moderation.resolve(Target.POST, post_id, remove=True, ban=False)
     assert await moderation.reported() == []
     assert (await store.comments(post_id, 9, 0))[0].id == comment
+
+
+async def test_author_deletes_what_was_reported(
+    store: CommunityStore, moderation: Moderation, me: UUID, you: UUID
+) -> None:
+    post_id = await store.write_post(me, "제목", "글", None)
+    await store.write_comment(me, post_id, "댓글")
+    await store.report(you, Target.POST, post_id, "spam")
+
+    await store.remove(Target.POST, post_id, me)
+
+    assert await moderation.reported() == []
+
+
+async def test_two_members_leave_together(
+    engine: AsyncEngine, store: CommunityStore, me: UUID
+) -> None:
+    posts = [await store.write_post(me, "제목", "글", None) for _ in range(40)]
+    data = UserDataStore(engine)
+    for _ in range(3):
+        one, two = await join(engine), await join(engine)
+        for first, second in zip(posts, reversed(posts), strict=True):
+            await store.vote(one, first, 1)
+            await store.vote(two, second, 1)
+
+        await asyncio.gather(data.delete_user(one), data.delete_user(two))
+
+    assert [row.likes for row in await store.posts(Sort.LATEST, 40, None, None)] == [0] * 40
