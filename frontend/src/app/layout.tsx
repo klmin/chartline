@@ -16,6 +16,7 @@ export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: { default: SITE_NAME, template: `%s | ${SITE_NAME}` },
   description: "지지선, 저항선, 분할매수 가격을 그려 주는 주식 차트",
+  appleWebApp: { title: SITE_NAME }, // 아이폰의 홈 화면에 적힐 이름
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
