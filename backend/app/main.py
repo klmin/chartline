@@ -13,6 +13,7 @@ from app.services.chart.backtest_router import router as backtest_router
 from app.services.chart.chart_router import router as chart_router
 from app.services.chart.compare_router import router as compare_router
 from app.services.chart.formula_router import router as formula_router
+from app.services.chart.minutes_router import router as minutes_router
 from app.services.chart.monthly_router import router as monthly_router
 from app.services.company.dividends_router import router as dividends_router
 from app.services.company.earnings_router import router as earnings_router
@@ -56,6 +57,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(us_market_router)
     app.include_router(backtest_router)
     app.include_router(compare_router)
+    app.include_router(minutes_router)
     app.include_router(monthly_router)
     app.include_router(dividends_router)
     app.include_router(earnings_router)

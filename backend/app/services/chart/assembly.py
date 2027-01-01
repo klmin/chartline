@@ -7,9 +7,11 @@ from app.market.popular import POPULAR_ENTRIES
 from app.market.search import SOURCE_TIMEOUT_SECONDS, SymbolSearch
 from app.market.yahoo_search import YahooSearchSource
 from app.market.yfinance_candles import YFinanceCandles
+from app.market.yfinance_minutes import YFinanceMinutes
 from app.services.chart.backtest import BacktestService
 from app.services.chart.chart import ChartService
 from app.services.chart.compare import CompareService
+from app.services.chart.minutes import MinuteService
 from app.services.chart.monthly import MonthlyService
 
 
@@ -22,6 +24,18 @@ def assemble_chart(app: Assembly) -> ChartService:
             search,
             # 전체 기간이라 하나가 수천~만 봉이다. 많이 두지 않는다
             TtlCache(ttl_seconds=3600, max_entries=32),
+        ),
+    )
+    app.provide(
+        "minute_service",
+        lambda: MinuteService(
+            app.closing(
+                YFinanceMinutes(
+                    timeout_seconds=app.settings.http_timeout_seconds,
+                    retry=RetryPolicy(attempts=2),
+                )
+            ),
+            TtlCache(ttl_seconds=55, max_entries=256),  # 화면이 1분마다 새로 받는다
         ),
     )
     app.provide("compare_service", lambda: CompareService(chart))
