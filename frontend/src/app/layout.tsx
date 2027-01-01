@@ -16,6 +16,10 @@ export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: { default: SITE_NAME, template: `%s | ${SITE_NAME}` },
   description: "지지선, 저항선, 분할매수 가격을 그려 주는 주식 차트",
+  // 네이버 서치어드바이저의 소유 확인. 누구나 보는 값이고, 지우면 확인이 풀린다
+  verification: {
+    other: { "naver-site-verification": "2715358420351797a47aa200fa2d2e685ba618c4" },
+  },
   appleWebApp: { title: SITE_NAME }, // 아이폰의 홈 화면에 적힐 이름
 };
 
