@@ -78,7 +78,7 @@ class ConstituentSource(Protocol):
 
 
 class MinuteSource(Protocol):
-    """최근 분봉(ADR 0051). 없는 종목이면 CandlesNotFoundError, 그동안 거래가 없으면 빈 목록, 장애면 ProviderError."""
+    """최근 분봉(ADR 0055). 없는 종목이면 CandlesNotFoundError, 그동안 거래가 없으면 빈 목록, 장애면 ProviderError."""
 
     name: str
 

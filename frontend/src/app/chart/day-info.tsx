@@ -1,7 +1,7 @@
 import { useRef } from "react";
 
 import type { Candle, Chart } from "@/lib/api/chart";
-import { changeAt, moveText, type PriceKey, turnoverText } from "@/lib/day-info";
+import { changeAt, moveText, type PriceKey, whenText, turnoverText } from "@/lib/day-info";
 import { unitPriceText } from "@/lib/holdings";
 import { TREND_COLORS } from "@/lib/market-overview";
 import { formatPrice } from "@/lib/price-lines";
@@ -59,7 +59,7 @@ export function DayInfo({
       <dl>
         <div>
           <dt>{dateLabel}</dt>
-          <dd>{day.t}</dd>
+          <dd>{whenText(day.t)}</dd>
         </div>
         {PRICES.map(([name, key, trend]) => {
           const change = changeAt(candles, index, key);

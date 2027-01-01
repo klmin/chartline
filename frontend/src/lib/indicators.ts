@@ -2,6 +2,7 @@ import type { LineData, WhitespaceData } from "lightweight-charts";
 
 import type { Candle, Chart } from "@/lib/api/chart";
 import type { ChartColors } from "@/lib/chart-colors";
+import { barTime } from "@/lib/chart-data";
 
 export type IndicatorKey =
   "ma" | "ema" | "bb" | "volume_ma" | "rsi" | "macd" | "stoch" | "atr" | "ichimoku";
@@ -12,44 +13,130 @@ export type IndicatorParams = Partial<Record<IndicatorKey, string>>;
 
 const dotted = (param: string) => param.replaceAll(",", "·");
 
-/** 기본 파라미터(phase1-chart.md)와, 화면에 함께 보일 계산 근거 */
-export const INDICATORS: readonly {
+/** 바꾼 색만 둔다. 이름은 선마다 다르다: 이평은 기간까지("ma20"), 나머지는 INDICATORS 의 colors */
+export type IndicatorColors = Readonly<Record<string, string>>;
+export const NO_COLORS: IndicatorColors = {};
+export const colorOf = (own: IndicatorColors, id: string, base: string) => own[id] ?? base;
+
+/** 입력 칸 하나. 범위는 서버(indicator_params.py)와 같고 서버가 다시 검사한다 */
+export type IndicatorField = { label: string; min: number; max: number; step?: number };
+const period = (label: string, max = 250): IndicatorField => ({ label, min: 2, max });
+
+export type Indicator = {
   key: IndicatorKey;
   label: string;
+  /** 기본 파라미터(phase1-chart.md) */
   param: string;
+  /** 화면에 함께 보일 계산 근거 */
   basis: (param: string) => string;
-}[] = [
-  { key: "ma", label: "이동평균", param: "5,20,60,120", basis: (p) => `SMA ${dotted(p)}` },
+  fields: readonly IndicatorField[];
+  /** 기간을 여섯 개까지 적는 이평. 칸마다 선 하나다. 값은 기본 색이 CHART_COLORS.lines 의 몇 번째부터인지 */
+  lines?: number;
+  /** 앞의 이만큼은 차례로 커야 한다 */
+  ascending?: number;
+  colors: readonly { id: string; label: string; base: (colors: ChartColors) => string }[];
+};
+
+export const INDICATORS: readonly Indicator[] = [
+  {
+    key: "ma",
+    label: "이동평균",
+    param: "5,20,60,120",
+    basis: (p) => `SMA ${dotted(p)}`,
+    fields: [period("기간")],
+    lines: 0,
+    colors: [],
+  },
   {
     key: "ema",
     label: "지수이평",
     param: "12,26",
     basis: (p) => `EMA ${dotted(p)}(첫 값은 SMA 시드)`,
+    fields: [period("기간", 100)],
+    lines: 4,
+    colors: [],
   },
   {
     key: "bb",
     label: "볼린저밴드",
     param: "20,2",
     basis: (p) => `BB ${p.replace(",", ", ±")}σ(모표준편차)`,
+    fields: [period("기간"), { label: "배수", min: 0.5, max: 5, step: 0.1 }],
+    colors: [{ id: "bb", label: "선", base: (c) => c.band }],
   },
-  { key: "volume_ma", label: "거래량 이평", param: "20", basis: (p) => `거래량 SMA ${p}` },
-  { key: "rsi", label: "RSI", param: "14", basis: (p) => `RSI ${p}(Wilder)` },
-  { key: "macd", label: "MACD", param: "12,26,9", basis: (p) => `MACD ${dotted(p)}` },
+  {
+    key: "volume_ma",
+    label: "거래량 이평",
+    param: "20",
+    basis: (p) => `거래량 SMA ${p}`,
+    fields: [period("기간")],
+    colors: [{ id: "volume_ma", label: "선", base: (c) => c.volumeAverage }],
+  },
+  {
+    key: "rsi",
+    label: "RSI",
+    param: "14",
+    basis: (p) => `RSI ${p}(Wilder)`,
+    fields: [period("기간", 100)],
+    colors: [{ id: "rsi", label: "선", base: (c) => c.rsi }],
+  },
+  {
+    key: "macd",
+    label: "MACD",
+    param: "12,26,9",
+    basis: (p) => `MACD ${dotted(p)}`,
+    fields: [period("빠른 기간", 100), period("느린 기간", 100), period("시그널", 100)],
+    ascending: 2,
+    colors: [
+      { id: "macd", label: "MACD", base: (c) => c.fast },
+      { id: "macd_signal", label: "시그널", base: (c) => c.slow },
+    ],
+  },
   {
     key: "stoch",
     label: "스토캐스틱",
     param: "14,3,3",
-    basis: () => "스토캐스틱 %K 14(평활 3)·%D 3",
+    basis: (p) => {
+      const [k, smooth, d] = p.split(",");
+      return `스토캐스틱 %K ${k}(평활 ${smooth})·%D ${d}`;
+    },
+    fields: [period("%K 기간"), period("%K 평활"), period("%D 기간")],
+    colors: [
+      { id: "stoch_k", label: "%K", base: (c) => c.fast },
+      { id: "stoch_d", label: "%D", base: (c) => c.slow },
+    ],
   },
-  { key: "atr", label: "ATR", param: "14", basis: () => "ATR 14(Wilder, 봉 하나의 평균 변동폭)" },
+  {
+    key: "atr",
+    label: "ATR",
+    param: "14",
+    basis: (p) => `ATR ${p}(Wilder, 봉 하나의 평균 변동폭)`,
+    fields: [period("기간", 100)],
+    colors: [{ id: "atr", label: "선", base: (c) => c.atr }],
+  },
   {
     key: "ichimoku",
     label: "일목균형표",
     param: "9,26,52",
-    basis: () =>
-      "일목균형표 9·26·52(오늘을 첫 봉으로 세어 구름은 25봉 앞에, 후행스팬은 25봉 뒤에 나온 종가를 그린다)",
+    basis: (p) => {
+      const shift = Number(p.split(",")[1]) - 1;
+      return `일목균형표 ${dotted(p)}(오늘을 첫 봉으로 세어 구름은 ${shift}봉 앞에, 후행스팬은 ${shift}봉 뒤에 나온 종가를 그린다)`;
+    },
+    fields: [period("전환선"), period("기준선"), period("선행스팬 2")],
+    ascending: 3,
+    colors: [
+      { id: "conversion", label: "전환선", base: (c) => c.ichimoku.conversion },
+      { id: "base", label: "기준선", base: (c) => c.ichimoku.base },
+      { id: "spanA", label: "선행스팬 1", base: (c) => c.ichimoku.spanA },
+      { id: "spanB", label: "선행스팬 2", base: (c) => c.ichimoku.spanB },
+      { id: "lagging", label: "후행스팬", base: (c) => c.ichimoku.lagging },
+    ],
   },
 ];
+
+/** 이평 선의 기본 색. index 는 짧은 기간부터 센 차례다 */
+export const lineColor = ({ lines }: Pick<ChartColors, "lines">, first: number, index: number) =>
+  lines[(first + index) % lines.length]!;
 
 export const DEFAULT_TOGGLES: Toggles = {
   ma: true,
@@ -86,7 +173,7 @@ export function toLineData(
 ): (LineData | WhitespaceData)[] {
   return candles.map((c, i) => {
     const value = values[i];
-    return value == null ? { time: c.t } : { time: c.t, value };
+    return value == null ? { time: barTime(c.t) } : { time: barTime(c.t), value };
   });
 }
 
@@ -108,12 +195,13 @@ export function overlays(
     indicators: { ma, ema, bb, volume_ma, ichimoku },
   }: Pick<Chart, "candles" | "indicators">,
   colors: Pick<ChartColors, "lines" | "band" | "volumeAverage" | "ichimoku">,
+  own: IndicatorColors = NO_COLORS,
 ): Overlay[] {
-  const { lines, band, volumeAverage } = colors;
-  const averages = (name: string, series: typeof ma, offset: number): Overlay[] =>
+  const band = colorOf(own, "bb", colors.band);
+  const averages = (name: string, series: typeof ma, first: number): Overlay[] =>
     Object.entries(series).map(([n, values], i) => ({
       label: `${name}${n}`,
-      color: lines[(i + offset) % lines.length]!,
+      color: colorOf(own, `${name.toLowerCase()}${n}`, lineColor(colors, first, i)),
       values,
     }));
   return [
@@ -126,10 +214,10 @@ export function overlays(
           { color: band, values: bb.lower },
         ]
       : []),
-    ...(ichimoku ? ichimokuLines(candles, ichimoku, colors.ichimoku) : []),
+    ...(ichimoku ? ichimokuLines(candles, ichimoku, { ...colors.ichimoku, ...own }) : []),
     ...Object.entries(volume_ma).map(([n, values]) => ({
       label: `거래량 MA${n}`,
-      color: volumeAverage,
+      color: colorOf(own, "volume_ma", colors.volumeAverage),
       values,
       scale: "volume" as const,
     })),

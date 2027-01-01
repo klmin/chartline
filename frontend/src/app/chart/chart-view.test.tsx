@@ -95,23 +95,19 @@ let prices: { from: number; to: number } | null = null;
 /** 가려진 탭에서는 프레임이 오지 않아 라이브러리가 구간을 아직 옮기지 않은 채로 답한다 */
 let hidden = false;
 let minBarSpacing = 0;
-/** 지금 차트의 창 번호 → 가격축 눈금(1 은 로그) */
-const scaleModes = new Map<number, number>();
-let defaultMode = 0;
-const logPanes = () => [...scaleModes].filter(([, mode]) => mode === 1).map(([pane]) => pane);
+/** 시간축에 시각까지 적는지 */
+let timeVisible = false;
 vi.mock("lightweight-charts", () => {
   const addSeries = (
     _type: string,
     options?: {
       title?: string;
       color?: string;
-      priceScaleId?: string;
       priceFormat?: { formatter?: (value: number) => string; minMove?: number };
     },
     pane = 0,
   ) => {
-    if (!scaleModes.has(pane)) scaleModes.set(pane, defaultMode);
-    const { color, priceScaleId } = options ?? {};
+    const { color } = options ?? {};
     const { formatter: format, minMove } = options?.priceFormat ?? {};
     let close = 0;
     const entry: (typeof series)[number] = { pane, color, format, minMove };
@@ -131,11 +127,7 @@ vi.mock("lightweight-charts", () => {
         primitive.attached({ series: api });
       },
       priceScale: () => ({
-        applyOptions: ({ mode }: { mode?: number }) => {
-          if (mode === undefined || priceScaleId) return;
-          scaleModes.set(pane, mode);
-          defaultMode = mode; // 실제 라이브러리처럼 뒤에 만드는 창이 물려받는다
-        },
+        applyOptions: () => {},
       }),
       // 높이 400 인 창, 200원이 1픽셀, 맨 위가 80,000원
       lastValueData: () => ({ noData: false, price: close }),
@@ -158,19 +150,16 @@ vi.mock("lightweight-charts", () => {
     }),
     LineStyle: { Dashed: 2 },
     CrosshairMode: { Normal: 0, Magnet: 1 },
-    PriceScaleMode: { Normal: 0, Logarithmic: 1 },
     createChart: (
       _el: unknown,
       options: {
         layout: { background: { color: string } };
         crosshair: { mode?: number };
-        rightPriceScale: { mode?: number };
-        timeScale: { minBarSpacing: number };
+        timeScale: { minBarSpacing: number; timeVisible: boolean };
       },
     ) => {
       crosshairMode = options.crosshair.mode;
-      scaleModes.clear();
-      defaultMode = options.rightPriceScale.mode ?? 0;
+      timeVisible = options.timeScale.timeVisible;
       visible = null;
       prices = null;
       minBarSpacing = options.timeScale.minBarSpacing;
@@ -188,12 +177,7 @@ vi.mock("lightweight-charts", () => {
         priceScale: () => ({
           options: () => ({ autoScale: prices === null }),
           getVisibleRange: () => prices,
-          // 실제 라이브러리는 로그 눈금에서 가격이 아니라 로그 값을 받는다. 가격을 넣으면 차트가 비어 버린다
-          setVisibleRange: (range: { from: number; to: number }) => {
-            expect(logPanes()).toEqual([]);
-            prices = range;
-          },
-          applyOptions: ({ mode }: { mode: number }) => scaleModes.set(0, mode),
+          setVisibleRange: (range: { from: number; to: number }) => (prices = range),
         }),
         timeScale: () => ({
           width: () => 100,
@@ -518,6 +502,9 @@ const chartQuery = (fetchMock: ReturnType<typeof serve>, n: number) => {
   const urls = fetchMock.mock.calls.map(([url]) => url as URL);
   return urls.filter((url) => url.pathname.endsWith("/chart"))[n]!.searchParams;
 };
+/** 색을 바꾸면 차트를 다시 만든다 */
+const redraw = () =>
+  act(() => chartSettings.update((s) => ({ ...s, indicatorColors: { rsi: "#123456" } })));
 /** 설정 칸을 바꾸고 적용한다 */
 const applySetting = async (label: string, name: RegExp, value: string) => {
   const form = await screen.findByRole("form", { name: `${label} 설정`, hidden: true });
@@ -573,26 +560,118 @@ describe("ChartView", () => {
     expect(url.searchParams.get("from")).toMatch(/^\d{4}-\d{2}-\d{2}$/);
   });
 
-  it("분봉을 보다가 일봉으로 돌아오고, 다른 종목은 일봉으로 연다", async () => {
-    vi.stubGlobal("fetch", serve());
-    const { rerender } = renderView();
-    await screen.findByRole("img", { name: "가격 차트" });
-    fireEvent.click(screen.getByRole("button", { name: "분봉" }));
+  describe("분봉", () => {
+    const bars = Array.from({ length: 200 }, (_, i) => ({
+      t: `2026-12-${30 + Math.floor(i / 100)}T${String(9 + Math.floor((i % 100) / 60)).padStart(2, "0")}:${String((i % 100) % 60).padStart(2, "0")}:00+09:00`,
+      ...{ o: 100, h: 120, l: 90, c: 110, v: 7 },
+    }));
+    const ma = { "5": bars.map((_, i) => (i < 4 ? null : 105)) };
+    const answers = { bars: bars as unknown[], status: 200 };
+    const open = async () => {
+      Object.assign(answers, { bars, status: 200 });
+      const daily = serve();
+      const fetchMock = vi.fn(async (url: URL) => {
+        if (!url.pathname.endsWith("/minutes")) return daily(url);
+        const minutes = Number(url.searchParams.get("minutes"));
+        const indicators = { ...CHART.indicators, ma, rsi: null };
+        const body = { source: "yfinance", minutes, bars: answers.bars, indicators };
+        return Response.json(body, { status: answers.status });
+      });
+      vi.stubGlobal("fetch", fetchMock);
+      const view = renderView();
+      await screen.findByRole("img", { name: "가격 차트" });
+      fireEvent.click(screen.getByRole("button", { name: "분봉" }));
+      await screen.findByText(/계산\(5분봉\): SMA/);
+      await vi.waitFor(() => expect(timeVisible).toBe(true));
+      const asked = () =>
+        fetchMock.mock.calls.flatMap(([url]) =>
+          url.pathname.endsWith("/minutes") ? [url.searchParams] : [],
+        );
+      return { ...view, asked };
+    };
 
-    screen.getByRole("group", { name: "분봉 기간" });
-    screen.getByText("KOSPI · 분봉 · 원주가 · 출처 yfinance");
-    expect(screen.queryByRole("img", { name: "가격 차트" })).toBeNull();
-    expect(screen.queryByRole("group", { name: "기간" })).toBeNull();
+    it("길이를 고르면 그 봉과 지표를 받아 마지막 봉들을 보인다", async () => {
+      const { asked } = await open();
+      expect(screen.queryByRole("group", { name: "기간" })).toBeNull();
+      const lengths = within(screen.getByRole("group", { name: "분봉 길이" }));
+      expect(lengths.getAllByRole("button").map((b) => b.textContent)).toEqual([
+        "1",
+        "3",
+        "5",
+        "10",
+        "30",
+        "60",
+        "120",
+        "240",
+      ]);
+      expect(screen.getByText("KOSPI · 5분봉 · 배당 미반영 · 출처 yfinance")).toBeTruthy();
+      expect(Object.fromEntries(asked()[0]!)).toMatchObject({ minutes: "5", ma: "5,20,60,120" });
+      expect(visible).toEqual({ from: 80, to: 199 });
+      expect(series.find(({ color }) => color === CHART_COLORS.light.lines[0])?.value).toBe(105);
 
-    fireEvent.click(screen.getByRole("button", { name: "일봉" }));
-    await screen.findByRole("img", { name: "가격 차트" });
-    expect(screen.queryByRole("group", { name: "분봉 기간" })).toBeNull();
+      visible = { from: 10, to: 20 };
+      prices = { from: 1, to: 2 };
+      fireEvent.click(lengths.getByRole("button", { name: "120분봉" }));
+      await screen.findByText("KOSPI · 120분봉 · 배당 미반영 · 출처 yfinance");
+      await vi.waitFor(() => expect(visible).toEqual({ from: 80, to: 199 }));
+      expect(prices).toBeNull();
+      expect(asked().at(-1)?.get("minutes")).toBe("120");
+      expect(chartSettings.current().value.minutes).toBe(120);
+    });
 
-    fireEvent.click(screen.getByRole("button", { name: "분봉" }));
-    params.code = "000660.KS";
-    rerender();
-    await screen.findByRole("img", { name: "가격 차트" });
-    params.code = "005930.KS";
+    it("고른 봉의 시각과 값을 적고, 내 가격선과 금액선을 함께 긋는다", async () => {
+      await open();
+      const info = within(screen.getByRole("group", { name: "고른 날의 시세" }));
+      info.getByText("2026-12-31 10:39");
+      moveTo((Date.parse("2026-12-30T09:05Z") / 1000) as never);
+      info.getByText("2026-12-30 09:05");
+
+      fireEvent.click(screen.getByRole("checkbox", { name: "지지·저항" }));
+      await vi.waitFor(() => expect(drawn.map(({ price }) => price)).toContain(61000));
+      expect(screen.getByText("금액선은 봉을 바꿔도 일봉으로 계산합니다.")).toBeTruthy();
+    });
+
+    it("새 봉이 와도 차트를 다시 만들지 않는다. 첫 봉이 바뀌면 보던 봉을 따라 새로 만든다", async () => {
+      await open();
+      const refetch = async (next: unknown[], close: number) => {
+        answers.bars = next.map((bar) => ({ ...(bar as object), c: close }));
+        vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 120_000 });
+        act(() => window.dispatchEvent(new Event("visibilitychange")));
+        await within(screen.getByRole("group", { name: "고른 날의 시세" })).findByText(`${close}`);
+      };
+      const before = created;
+      const added = { ...bars[0]!, t: "2026-12-31T10:40:00+09:00" };
+      await refetch([...bars, added], 111);
+      expect(created).toBe(before);
+
+      visible = { from: 110, to: 130 };
+      await refetch([...bars.slice(100), added], 112);
+      expect(created).toBe(before + 1);
+      expect(visible).toEqual({ from: 10, to: 30 });
+    });
+
+    it("일봉으로 돌아오고, 다른 종목은 일봉으로 연다", async () => {
+      const { rerender } = await open();
+      fireEvent.click(screen.getByRole("button", { name: "일봉" }));
+      await vi.waitFor(() => expect(timeVisible).toBe(false));
+      expect(screen.queryByRole("group", { name: "분봉 길이" })).toBeNull();
+
+      fireEvent.click(screen.getByRole("button", { name: "분봉" }));
+      await vi.waitFor(() => expect(timeVisible).toBe(true));
+      params.code = "000660.KS";
+      rerender();
+      await screen.findByRole("group", { name: "기간" });
+    });
+
+    it("받지 못했거나 거래가 없으면 알린다", async () => {
+      await open();
+      answers.status = 502;
+      fireEvent.click(screen.getByRole("button", { name: "1분봉" }));
+      expect((await screen.findByRole("alert")).textContent).toContain("시세를 받지 못했습니다");
+      Object.assign(answers, { bars: [], status: 200 });
+      fireEvent.click(screen.getByRole("button", { name: "3분봉" }));
+      await screen.findByText(/최근 거래를 받지 못했습니다/);
+    });
   });
 
   it("제공처가 값 없이 보낸 날이 있으면 알린다", async () => {
@@ -661,7 +740,7 @@ describe("ChartView", () => {
     await screen.findByRole("img", { name: "가격 차트" });
     const help = screen.getByText("단추 설명").closest("details")!;
     expect(help.open).toBe(false);
-    expect(help.textContent).toMatch(/로그 눈금같은 비율로/);
+    expect(help.textContent).toMatch(/분·일·주·월·년캔들 하나가/);
     expect(help.textContent).not.toMatch(/거래대금 막대/);
   });
 
@@ -1025,7 +1104,7 @@ describe("ChartView", () => {
       clickOn("2026-12-10");
       moveTo(undefined);
       expect(panes.get(1)).toBe("거래량 1,000");
-      fireEvent.click(screen.getByRole("button", { name: "로그 눈금" })); // 차트를 다시 만든다
+      redraw();
       expect(panes.get(1)).toBe("거래량 1,000");
     });
 
@@ -1529,7 +1608,7 @@ describe("ChartView", () => {
     chartSettings.update((s) => ({ ...s, toggles: { ...s.toggles, bb: true } }));
     renderView();
     await screen.findByRole("img", { name: "가격 차트" });
-    const form = screen.getByRole("form", { name: "지표 기간 설정", hidden: true });
+    const form = screen.getByRole("form", { name: "지표 숫자·색 바꾸기", hidden: true });
     const field = (name: string | RegExp) =>
       within(form).getByRole<HTMLInputElement>("spinbutton", { name, hidden: true });
     const type = (name: string | RegExp, value: string) =>
@@ -1543,12 +1622,14 @@ describe("ChartView", () => {
     type("이동평균 1", "200");
     type("이동평균 4", "20");
     type(/배수/, "2.5");
-    type(/RSI/, "21");
+    type(/^RSI/, "21");
     expect(
       fetchMock.mock.calls.filter(([url]) => (url as URL).pathname.endsWith("/chart")),
     ).toHaveLength(1);
     apply();
-    expect(await screen.findByText("지표 기간 설정(바꿈: 이동평균·볼린저밴드·RSI)")).toBeTruthy();
+    expect(
+      await screen.findByText("지표 숫자·색 바꾸기(바꿈: 이동평균·볼린저밴드·RSI)"),
+    ).toBeTruthy();
     const query = chartQuery(fetchMock, 1);
     expect([query.get("ma"), query.get("bb"), query.get("rsi"), query.get("macd")]).toEqual([
       "20,60,200",
@@ -1564,13 +1645,51 @@ describe("ChartView", () => {
     });
 
     // 범위를 벗어나면 적용하지 않는다
-    type(/RSI/, "101");
+    type(/^RSI/, "101");
     apply();
     expect(chartSettings.current().value.indicatorParams.rsi).toBe("21");
 
-    fireEvent.click(within(form).getByRole("button", { name: "기본값으로", hidden: true }));
+    fireEvent.click(within(form).getByRole("button", { name: "모두 기본값으로", hidden: true }));
     expect(chartSettings.current().value.indicatorParams).toEqual({});
-    expect(field(/RSI/).value).toBe("14");
+    expect(field(/^RSI/).value).toBe("14");
+  });
+
+  it("선마다 색을 바꾼다. 기간을 고쳐도 그 칸의 색이 따라가고, 기본 색이면 저장하지 않는다", async () => {
+    vi.stubGlobal("fetch", serve());
+    chartSettings.update((s) => ({ ...s, toggles: { ...s.toggles, bb: true, macd: false } }));
+    renderView();
+    await screen.findByRole("img", { name: "가격 차트" });
+    const form = screen.getByRole("form", { name: "지표 숫자·색 바꾸기", hidden: true });
+    const type = (name: string, value: string) =>
+      fireEvent.change(within(form).getByLabelText(name), { target: { value } });
+    const apply = () =>
+      fireEvent.click(within(form).getByRole("button", { name: "적용", hidden: true }));
+    const saved = () => chartSettings.current().value;
+    expect(within(form).queryByLabelText("MACD 빠른 기간")).toBeNull(); // 끈 지표
+
+    type("이동평균 1 색", "#111111");
+    type("볼린저밴드 선 색", "#222222");
+    type("RSI 선 색", CHART_COLORS.light.rsi);
+    apply();
+    expect(saved().indicatorColors).toEqual({ ma5: "#111111", bb: "#222222" });
+    await vi.waitFor(() => expect(series.map(({ color }) => color)).toContain("#111111"));
+    screen.getByText("지표 숫자·색 바꾸기(바꿈: 이동평균·볼린저밴드)");
+
+    type("이동평균 1", "7");
+    apply();
+    expect(saved().indicatorColors).toEqual({ ma7: "#111111", bb: "#222222" });
+    expect(saved().indicatorParams).toEqual({ ma: "7,20,60,120" });
+  });
+
+  it("순서가 맞지 않는 기간은 적용하지 않고 알린다", async () => {
+    vi.stubGlobal("fetch", serve());
+    renderView();
+    await screen.findByRole("img", { name: "가격 차트" });
+    const form = screen.getByRole("form", { name: "지표 숫자·색 바꾸기", hidden: true });
+    fireEvent.change(within(form).getByLabelText("MACD 빠른 기간"), { target: { value: "30" } });
+    fireEvent.click(within(form).getByRole("button", { name: "적용", hidden: true }));
+    within(form).getByText("MACD: 빠른 기간 < 느린 기간 순서로 커야 합니다");
+    expect(chartSettings.current().value.indicatorParams).toEqual({});
   });
 
   it.each(["", "19", "501", "60.5"])("범위를 벗어난 설정(%s)은 적용하지 않는다", async (value) => {
@@ -1718,9 +1837,8 @@ describe("ChartView", () => {
     it("차트를 다시 만들어도 보던 구간을 두고, 같은 기간을 누르면 돌아온다", async () => {
       await open();
       visible = { from: 10.5, to: 20 }; // 끌어서 옮겼다
-      press("로그 눈금");
+      redraw();
       expect(created).toBe(2);
-      expect(logPanes()).toEqual([0]); // MACD·RSI 창은 그대로다
       expect(visible).toEqual({ from: 10.5, to: 20 });
 
       press("1년");
@@ -1793,7 +1911,7 @@ describe("ChartView", () => {
       hidden = true;
       vi.stubGlobal("requestAnimationFrame", vi.fn());
       press("3년");
-      press("로그 눈금");
+      redraw();
       expect(created).toBe(2);
       expect(visible).toEqual({ from: 12, to: 47 });
     });
@@ -1890,16 +2008,14 @@ describe("ChartView", () => {
       Reflect.deleteProperty(HTMLElement.prototype, "requestFullscreen");
     });
 
-    it("고른 기간과 로그 눈금을 다른 종목에서도 쓰고, 백테스트 기간은 바꾸지 않는다", async () => {
+    it("고른 기간을 다른 종목에서도 쓰고, 백테스트 기간은 바꾸지 않는다", async () => {
       await open();
       press("3년");
-      press("로그 눈금");
       cleanup();
 
       params.code = "AAPL";
       await open();
       expect(visible).toEqual({ from: 12, to: 47 });
-      expect(logPanes()).toEqual([0]);
       const range = screen.getByRole<HTMLSelectElement>("combobox", { name: /^기간/ });
       expect(range.value).toBe("5y");
       expect([...range.options].map((o) => o.text)).not.toContain("전체"); // 백테스트는 10년까지다
@@ -2220,7 +2336,7 @@ describe("ChartView", () => {
       expect(created).toBe(1);
     });
 
-    it("차트를 다시 만들어도 손으로 맞춘 가격축을 둔다. 로그 눈금은 새로 맞춘다", async () => {
+    it("차트를 다시 만들어도 손으로 맞춘 가격축을 둔다", async () => {
       const fetchMock = await open();
       prices = { from: 80, to: 200 };
       const next = at(120, 55);
@@ -2229,10 +2345,6 @@ describe("ChartView", () => {
       await refetch();
       expect(created).toBe(2);
       expect(prices).toEqual({ from: 80, to: 200 });
-
-      fireEvent.click(screen.getByRole("button", { name: "로그 눈금" }));
-      expect(created).toBe(3);
-      expect(prices).toBeNull();
     });
 
     it("켜 둔 채 날이 바뀌면 새 날까지 받는다. 그때 실패해도 차트를 둔다", async () => {

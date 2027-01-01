@@ -35,7 +35,8 @@ def assemble_chart(app: Assembly) -> ChartService:
                     retry=RetryPolicy(attempts=2),
                 )
             ),
-            TtlCache(ttl_seconds=55, max_entries=256),  # 화면이 1분마다 새로 받는다
+            # 화면이 1분마다 새로 받는다. 하나가 많으면 4천 봉이라 많이 두지 않는다
+            TtlCache(ttl_seconds=55, max_entries=48),
         ),
     )
     app.provide("compare_service", lambda: CompareService(chart))
