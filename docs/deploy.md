@@ -278,5 +278,5 @@ EOF
 
 검색 회사에 사이트를 알리는 일은 처음 한 번 손으로 한다.
 
-1. [Google Search Console](https://search.google.com/search-console): "도메인"으로 `klmin.dev` 를 넣고, 받은 TXT 값을 Cloudflare 의 DNS 에 넣는다. 확인되면 Sitemaps 에 `https://chart.klmin.dev/sitemap.xml` 을 넣는다
-2. [네이버 서치어드바이저](https://searchadvisor.naver.com): `https://chart.klmin.dev` 를 넣고 받은 확인용 HTML 파일(`naver*.html`)을 고치지 말고 `frontend/public/` 에 두어 배포한다. 확인되면 요청 > 사이트맵 제출에 같은 주소를 넣는다
+1. [Google Search Console](https://search.google.com/search-console): "도메인"으로 `klmin.dev` 를 넣고, 받은 TXT 값을 Cloudflare 의 DNS 에 넣는다. 확인되면 Sitemaps 에 `https://chart.klmin.dev/sitemap.xml` 을 넣는다(2027-01-01 에 마쳤다. TXT 는 지우지 않는다)
+2. [네이버 서치어드바이저](https://searchadvisor.naver.com): `https://chart.klmin.dev` 를 넣고 "HTML 태그"의 값을 `frontend/src/app/layout.tsx` 의 `verification` 에 적어 배포한다. 확인되면 요청 > 사이트맵 제출에 같은 주소를 넣는다
