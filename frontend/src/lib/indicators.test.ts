@@ -42,6 +42,19 @@ describe("indicators", () => {
       { time: "2026-12-14", value: 2.5 },
     ]);
   });
+
+  it("빈 자리의 앞 점을 투명하게 둬 앞뒤가 이어지지 않는다", () => {
+    const candles = ["11", "14", "15", "16"].map((day) => ({
+      ...{ o: 1, h: 1, l: 1, c: 1, v: 1 },
+      t: `2026-12-${day}`,
+    }));
+    expect(toLineData(candles, [1, 2, null, 3])).toEqual([
+      { time: "2026-12-11", value: 1 },
+      { time: "2026-12-14", value: 2, color: "transparent" },
+      { time: "2026-12-15" },
+      { time: "2026-12-16", value: 3 },
+    ]);
+  });
 });
 
 it("거래량 이평만 거래량 축에 그린다", () => {
