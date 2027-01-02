@@ -1554,6 +1554,39 @@ describe("ChartView", () => {
     expect(shown(/종가까지 확정된 봉 기준.*계산 \w+ v1/)).toHaveLength(8);
   });
 
+  it("받는 중에는 선이 없다고 알리지 않는다", async () => {
+    let release = () => {};
+    let holding = false;
+    const hold = () => (holding ? new Promise<void>((resolve) => (release = resolve)) : undefined);
+    vi.stubGlobal("fetch", serve(LINES, hold, [], [], [], [], []));
+    renderView();
+    await screen.findByRole("img", { name: "가격 차트" });
+    holding = true;
+    fireEvent.click(screen.getByRole("checkbox", { name: "눌림목" }));
+    expect(await screen.findByText("금액선을 계산하는 중…")).toBeTruthy();
+    expect(screen.queryByText(/지금은 선이 없습니다/)).toBeNull();
+    holding = false;
+    release();
+    expect(await screen.findByText(/^눌림목: 지금은 선이 없습니다/)).toBeTruthy();
+  });
+
+  it("그릴 선이 없는 것은 누른 단추 아래에서 알리고 이유로 이어 준다", async () => {
+    vi.stubGlobal("fetch", serve(LINES, undefined, [], [], [], [], []));
+    renderView();
+    await screen.findByRole("img", { name: "가격 차트" });
+    fireEvent.click(screen.getByRole("checkbox", { name: "지지·저항" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "눌림목" }));
+
+    const notice = await screen.findByText(/^눌림목: 지금은 선이 없습니다/);
+    const reason = within(notice).getByRole("link", { name: "이유 보기" }).getAttribute("href")!;
+    const card = document.getElementById(reason.slice(1))!;
+    expect(within(card).getByText(/상승 추세가 아니거나/)).toBeTruthy();
+    expect(screen.queryByText(/^지지·저항: 지금은/)).toBeNull();
+
+    fireEvent.click(screen.getByRole("checkbox", { name: "눌림목" }));
+    expect(screen.queryByText(/지금은 선이 없습니다/)).toBeNull();
+  });
+
   it("눌림목이 없으면 추세 조건을, 이동평균 설정이 거꾸로면 설정을 알린다", async () => {
     vi.stubGlobal("fetch", serve(LINES, undefined, [], [], [], [], []));
     renderView();

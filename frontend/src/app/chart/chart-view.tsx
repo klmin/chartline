@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useMemo, useRef, useState } from "react";
+import { Fragment, useMemo, useRef, useState } from "react";
 
 import type { MarketSymbol } from "@/lib/api/symbols";
 import { errorMessage, isNotFound } from "@/lib/api/error-message";
@@ -160,6 +160,10 @@ function SymbolChart({ code }: { code: string }) {
   const hasLines = lineSets.length > 0;
   // 새 응답을 기다리는 동안은 지난 응답의 선과 근거(패널)를 함께 둔다. 끈 것은 바로 뺀다
   const lines = useMemo(() => linesOn(data?.lines, lineToggles), [data?.lines, lineToggles]);
+  const noLines =
+    data && !isPlaceholderData && data.candles.length > 0
+      ? lineSets.filter(({ formula }) => linesOf(lines, formula).length === 0)
+      : [];
   return (
     <>
       <header>
@@ -414,15 +418,24 @@ function SymbolChart({ code }: { code: string }) {
               }
             />
             {LINE_GROUPS.map((group) => (
-              <Chips
-                key={group.key}
-                legend={group.label}
-                items={LINE_SETS.filter((s) => s.group === group.key)}
-                checked={lineToggles}
-                onToggle={(key, on) =>
-                  setSettings((s) => ({ ...s, lineToggles: { ...s.lineToggles, [key]: on } }))
-                }
-              />
+              <Fragment key={group.key}>
+                <Chips
+                  legend={group.label}
+                  items={LINE_SETS.filter((s) => s.group === group.key)}
+                  checked={lineToggles}
+                  onToggle={(key, on) =>
+                    setSettings((s) => ({ ...s, lineToggles: { ...s.lineToggles, [key]: on } }))
+                  }
+                />
+                {/* 이유를 적은 카드는 화면 밖에 있어, 누른 자리에서 알린다 */}
+                {noLines
+                  .filter((s) => s.group === group.key)
+                  .map(({ key, label }) => (
+                    <p key={key} role="status" className="no-lines">
+                      {label}: 지금은 선이 없습니다. <a href={`#lines-${key}`}>이유 보기</a>
+                    </p>
+                  ))}
+              </Fragment>
             ))}
           </div>
           <PerAccount>
@@ -443,7 +456,7 @@ function SymbolChart({ code }: { code: string }) {
             <p className="muted">금액선은 봉을 바꿔도 일봉으로 계산합니다.</p>
           )}
           {lineSets.map(({ key, label, formula }) => (
-            <div key={key} className="card">
+            <div key={key} id={`lines-${key}`} className="card">
               {isPlaceholderData && linesOf(lines, formula).length === 0 ? (
                 <p>금액선을 계산하는 중…</p>
               ) : (
