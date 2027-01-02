@@ -24,6 +24,7 @@ cleanup() {
   rm -rf "$work"
 }
 trap cleanup EXIT
+trap 'exit 130' INT TERM # 하던 배포가 끝난 뒤에 치운다. 바로 치우면 남은 release.sh 가 다음 시험의 컨테이너를 내린다
 
 mkdir "$work/state"
 echo '# 키 없이 켠다' >"$work/env"
