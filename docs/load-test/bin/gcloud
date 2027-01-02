@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# 가짜 gcloud: 서버 대신 이 PC 의 Docker, 로드 밸런서 대신 HAProxy
+set -euo pipefail
+ha() { python3 - "$1" <<'P'
+import socket,sys
+s=socket.create_connection(("127.0.0.1",9999));s.sendall((sys.argv[1]+"\n").encode());d=b""
+while b:=s.recv(65536): d+=b
+print(d.decode().strip())
+P
+}
+slot=${4#chartline-}
+case "$1 $2 $3" in
+  "secrets versions access") exit 1;;
+  "compute ssh "*) command=${*: -1}; sed '/docker image prune/d' | bash -s -- ${command#sudo bash -s -- };;
+  "compute network-endpoint-groups list-network-endpoints") cat "$STATE/$slot" 2>/dev/null || true;;
+  "compute network-endpoint-groups update")
+    case $5 in
+      --add-endpoint) ha "set server api/$slot health down; set server api/$slot state ready" >/dev/null; echo "${6##*port=}" >"$STATE/$slot";;
+      --remove-endpoint) ha "set server api/$slot state drain" >/dev/null; rm "$STATE/$slot";;
+    esac;;
+  "compute backend-services get-health")
+    ha "show stat" | awk -F, -v s="$STATE" '$1=="api"&&($2=="blue"||$2=="green"){p=$2=="blue"?8001:8002; if((getline x < (s"/"$2))>0) printf "{\"status\":{\"healthStatus\":[{\"port\":%d,\"healthState\":\"%s\"}]}}\n",p,($18 ~ /^UP/)?"HEALTHY":"UNHEALTHY"}' | jq -s .;;
+esac
