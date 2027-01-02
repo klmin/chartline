@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # 서버 안에서 blue 나 green 컨테이너를 켜고 끈다. release.sh 가 SSH 로 흘려보내므로 서버에 따로 두지 않는다
-#   slot.sh start <이름> <포트> <이미지> | stop <이름>
+#   slot.sh start <이름> <포트> <이미지> | check <이름> <포트> | stop <이름>
 set -euo pipefail
 
 name=chartline-$2
@@ -122,6 +122,16 @@ case $1 in
     echo "켜지지 않는다: $image" >&2
     docker logs --tail 50 "$name" >&2 || true
     docker rm --force "$name" >/dev/null
+    exit 1
+    ;;
+  check)
+    # 죽었다가 다시 켜진 것도 실패로 본다. 답하는 순간만 보면 되풀이해 죽는 앱을 놓친다
+    for _ in 1 2 3; do
+      if [ "$(docker inspect --format '{{.RestartCount}}' "$name")" = 0 ] &&
+        curl --fail --silent --noproxy '*' --max-time 5 --output /dev/null "http://localhost:$3/health"; then exit 0; fi
+      sleep 1
+    done
+    docker logs --tail 50 "$name" >&2 || true
     exit 1
     ;;
   stop)

@@ -46,7 +46,8 @@ case "$1 $2 $3" in
       state=UNHEALTHY
       if [ ! -e "$STATE/sick" ] && curl --fail --silent --noproxy '*' --output /dev/null "http://localhost:$(<"$f")/health"; then state=HEALTHY; fi
       echo "{\"status\":{\"healthStatus\":[{\"port\":$(<"$f"),\"healthState\":\"$state\"}]}}"
-    done | jq --slurp . ;;
+    done | jq --slurp .
+    if [ -e "$STATE/dies" ]; then eval "$(<"$STATE/dies")" >/dev/null; fi ;;
 esac
 FAKE
 chmod +x "$tmp/bin/gcloud"
@@ -133,6 +134,13 @@ for trouble in sick full broken; do
   touch "$STATE/$trouble"
   fails "$image:good"
   rm "$STATE/$trouble"
+  only green
+done
+echo "== 정상이 된 뒤에 죽는 새 쪽: 옛 쪽을 내리지 않는다"
+for death in 'docker rm --force chartline-blue' "docker exec chartline-blue sh -c 'kill 1'; sleep 5"; do # 뒤의 것은 죽었다가 다시 켜진다
+  echo "$death" >"$STATE/dies"
+  fails "$image:good"
+  rm "$STATE/dies"
   only green
 done
 echo "== 둘 다 붙음: 정상인 쪽을 모르면 지우지 않는다"

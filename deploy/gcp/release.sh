@@ -79,6 +79,8 @@ wait_healthy() {
 attach "$next" || undo "로드 밸런서에 붙이지 못했다"
 wait_healthy || undo "로드 밸런서가 $next 를 정상으로 보지 않는다"
 sleep "${SETTLE_SECONDS:-15}" # 모든 거점에 퍼지기를 기다린다
+# 기다리는 사이 새 쪽이 죽었을 수 있다. 로드 밸런서는 15초쯤 뒤에야 알아채므로 서버에서 직접 본다
+on_vm check "$next" "${ports[$next]}" <slot.sh || undo "$next 가 계속 살아 있는지 확인하지 못했다"
 
 if [ -n "$live" ]; then retire "$live"; fi
 echo "바꿨다: $next"
