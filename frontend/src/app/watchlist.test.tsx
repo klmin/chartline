@@ -301,7 +301,7 @@ describe("Watchlist", () => {
   it("비어 있으면 요청하지 않고 추가하는 방법을 알린다", async () => {
     const fetchMock = renderList();
     await settle(60_000);
-    expect(screen.getByText(/차트를 열고 "관심종목 추가"/)).toBeTruthy();
+    expect(screen.getByText(/차트를 열고 이름 옆의 하트/)).toBeTruthy();
     expect(fetchMock).not.toHaveBeenCalled();
   });
 

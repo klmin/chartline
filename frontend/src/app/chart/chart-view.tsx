@@ -167,13 +167,16 @@ function SymbolChart({ code }: { code: string }) {
   return (
     <>
       <header>
-        <h1 className="symbol-title">
-          <MarketIcon code={symbolCode} name={data?.symbol.name ?? code} />
-          <span>
-            {data?.symbol.name ?? code}{" "}
-            {data && data.symbol.name !== code && <small>{codeText(code)}</small>}
-          </span>
-        </h1>
+        <div className="symbol-head">
+          <h1 className="symbol-title">
+            <MarketIcon code={symbolCode} name={data?.symbol.name ?? code} />
+            <span>
+              {data?.symbol.name ?? code}{" "}
+              {data && data.symbol.name !== code && <small>{codeText(code)}</small>}
+            </span>
+          </h1>
+          <WatchButton code={code} symbol={data?.symbol} />
+        </div>
         {data && (
           <LastPrice
             candles={data.candles}
@@ -182,7 +185,6 @@ function SymbolChart({ code }: { code: string }) {
             receivedAt={receivedAt}
           />
         )}
-        <WatchButton code={code} symbol={data?.symbol} />
         <Link href={compareHref([code])} className="button">
           다른 종목과 비교
         </Link>

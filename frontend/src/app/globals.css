@@ -1189,6 +1189,51 @@ td {
   line-height: 1.2;
 }
 
+.symbol-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 4px;
+}
+
+/* 이름이 길면 하트가 아니라 이름이 줄을 바꾼다 */
+.symbol-head .symbol-title {
+  max-width: calc(100% - 48px);
+}
+
+.symbol-head > p {
+  flex-basis: 100%;
+}
+
+.heart {
+  display: grid;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  place-items: center;
+}
+
+.heart.on {
+  color: light-dark(#e03131, #ff6b6b);
+}
+
+.heart svg {
+  width: 26px;
+  height: 26px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+}
+
+.heart.on svg {
+  fill: currentcolor;
+}
+
 /* 표 안의 종목 이름은 그림이 있어 밑줄이 없어도 누를 수 있어 보인다 */
 :is(td, th) a:has(> .symbol-name) {
   display: inline-block;
