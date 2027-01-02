@@ -518,6 +518,12 @@ button:disabled {
   border: 0;
 }
 
+.no-lines {
+  margin: -6px 0 12px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
 .chips legend {
   margin-bottom: 4px;
   padding: 0;
