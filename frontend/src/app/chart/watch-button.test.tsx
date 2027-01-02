@@ -26,6 +26,15 @@ describe("WatchButton", () => {
     expect(items()).toEqual([]);
   });
 
+  it("넣으면 하트를 채우고 빼면 비운다", () => {
+    render(<WatchButton code="AAPL" symbol={APPLE} />);
+    expect(button("관심종목 추가").classList.contains("on")).toBe(false);
+    fireEvent.click(button("관심종목 추가"));
+    expect(button("관심종목 빼기").classList.contains("on")).toBe(true);
+    fireEvent.click(button("관심종목 빼기"));
+    expect(button("관심종목 추가").classList.contains("on")).toBe(false);
+  });
+
   it("이 종목의 차트를 받기 전에는 추가할 수 없지만 뺄 수는 있다", () => {
     const { rerender } = render(<WatchButton code="AAPL" />);
     expect(button("관심종목 추가").disabled).toBe(true);
