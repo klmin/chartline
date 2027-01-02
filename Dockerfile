@@ -23,4 +23,5 @@ USER nobody
 EXPOSE 8000
 # 캐시와 시세 호출 제한이 프로세스 안에 있어 프로세스를 늘리지 않는다.
 # 앞단(Caddy, GCP 에서는 로드 밸런서)만 이 포트에 닿고 X-Forwarded-For 를 새로 쓰므로 그 값을 요청한 IP 로 믿는다
-CMD ["uvicorn", "--factory", "app.public:create_public_app", "--host", "0.0.0.0", "--forwarded-allow-ips", "*", "--no-access-log"]
+# GCP 로드 밸런서는 쉬는 연결을 600초 동안 다시 쓴다. 앱이 먼저 끊으면 그 순간 온 요청이 502 가 되므로 더 길게 둔다
+CMD ["uvicorn", "--factory", "app.public:create_public_app", "--host", "0.0.0.0", "--forwarded-allow-ips", "*", "--no-access-log", "--timeout-keep-alive", "620"]
